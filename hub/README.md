@@ -95,24 +95,27 @@ npm run build     # typecheck → vite build → scripts/check-dist.mjs gate
   encoding (`<id>.vfx.json` + WebP sheets + README) as a ZIP; `vfx.load('<id>.vfx.json')`
   plays it. Prop packs link their release ZIP (WebP atlas + JSON + PNGs) on props.lenhon.dev,
   which is where Isobaker publishes them (they are not on R2).
-- **First-load cameo** (`src/intro/`): on the first load of a browser session the dummy tears the space open beside the
-  logo (a jagged glowing rift with sparks, drawn over the header), steps out, turns to the page and waves with a
-  "Hello!" bubble, walks to the logo, points at it (a gold outline spreads out from the logo) with "Hi, I'm Dummy. /
-  Welcome to lenhon.dev.", then walks back into the rift, which flares open to take it and seals. About 7.5 s on one
-  transparent canvas over the top of the page (`pointer-events: none`, `aria-hidden`, no layout change; CLS is
-  identical with and without it). It never loads PixiJS: the same `stick-core.ts` figure is drawn with Canvas2D, so the
-  whole cameo is a ~11 kB lazy chunk fetched only when it is about to play, and `check-dist` gates its size, that it is
-  not in the entry and that it holds no Pixi code. *When*: once per browser session (`sessionStorage`, set when it
-  starts, so a reload in the same tab does not repeat it) and only at the top of the page; never with
-  `prefers-reduced-motion`, Save-Data, a deep link (`#section`, `#inspect/...`), back/forward navigation or browser
-  automation (`navigator.webdriver`); a tab opened in the background waits until it is looked at. Any click, key, wheel,
-  touch, scroll past 24 px, resize or tab switch ends it at once with a short fade. *On demand*: `/#hello` or the
-  footer's "Replay intro" button play it again (an explicit request, so also under reduced motion). The visit is data:
-  `intro/script.ts` computes position, heading, footsteps, wave, point, face, rift and bubbles as a pure function of
-  the time from the logo's measured box (7 layouts from 320 to 1920 px are tested for continuity, for the dummy
-  only crossing the rift while it is wide open, and for each bubble being typed in full: `npm run check:stick`),
-  and `intro/rift.ts` draws the rift, sparks, bubbles and highlight. The figure is clipped by the rift's left edge, so it
-  seems to come out of, and go into, the tear.
+- **First-load cameo** (`src/intro/`): on the first load of a browser session a small dummy (about 43 px, as tall as the
+  57 px header allows) plays a ~8 s visit in the header bar. A jagged glowing rift tears open beside the logo with a
+  burst of sparks; the dummy appears deep inside it as a small dark silhouette and walks toward the viewer, growing and
+  clearing from the dark as it comes through (the mouth flashes as it crosses) and veers out clear of it; it waves with a
+  "Hello!" bubble, walks to the logo and points at it (a gold outline spreads out from the logo) with "Hi, I'm Dummy. /
+  Welcome to lenhon.dev.", then walks back, turns its back to the page and walks into the dark; the rift flares open to
+  take it and seals. The bubbles hang under the header with a tail up to the dummy. It is one transparent canvas over the
+  top of the page (`pointer-events: none`, `aria-hidden`, no layout change; CLS is identical with and without it). It
+  never loads PixiJS: the same `stick-core.ts` figure is drawn with Canvas2D (into a small buffer while it is in the
+  dark, so the dark can be laid over it), so the whole cameo is a ~11 kB lazy chunk fetched only when it is about to
+  play, and `check-dist` gates its size, that it is not in the entry and that it holds no Pixi code. *When*: once per
+  browser session (`sessionStorage`, set when it starts, so a reload in the same tab does not repeat it) and only at the
+  top of the page; never with `prefers-reduced-motion`, Save-Data, a deep link (`#section`, `#inspect/...`), back/forward
+  navigation or browser automation (`navigator.webdriver`); a tab opened in the background waits until it is looked at.
+  Any click, key, wheel, touch, scroll past 24 px, resize or tab switch ends it at once with a short fade. *On demand*:
+  `/#hello` or the footer's "Replay intro" button play it again (an explicit request, so also under reduced motion).
+  The visit is data: `intro/script.ts` computes position, depth, heading, footsteps, wave, point, face, rift and bubbles
+  as a pure function of the time from the logo's measured box (7 layouts from 320 to 1920 px are tested for continuity,
+  for the dummy only being inside the rift while it is wide open, for it coming out facing the viewer and going in facing
+  away, and for each bubble being typed in full: `npm run check:stick`), and `intro/rift.ts` draws the rift, sparks,
+  bubbles and highlight.
 - **Tech Docs** in the nav jumps to the on-page `#pipeline` section (marked *Docs v1.4 · soon*)
   until docs.lenhon.dev is deployed; `/docs` and `/#docs` land there too.
 

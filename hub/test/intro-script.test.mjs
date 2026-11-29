@@ -1,6 +1,7 @@
 // Copyright (c) 2026 lenhonbp <lenhonbp@gmail.com> — MIT
-// The first-load cameo's script: from any layout it is a short, continuous visit that starts and ends inside the rift, never touches a shut rift,
-// stops where the logo is, and gives the same frame for the same time.
+// The first-load cameo's script: from any layout it is a short, continuous visit by a dummy small enough for the header bar that starts and ends
+// inside the rift, is only inside a rift that is wide open, comes out facing the viewer and goes in with its back to it, stops where the logo is,
+// and gives the same frame for the same time.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
@@ -12,12 +13,13 @@ const logoAt = left => ({ left, top: 15, right: left + 122, bottom: 41 });
 const LAYOUTS = [[320, 16], [375, 16], [390, 16], [768, 24], [1024, 24], [1440, 97], [1920, 337]].map(([vw, left]) => ({ vw, g: layoutOf(vw, 57, logoAt(left)) }));
 const fr = () => newFrame();
 
-test('every layout puts the rift to the right of the logo, inside the page, with room to walk', () => {
+test('every layout puts a small dummy in the header, the rift to the right of the logo inside the page, with room to walk', () => {
   for (const { vw, g } of LAYOUTS) {
-    assert.ok(g.stop > g.logo.left && g.stop < g.rift, `${vw}: stop ${g.stop} between logo and rift ${g.rift}`);
-    assert.ok(g.rift <= vw - 40 * g.scale + 0.001, `${vw}: rift ${g.rift} off the page`);
-    assert.ok(g.rift - g.stop >= 90 * g.scale - 0.001, `${vw}: only ${g.rift - g.stop} px to walk`);
-    assert.ok(g.floor - 57 >= 106 * g.scale, `${vw}: the figure would not fit under the header`);
+    assert.ok(g.scale >= 0.32 && g.scale <= 0.45, `${vw}: scale ${g.scale}`);
+    assert.ok(g.floor - 106 * g.scale >= 3 && g.floor <= 57, `${vw}: the figure does not fit in the 57 px header (feet ${g.floor}, top ${g.floor - 106 * g.scale})`);
+    assert.ok(g.stop > g.logo.right && g.stop < g.rift, `${vw}: stop ${g.stop} between logo and rift ${g.rift}`);
+    assert.ok(g.rift <= vw - 40, `${vw}: rift ${g.rift} off the page`);
+    assert.ok(g.rift - g.stop >= 40, `${vw}: only ${g.rift - g.stop} px to walk`);
   }
 });
 
@@ -25,7 +27,7 @@ test('the visit is 6 to 9 seconds, starts hidden inside the rift and ends hidden
   for (const { vw, g } of LAYOUTS) {
     const s = buildScript(g), f = fr();
     assert.ok(s.duration > 6000 && s.duration < 9000, `${vw}: ${s.duration} ms`);
-    s.frameAt(0, f); assert.equal(f.visible, false); assert.ok(f.x > g.rift + 20 * g.scale);
+    s.frameAt(0, f); assert.equal(f.visible, false); assert.equal(f.x, g.rift); assert.equal(f.depth, 1);
     s.frameAt(s.duration, f); assert.equal(f.visible, false); assert.ok(f.rift.len < 0.01 && f.rift.open < 0.01, `${vw}: the rift is not sealed at the end`);
     assert.ok(s.bursts.every((b, i) => b >= 0 && b < s.duration && (i === 0 || b > s.bursts[i - 1])));
   }
@@ -37,25 +39,34 @@ test('position, heading and footsteps are continuous, and nothing is outside its
     s.frameAt(0, prev);
     for (let t = 4; t <= s.duration; t += 4) {
       s.frameAt(t, f);
-      assert.ok(Math.abs(f.x - prev.x) <= 1.3 * g.scale, `${vw}: x jumps ${f.x - prev.x} at ${t}`);
+      assert.ok(Math.abs(f.x - prev.x) <= 1, `${vw}: x jumps ${f.x - prev.x} at ${t}`);
+      assert.ok(Math.abs(f.depth - prev.depth) <= 0.02 && Math.abs(f.alpha - prev.alpha) <= 0.05, `${vw}: depth or opacity jumps at ${t}`);
       assert.ok(Math.abs(f.facing - prev.facing) <= 3, `${vw}: heading jumps ${f.facing - prev.facing} at ${t}`);
       assert.ok(f.dist >= prev.dist - 1e-9, `${vw}: walks backwards at ${t}`);
       assert.ok(f.gait >= 0 && f.gait <= 1 && f.wave >= 0 && f.wave <= 1 && f.point >= 0 && f.point <= 1, `${vw}: out of range at ${t}`);
       assert.ok(f.rift.len >= 0 && f.rift.len <= 1 && f.rift.open >= 0 && f.rift.open <= 1 && f.rift.glow >= 0, `${vw}: rift out of range at ${t}`);
       assert.ok([...f.face].every(Number.isFinite) && Math.abs(f.face[9]) < 0.45, `${vw}: bad face at ${t}`);
       assert.ok(f.caption.alpha >= 0 && f.caption.alpha <= 1 && f.caption.chars1 <= LINE1.length && f.caption.chars2 <= LINE2.length && (f.caption.id !== 1 || f.caption.chars1 <= HELLO.length));
-      prev.x = f.x; prev.facing = f.facing; prev.dist = f.dist;
+      prev.x = f.x; prev.facing = f.facing; prev.dist = f.dist; prev.depth = f.depth; prev.alpha = f.alpha;
     }
   }
 });
 
-test('the dummy only passes through the rift while it is wide open', () => {
+test('the dummy is only inside the rift while it is wide open, comes out facing the viewer and goes in facing away, deeper means smaller and darker', () => {
   for (const { vw, g } of LAYOUTS) {
     const s = buildScript(g), f = fr();
+    let cameOut = false, wentIn = false, deepest = 0;
     for (let t = 0; t <= s.duration; t += 8) {
       s.frameAt(t, f);
-      if (f.visible && f.x > g.rift - 34 * g.scale) assert.ok(f.rift.open >= 0.9 && f.rift.len >= 0.99, `${vw}: at ${t} the dummy is at the rift (x ${f.x}) but it is open ${f.rift.open}`);
+      if (f.visible && f.depth > 0.01) {
+        assert.ok(f.rift.open >= 0.9 && f.rift.len >= 0.99, `${vw}: at ${t} the dummy is ${f.depth} deep in a rift that is open ${f.rift.open}`);
+        if (f.depth > 0.4) assert.ok(Math.abs(f.x - g.rift) <= 13, `${vw}: at ${t} the dummy is ${f.depth} deep but ${f.x - g.rift} px from the middle of the rift`);
+        if (f.depth < 0.7 && f.facing > 0) { cameOut = true; assert.ok(f.facing >= 89 && f.facing <= 126, `${vw}: comes out facing ${f.facing}`); }
+        if (f.depth < 0.7 && f.facing < 0) { wentIn = true; assert.ok(f.facing <= -40 && f.facing >= -81, `${vw}: goes in facing ${f.facing}`); }
+        deepest = Math.max(deepest, f.depth);
+      }
     }
+    assert.ok(cameOut && wentIn && deepest > 0.99, `${vw}: ${JSON.stringify({ cameOut, wentIn, deepest })}`);
   }
 });
 
@@ -65,8 +76,8 @@ test('it waves facing the page, stops at the logo to point at it, and each speec
     let waved = false, pointed = false, hello = 0, line1 = 0, line2 = 0, bubbles = new Set(), pulses = 0, wasPulse = false;
     for (let t = 0; t <= s.duration; t += 8) {
       s.frameAt(t, f);
-      if (f.wave > 0.99) { waved = true; assert.ok(Math.abs(f.facing - 90) < 1, `${vw}: waves facing ${f.facing}`); assert.equal(f.gait, 0); }
-      if (f.point > 0.99) { pointed = true; assert.ok(Math.abs(f.x - g.stop) < 0.5, `${vw}: points from ${f.x}, not the stop ${g.stop}`); assert.equal(f.gait, 0); assert.ok(f.aimY < -80 && Math.hypot(f.aimX, f.aimY + 80) < 36.01, `${vw}: aim ${f.aimX},${f.aimY}`); }
+      if (f.wave > 0.99) { waved = true; assert.ok(Math.abs(f.facing - 90) < 1, `${vw}: waves facing ${f.facing}`); assert.equal(f.gait, 0); assert.equal(f.depth, 0); }
+      if (f.point > 0.99) { pointed = true; assert.ok(Math.abs(f.x - g.stop) < 0.5, `${vw}: points from ${f.x}, not the stop ${g.stop}`); assert.equal(f.gait, 0); assert.ok(f.aimX < -3 && Math.hypot(f.aimX, f.aimY + 80) < 36.01, `${vw}: aim ${f.aimX},${f.aimY} is not toward the logo on the left`); }
       if (f.caption.id) bubbles.add(f.caption.id);
       if (f.caption.id === 1) hello = Math.max(hello, f.caption.chars1);
       if (f.caption.id === 2) { line1 = Math.max(line1, f.caption.chars1); line2 = Math.max(line2, f.caption.chars2); }

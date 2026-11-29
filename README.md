@@ -71,8 +71,9 @@ node skills/lenhon-vfx/scripts/fetch-packs.mjs hoa-fireball --out public/vfx
   and a face (eyes, brows, mouth, a hair knot that tells front from back) takes the mood of the
   skill's category: a glare and a shout for attacks, a steady channel, a roar for area blasts,
   a laugh for buffs, a smirk for control and a sneer for curses. lenhon.dev's inspector uses
-  the same figure, and its landing page greets a first-time visitor with a short cameo of it
-  (it tears a rift beside the logo, says hello, introduces the site and goes back in).
+  the same figure, and its landing page greets a first-time visitor with a short cameo of it,
+  small enough to live in the header bar (it tears a rift beside the logo, walks out of it,
+  says hello, introduces the site and goes back in).
 - **English + Vietnamese** names, searchable collection, shareable skill links,
   copyable integration snippets and per-skill desktop/mobile pack downloads.
 

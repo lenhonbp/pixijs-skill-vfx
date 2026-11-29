@@ -9,28 +9,21 @@ const J1 = noise(7, K + 1), J2 = noise(11, K + 1), J3 = noise(13, K + 1), J4 = n
 const SPARKS = 14, PA = noise(23, SPARKS), PV = noise(29, SPARKS), PL = noise(31, SPARKS), PF = noise(37, SPARKS), PZ = noise(41, SPARKS);
 const LX = new Float64Array(K + 1), RX = new Float64Array(K + 1), Y = new Float64Array(K + 1);
 const TAU = Math.PI * 2;
-const WIDE = 21; // half-width of the fully open rift, px at scale 1
+const WIDE = 13; // half-width of the fully open rift, px
+
+/** The rift stands in the header bar: from just under its top edge to just above its bottom edge. */
+const span = (g: Geometry) => { const top = 6, bottom = g.headerBottom - 2; return { mid: (top + bottom) / 2, half: (bottom - top) / 2 }; };
 
 /** Recomputes the rift's two edges (arrays LX, RX at heights Y) for this frame. */
 export function shapeRift(g: Geometry, f: Frame) {
-  const { len, open } = f.rift, s = g.scale, mid = g.floor - 72 * s, half = 80 * s * len;
+  const { len, open } = f.rift, { mid, half: full } = span(g), half = full * len;
   for (let i = 0; i <= K; i++) {
-    const u = i / K, w = Math.pow(Math.sin(Math.PI * u), 0.7) * WIDE * s * open * (0.75 + 0.5 * J1[i]);
-    const zig = (J2[i] - 0.5) * 7 * s * (0.4 + 0.6 * len);
+    const u = i / K, w = Math.pow(Math.sin(Math.PI * u), 0.7) * WIDE * open * (0.75 + 0.5 * J1[i]);
+    const zig = (J2[i] - 0.5) * 3.6 * (0.4 + 0.6 * len);
     Y[i] = mid - half + 2 * half * u;
-    LX[i] = g.rift + zig - w - J3[i] * 2.2 * s;
-    RX[i] = g.rift + zig + w + J4[i] * 2.2 * s;
+    LX[i] = g.rift + zig - w - J3[i] * 1.1;
+    RX[i] = g.rift + zig + w + J4[i] * 1.1;
   }
-}
-
-/** Clips drawing to everything except the inside and right of the rift, so a figure there seems to be coming out of (or going into) it. */
-export function clipOutsideRift(ctx: CanvasRenderingContext2D, g: Geometry, width: number, height: number, x0: number) {
-  ctx.beginPath();
-  ctx.rect(x0, 0, width, height);
-  ctx.moveTo(LX[0], Y[0]);
-  for (let i = 1; i <= K; i++) ctx.lineTo(LX[i], Y[i]);
-  ctx.lineTo(x0 + width + 40, Y[K]); ctx.lineTo(x0 + width + 40, Y[0]); ctx.closePath();
-  ctx.clip('evenodd');
 }
 
 function edgePath(ctx: CanvasRenderingContext2D) {
@@ -39,16 +32,16 @@ function edgePath(ctx: CanvasRenderingContext2D) {
   ctx.moveTo(RX[0], Y[0]); for (let i = 1; i <= K; i++) ctx.lineTo(RX[i], Y[i]);
 }
 
-/** The depth behind the tear and the light it spills (drawn under the figure). */
+/** The depth behind the tear and the light it spills (drawn under the dummy). */
 export function drawRiftBack(ctx: CanvasRenderingContext2D, g: Geometry, f: Frame) {
   const { open, len, glow } = f.rift;
   if (len <= 0.01) return;
-  const s = g.scale, mid = g.floor - 72 * s;
+  const { mid } = span(g);
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  const spill = ctx.createRadialGradient(g.rift, mid, 4, g.rift, mid, 150 * s);
+  const spill = ctx.createRadialGradient(g.rift, mid, 2, g.rift, mid, 64);
   spill.addColorStop(0, `rgba(124,199,214,${0.2 * open * glow})`); spill.addColorStop(1, 'rgba(124,199,214,0)');
-  ctx.fillStyle = spill; ctx.fillRect(g.rift - 160 * s, mid - 130 * s, 320 * s, 260 * s);
+  ctx.fillStyle = spill; ctx.fillRect(g.rift - 66, mid - 66, 132, 132);
   ctx.restore();
   if (open <= 0.02) return;
   // the void inside: dark, with a faint cool light at the edges
@@ -56,14 +49,14 @@ export function drawRiftBack(ctx: CanvasRenderingContext2D, g: Geometry, f: Fram
   ctx.moveTo(LX[0], Y[0]); for (let i = 1; i <= K; i++) ctx.lineTo(LX[i], Y[i]);
   for (let i = K; i >= 0; i--) ctx.lineTo(RX[i], Y[i]);
   ctx.closePath();
-  const void_ = ctx.createLinearGradient(g.rift - WIDE * s, 0, g.rift + WIDE * s, 0);
-  void_.addColorStop(0, 'rgba(36,70,84,.96)'); void_.addColorStop(0.5, 'rgba(3,5,9,.98)'); void_.addColorStop(1, 'rgba(36,70,84,.96)');
-  ctx.fillStyle = void_; ctx.fill();
+  const inside = ctx.createLinearGradient(g.rift - WIDE, 0, g.rift + WIDE, 0);
+  inside.addColorStop(0, 'rgba(36,70,84,.96)'); inside.addColorStop(0.5, 'rgba(3,5,9,.98)'); inside.addColorStop(1, 'rgba(36,70,84,.96)');
+  ctx.fillStyle = inside; ctx.fill();
 }
 
-/** The glowing edges, the cracks running off the tips, and the sparks (drawn over the figure). */
+/** The glowing edges, the cracks running off the tips, and the sparks (drawn over the dummy). */
 export function drawRiftFront(ctx: CanvasRenderingContext2D, g: Geometry, f: Frame, t: number, bursts: readonly number[]) {
-  const { len, glow } = f.rift, s = g.scale;
+  const { len, glow } = f.rift, { mid, half } = span(g);
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
@@ -73,16 +66,16 @@ export function drawRiftFront(ctx: CanvasRenderingContext2D, g: Geometry, f: Fra
       edgePath(ctx);
       for (const tip of [0, K]) {
         for (let k = 0; k < 2; k++) {
-          const dir = tip === 0 ? -1 : 1, sx = g.rift + (J2[tip] - 0.5) * 7 * s, sy = Y[tip];
+          const dir = tip === 0 ? -1 : 1, sx = g.rift + (J2[tip] - 0.5) * 3.6, sy = Y[tip];
           let x = sx, y = sy;
           ctx.moveTo(x, y);
-          for (let n = 0; n < 3; n++) { x += (J1[(k * 5 + n * 3 + tip) % K] - 0.5 + (k ? 0.5 : -0.5)) * 12 * s * len; y += dir * 7 * s * len; ctx.lineTo(x, y); }
+          for (let n = 0; n < 3; n++) { x += (J1[(k * 5 + n * 3 + tip) % K] - 0.5 + (k ? 0.5 : -0.5)) * 3.6 * len; y += dir * 1.5 * len; ctx.lineTo(x, y); }
         }
       }
     };
-    cracks(); ctx.strokeStyle = `rgba(124,199,214,${0.13 * glow})`; ctx.lineWidth = 11 * s; ctx.stroke();
-    cracks(); ctx.strokeStyle = `rgba(214,180,119,${Math.min(1, 0.5 * glow)})`; ctx.lineWidth = 3.4 * s; ctx.stroke();
-    cracks(); ctx.strokeStyle = `rgba(255,246,222,${Math.min(1, 0.95 * glow)})`; ctx.lineWidth = 1.2 * s; ctx.stroke();
+    cracks(); ctx.strokeStyle = `rgba(124,199,214,${0.13 * glow})`; ctx.lineWidth = 4; ctx.stroke();
+    cracks(); ctx.strokeStyle = `rgba(214,180,119,${Math.min(1, 0.5 * glow)})`; ctx.lineWidth = 1.4; ctx.stroke();
+    cracks(); ctx.strokeStyle = `rgba(255,246,222,${Math.min(1, 0.9 * glow)})`; ctx.lineWidth = 0.7; ctx.stroke();
   }
   // sparks thrown out of the rift at each burst: a pure function of the time since the burst
   for (const tb of bursts) {
@@ -91,9 +84,9 @@ export function drawRiftFront(ctx: CanvasRenderingContext2D, g: Geometry, f: Fra
     for (let i = 0; i < SPARKS; i++) {
       const life = 420 + 480 * PL[i];
       if (tau > life) continue;
-      const sec = tau / 1000, a = PA[i] * TAU, v = (60 + 150 * PV[i]) * s;
-      const x = g.rift + Math.cos(a) * v * sec, y = g.floor - 72 * s + (PF[i] - 0.5) * 150 * s + Math.sin(a) * v * sec * 0.6 + 260 * s * sec * sec;
-      const size = (1.6 + 2.2 * PZ[i]) * s, fade = 1 - tau / life;
+      const sec = tau / 1000, a = PA[i] * TAU, v = 28 + 70 * PV[i];
+      const x = g.rift + Math.cos(a) * v * sec, y = mid + (PF[i] - 0.5) * 2 * half + Math.sin(a) * v * sec * 0.6 + 110 * sec * sec;
+      const size = 0.8 + 1.1 * PZ[i], fade = 1 - tau / life;
       ctx.fillStyle = i % 3 ? `rgba(214,180,119,${0.9 * fade})` : `rgba(160,225,236,${0.9 * fade})`;
       ctx.save(); ctx.translate(x, y); ctx.rotate(a + sec * 6); ctx.fillRect(-size, -size / 2, size * 2, size); ctx.restore();
     }
@@ -101,36 +94,36 @@ export function drawRiftFront(ctx: CanvasRenderingContext2D, g: Geometry, f: Fra
   ctx.restore();
 }
 
-const FONT = '500 12.5px "JetBrains Mono Variable", ui-monospace, "SFMono-Regular", Menlo, monospace';
-let widths: { hello: number; box: number } | undefined;
-function measure(ctx: CanvasRenderingContext2D) {
-  if (!widths) { ctx.font = FONT; widths = { hello: ctx.measureText(HELLO).width, box: Math.max(ctx.measureText(LINE1).width, ctx.measureText(LINE2).width) }; }
-  return widths;
+const font = (compact: boolean) => `500 ${compact ? 11.5 : 12.5}px "JetBrains Mono Variable", ui-monospace, "SFMono-Regular", Menlo, monospace`;
+const widths = new Map<boolean, { hello: number; box: number }>();
+function measure(ctx: CanvasRenderingContext2D, compact: boolean) {
+  let w = widths.get(compact);
+  if (!w) { ctx.font = font(compact); w = { hello: ctx.measureText(HELLO).width, box: Math.max(ctx.measureText(LINE1).width, ctx.measureText(LINE2).width) }; widths.set(compact, w); }
+  return w;
 }
 
-/** The speech bubble beside the dummy's head, its text typed out as the script says. */
+/** The speech bubble hanging under the header, its tail up to the dummy, its text typed out as the script says. */
 export function drawCaption(ctx: CanvasRenderingContext2D, g: Geometry, f: Frame, canvasLeft: number, canvasWidth: number) {
   const c = f.caption;
   if (c.id === 0 || c.alpha <= 0.01) return;
-  const s = g.scale, m = measure(ctx), two = c.id === 2, textW = two ? m.box : m.hello;
-  const padX = 11, boxW = textW + padX * 2, lineH = 17, boxH = (two ? lineH * 2 : lineH) + 14;
-  const head = g.floor - 98 * s, side = two ? 1 : -1;
-  let left = side > 0 ? f.x + 32 * s : f.x - 32 * s - boxW;
-  left = Math.min(Math.max(left, canvasLeft + 6), canvasLeft + canvasWidth - boxW - 6);
-  const top = Math.max(g.minTop, head - boxH / 2);
+  const m = measure(ctx, g.compact), two = c.id === 2, textW = two ? m.box : m.hello;
+  const padX = g.compact ? 9 : 11, boxW = textW + padX * 2, lineH = g.compact ? 14 : 17, padY = g.compact ? 5 : 7, boxH = (two ? lineH * 2 : lineH) + padY * 2;
+  const top = g.headerBottom + (g.compact ? 7 : 9);
+  const left = Math.min(Math.max(f.x - 22, canvasLeft + 4), canvasLeft + canvasWidth - boxW - 4);
+  const tx = Math.min(Math.max(f.x, left + 14), left + boxW - 14);
   ctx.save();
   ctx.globalAlpha = c.alpha;
-  ctx.beginPath(); ctx.roundRect(left, top, boxW, boxH, 9);
-  ctx.fillStyle = 'rgba(13,17,23,.94)'; ctx.fill(); ctx.strokeStyle = '#30363d'; ctx.lineWidth = 1; ctx.stroke();
-  // the tail, toward the dummy's head
-  const tx = side > 0 ? left : left + boxW, ty = Math.min(top + boxH - 10, Math.max(top + 10, head));
-  ctx.beginPath(); ctx.moveTo(tx, ty - 5); ctx.lineTo(tx + side * -6, ty); ctx.lineTo(tx, ty + 5);
-  ctx.fillStyle = 'rgba(13,17,23,.94)'; ctx.fill(); ctx.strokeStyle = '#30363d'; ctx.stroke();
-  ctx.font = FONT; ctx.textBaseline = 'middle'; ctx.fillStyle = '#e6edf3';
+  ctx.beginPath(); ctx.roundRect(left, top, boxW, boxH, 8);
+  ctx.fillStyle = 'rgba(13,17,23,.95)'; ctx.fill(); ctx.strokeStyle = '#30363d'; ctx.lineWidth = 1; ctx.stroke();
+  // the tail, up toward the dummy
+  ctx.beginPath(); ctx.moveTo(tx - 5, top + 0.5); ctx.lineTo(tx, top - 6); ctx.lineTo(tx + 5, top + 0.5);
+  ctx.fillStyle = 'rgba(13,17,23,.95)'; ctx.fill(); ctx.strokeStyle = '#30363d'; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(tx - 4, top + 0.5); ctx.lineTo(tx + 4, top + 0.5); ctx.strokeStyle = 'rgba(13,17,23,.95)'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.font = font(g.compact); ctx.textBaseline = 'middle'; ctx.fillStyle = '#e6edf3';
   if (two) {
-    ctx.fillText(LINE1.slice(0, c.chars1), left + padX, top + 7 + lineH / 2);
-    ctx.fillStyle = '#d6b477'; ctx.fillText(LINE2.slice(0, c.chars2), left + padX, top + 7 + lineH * 1.5);
-  } else ctx.fillText(HELLO.slice(0, c.chars1), left + padX, top + 7 + lineH / 2);
+    ctx.fillText(LINE1.slice(0, c.chars1), left + padX, top + padY + lineH / 2);
+    ctx.fillStyle = '#d6b477'; ctx.fillText(LINE2.slice(0, c.chars2), left + padX, top + padY + lineH * 1.5);
+  } else ctx.fillText(HELLO.slice(0, c.chars1), left + padX, top + padY + lineH / 2);
   ctx.restore();
 }
 

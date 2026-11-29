@@ -1,11 +1,12 @@
-// The first-load cameo (lenhon.dev): the dummy tears the space open beside the logo, steps out, says hello, walks to the logo and introduces
-// the site, then walks back into the rift, which seals behind it. It is a decoration on one transparent canvas laid over the top of the page:
-// pointer-events none, aria-hidden, no layout change, and it needs no Pixi (the figure is stick-core.ts drawn by stick-canvas.ts), so this
-// whole chunk is a few kB and is fetched only when the cameo is about to play. Any click, key, wheel, scroll or resize ends it at once.
+// The first-load cameo (lenhon.dev): the dummy, small enough to live in the header bar, tears the space open beside the logo, walks out of it
+// toward the viewer, says hello, walks to the logo and introduces the site, then turns its back and walks into the rift, which seals behind it.
+// It is a decoration on one transparent canvas laid over the top of the page: pointer-events none, aria-hidden, no layout change, and it needs no
+// Pixi (the figure is stick-core.ts drawn by stick-canvas.ts), so this whole chunk is a few kB and is fetched only when the cameo is about to play.
+// Any click, key, wheel, scroll or resize ends it at once.
 import { HR, LF, PH, TW, createFigure, walk, wave } from '../../../showcase/src/stick-core.ts';
 import { drawFigure } from '../../../showcase/src/stick-canvas.ts';
 import { buildScript, layoutOf, newFrame, type Frame, type Script } from './script.ts';
-import { clipOutsideRift, drawCaption, drawPulse, drawRiftBack, drawRiftFront, shapeRift } from './rift.ts';
+import { drawCaption, drawPulse, drawRiftBack, drawRiftFront, shapeRift } from './rift.ts';
 
 const SQUASH = 1 / Math.sqrt(3); // the packs' isometric ground ratio (ISO_GROUND_SQUASH in the runtime)
 const TAU = Math.PI * 2;
@@ -36,11 +37,11 @@ export async function playIntro(options: { paused?: boolean } = {}): Promise<Int
   // the geometry of the page at scroll 0
   const vw = document.documentElement.clientWidth, top0 = scrollY, box = link.getBoundingClientRect();
   const g = layoutOf(vw, header.getBoundingClientRect().bottom + top0, { left: box.left + scrollX, top: box.top + top0, right: box.right + scrollX, bottom: box.bottom + top0 });
-  if (g.rift - g.stop < 90 * g.scale) return undefined;
+  if (g.rift - g.stop < 40 || g.rift > vw - 40) return undefined;
   try { await Promise.race([document.fonts.load('500 12.5px "JetBrains Mono Variable"'), new Promise(r => setTimeout(r, 700))]); } catch { /* the caption falls back to a system mono */ }
 
-  const s = g.scale, left = Math.max(0, Math.floor(Math.min(g.logo.left, g.stop) - 60 * s)), right = Math.min(vw, Math.ceil(g.rift + 70 * s));
-  const width = right - left, height = Math.ceil(g.floor + 36 * s), dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const s = g.scale, left = Math.max(0, Math.floor(g.logo.left - 20)), right = Math.min(vw, Math.ceil(Math.max(g.rift + 50, g.stop + 230)));
+  const width = right - left, height = Math.ceil(g.headerBottom + 72), dpr = Math.min(window.devicePixelRatio || 1, 2);
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr);
   canvas.setAttribute('aria-hidden', 'true');
@@ -49,6 +50,11 @@ export async function playIntro(options: { paused?: boolean } = {}): Promise<Int
   if (!context) return undefined;
   const ctx: CanvasRenderingContext2D = context;
   document.body.appendChild(canvas);
+  // the dummy is drawn into a small buffer first when it is back in the rift, so the dark can be laid over it
+  const BUF = 96, FEET = 78;
+  const buffer = document.createElement('canvas');
+  buffer.width = buffer.height = Math.round(BUF * dpr);
+  const bctx = buffer.getContext('2d')!;
 
   const fig = createFigure(SQUASH), script: Script = buildScript(g), frame: Frame = newFrame();
   function render(t: number) {
@@ -58,9 +64,8 @@ export async function playIntro(options: { paused?: boolean } = {}): Promise<Int
     shapeRift(g, frame);
     drawRiftBack(ctx, g, frame);
     if (frame.visible) {
-      ctx.save();
-      clipOutsideRift(ctx, g, width, height, left);
-      ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.beginPath(); ctx.ellipse(frame.x, g.floor + 1, 21 * s, 21 * s * SQUASH, 0, 0, TAU); ctx.fill();
+      // deeper in the rift: smaller, higher and darker, so it seems to come out of the distance
+      const d = frame.depth, size = s * (1 - 0.5 * d), feetY = g.floor - d * 26 * s;
       const p = fig.pose;
       walk(p, frame.dist, frame.gait);
       p[PH] += Math.sin(t * 0.0027) * 0.7 * (1 - frame.gait); // breathing while it stands
@@ -69,7 +74,15 @@ export async function playIntro(options: { paused?: boolean } = {}): Promise<Int
       fig.look.set(frame.face);
       fig.setFacing(frame.facing); fig.clock = t;
       fig.solve(frame.point > 0 ? frame.aimX : Number.NaN, frame.aimY, frame.point);
-      drawFigure(ctx, fig, frame.x, g.floor, s);
+      ctx.save();
+      ctx.globalAlpha = frame.alpha;
+      ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.beginPath(); ctx.ellipse(frame.x, feetY + 0.5, 21 * size, 21 * size * SQUASH, 0, 0, TAU); ctx.fill();
+      if (d > 0.001) {
+        bctx.setTransform(dpr, 0, 0, dpr, 0, 0); bctx.clearRect(0, 0, BUF, BUF);
+        drawFigure(bctx, fig, BUF / 2, FEET, size);
+        bctx.globalCompositeOperation = 'source-atop'; bctx.fillStyle = `rgba(5,9,15,${0.82 * d})`; bctx.fillRect(0, 0, BUF, BUF); bctx.globalCompositeOperation = 'source-over';
+        ctx.drawImage(buffer, 0, 0, buffer.width, buffer.height, frame.x - BUF / 2, feetY - FEET, BUF, BUF);
+      } else drawFigure(ctx, fig, frame.x, feetY, size);
       ctx.restore();
     }
     drawRiftFront(ctx, g, frame, t, script.bursts);
