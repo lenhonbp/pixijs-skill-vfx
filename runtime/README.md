@@ -212,7 +212,7 @@ seamless default (16 KB). One quad strip, one draw call, no per-frame allocation
 
 Ground decals (fissures, runes, scorch and impact marks on `background` layers and background impact tiers) are baked with a
 uniform alpha fade. With `groundDissolve` set, the player replaces the tail of that fade with procedural noise erosion and a burning
-rim (Pixi 8 on WebGL 2; `GroundDissolveFilter.supported(app)` tells you, elsewhere leave the option off and the baked fade plays).
+rim (Pixi 8 on WebGL; `GroundDissolveFilter.supported(app)` tells you, elsewhere leave the option off and the baked fade plays).
 
 ```ts
 import { VfxPlayer, GroundDissolveFilter } from '@lenhonbp/pixijs-vfx-runtime';
