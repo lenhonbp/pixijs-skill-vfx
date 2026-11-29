@@ -62,7 +62,8 @@ node skills/lenhon-vfx/scripts/fetch-packs.mjs hoa-fireball --out public/vfx
 - **Measured zero-GC** — 50-100 concurrent skills at 60 and 120 FPS stay under
   100 B/frame of runtime allocation with no major GC; `npm run bench` gates it
   and writes [benchmarks/latest.md](benchmarks/latest.md).
-- **Stick-figure demo caster** — a procedural 3D skeleton (`showcase/src/stick.ts`, no
+- **Stick-figure demo caster** — a procedural 3D skeleton (`showcase/src/stick-core.ts`, drawn
+  with Pixi sprites in `stick.ts` or with Canvas2D in `stick-canvas.ts`, no
   sprite sheet) turned to any of the eight ground directions and projected with the packs'
   isometric camera. Its pose is a function of the playback clock and the pack's `windup`
   and `release` cues (thrust, slam, open, point or lunge, by skill category), so it lands
@@ -70,7 +71,8 @@ node skills/lenhon-vfx/scripts/fetch-packs.mjs hoa-fireball --out public/vfx
   and a face (eyes, brows, mouth, a hair knot that tells front from back) takes the mood of the
   skill's category: a glare and a shout for attacks, a steady channel, a roar for area blasts,
   a laugh for buffs, a smirk for control and a sneer for curses. lenhon.dev's inspector uses
-  the same figure.
+  the same figure, and its landing page greets a first-time visitor with a short cameo of it
+  (it tears a rift beside the logo, says hello, introduces the site and goes back in).
 - **English + Vietnamese** names, searchable collection, shareable skill links,
   copyable integration snippets and per-skill desktop/mobile pack downloads.
 

@@ -50,7 +50,8 @@ npm run build     # typecheck → vite build → scripts/check-dist.mjs gate
   post is symmetric and never mirrors. The aim persists between inspectors.
 - **Actor Dummy** (inspector toolbar, or the `A` key; off by default, effects only), in the lead-grey palette
   (`#21262d`, `#30363d` rim) so effect colours stay readable.
-  - *Caster*: a procedural **stick figure** (`src/preview/stick.ts`, no asset). It is a small 3D skeleton
+  - *Caster*: a procedural **stick figure** (`showcase/src/stick-core.ts` for the skeleton, pose and face, drawn by
+    `stick.ts` with Pixi sprites or by `stick-canvas.ts` with Canvas2D; no asset). It is a small 3D skeleton
     (pelvis, spine, head, two arms and two legs with two-bone IK for elbows and knees) turned to the aim and
     projected with the packs' own isometric camera (1/√3 ground, heights in pixels), so it faces each of the
     eight ground directions exactly with no art per direction; a small dot marks the face. The limbs on the
@@ -94,6 +95,24 @@ npm run build     # typecheck → vite build → scripts/check-dist.mjs gate
   encoding (`<id>.vfx.json` + WebP sheets + README) as a ZIP; `vfx.load('<id>.vfx.json')`
   plays it. Prop packs link their release ZIP (WebP atlas + JSON + PNGs) on props.lenhon.dev,
   which is where Isobaker publishes them (they are not on R2).
+- **First-load cameo** (`src/intro/`): on the first load of a browser session the dummy tears the space open beside the
+  logo (a jagged glowing rift with sparks, drawn over the header), steps out, turns to the page and waves with a
+  "Hello!" bubble, walks to the logo, points at it (a gold outline spreads out from the logo) with "Hi, I'm Dummy. /
+  Welcome to lenhon.dev.", then walks back into the rift, which flares open to take it and seals. About 7.5 s on one
+  transparent canvas over the top of the page (`pointer-events: none`, `aria-hidden`, no layout change; CLS is
+  identical with and without it). It never loads PixiJS: the same `stick-core.ts` figure is drawn with Canvas2D, so the
+  whole cameo is a ~11 kB lazy chunk fetched only when it is about to play, and `check-dist` gates its size, that it is
+  not in the entry and that it holds no Pixi code. *When*: once per browser session (`sessionStorage`, set when it
+  starts, so a reload in the same tab does not repeat it) and only at the top of the page; never with
+  `prefers-reduced-motion`, Save-Data, a deep link (`#section`, `#inspect/...`), back/forward navigation or browser
+  automation (`navigator.webdriver`); a tab opened in the background waits until it is looked at. Any click, key, wheel,
+  touch, scroll past 24 px, resize or tab switch ends it at once with a short fade. *On demand*: `/#hello` or the
+  footer's "Replay intro" button play it again (an explicit request, so also under reduced motion). The visit is data:
+  `intro/script.ts` computes position, heading, footsteps, wave, point, face, rift and bubbles as a pure function of
+  the time from the logo's measured box (7 layouts from 320 to 1920 px are tested for continuity, for the dummy
+  only crossing the rift while it is wide open, and for each bubble being typed in full: `npm run check:stick`),
+  and `intro/rift.ts` draws the rift, sparks, bubbles and highlight. The figure is clipped by the rift's left edge, so it
+  seems to come out of, and go into, the tear.
 - **Tech Docs** in the nav jumps to the on-page `#pipeline` section (marked *Docs v1.4 · soon*)
   until docs.lenhon.dev is deployed; `/docs` and `/#docs` land there too.
 
