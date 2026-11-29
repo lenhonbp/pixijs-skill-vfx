@@ -3,6 +3,7 @@
 import { type Action, type Card, type ExportAction, type Release, type Spec, A15_DIRECTION_BUDGET, VRAM_SCALE, elements, mb, propsCards, vfxCards } from './data/catalog.ts';
 import { site } from './site.config.ts';
 import { AIMS } from './preview/engine.ts';
+import { eco } from '../../brand/chrome.mjs';
 
 const esc = (s: string | number) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -158,6 +159,7 @@ export function fill(html: string, f: Facts, extra: Record<string, string | numb
     'vfx-chips': chips(f.vfx),
     'aim-buttons': aimButtons(),
     data: data(f),
+    eco: eco('hub'),
   };
   const tokens: Record<string, string | number> = {
     vfxCount: f.vfx.length,

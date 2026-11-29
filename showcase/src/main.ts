@@ -4,7 +4,11 @@ import 'pixi.js/unsafe-eval'; // lets the page's CSP keep script-src 'self' (see
 import { Application, Container, Sprite, Texture } from 'pixi.js';
 import { GroundDissolveFilter, ISO_GROUND_SQUASH, VfxPlayer, packDirection } from '../../runtime/src/index';
 import type { Playback, CueEvent } from '../../runtime/src/index';
+import '@fontsource-variable/inter/wght.css';
+import '@fontsource-variable/jetbrains-mono/wght.css';
+import '../../brand/tokens.css';
 import './style.css';
+import { eco, footer } from '../../brand/chrome.mjs';
 import { createStage } from './stage';
 import { playSwordSound } from './sword-sound';
 import { timelineOf } from './stick';
@@ -95,20 +99,15 @@ const packsBase = ((import.meta.env.VITE_PACKS_URL as string | undefined)?.trim(
 function arrowIcon(degrees: number, size = 16) {
   return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14m-6-6 6 6-6 6" transform="rotate(${degrees} 12 12)"/></svg>`;
 }
-// Shared with lenhon.dev and props.lenhon.dev: the same three-link strip on every site of the network.
-const ecoMark = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 3 20 7.5v9L12 21 4 16.5v-9z"/><path d="M12 12 20 7.5M12 12v9M12 12 4 7.5" opacity=".6"/></svg>';
 // The headline number is the catalog's own count, never a typed-in figure.
 const freeCount = productDefinitions.filter(product => product.tier === 'free').length;
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
 <a class="skip-link" href="#library">Skip to the effect library</a>
-<nav class="eco" aria-label="lenhon.dev network">
-  <a class="eco-home" href="https://lenhon.dev/"><span aria-hidden="true">${ecoMark}</span><span>lenhon<b>.dev</b></span></a>
-  <span class="eco-links"><a href="https://vfx.lenhon.dev/" aria-current="page">VFX Store</a><a href="https://props.lenhon.dev/">Iso Props</a></span>
-</nav>
+${eco('vfx')}
 <header class="site-header">
   <a class="brand" href="#" aria-label="VFX Store home">
     <svg class="brand-mark" viewBox="0 0 32 32" width="32" height="32" fill="none" aria-hidden="true"><path d="M16 4.7 27.89 13.34 23.35 27.31H8.65L4.11 13.34Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M16 4.7 23.35 27.31 4.11 13.34H27.89L8.65 27.31Z" stroke="currentColor" stroke-width="0.9" stroke-linejoin="round" opacity=".4"/><circle cx="16" cy="4.7" r="2" fill="#ed9674"/><circle cx="27.89" cy="13.34" r="2" fill="#c6a783"/><circle cx="23.35" cy="27.31" r="2" fill="#d6b477"/><circle cx="8.65" cy="27.31" r="2" fill="#83bfd6"/><circle cx="4.11" cy="13.34" r="2" fill="#9cbe85"/></svg>
-    <span>VFX <b>STORE</b></span><small>AN EFFECT LIBRARY</small>
+    <span>VFX <b>Store</b></span><small>Effect library</small>
   </a>
   <nav aria-label="Main navigation"><a href="#library">Browse effects</a><a href="https://github.com/lenhonbp/pixijs-skill-vfx/tree/main/runtime">Runtime docs</a><a href="https://github.com/lenhonbp/pixijs-skill-vfx">GitHub <span aria-hidden="true">${arrowIcon(-45, 12)}</span></a></nav>
 </header>
@@ -155,7 +154,11 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
   </section>
   <section id="premium" hidden aria-label="Future collections"><div id="premium-grid" class="premium-grid"></div></section>
   <p class="collection-note">Premium collections are planned for later. <span>This entire collection is free.</span></p>
-  <footer><div class="footer-main"><span class="footer-brand">VFX <b>STORE</b><span>© 2026 VFX Store</span></span><nav aria-label="Footer navigation"><a href="https://lenhon.dev/">Part of lenhon.dev</a><a href="https://opensource.org/license/mit">MIT license</a><a href="https://github.com/lenhonbp/pixijs-skill-vfx">GitHub</a><a href="https://github.com/lenhonbp/pixijs-skill-vfx/issues">Report an issue</a><a href="mailto:lenhon.vfx@gmail.com">Get in touch <span aria-hidden="true">${arrowIcon(-45, 12)}</span></a></nav></div><p>All ${freeCount} effect packs and the runtime are free under MIT. Character artwork © 2026 lenhonbp is separate and excluded from the MIT license.</p></footer>
+  ${footer({
+    brand: 'VFX', brandAccent: 'Store', copyright: '© 2026 lenhonbp',
+    links: [['MIT license', 'https://opensource.org/license/mit'], ['GitHub', 'https://github.com/lenhonbp/pixijs-skill-vfx'], ['Report an issue', 'https://github.com/lenhonbp/pixijs-skill-vfx/issues'], ['Get in touch', 'mailto:lenhon.vfx@gmail.com']],
+    note: `All ${freeCount} effect packs and the runtime are free under MIT. Character artwork © 2026 lenhonbp is separate and excluded from the MIT license.`,
+  })}
 </main>`;
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 // Start the network work that does not need the renderer now, so it overlaps with renderer start-up
