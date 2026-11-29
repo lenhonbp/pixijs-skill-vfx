@@ -1,6 +1,6 @@
 // Copyright (c) 2026 lenhonbp <lenhonbp@gmail.com> — https://github.com/lenhonbp/pixijs-skill-vfx
 // SPDX-License-Identifier: MIT
-// Procedural noise erosion for expiring ground decals: the decal is eaten away along a 64x64 wrapping noise texture, with a
+// Procedural noise erosion for expiring ground decals: the decal is eaten away along a 128x128 wrapping noise texture, with a
 // burning rim on the boundary, instead of fading out uniformly. Pixi 8 + WebGL only (see GroundDissolveFilter.supported).
 import * as PIXI from 'pixi.js';
 import type { Texture } from 'pixi.js';
@@ -25,7 +25,7 @@ void main(void) {
 // The noise is sampled in screen pixels (not filter UVs, which change with the decal's bounds), so the erosion pattern stays
 // put on the ground. The threshold runs from 0 to 1 + uEdgeWidth, so progress 0 keeps every pixel and 1 removes every pixel.
 // Inputs are premultiplied: scaling the whole colour by alpha erodes it, and the rim adds light only where the decal has coverage.
-// Edge anti-aliasing: the cut-out transition is a band of about 1.25 screen pixels, computed from fwidth() of the noise sample
+// Edge anti-aliasing: the cut-out transition is a band of 1.25 screen pixels, computed from fwidth() of the noise sample
 // (the noise change per pixel), so the boundary stays crisp at any noise gradient and does not step on mobile.
 // The radial mask is measured in the decal's own quad (its frame UVs through uMaskMatrix, normalised to -1..1, so it follows
 // rotation, shear and mirroring and ignores how the bounds are clipped; the filtered bounds when no sprite is set). It takes
@@ -65,19 +65,15 @@ void main(void) {
   finalColor.rgb += uEdgeColor * (uEdgeIntensity * rim * color.a * radialMask);
 }`;
 
-/** Core colour of neutral ground (cracks, soil scorch): dark #2b231a. Kept as the export that other modules already import. */
+/** Rim colour of neutral ground (cracks, soil scorch): #2b231a. Matches baker/ground-palette.mjs (GROUND_PALETTES.neutral). */
 export const NEUTRAL_GROUND_EDGE = 0x2b231a;
-/**
- * Rim (burning char edge) of neutral ground. Sits between #4a3c2c and #6b5440 so the rupture reads against the stage
- * background instead of disappearing into the #2b231a core. Used as the default edgeColor and for the neutral element palettes.
- */
-export const NEUTRAL_GROUND_RIM = 0x4a3c2c;
 /**
  * Element-strict ground rims, the factory's ground palettes: what a pack's ground layers burn with when its manifest has no
  * `ground_dissolve` and the player sets no `edgeColor`. Only Hỏa burns ember; no element falls back to an orange rim.
+ * Must stay identical to baker/ground-palette.mjs GROUND_PALETTES (checked by its groundPaletteProblems).
  */
 export const GROUND_EDGE_COLORS: Readonly<Record<string, number>> = Object.freeze({
-  moc: 0x3ccf8e, hoa: 0x7a2410, thuy: 0x4fc3ff, phong: 0x8ff0d0, loi: 0x8a7dff, kim: 0xdfe8ff, tho: NEUTRAL_GROUND_RIM, neutral: NEUTRAL_GROUND_RIM,
+  moc: 0x3ccf8e, hoa: 0x7a2410, thuy: 0x4fc3ff, phong: 0x8ff0d0, loi: 0x8a7dff, kim: 0xdfe8ff, tho: NEUTRAL_GROUND_EDGE, neutral: NEUTRAL_GROUND_EDGE,
 });
 
 export interface GroundDissolveOptions {
@@ -85,7 +81,7 @@ export interface GroundDissolveOptions {
   noise?: Texture;
   /** Width of the soft glow band of the rim, in noise units 0-1. Default 0.12. */
   edgeWidth?: number;
-  /** Colour of the burning rim. Default NEUTRAL_GROUND_RIM (0x4a3c2c, char edge over the dark soil core). */
+  /** Colour of the burning rim. Default NEUTRAL_GROUND_EDGE (0x2b231a, dark soil). */
   edgeColor?: number;
   /** Brightness of the rim added on top of the decal. Default 1.5. */
   edgeIntensity?: number;
@@ -139,7 +135,7 @@ export class GroundDissolveFilter extends (PIXI.Filter as unknown as new (option
     this.params = this.u.uParams;
     this.sprite = null;
     this.edgeWidth = options.edgeWidth ?? 0.12;
-    this.edgeColor = options.edgeColor ?? NEUTRAL_GROUND_RIM;
+    this.edgeColor = options.edgeColor ?? NEUTRAL_GROUND_EDGE;
     this.edgeIntensity = options.edgeIntensity ?? 1.5;
     this.noiseScale = options.noiseScale ?? 96;
     this.maskFalloff = options.maskFalloff ?? 0.7;
