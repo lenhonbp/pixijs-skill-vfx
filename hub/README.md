@@ -68,11 +68,17 @@ npm run build     # typecheck → vite build → scripts/check-dist.mjs gate
     direction, from `handle.anchor`) from the windup until the recovery, so the spark is charged in, and the effect
     leaves, the figure's palm in all eight facings. The point is lifted back into the figure's frame by moving the
     pose's hand the least that lands it on the anchor (a closed form, no singular facing).
-    *Face*: two eyes, brows, a mouth and its corners sit on the front of the head sphere and show only while that
-    part faces the camera: a face from the front, one eye in profile, nothing from behind. The expression follows the
-    move and the same clock: focus and angry brows while winding up and a shout at the release (thrust, slam, lunge),
-    a smirk (point), a smile with raised brows (open), and a blink every 3.3 s. About 45 sprites change transform
-    each frame (one white pixel and one disc texture), so the frame loop allocates nothing.
+    *Face*: two eyes, two brows and a mouth are placed on the sphere of the head (each eye and the open mouth is a disc
+    stretched along its two projected diameters, each brow and the mouth line a stroke between surface points), so they
+    wrap with the head: a face from the front, a squeezed 3/4 face, one eye in profile, nothing from behind, where a
+    small hair knot (top back of the head) shows which way the figure faces. The head turns up to 22° toward the camera
+    so a profile still shows its eye, brow and mouth, and it pitches with the expression. The expression is a mood
+    chosen by skill category (`moodFor`): *fierce* attack (glare, then a shout), *focus* channel (steady, a breath out),
+    *roar* area (eyes up and wide, then squeezed shut around a roar), *joy* buff (^ ^ eyes and a laugh), *smirk*
+    control (one brow up, a half grin), *sneer* curse (looking down the nose). It is a blend of ten numbers (brow tilt,
+    raise per brow, eye openness per eye, happy eyes, smile, smirk, mouth open, pitch) on the same clock as the body
+    (the face lingers 180 ms after the release), plus a blink every 3.3 s. About 45 sprites change transform each frame
+    (one white pixel and two small textures: a disc and an arch), so the frame loop allocates nothing.
   - *Target*: `src/assets/actor-target.svg` (~5 kB), a wooden training post (mộc nhân: lathed post, two iron
     bands, mirrored arm pegs, end grain on top) planted in an earth collar, with a chest-height ring marking where
     most blows land; it is symmetric and never mirrors. Every `hit` cue of the effect kicks it: it rocks away from

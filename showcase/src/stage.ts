@@ -186,5 +186,5 @@ export function createStage(world: Container, from: { x: number; y: number }, to
     reset();
   }
   return { animate, cue, reset, layout, backdrop, compass, prepare(next: Timeline) { timeline = next; rig.setTimeline(next); }, caster, dummy, casterShadow, dummyShadow, floorFlash, rig,
-    get state() { return { clock, castAge, releaseAge, hitAge, casterLift, targetLift, casterMs, move: timeline.move, windup: timeline.windup, release: timeline.release }; } };
+    get state() { return { clock, castAge, releaseAge, hitAge, casterLift, targetLift, casterMs, move: timeline.move, mood: timeline.mood, windup: timeline.windup, release: timeline.release }; } };
 }
