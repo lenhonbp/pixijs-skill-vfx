@@ -7,8 +7,10 @@ import type { Texture } from 'pixi.js';
 import { v8 } from './compat.js';
 import { repeat, sharedNoiseTexture } from './flow.js';
 
+// Both shaders are GLSL ES 3.00 (`#version 300 es` on the very first line): without it Pixi 8 compiles a shader as GLSL ES 1.00 with `in`/`out`/`texture`
+// defines, even on a WebGL2 context, and ES 1.00 has no fwidth() without an extension. ES 3.00 needs WebGL2, which `supported()` checks.
 // Pixi 8's default filter vertex shader (it is not exported from the package).
-const VERTEX = /* glsl */`
+const VERTEX = /* glsl */`#version 300 es
 in vec2 aPosition;
 out vec2 vTextureCoord;
 uniform vec4 uInputSize;
@@ -31,7 +33,7 @@ void main(void) {
 // rotation, shear and mirroring and ignores how the bounds are clipped; the filtered bounds when no sprite is set). It takes
 // the rim to zero before the quad's border at once, so faint texels at a frame's edges never burn its rectangle, and eases
 // onto the decal itself over the first quarter of the erosion, so the held frame does not lose its corners in one step.
-const FRAGMENT = /* glsl */`
+const FRAGMENT = /* glsl */`#version 300 es
 precision highp float;
 in vec2 vTextureCoord;
 out vec4 finalColor;
@@ -112,8 +114,10 @@ export class GroundDissolveFilter extends (PIXI.Filter as unknown as new (option
    */
   sprite: PIXI.Sprite | null;
 
-  /** True when the renderer can run the shader: Pixi 8 on WebGL. Elsewhere ground layers keep their baked fade. */
-  static supported(app: { renderer: { name?: string } }): boolean { return v8 && app.renderer.name === 'webgl'; }
+  /** True when the renderer can run the shader: Pixi 8 on WebGL 2 (the shader is GLSL ES 3.00). Elsewhere ground layers keep their baked fade. */
+  static supported(app: { renderer: { name?: string; context?: { webGLVersion?: number } } }): boolean {
+    return v8 && app.renderer.name === 'webgl' && app.renderer.context?.webGLVersion !== 1;
+  }
 
   constructor(options: GroundDissolveOptions = {}) {
     if (!v8) throw Error('GroundDissolveFilter needs Pixi 8');

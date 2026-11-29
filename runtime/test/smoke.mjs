@@ -480,7 +480,7 @@ async function dissolveSmoke(engine) {
       check(!under.children[0].filters?.length && player.stats().dissolving === 0 && under.children[0].x === 8, 'Pixi 7 keeps the baked frames');
       h.stop(); return;
     }
-    check(GroundDissolveFilter.supported(app) && !GroundDissolveFilter.supported({ renderer: { name: 'webgpu' } }), 'supported only on WebGL');
+    check(GroundDissolveFilter.supported(app) && !GroundDissolveFilter.supported({ renderer: { name: 'webgpu' } }) && !GroundDissolveFilter.supported({ renderer: { name: 'webgl', context: { webGLVersion: 1 } } }), 'supported only on WebGL 2');
     const r = app.renderer.resolution;
     {
       // Radial mask on an opaque 120x72 quad, with noise that never erodes it below 0.6 progress (no cut, no rim).
@@ -700,11 +700,12 @@ async function flowSmoke(engine) {
     return;
   }
   check(FlowTrail.supported(app) && !FlowTrail.supported({ renderer: { name: 'webgpu' } }), 'supported only on WebGL');
-  // The shipped noise tiles: the step across the wrap seam is no bigger than a typical neighbouring step.
-  const noise = makeNoiseTexture(), pix = noise.source.resource.getContext('2d').getImageData(0, 0, 64, 64).data, at = (x, y) => pix[(y * 64 + x) * 4];
+  // The shipped noise (128x128) tiles: the step across the wrap seam is no bigger than a typical neighbouring step.
+  const noise = makeNoiseTexture(), N = noise.source.resource.width, pix = noise.source.resource.getContext('2d').getImageData(0, 0, N, N).data, at = (x, y) => pix[(y * N + x) * 4];
+  check(N === 128 && noise.source.resource.height === 128, 'the default noise is 128x128, got ' + N);
   let seam = 0, inner = 0;
-  for (let y = 0; y < 64; y++) { seam += Math.abs(at(63, y) - at(0, y)) + Math.abs(at(y, 63) - at(y, 0)); for (let x = 0; x < 63; x++) inner += Math.abs(at(x, y) - at(x + 1, y)) + Math.abs(at(y, x) - at(y, x + 1)); }
-  check(seam / 128 <= (inner / (63 * 128)) * 1.5 + 1, `noise seam ${seam / 128} vs neighbours ${inner / (63 * 128)}`);
+  for (let y = 0; y < N; y++) { seam += Math.abs(at(N - 1, y) - at(0, y)) + Math.abs(at(y, N - 1) - at(y, 0)); for (let x = 0; x < N - 1; x++) inner += Math.abs(at(x, y) - at(x + 1, y)) + Math.abs(at(y, x) - at(y, x + 1)); }
+  check(seam / (2 * N) <= (inner / ((N - 1) * 2 * N)) * 1.5 + 1, `noise seam ${seam / (2 * N)} vs neighbours ${inner / ((N - 1) * 2 * N)}`);
   check(pix[0] !== pix[4] || pix[4] !== pix[8], 'noise has structure');
   // Energy texture with hard bands, so scrolling visibly changes the picture.
   const c = document.createElement('canvas'); c.width = 64; c.height = 16; const x = c.getContext('2d');
