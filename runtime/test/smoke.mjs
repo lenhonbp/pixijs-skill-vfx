@@ -320,8 +320,9 @@ async function actorSmoke(engine) {
     player.unload('aimed@90');
     check(JSON.stringify(player.directions('aimed')) === '[0]', 'direction unload');
     player.unload('aimed'); check(player.directions('aimed').length === 0, 'family unload');
-    await player.load('/packs/free/kim-golden-edge.vfxb');
-    const dash = player.play('kim-golden-edge', { from: { x: 0, y: 0 } });
+    // A shipped pack whose caster track moves within 200 ms. Golden Edge V4 no longer ships one (the stage plants its feet and strikes).
+    await player.load('/packs/free/phong-whirlwind.vfxb');
+    const dash = player.play('phong-whirlwind', { from: { x: 0, y: 0 } });
     player.update(200);
     check(dash.pose('caster')?.x > 0, 'shipped actor track');
     dash.stop();
