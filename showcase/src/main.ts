@@ -3,7 +3,7 @@
 import 'pixi.js/unsafe-eval'; // lets the page's CSP keep script-src 'self' (see vite.config.ts)
 import { Application, Assets, Container, Sprite, Texture } from 'pixi.js';
 import type { Spritesheet } from 'pixi.js';
-import { GroundDissolveFilter, VfxPlayer, packDirection } from '../../runtime/src/index';
+import { GroundDissolveFilter, ISO_GROUND_SQUASH, VfxPlayer, packDirection } from '../../runtime/src/index';
 import type { Playback, CueEvent } from '../../runtime/src/index';
 import './style.css';
 import { createStage } from './stage';
@@ -250,8 +250,9 @@ const resize = new ResizeObserver(() => {
 });
 resize.observe(el('stage'));
 const world = new Container(); app.stage.addChild(world);
-// Caster and target sit on a 360 px ground ring around the stage centre; the camera squashes ground depth by 0.6.
-const SQUASH = 0.6, RANGE = 360, CENTRE = { x: 480, y: 350 };
+// Caster and target sit on a 360 px ground ring around the stage centre. The camera squashes ground depth by exactly the ratio the
+// packs are baked with (1/√3, pitch 35.264°, yaw 45°), so ground layers play 1:1 and the arena, compass and decals share one projection.
+const SQUASH = ISO_GROUND_SQUASH, RANGE = 360, CENTRE = { x: 480, y: 350 };
 const from = { x: 0, y: 0 }, to = { x: 0, y: 0 };
 let aim = 0;
 function placeActors() {
