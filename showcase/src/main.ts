@@ -419,11 +419,11 @@ async function cast() {
     if (token !== request) return;
     if (!await loadSelected(id, token) || token !== request) return;
     loading(false);
-    const movement = ['kim-golden-edge', 'phong-whirlwind', 'phong-tailwind'].includes(selected.id);
+    const movement = ['phong-whirlwind', 'phong-tailwind'].includes(selected.id);
     const manifest = vfx.getManifest(id)!;
     const release = manifest.cues.find(c => c.type === 'sound' && c.id === 'release')?.t
       ?? manifest.cues.find(c => c.type === 'sound' && ['buff', 'debuff'].includes(c.id ?? ''))?.t ?? 220;
-    scene.prepare(movement ? 'movement' : selected.category === 'attack' || selected.category === 'channel' ? 'projectile' : selected.category, { release, duration: manifest.durationMs });
+    scene.prepare(overheadDaoFrame ? 'planted-dao' : movement ? 'movement' : selected.category === 'attack' || selected.category === 'channel' ? 'projectile' : selected.category, { release, duration: manifest.durationMs });
     current = vfx.play(id, { from, to, groundSquash: SQUASH, parent: world, layers: impactLayers, loop: el<HTMLInputElement>('loop').checked });
     el('status').textContent = 'Playing · ' + sizeLabel();
     await current.finished;
