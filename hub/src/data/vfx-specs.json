@@ -13,15 +13,15 @@
    "layers": 8,
    "sheets": 11,
    "maxSheet": 2046,
-   "vram": 89513112,
-   "measuredVram": 89513112,
+   "vram": 88692248,
+   "measuredVram": 88692248,
    "budget": {
     "tier": "desktop",
     "directionWarnBytes": 128000000,
     "residentDirections": 2,
     "residentMaxBytes": 448000000
    },
-   "bytes": 2234172
+   "bytes": 2215144
   },
   "mobile": {
    "fps": 60,
@@ -29,16 +29,16 @@
    "durationMs": 3566.6666666666665,
    "layers": 8,
    "sheets": 9,
-   "maxSheet": 2048,
-   "vram": 41443768,
-   "measuredVram": 41443768,
+   "maxSheet": 2046,
+   "vram": 41278916,
+   "measuredVram": 41278916,
    "budget": {
     "tier": "mobile",
     "directionWarnBytes": 45000000,
     "residentDirections": 2,
     "residentMaxBytes": 128000000
    },
-   "bytes": 987546
+   "bytes": 979295
   }
  },
  {
@@ -346,35 +346,35 @@
    "fps": 30,
    "frames": 120,
    "durationMs": 4000,
-   "layers": 10,
-   "sheets": 10,
+   "layers": 8,
+   "sheets": 8,
    "maxSheet": 2045,
-   "vram": 52944260,
-   "measuredVram": 52944260,
+   "vram": 50965436,
+   "measuredVram": 50965436,
    "budget": {
     "tier": "desktop",
     "directionWarnBytes": 128000000,
     "residentDirections": 2,
     "residentMaxBytes": 448000000
    },
-   "bytes": 2248714
+   "bytes": 2237454
   },
   "mobile": {
    "fps": 30,
    "frames": 120,
    "durationMs": 4000,
-   "layers": 10,
-   "sheets": 10,
-   "maxSheet": 2047,
-   "vram": 22023800,
-   "measuredVram": 22023800,
+   "layers": 8,
+   "sheets": 8,
+   "maxSheet": 2032,
+   "vram": 22182208,
+   "measuredVram": 22182208,
    "budget": {
     "tier": "mobile",
     "directionWarnBytes": 45000000,
     "residentDirections": 2,
     "residentMaxBytes": 128000000
    },
-   "bytes": 773879
+   "bytes": 853930
   }
  },
  {
