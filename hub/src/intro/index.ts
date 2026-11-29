@@ -6,7 +6,7 @@
 import { HR, LF, PH, STRIDE, TW, createFigure, walk, wave } from '../../../showcase/src/stick-core.ts';
 import { drawFigure } from '../../../showcase/src/stick-canvas.ts';
 import { SQUASH, buildScript, layoutOf, newFrame, type Frame, type Script } from './script.ts';
-import { clipInsideRift, clipOutsideRift, drawCaption, drawPulse, drawRiftBack, drawRiftEdges, drawSparks, shapeRift } from './rift.ts';
+import { drawCaption, drawPulse, drawRiftBack, drawRiftEdges, drawSparks, shapeRift } from './rift.ts';
 
 const TAU = Math.PI * 2;
 const POINTING = [22, 6, 96]; // the right hand's pose while it points at the logo; the pointing target pulls it the rest of the way
@@ -49,12 +49,6 @@ export async function playIntro(options: { paused?: boolean } = {}): Promise<Int
   if (!context) return undefined;
   const ctx: CanvasRenderingContext2D = context;
   document.body.appendChild(canvas);
-  // the dummy is drawn into a small buffer first while it is in the rift's mouth, so the dark can be laid over it (and only over it)
-  const BUF = 96, FEET = 78;
-  const buffer = document.createElement('canvas');
-  buffer.width = buffer.height = Math.round(BUF * dpr);
-  const bctx = buffer.getContext('2d')!;
-
   const fig = createFigure(SQUASH), script: Script = buildScript(g), frame: Frame = newFrame();
   function render(t: number) {
     ctx.setTransform(dpr, 0, 0, dpr, -left * dpr, 0);
@@ -62,7 +56,7 @@ export async function playIntro(options: { paused?: boolean } = {}): Promise<Int
     script.frameAt(t, frame);
     shapeRift(g, frame);
     drawRiftBack(ctx, g, frame);
-    drawRiftEdges(ctx, g, frame); // the rim is under the dummy: it steps over it, it is never crossed by it
+    drawRiftEdges(ctx, g, frame); // the rim and the dark are under the dummy: it is never crossed by them
     if (frame.visible) {
       const p = fig.pose;
       walk(p, frame.dist, frame.gait);
@@ -75,16 +69,9 @@ export async function playIntro(options: { paused?: boolean } = {}): Promise<Int
       fig.solve(frame.point > 0 ? frame.aimX : Number.NaN, frame.aimY, frame.point);
       ctx.save();
       ctx.globalAlpha = frame.alpha;
-      const shadow = () => { ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.beginPath(); ctx.ellipse(frame.x, frame.y + 0.5, 21 * s, 21 * s * SQUASH, 0, 0, TAU); ctx.fill(); };
-      if (frame.depth > 0.001 && frame.rift.open > 0.05) {
-        // in the rift's mouth: what is inside it is dark (drawn into a small buffer so the dark covers only the dummy), what is outside is clean,
-        // and the clean part also covers the rim for a couple of px inward, so the rim is stepped over rather than drawn across the body
-        bctx.setTransform(dpr, 0, 0, dpr, 0, 0); bctx.clearRect(0, 0, BUF, BUF);
-        drawFigure(bctx, fig, BUF / 2, FEET, s);
-        bctx.globalCompositeOperation = 'source-atop'; bctx.fillStyle = 'rgba(5,9,15,.8)'; bctx.fillRect(0, 0, BUF, BUF); bctx.globalCompositeOperation = 'source-over';
-        ctx.save(); clipInsideRift(ctx); ctx.drawImage(buffer, 0, 0, buffer.width, buffer.height, frame.x - BUF / 2, frame.y - FEET, BUF, BUF); ctx.restore();
-        ctx.save(); clipOutsideRift(ctx, 2.5, left, width, height); shadow(); drawFigure(ctx, fig, frame.x, frame.y, s); ctx.restore();
-      } else { shadow(); drawFigure(ctx, fig, frame.x, frame.y, s); }
+      // the dummy is above the rift, rim and dark alike: it is stood in the doorway and walks out of it (it fades in and out inside the mouth)
+      ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.beginPath(); ctx.ellipse(frame.x, frame.y + 0.5, 21 * s, 21 * s * SQUASH, 0, 0, TAU); ctx.fill();
+      drawFigure(ctx, fig, frame.x, frame.y, s);
       ctx.restore();
     }
     drawSparks(ctx, g, frame, t, script.bursts);

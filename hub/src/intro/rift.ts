@@ -79,20 +79,6 @@ export function drawRiftEdges(ctx: CanvasRenderingContext2D, g: Geometry, f: Fra
   ctx.restore();
 }
 
-/** The mouth of the rift as a path, pulled in by `inset` px on each side. */
-function lensPath(ctx: CanvasRenderingContext2D, inset: number) {
-  const l = (i: number) => Math.min(LX[i] + inset, (LX[i] + RX[i]) / 2), r = (i: number) => Math.max(RX[i] - inset, (LX[i] + RX[i]) / 2);
-  ctx.moveTo(l(0), Y[0]); for (let i = 1; i <= K; i++) ctx.lineTo(l(i), Y[i]);
-  for (let i = K; i >= 0; i--) ctx.lineTo(r(i), Y[i]);
-  ctx.closePath();
-}
-/** Clips to the inside of the rift's mouth. */
-export function clipInsideRift(ctx: CanvasRenderingContext2D, inset = 0) { ctx.beginPath(); lensPath(ctx, inset); ctx.clip(); }
-/** Clips to everything outside the rift's mouth and its first `inset` px inward, so what is drawn there covers the rim it steps over. */
-export function clipOutsideRift(ctx: CanvasRenderingContext2D, inset: number, x0: number, width: number, height: number) {
-  ctx.beginPath(); ctx.rect(x0, 0, width, height); lensPath(ctx, inset); ctx.clip('evenodd');
-}
-
 /** Sparks thrown out of the rift at each burst: a pure function of the time since the burst. */
 export function drawSparks(ctx: CanvasRenderingContext2D, g: Geometry, f: Frame, t: number, bursts: readonly number[]) {
   const { mid, half } = span(g);
