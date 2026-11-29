@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 
 // Where the Free packs are served from. Precedence: VITE_PACKS_URL, then the release pointer written by
 // the factory's release workflow (public/packs-release.json), else same-origin packs/free/ (the default).
@@ -17,7 +17,34 @@ function packsUrl(): string | undefined {
   return `${pointer.base.replace(/\/+$/, '')}/${pointer.release}`;
 }
 const packs = packsUrl();
+
+// Response headers for Cloudflare Pages, in step with lenhon.dev. The CSP allows exactly one outside origin: the R2 CDN
+// the Free packs load from (taken from the same release pointer, so it follows a factory release). Pixi runs from the
+// `pixi.js/unsafe-eval` build, which is what lets script-src stay at 'self'. Everything under /assets is content-hashed.
+function headers(): Plugin {
+  return {
+    name: 'vfx-store-headers',
+    generateBundle() {
+      const cdn = packs && /^https:\/\//.test(packs) ? [new URL(packs).origin] : [];
+      const csp = [
+        "default-src 'self'", "script-src 'self'", "style-src 'self'", "style-src-attr 'unsafe-inline'",
+        "img-src 'self' data: blob:", "media-src 'self' blob:", "font-src 'self'", `connect-src ${["'self'", ...cdn].join(' ')}`,
+        "worker-src 'self' blob:", "object-src 'none'", "base-uri 'self'", "form-action 'none'", "frame-ancestors 'none'",
+      ].join('; ');
+      this.emitFile({ type: 'asset', fileName: '_headers', source: `/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()
+  X-Frame-Options: DENY
+  Content-Security-Policy: ${csp}
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+` });
+    },
+  };
+}
 export default defineConfig({
-  root: 'showcase', base: './', build: { target: 'es2022', outDir: 'dist', emptyOutDir: true },
+  root: 'showcase', base: './', plugins: [headers()], build: { target: 'es2022', outDir: 'dist', emptyOutDir: true },
   ...(packs ? { define: { 'import.meta.env.VITE_PACKS_URL': JSON.stringify(packs) } } : {}),
 });
