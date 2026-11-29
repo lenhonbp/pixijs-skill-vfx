@@ -12,7 +12,7 @@ One source for the look shared by **lenhon.dev** (`hub/`), **vfx.lenhon.dev** (`
 ## Rules
 
 - Type: Inter for text and headings (semibold, tight tracking), JetBrains Mono for labels, numbers and the wordmark. No serif.
-- Chrome: the `.eco` strip on top, then a 56px header, then the page. Footer is `footer()`; every footer links back to lenhon.dev.
+- Chrome: the `.eco` strip on top, then a 56px header, then the page. Footer is `footer()`; every footer links back to lenhon.dev. **lenhon.dev itself has no strip**: its own sticky header already carries the same links (VFX Store, Iso Props, GitHub), so a strip above it would be a second header saying the same thing (and would push the sticky header, and the first-load cameo that lives in it, off the top of the page).
 - Colour: gold `--lh-gold` is the network brand colour; the strip marks VFX with a gold dot and Props with a cyan dot. Text never goes dimmer than `--lh-faint` (AA on ink).
 - A site sets `--lh-frame` and `--lh-gutter` so the strip lines up with its own content column (hub does this in `hub/src/style.css`).
 
