@@ -269,3 +269,27 @@ matchMedia('(min-width: 1280px), (min-width: 1024px) and (pointer: fine)').addEv
 const toTop = $<HTMLButtonElement>('[data-to-top]');
 new IntersectionObserver(([entry]) => { toTop.hidden = entry.isIntersecting || entry.boundingClientRect.top > 0; }).observe($('#assets-title'));
 toTop.addEventListener('click', () => scrollTo({ top: 0, behavior: reducedMotion.matches ? 'auto' : 'smooth' }));
+
+// ───────────── First-load cameo (src/intro/) ─────────────
+// Bon, the dummy, tears the space open beside the logo, says hello, introduces the site and goes back in (about 15 s, a decoration over the header;
+// it keeps playing while the page is scrolled). It plays once per browser session, on the first load only, and never with reduced motion,
+// Save-Data, a deep link (#section or #inspect/...), back/forward navigation or browser automation. `#hello` and the footer button play it on
+// demand. The chunk is fetched only when it is about to play, so the page itself carries just this gate.
+const INTRO_KEY = 'lenhon.intro';
+function playIntro() {
+  const go = () => void import('./intro/index.ts').then(m => m.playIntro()).catch(() => {});
+  // a tab opened in the background waits until it is looked at, or the cameo would run unseen
+  const wait = () => { if (document.hidden) return; document.removeEventListener('visibilitychange', wait); go(); };
+  if (document.hidden) document.addEventListener('visibilitychange', wait); else go();
+}
+function firstLoadIntro() {
+  const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+  const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+  if (reducedMotion.matches || saveData || navigator.webdriver || location.hash.length > 1 || nav?.type === 'back_forward') return;
+  try { if (sessionStorage.getItem(INTRO_KEY)) return; sessionStorage.setItem(INTRO_KEY, '1'); } catch { return; }
+  if ('requestIdleCallback' in window) requestIdleCallback(playIntro, { timeout: 3000 }); else setTimeout(playIntro, 1500);
+}
+function replayIntro() { requestAnimationFrame(playIntro); }
+if (location.hash === '#hello') { history.replaceState(null, '', location.pathname + location.search); replayIntro(); }
+else firstLoadIntro();
+$('[data-replay-intro]').addEventListener('click', replayIntro);

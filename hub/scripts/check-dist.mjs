@@ -99,6 +99,16 @@ const entry = html.match(/<script type="module"[^>]*src="\/assets\/([^"]+\.js)"/
 const entryJs = entry ? size(entry) : 0;
 const lazyJs = assets.filter(f => f.endsWith('.js') && f !== entry).reduce((n, f) => n + size(f), 0);
 const css = assets.filter(f => f.endsWith('.css')).reduce((n, f) => n + size(f), 0);
+// The first-load cameo (src/intro/) is a separate lazy chunk: small, no PixiJS (the figure is drawn with Canvas2D), and not part of the entry.
+const introChunk = assets.find(f => f.endsWith('.js') && readFileSync(join(dist, 'assets', f), 'utf8').includes('Welcome to lenhon.dev'));
+if (!introChunk) fail.push('the first-load cameo chunk is missing');
+else {
+  if (introChunk === entry) fail.push('the first-load cameo is inside the entry script instead of its own lazy chunk');
+  if (size(introChunk) > 20_000) fail.push(`cameo chunk ${introChunk} is ${size(introChunk)} B (budget 20 kB)`);
+  if (/WebGLRenderer|ShaderSystem|BatcherPipe/.test(readFileSync(join(dist, 'assets', introChunk), 'utf8'))) fail.push(`cameo chunk ${introChunk} pulls in PixiJS`);
+}
+if (entry && !readFileSync(join(dist, 'assets', entry), 'utf8').includes('lenhon.intro')) fail.push('the cameo gate (session flag) is missing from the entry');
+if (!html.includes('data-replay-intro')) fail.push('the footer replay button is missing');
 if (!entry) fail.push('no entry script');
 if (entryJs > 20_000) fail.push(`entry JS ${entryJs} B exceeds 20 kB`);
 if (lazyJs > 900_000) fail.push(`lazy JS ${lazyJs} B exceeds 900 kB`);
