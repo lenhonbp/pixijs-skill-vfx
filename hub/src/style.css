@@ -31,11 +31,6 @@
   --font-mono: var(--lh-font-mono);
 }
 
-/* The hub's .shell is 80rem wide (96rem from 2xl) with 1rem/1.5rem padding: the network strip lines up with it. */
-:root { --lh-frame: 1232px; --lh-gutter: 16px; }
-@media (min-width: 640px) { :root { --lh-gutter: 24px; } }
-@media (min-width: 1536px) { :root { --lh-frame: 1488px; } }
-
 @layer base {
   :root { color-scheme: dark; }
   /* A stable gutter means locking scroll for the inspector never shifts the page sideways. */
