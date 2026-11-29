@@ -1127,7 +1127,7 @@ try {
   assert.equal(first.packs, 1); assert.equal(first.overflow, false); assert.ok(first.backingWidth <= first.displayWidth * 2 + 1);
   assert.equal(await mobile.locator('.integration pre').evaluate(pre => getComputedStyle(pre).whiteSpace === 'pre-wrap' && pre.scrollWidth <= pre.clientWidth), true);
   console.log('Mobile integration snippet: PASS (wrapped without horizontal clipping)');
-  assert.ok(first.transfer <= 1600000, `Mobile first-load budget exceeded: ${first.transfer} B`);
+  assert.ok(first.transfer <= 1700000, `Mobile first-load budget exceeded: ${first.transfer} B`);
   for (const [id, mobileBytes] of first.bytes) assert.ok(mobileBytes <= 1500000, `${id} exceeds mobile pack budget`);
   await mobile.locator('.skill').filter({ hasText: 'Dragon Cyclone' }).tap();
   await mobile.waitForFunction(() => window.__showcase.vfx.stats().active === 1);

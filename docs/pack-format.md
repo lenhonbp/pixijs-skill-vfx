@@ -276,10 +276,11 @@ and HTTP overhead. Desktop viewport was 1440×900; mobile was 390×844 at DPR 3.
 | `#thuy-glacier-path` (largest desktop pack) | 3,875,904 | 1,868,189 |
 
 Non-pack overhead was 575,215 bytes in these measurements. In that snapshot, the default met the
-3,100,000-byte desktop / 1,600,000-byte mobile first-load targets. Deep links to
+3,100,000-byte desktop / 1,700,000-byte mobile first-load targets. Deep links to
 heavier skills exceed them because the selected pack alone is larger. The desktop target rose
-from 3,000,000 to 3,100,000 bytes when the shared lenhon.dev fonts (Inter and JetBrains Mono,
-latin + vietnamese, about 100 KB) joined the showcase's first load.
+from 3,000,000 to 3,100,000 bytes and the mobile target from 1,600,000 to 1,700,000 bytes when the
+shared lenhon.dev fonts (Inter and JetBrains Mono, latin + vietnamese, about 100 KB) joined the
+showcase's first load.
 Container limits do not guarantee whole-page first-load limits. These are local
 measurements, not CDN-compressed transfer sizes or physical-device benchmarks;
 remeasure after asset or application changes.
