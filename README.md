@@ -51,20 +51,22 @@ node skills/lenhon-vfx/scripts/fetch-packs.mjs hoa-fireball --out public/vfx
   utility, each with a desktop and a mobile pack.
 - **Actor tracks** — `handle.pose('caster')` / `handle.pose('target')` provide
   interpolated movement, lift, visibility and facing. Dashes and flight move
-  the showcase's swordsman, with grounded shadows and hit reactions.
+  the showcase's stick-figure caster, with grounded shadows and hit reactions.
 - **Ordered, independently scaled layers** — crisp details and additive glow,
   with per-skill quality presets and selective 60 FPS. Most casts use up to three
   ordered layers; Stone Skin preserves its exact five-layer draw order.
 - **Desktop and mobile packs** — the showcase lazy-loads only the selected
   skill, and releases the previous pack.
 - **Gameplay feedback** — pooling, cue events, optional screen shake and
-  hit-stop. The showcase adds sound hints, looping and a release-synchronized sword cast.
+  hit-stop. The showcase adds sound hints, looping and a cast synchronized to each pack's release cue.
 - **Measured zero-GC** — 50-100 concurrent skills at 60 and 120 FPS stay under
   100 B/frame of runtime allocation with no major GC; `npm run bench` gates it
   and writes [benchmarks/latest.md](benchmarks/latest.md).
-- **Spritesheet demo caster** — a feet-anchored swordsman with a 24-frame,
-  680 ms source clip, time-warped to align its 270 ms release with each effect.
-  The drawn caster is retained only if the character sheet fails to load.
+- **Stick-figure demo caster** — a procedural 3D skeleton (`showcase/src/stick.ts`, no
+  sprite sheet) turned to any of the eight ground directions and projected with the packs'
+  isometric camera. Its pose is a function of the playback clock and the pack's `windup`
+  and `release` cues (thrust, slam, open, point or lunge, by skill category), so it lands
+  each cast on the effect's own beat. lenhon.dev's inspector uses the same figure.
 - **English + Vietnamese** names, searchable collection, shareable skill links,
   copyable integration snippets and per-skill desktop/mobile pack downloads.
 
