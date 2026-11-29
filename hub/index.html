@@ -337,62 +337,64 @@ vfx.play(<span class="text-accent">'hoa-fireball'</span>, { from: caster, to: ta
 
   <!-- ─────────────── Inspector (opened from any card; filled by src/preview/modal.ts) ─────────────── -->
   <dialog id="inspector" class="inspector" aria-labelledby="pv-title">
-    <div class="flex flex-col">
-      <header class="flex items-start justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
+    <div class="pv">
+      <header class="pv-head">
         <div class="min-w-0">
           <p class="kicker flex items-center gap-2"><i class="size-1.5 rounded-full bg-faint" data-pv-dot></i><span data-pv-kind>Inspector</span></p>
-          <h2 id="pv-title" class="mt-1 flex min-w-0 items-baseline gap-2 text-base font-semibold tracking-tight"><span class="truncate" data-pv-title>Preview</span><span class="truncate text-xs font-normal text-faint" data-pv-native></span></h2>
+          <h2 id="pv-title" class="mt-0.5 flex min-w-0 items-baseline gap-2 text-base font-semibold tracking-tight"><span class="truncate" data-pv-title>Preview</span><span class="truncate text-xs font-normal text-faint" data-pv-native></span></h2>
         </div>
         <div class="flex shrink-0 items-center gap-2">
           <span class="badge hidden sm:inline-block" data-pv-tier></span>
-          <button type="button" class="inline-flex size-8 items-center justify-center rounded-md border border-line bg-raised/60 text-muted hover:text-text" data-pv-close aria-label="Close preview">
+          <button type="button" class="pv-close" data-pv-close aria-label="Close preview">
             <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg>
           </button>
         </div>
       </header>
 
-      <div class="relative">
-        <div class="relative aspect-[16/10] overflow-hidden bg-ink" data-pv-stage data-bg="studio">
+      <div class="pv-stage-wrap">
+        <div class="pv-stage" data-pv-stage data-bg="studio">
           <div class="pv-canvas absolute inset-0" data-pv-canvas></div>
           <p class="absolute inset-0 grid place-items-center px-6 text-center font-mono text-xs text-muted" data-pv-status>Loading…</p>
         </div>
-
-        <dl class="hud" aria-label="Runtime HUD">
+        <!-- Live figures: one line (VRAM, frame, time) until "Stats" opens the full list over the stage. -->
+        <dl class="hud" aria-label="Runtime HUD" data-pv-hud>
           <div><dt>Runtime</dt><dd data-pv-runtime>—</dd></div>
           <div><dt>Source</dt><dd data-pv-source>—</dd></div>
-          <div><dt>VRAM</dt><dd><span data-pv-vram>—</span><span class="hud-bar" data-pv-vram-bar><i></i></span></dd></div>
+          <div class="k"><dt>VRAM</dt><dd><span data-pv-vram>—</span><span class="hud-bar" data-pv-vram-bar><i></i></span></dd></div>
           <div><dt data-pv-l-sheets>Sheets</dt><dd data-pv-sheets>—</dd></div>
-          <div><dt data-pv-l-frame>Frame</dt><dd data-pv-frame>—</dd></div>
-          <div><dt data-pv-l-time>Time</dt><dd data-pv-time>—</dd></div>
+          <div class="k"><dt data-pv-l-frame>Frame</dt><dd data-pv-frame>—</dd></div>
+          <div class="k"><dt data-pv-l-time>Time</dt><dd data-pv-time>—</dd></div>
           <div><dt data-pv-l-dims>Bounds</dt><dd data-pv-dims>—</dd></div>
           <div data-pv-cast-row><dt>Cast</dt><dd data-pv-cast>—</dd></div>
           <div><dt>GPU</dt><dd data-pv-gpu>—</dd></div>
         </dl>
+        <button type="button" class="hud-toggle" data-pv-hud-toggle aria-expanded="false" aria-label="Show all runtime stats">Stats</button>
       </div>
 
-      <div class="border-t border-line px-4 py-3 sm:px-5">
-        <div class="flex items-center gap-3">
-          <button type="button" class="pv-play inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-text text-ink hover:bg-white" data-pv-play data-state="playing" aria-pressed="true" aria-label="Pause">
-            <svg class="icon-pause" viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><rect x="3.5" y="2.5" width="3" height="11" rx="1"/><rect x="9.5" y="2.5" width="3" height="11" rx="1"/></svg>
-            <svg class="icon-play" viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M4.5 2.6v10.8L13.5 8z"/></svg>
-          </button>
-          <label class="min-w-0 flex-1"><span class="sr-only">Frame</span><input type="range" class="scrubber" min="0" max="0" step="1" value="0" disabled data-pv-scrub></label>
-          <span class="hidden w-[9.5rem] shrink-0 text-right font-mono text-[11px] text-muted tabular-nums sm:inline" data-pv-readout>—</span>
-        </div>
-        <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2.5">
-          <div class="seg" role="group" aria-label="Playback speed" data-pv-speed>
+      <div class="pv-transport">
+        <button type="button" class="pv-play" data-pv-play data-state="playing" aria-pressed="true" aria-label="Pause">
+          <svg class="icon-pause" viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><rect x="3.5" y="2.5" width="3" height="11" rx="1"/><rect x="9.5" y="2.5" width="3" height="11" rx="1"/></svg>
+          <svg class="icon-play" viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M4.5 2.6v10.8L13.5 8z"/></svg>
+        </button>
+        <label class="min-w-0 flex-1"><span class="sr-only">Frame</span><input type="range" class="scrubber" min="0" max="0" step="1" value="0" disabled data-pv-scrub></label>
+        <span class="hidden w-[9.5rem] shrink-0 text-right font-mono text-[11px] text-muted tabular-nums sm:inline" data-pv-readout>—</span>
+      </div>
+
+      <div class="pv-options">
+        <div class="pv-pair">
+          <div class="pv-group"><p class="pv-label">Speed</p><div class="seg" role="group" aria-label="Playback speed" data-pv-speed>
             <button type="button" data-pv-rate="0.5" aria-pressed="false">0.5×</button><button type="button" data-pv-rate="1" aria-pressed="true">1.0×</button>
-          </div>
-          <div class="seg" role="group" aria-label="Cast direction" data-pv-aims><!--hub:aim-buttons--></div>
-          <div class="seg" role="group" aria-label="Stage" data-pv-bgs>
-            <button type="button" data-pv-bg="studio" aria-pressed="true"><span class="hidden sm:inline">Dark </span>Studio</button><button type="button" data-pv-bg="grid" aria-pressed="false"><span class="hidden sm:inline">Iso </span>Grid</button><button type="button" data-pv-bg="scorch" aria-pressed="false"><span class="hidden sm:inline">Ground </span>Scorch</button><span class="seg-sep" aria-hidden="true" data-pv-dummy-sep></span><button type="button" class="seg-toggle" data-pv-dummy aria-pressed="false" aria-keyshortcuts="A" title="Actor Dummy: a mannequin at the caster, a training post at the target (A)"><i class="seg-dot" aria-hidden="true"></i><span class="hidden sm:inline">Actor </span>Dummy<kbd class="hidden sm:inline">A</kbd></button>
-          </div>
-          <div class="seg" role="group" aria-label="Pack tier" data-pv-packs>
-            <button type="button" data-pv-pack="desktop" aria-pressed="true">Desktop pack</button><button type="button" data-pv-pack="mobile" aria-pressed="false">Mobile pack</button>
-          </div>
-          <div class="ml-auto flex flex-wrap gap-2" data-pv-links></div>
+          </div></div>
+          <div class="pv-group"><p class="pv-label">Pack</p><div class="seg" role="group" aria-label="Pack tier" data-pv-packs>
+            <button type="button" data-pv-pack="desktop" aria-pressed="true" title="Desktop pack">Desktop</button><button type="button" data-pv-pack="mobile" aria-pressed="false" title="Mobile pack">Mobile</button>
+          </div></div>
         </div>
-        <p class="mt-2.5 hidden font-mono text-[10.5px] text-faint sm:block">Space play/pause · ← → step a frame · A actor dummy · Esc close</p>
+        <div class="pv-group"><p class="pv-label" data-pv-cast-row-label>Cast direction</p><div class="seg" role="group" aria-label="Cast direction" data-pv-aims><!--hub:aim-buttons--></div></div>
+        <div class="pv-group"><p class="pv-label">Stage</p><div class="seg" role="group" aria-label="Stage" data-pv-bgs>
+          <button type="button" data-pv-bg="studio" aria-pressed="true" title="Dark Studio">Studio</button><button type="button" data-pv-bg="grid" aria-pressed="false" title="Iso Grid">Grid</button><button type="button" data-pv-bg="scorch" aria-pressed="false" title="Ground Scorch">Scorch</button><span class="seg-sep" aria-hidden="true" data-pv-dummy-sep></span><button type="button" class="seg-toggle" data-pv-dummy aria-pressed="false" aria-keyshortcuts="A" title="Actor Dummy: a mannequin at the caster, a training post at the target (A)"><i class="seg-dot" aria-hidden="true"></i>Dummy</button>
+        </div></div>
+        <div class="pv-links" data-pv-links></div>
+        <p class="pv-hint">Space play/pause · ← → step a frame · A actor dummy · Esc close</p>
       </div>
     </div>
   </dialog>

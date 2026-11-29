@@ -122,6 +122,13 @@ if (parts.some(i => i < 0) || parts.some((p, i) => i > 0 && p <= parts[i - 1])) 
 if (html.includes('data-filters')) fail.push('the old loose filter block is back');
 if (!/<table[\s\S]*?<th scope="col"[\s\S]*?<th scope="row"/.test(html.match(/<div class="matrix[\s\S]*?<\/table>/)?.[0] ?? '')) fail.push('the feature matrix table is missing');
 
+// A closed inspector must not render: `display` may be set only on [open] (a bare `.inspector{display:flex}` showed the viewer after the footer on phones).
+{
+  const css = readdirSync(join(dist, 'assets')).filter(f => f.endsWith('.css')).map(f => readFileSync(join(dist, 'assets', f), 'utf8')).join('\n');
+  if (!/\.inspector:not\(\[open\]\)\{display:none\}/.test(css)) fail.push('a closed inspector is not display:none');
+  if (/\.inspector\{[^}]*display:\s*(flex|grid)/.test(css)) fail.push('.inspector sets display outside [open]');
+}
+
 // Bundle budget: the page itself stays tiny; the inspector (PixiJS + runtime) loads only on demand.
 const assets = built;
 const size = f => statSync(join(dist, 'assets', f)).size;
