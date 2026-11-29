@@ -6,7 +6,7 @@
 // allocates nothing.
 
 /** How the caster moves a skill: chosen from the effect's category (a dash effect lunges). */
-export type Move = 'thrust' | 'slam' | 'open' | 'point' | 'lunge';
+export type Move = 'thrust' | 'slam' | 'open' | 'point' | 'lunge' | 'dao';
 const LUNGES = new Set(['kim-golden-edge', 'phong-whirlwind', 'phong-tailwind']);
 export function moveFor(category: string, id: string): Move {
   if (LUNGES.has(id)) return 'lunge';
@@ -16,13 +16,13 @@ export function moveFor(category: string, id: string): Move {
 /** How the caster feels about a skill, shown on its face: fierce attack, steady channel, roaring area blast, joyful buff, smug control, sneering curse. */
 export type Mood = 'fierce' | 'focus' | 'roar' | 'joy' | 'smirk' | 'sneer';
 const MOODS_BY_CATEGORY = new Map<string, Mood>([['attack', 'fierce'], ['channel', 'focus'], ['aoe', 'roar'], ['buff', 'joy'], ['control', 'smirk'], ['debuff', 'sneer']]);
-const MOOD_OF_MOVE: Record<Move, Mood> = { thrust: 'fierce', slam: 'roar', open: 'joy', point: 'smirk', lunge: 'fierce' };
+const MOOD_OF_MOVE: Record<Move, Mood> = { thrust: 'fierce', slam: 'roar', open: 'joy', point: 'smirk', lunge: 'fierce', dao: 'fierce' };
 export function moodFor(category: string, id: string): Mood {
   return LUNGES.has(id) ? 'fierce' : MOODS_BY_CATEGORY.get(category) ?? 'smirk';
 }
 
 /** `mood` is optional: without one the face follows the move. */
-export interface Timeline { move: Move; windup: number; release: number; mood?: Mood }
+export interface Timeline { move: Move; windup: number; release: number; mood?: Mood; dao?: { first: number; second: number } }
 
 /**
  * The yaw (degrees) a unit faces: the aim, turned around only when an actor track says so. The runtime's `pose.facing` is already
@@ -57,7 +57,13 @@ const SPINE = 34, NECK = 10, SH = 11, HIP = 7, UPPER = 19, FORE = 19, THIGH = 26
 export const N = 19, PF = 0, PR = 1, PH = 2, LF = 3, LR = 4, HF = 5, TW = 6, HR = 7, HL = 10, FR = 13, FL = 16;
 export const pose = (...v: number[]) => Float64Array.from(v);
 export const IDLE = pose(0, 0, 49, 3, 0, 2, 0.15, 22, 9, 72, 18, -8, 72, -7, 11, 0, 8, -11, 0);
+// Golden Edge V4 keeps both feet fixed. These poses match its previously approved showcase.
+const DAO_READY = pose(0,0,49,3,0,2,.15,16,9,80,20,-8,76,-7,11,0,8,-11,0);
+const DAO_RAISE = pose(-2,0,48,-3,0,-1,-.15,17,7,112,11,-6,108,-7,11,0,8,-11,0);
+const DAO_FIRST = pose(5,0,46,7,0,2,.16,36,5,82,29,-5,79,-7,11,0,8,-11,0);
+const DAO_FINISH = pose(7,0,42,13,0,4,.22,38,5,57,30,-5,53,-7,11,0,8,-11,0);
 const KEYS: Record<Move, { wind: Float64Array; rel: Float64Array }> = {
+  dao: { wind: DAO_RAISE, rel: DAO_FINISH },
   // right arm cocked back, left hand aiming; then a lunge with the right hand thrown forward
   thrust: {
     wind: pose(-5, 0, 46, -6, 0, -1, 0.6, -13, 13, 92, 24, -4, 88, -15, 13, 0, 12, -11, 0),
@@ -267,7 +273,21 @@ export function createFigure(squash: number): Figure {
   function setTimeline(next: Timeline) { timeline = next; keys = KEYS[next.move]; looks = LOOKS[next.mood ?? MOOD_OF_MOVE[next.move]]; }
 
   function cast(ms: number, breath: number, reachX = Number.NaN, reachY = Number.NaN) {
-    const { windup, release } = timeline;
+    const { windup, release, dao } = timeline;
+    if (dao) {
+      const secondWind = dao.second - Math.min(115, (dao.second - dao.first) * 0.45);
+      if (ms < release) blend(cur, DAO_READY, DAO_RAISE, ease(clamp01((ms - windup) / Math.max(1,(release - windup) * .75))));
+      else if (ms < dao.first) blend(cur, DAO_RAISE, DAO_FIRST, easeOut(clamp01((ms - release) / Math.max(1,dao.first - release))));
+      else if (ms < secondWind) blend(cur, DAO_FIRST, DAO_RAISE, ease(clamp01((ms - dao.first) / Math.max(1,secondWind - dao.first))));
+      else if (ms < dao.second) blend(cur, DAO_RAISE, DAO_FINISH, easeOut(clamp01((ms - secondWind) / Math.max(1,dao.second - secondWind))));
+      else blend(cur, DAO_FINISH, DAO_READY, ease(clamp01((ms - dao.second) / RECOVER)));
+      blend(ex, looks.wind, looks.rel, ms >= dao.first ? 1 : 0);
+      fig.clock = breath;
+      fig.bounce = 0;
+      fig.bounceAmp = 0;
+      solve(Number.NaN, Number.NaN, 0);
+      return;
+    }
     const lead = Math.max(160, Math.min(450, (release - windup) * 0.7));
     if (ms < release) { const u = ease(clamp01((ms - windup) / lead)); blend(cur, IDLE, keys.wind, u); blend(ex, CALM, looks.wind, u); }
     else if (ms < release + STRIKE) { const u = easeOut((ms - release) / STRIKE); blend(cur, keys.wind, keys.rel, u); blend(ex, looks.wind, looks.rel, u); }
