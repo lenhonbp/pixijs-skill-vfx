@@ -73,17 +73,6 @@ for pack in catalog:
                | {'turntable': {'w': tw, 'h': th, 'scale': scale}, 'hero': hero, 'heroDims': [[facing[d]['w'], facing[d]['h']] for d in ORDER], 'facings': ORDER, 'compression': 0.57735,
                   'tile': 96, 'vram': vram(atlas, {'albedo', 'shadow'}), 'vramAll': vram(atlas, {'albedo', 'shadow', 'depth', 'normal'})})
 
-# Phố Cổ modular town kit: scene art + its three release receipts.
-town = os.path.join(dist, 'pho-co')
-shutil.copyfile(os.path.join(town, 'scene.webp'), os.path.join(media, 'pho-co.webp'))
-receipts = [json.load(open(os.path.join(town, 'releases', f))) for f in sorted(os.listdir(os.path.join(town, 'releases')))]
-starter = next(f for f in os.listdir(town) if f.startswith('co-tran-starter-map-') and f.endswith('.zip'))
-# The playable map's runtime atlas (albedo, shadow and roof pages) is what a game keeps resident.
-kit_pages = [os.path.join(dp, f) for dp, _, fs in os.walk(os.path.join(town, 'atlas')) for f in fs if f.endswith('.webp')]
-kit_vram = sum(w * h * 4 for w, h in (Image.open(f).size for f in kit_pages))
-out.append({'id': 'pho-co', 'kit': True, 'vram': kit_vram, 'vramAll': kit_vram, 'assets': sum(r['assets'] for r in receipts), 'directions': 8, 'passes': 4,
-            'pngSprites': sum(r['pngSprites'] for r in receipts), 'atlasPages': sum(r['atlasPages'] for r in receipts),
-            'zip': starter, 'bytes': os.path.getsize(os.path.join(town, starter)), 'tile': 96,
-            'parts': [{'id': r['id'], 'version': r['version'], 'zip': r['zip'], 'bytes': r['bytes'], 'assets': r['assets']} for r in receipts]})
+# Featured collections are synchronized separately by sync-props-feature.mjs.
 json.dump(out, open(os.path.join(hub, 'src', 'data', 'props-specs.json'), 'w'), indent=1, ensure_ascii=False)
 for p in out: print(p['id'], p.get('hero'), p['assets'], p['bytes'], round(p.get('vram', 0) / 1e6, 1), round(p.get('vramAll', 0) / 1e6, 1))
