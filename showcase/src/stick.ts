@@ -1,4 +1,4 @@
-// The inspector's caster: a procedural stick figure. It is a small 3D skeleton (joints in metres-of-pixels around the feet) that is
+// The caster of the Hub's inspector and of the VFX Store's stage: a procedural stick figure. It is a small 3D skeleton (joints in metres-of-pixels around the feet) that is
 // turned to any of the eight ground directions and projected with the packs' own isometric camera, so no art exists per direction.
 // Its pose is a pure function of the effect's elapsed time and cue times (windup, release), never of earlier frames, so the scrubber,
 // pause, 0.5x speed and a loop restart all show exactly the same pose at the same frame. Drawing moves ~35 sprites and allocates nothing.
@@ -13,6 +13,21 @@ export function moveFor(category: string, id: string): Move {
 }
 
 export interface Timeline { move: Move; windup: number; release: number }
+
+/**
+ * The caster's timing, read from an effect's own cues: the cast starts at the `windup` cue and lands at the `release`
+ * (or `buff` / `debuff`) cue, 250 ms after the windup when a pack names none. `hits` are the `hit` cue times, ascending.
+ */
+export function timelineOf(cues: readonly { type: string; id?: string; t: number }[], category: string, id: string): { timeline: Timeline; hits: Float32Array } {
+  let windup = 0, release = -1;
+  const landed: number[] = [];
+  for (const cue of cues) {
+    if (cue.type === 'sound' && cue.id === 'windup') windup = cue.t;
+    else if (cue.type === 'sound' && (cue.id === 'release' || cue.id === 'buff' || cue.id === 'debuff') && release < 0) release = cue.t;
+    else if (cue.type === 'hit') landed.push(cue.t);
+  }
+  return { timeline: { move: moveFor(category, id), windup, release: release >= 0 ? release : windup + 250 }, hits: Float32Array.from(landed.sort((a, z) => a - z)) };
+}
 
 // Body, in px at the inspector's scale (about 112 px from the soles to the top of the head).
 const SPINE = 34, NECK = 10, SH = 11, HIP = 7, UPPER = 19, FORE = 19, THIGH = 26, SHIN = 26, FOOT = 9;
@@ -71,12 +86,19 @@ const FAR = 0x46505b, TRUNK = 0x6b7580, NEAR = 0x9aa4ae, HANDS = 0xc0c8d0, HEAD_
 const CIRCLE = 64;
 
 export interface StickRig {
+  /** Positioned at the figure's feet: its x and y are where the figure stands (y minus the lift). */
   root: Container;
   /** Turns the figure to face a ground direction (degrees, 0 = right, 90 = toward the camera). */
   setFacing(deg: number): void;
   setTimeline(t: Timeline): void;
-  /** Poses the figure at `ms` into the effect and puts its feet at (x, y) on the stage (lift raises it off the ground). */
-  update(x: number, y: number, lift: number, ms: number): void;
+  /**
+   * Poses the figure at `ms` into the effect and puts its feet at (x, y) on the stage (lift raises it off the ground).
+   * A negative `ms` is the ready stance. `breath` drives the slow idle sway and defaults to `ms`; pass a continuous clock to
+   * keep the figure breathing between casts.
+   */
+  update(x: number, y: number, lift: number, ms: number, breath?: number): void;
+  /** Where the right hand is, relative to the feet (for tests and effects that follow it). */
+  hand(): { x: number; y: number };
   destroy(): void;
 }
 
@@ -108,7 +130,7 @@ export function createStick(parent: Container, squash: number): StickRig {
   front.addChild(headRim, headFill);
 
   const J3 = new Float64Array(NJ * 3), JX = new Float64Array(NJ), JY = new Float64Array(NJ), cur = new Float64Array(N);
-  let yaw = 0, cosA = 1, sinA = 0, faceDeg = Number.NaN, rootX = 0, rootY = 0;
+  let yaw = 0, cosA = 1, sinA = 0, faceDeg = Number.NaN;
   let timeline: Timeline = { move: 'thrust', windup: 0, release: 250 };
   let keys = KEYS.thrust;
 
@@ -133,7 +155,7 @@ export function createStick(parent: Container, squash: number): StickRig {
   // Local (forward f, right r, up h) to the stage: the ground plane is squashed by the packs' ratio, heights are plain pixels.
   const put = (j: number, f: number, r: number, h: number) => {
     J3[j * 3] = f; J3[j * 3 + 1] = r; J3[j * 3 + 2] = h;
-    JX[j] = rootX + f * cosA - r * sinA; JY[j] = rootY + (f * sinA + r * cosA) * squash - h;
+    JX[j] = f * cosA - r * sinA; JY[j] = (f * sinA + r * cosA) * squash - h; // relative to the feet; the root container sits on them
   };
   // Two-bone IK for an elbow or a knee: the middle joint of root -> tip, bent toward the pole direction (written to J3 and projected).
   function bend(root: number, tip: number, mid: number, l1: number, l2: number, px: number, py: number, pz: number) {
@@ -152,13 +174,13 @@ export function createStick(parent: Container, squash: number): StickRig {
   }
 
   const mix = (a: Float64Array, b: Float64Array, u: number) => { for (let i = 0; i < N; i++) cur[i] = a[i] + (b[i] - a[i]) * u; };
-  function evaluate(ms: number) {
+  function evaluate(ms: number, breath: number) {
     const { windup, release } = timeline;
     if (ms < release) mix(IDLE, keys.wind, ease(clamp01((ms - windup) / Math.max(160, Math.min(450, (release - windup) * 0.7)))));
     else if (ms < release + STRIKE) mix(keys.wind, keys.rel, easeOut((ms - release) / STRIKE));
     else mix(keys.rel, IDLE, ease(clamp01((ms - release - STRIKE) / RECOVER)));
-    cur[PH] += Math.sin(ms * 0.0027) * 0.7; // a slow breath
-    cur[LF] += Math.sin(ms * 0.0027 + 0.6) * 0.5;
+    cur[PH] += Math.sin(breath * 0.0027) * 0.7; // a slow breath
+    cur[LF] += Math.sin(breath * 0.0027 + 0.6) * 0.5;
   }
 
   const setFacing = (deg: number) => {
@@ -172,9 +194,9 @@ export function createStick(parent: Container, squash: number): StickRig {
     root,
     setFacing,
     setTimeline(next) { timeline = next; keys = KEYS[next.move]; },
-    update(x, y, lift, ms) {
-      rootX = x; rootY = y - lift;
-      evaluate(ms);
+    update(x, y, lift, ms, breath = ms) {
+      root.position.set(x, y - lift);
+      evaluate(ms, breath);
       const ph = cur[PH], chestF = cur[PF] + cur[LF], chestR = cur[PR] + cur[LR];
       const chestH = ph + Math.sqrt(Math.max(1, SPINE * SPINE - cur[LF] * cur[LF] - cur[LR] * cur[LR]));
       put(PELVIS, cur[PF], cur[PR], ph); put(CHEST, chestF, chestR, chestH);
@@ -199,6 +221,7 @@ export function createStick(parent: Container, squash: number): StickRig {
       for (const c of caps) c.sprite.position.set(JX[c.j], JY[c.j]);
       headRim.position.set(JX[HEAD], JY[HEAD]); headFill.position.set(JX[HEAD], JY[HEAD]); nose.position.set(JX[NOSE], JY[NOSE]);
     },
+    hand: () => ({ x: JX[HDR], y: JY[HDR] }),
     destroy() { root.destroy({ children: true }); circle.destroy(true); },
   };
 }

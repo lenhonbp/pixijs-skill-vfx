@@ -986,8 +986,9 @@ try {
     const root = world.children.at(-1);
     if (root.children[0].scale.x !== 1 / 0.8 || root.children[1].scale.x !== 4) throw Error('v8 layer scale ignored');
     h.stop(); vfx.unload('hoa-fireball');
+    scene.reset(); const ready = scene.rig.hand().x;
     scene.cue({type:'sound',id:'windup'}, 0xff9060); scene.animate(50);
-    if (scene.state.castAge !== 50 || scene.orb.width <= 24) throw Error('Windup did not flare orb');
+    if (scene.state.castAge !== 50 || scene.state.casterMs !== 50 || !(scene.rig.hand().x < ready)) throw Error('Windup did not start the cast');
     scene.cue({type:'sound',id:'release'}, 0xff9060); scene.animate(16);
     if (scene.state.releaseAge !== 16) throw Error('Release did not recoil');
     scene.cue({type:'hit'}, 0xff9060); scene.animate(40);

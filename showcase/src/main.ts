@@ -1,12 +1,12 @@
 // Copyright (c) 2026 lenhonbp <lenhonbp@gmail.com> — https://github.com/lenhonbp/pixijs-skill-vfx
 // SPDX-License-Identifier: MIT
 import 'pixi.js/unsafe-eval'; // lets the page's CSP keep script-src 'self' (see vite.config.ts)
-import { Application, Assets, Container, Sprite, Texture } from 'pixi.js';
-import type { Spritesheet } from 'pixi.js';
+import { Application, Container, Sprite, Texture } from 'pixi.js';
 import { GroundDissolveFilter, ISO_GROUND_SQUASH, VfxPlayer, packDirection } from '../../runtime/src/index';
 import type { Playback, CueEvent } from '../../runtime/src/index';
 import './style.css';
 import { createStage } from './stage';
+import { timelineOf } from './stick';
 import { productDefinitions, resolveCatalog } from './catalog';
 import type { CatalogProduct } from './catalog';
 import { createCatalogView } from './catalog-view';
@@ -35,62 +35,6 @@ function figurePainter(ctx: CanvasRenderingContext2D) {
   };
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   return { shade, shape, line };
-}
-
-function heroTexture(part: 'head' | 'torso' | 'legs' | 'staff') {
-  const [c, ctx] = canvas(80, 120);
-  const { shade, shape, line } = figurePainter(ctx);
-  const gold = shade(22, 30, 35, '#fff0b0', '#cda65f', '#785139');
-  const silk = shade(23, 42, 37, '#a8c7d8', '#507d99', '#293c62');
-  const blue = shade(20, 45, 37, '#7089ab', '#3b527a', '#29334e');
-  const skin = shade(35, 26, 13, '#ffdfb9', '#d6a783', '#956957');
-  // Back hair, mantle and the planted staff.
-  shape('M33 28 Q23 43 25 72 L46 79 Q55 49 45 28Z', shade(25, 30, 29, '#677082', '#353c50', '#262838'));
-  shape('M29 48 Q20 60 17 91 L23 106 L34 82 L49 108 L57 103 Q52 68 48 47Z', blue);
-  shape('M66 26 L69 26 L69 114 Q67 117 65 114Z', shade(65, 26, 5, '#e5c594', '#99744e', '#513e38'));
-  for (const y of [32, 37, 75, 79, 108]) line(`M65.5 ${y} L69 ${y - 0.5}`, '#e4c380', 1.1);
-  // Boots are visible below the separated robe panels.
-  shape('M29 101 L38 101 L37 114 Q33 118 24 115 L25 112Z', shade(25, 102, 14, '#9c9ca5', '#4f5365', '#303447'));
-  shape('M42 102 L50 102 L52 111 L57 114 Q56 117 43 115Z', shade(42, 102, 15, '#858796', '#4d4e62', '#2b2f40'));
-  line('M25 113 L36 114 M44 113 L54 114', '#cfb483');
-  // Ivory under-robe and the overlapping blue silk outer panels.
-  shape('M31 59 L47 58 L52 109 Q40 114 27 109Z', shade(28, 60, 25, '#f6e8c8', '#c9c8bb', '#78818d'));
-  shape('M31 58 L41 66 L36 108 Q27 111 20 107 L26 81Z', silk);
-  shape('M42 62 L48 57 Q49 80 58 108 L46 110 L39 81Z', blue);
-  line('M30 71 Q28 92 24 104 M34 80 L31 104 M47 77 L51 103 M42 87 L45 104', '#253750', 1.2);
-  line('M28 73 L24 100 M31 77 L28 103 M48 84 L53 104', '#b9d0d9', 0.65);
-  line('M21 106 Q28 109 36 107 M46 108 L57 106', '#e4c98b', 1.5);
-  shape('M29 44 L37 41 L44 42 L49 47 L42 64 L33 61Z', silk);
-  shape('M33 42 L39 49 L44 42 L46 46 L40 59 L29 47Z', shade(30, 43, 17, '#fff3d0', '#d7c9a6', '#8c8e91'));
-  line('M31 44 L39 53 L45 45', '#f5d590', 1);
-  shape('M29 61 Q39 64 48 60 L49 66 Q39 70 29 66Z', shade(29, 61, 20, '#d0a86b', '#8d6952', '#564449'));
-  shape('M38 63 L43 63 L43 68 L38 68Z', gold);
-  shape('M42 68 Q43 79 38 85 L36 81 L39 69Z', '#c6b287');
-  // Neck, three-quarter face, swept hair and jade crown.
-  shape('M37 36 L44 36 L44 44 Q41 48 36 42Z', skin);
-  shape('M33 25 Q38 20 46 26 L47 32 L50 35 L47 37 Q47 43 41 43 L35 39 L32 31Z', skin);
-  shape('M31 34 Q27 22 35 20 Q35 14 42 17 Q47 18 46 23 Q51 27 47 32 L44 29 L42 25 Q38 31 33 30 L34 37Z', shade(29, 20, 21, '#8d96a7', '#464c60', '#292c40'));
-  line('M32 26 Q36 23 40 23 M33 28 Q38 26 41 24 M38 19 L42 19', '#adb1bb', 0.65);
-  shape('M35 20 L35 17 L44 18 L45 21Z', gold);
-  shape('M39 16 L42 15 L43 20 L40 21Z', '#9bd6ce');
-  line('M43 32 L46 32 M45 33 L46 33', '#423d49', 0.8);
-  line('M44 38 L46 38 M46 35 L47 36', '#ad7664', 0.65);
-  // Gilded lotus cage around a luminous, shaded pearl.
-  shape('M66 28 Q57 22 61 14 L64 19 L67 24 L71 19 L74 14 Q78 23 69 28Z', gold);
-  const halo = ctx.createRadialGradient(67, 16, 2, 67, 16, 12);
-  halo.addColorStop(0, 'rgba(176,238,255,0.65)'); halo.addColorStop(1, 'rgba(114,201,255,0)');
-  ctx.fillStyle = halo; ctx.fillRect(55, 4, 24, 24);
-  const pearl = ctx.createRadialGradient(65, 13, 0.5, 68, 17, 6);
-  pearl.addColorStop(0, '#ffffff'); pearl.addColorStop(0.35, '#c6ffff'); pearl.addColorStop(0.75, '#70bacf'); pearl.addColorStop(1, '#4b6eaa');
-  ctx.fillStyle = pearl; ctx.beginPath(); ctx.ellipse(67, 16, 4.8, 6, -0.2, 0, Math.PI * 2); ctx.fill();
-  line('M63 24 Q67 27 72 22 M66 29 L69 29', '#fff0bd', 1);
-  if (part === 'staff') ctx.clearRect(0, 0, 62, 120);
-  else {
-    ctx.clearRect(62, 0, 18, 120);
-    const [top, bottom] = part === 'head' ? [0, 44] : part === 'torso' ? [44, 69] : [69, 120];
-    ctx.clearRect(0, 0, 80, top); ctx.clearRect(0, bottom, 80, 120 - bottom);
-  }
-  return Texture.from(c);
 }
 
 function dummyTexture() {
@@ -220,8 +164,6 @@ const indexRequest = fetch(`${packsBase}index.json`).then(response => {
   return response.json() as Promise<Entry[]>;
 });
 indexRequest.catch(() => {}); // the failure is raised where the index is awaited below
-const sheetRequest = Assets.load<Spritesheet>(`${base}actors/ngu-hanh-sword/son-ha-kiem-khi-se.json`);
-sheetRequest.catch(() => {}); // handled where it is awaited below
 void indexRequest.then(list => {
   if (location.hash.startsWith('#product/')) return;
   const entry = list.find(p => p.id === location.hash.slice(1).split('/')[0]) ?? list.find(p => p.id === 'hoa-fireball');
@@ -261,17 +203,13 @@ function placeActors() {
   Object.assign(to, { x: Math.round(CENTRE.x + vx / 2), y: Math.round(CENTRE.y + vy / 2) });
 }
 placeActors();
-const scene = createStage(world, from, to, { head: heroTexture('head'), torso: heroTexture('torso'), legs: heroTexture('legs'), staff: heroTexture('staff'), dummy: dummyTexture() }, { centre: CENTRE, range: RANGE, squash: SQUASH });
+const scene = createStage(world, from, to, { dummy: dummyTexture() }, { centre: CENTRE, range: RANGE, squash: SQUASH });
 // Impact tiers (packs baked with an `impact` block): ground feedback draws under both actors' shadows, body
 // residual right over the dummy, the hit point above everything. Packs without tiers ignore these slots.
 const fxGround = new Container(), fxBody = new Container();
 world.addChildAt(fxGround, world.getChildIndex(scene.casterShadow));
 world.addChildAt(fxBody, world.getChildIndex(scene.dummy) + 1);
 const impactLayers = { background: fxGround, overlay: fxBody };
-try {
-  const sheet = await sheetRequest;
-  scene.setCaster(sheet.animations['son-ha-kiem-khi-se']);
-} catch (error) { console.warn('Character sheet unavailable; using drawn caster.', error); }
 // One bake direction of the selected skill stays in GPU memory: cycling the eight aims keeps a flat texture ceiling on phones.
 // Ground decals erode along noise with a burning rim as they expire (Pixi 8 + WebGL; elsewhere they keep their baked fade).
 const vfx = await VfxPlayer.create(app, {
@@ -396,11 +334,7 @@ async function cast() {
     if (token !== request) return;
     if (!await loadSelected(id, token) || token !== request) return;
     loading(false);
-    const movement = ['kim-golden-edge', 'phong-whirlwind', 'phong-tailwind'].includes(selected.id);
-    const manifest = vfx.getManifest(id)!;
-    const release = manifest.cues.find(c => c.type === 'sound' && c.id === 'release')?.t
-      ?? manifest.cues.find(c => c.type === 'sound' && ['buff', 'debuff'].includes(c.id ?? ''))?.t ?? 220;
-    scene.prepare(movement ? 'movement' : selected.category === 'attack' || selected.category === 'channel' ? 'projectile' : selected.category, { release, duration: manifest.durationMs });
+    scene.prepare(timelineOf(vfx.getManifest(id)!.cues, selected.category, id).timeline); // the caster moves on the pack's own windup / release cues
     current = vfx.play(id, { from, to, groundSquash: SQUASH, parent: world, layers: impactLayers, loop: el<HTMLInputElement>('loop').checked });
     el('status').textContent = 'Playing · ' + sizeLabel();
     await current.finished;

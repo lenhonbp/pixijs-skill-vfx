@@ -129,26 +129,30 @@ export async function showcaseSmoke({ page, browser, url, collection }) {
     scene.reset();
     const p = { x: 35, y: 7, lift: 30, visible: false, facing: -1 };
     scene.cue({ type: 'hit' }, 0xff9966); scene.animate(50, p, p); scene.animate(50, p, p);
-    if (scene.caster.alpha !== 0 || scene.dummy.alpha !== 0 || scene.caster.scale.x !== -1 || scene.dummy.scale.x >= 0) throw Error('Visibility/facing ignored');
+    if (scene.caster.alpha !== 0 || scene.dummy.alpha !== 0 || scene.dummy.scale.x >= 0) throw Error('Visibility/facing ignored');
+    if (Math.abs(scene.caster.x - (from.x + 35)) > 0.01 || Math.abs(scene.caster.y - (from.y + 7 - 30)) > 0.01) throw Error('Caster ignored its pose');
     if (Math.abs(scene.dummy.y - (to.y + 7 - 30)) > 0.01 || scene.dummy.scale.y >= 1 || scene.floorFlash.alpha <= 0) throw Error('Target pose lost hit reaction');
     scene.reset();
     if (scene.caster.alpha !== 1 || scene.dummy.alpha !== 1 || scene.dummy.x !== to.x || scene.caster.x !== from.x) throw Error('Empty pose did not restore home');
-    const sprite = scene.swordsman;
-    if (!sprite || scene.rig.visible || sprite.anchor.x !== sprite.texture.defaultAnchor.x || sprite.anchor.y !== sprite.texture.defaultAnchor.y) throw Error('Sheet caster or feet anchor missing');
-    if (sprite.texture.source.scaleMode !== 'linear' || Math.abs(sprite.height - 120) > 0.01) throw Error('Wrong sheet filtering/scale');
-    for (const timing of [{ release: 433, duration: 4000 }, { release: 100, duration: 300 }, { release: 0, duration: 500 }]) {
-      scene.prepare('projectile', timing);
-      const end = Math.min(timing.duration, timing.release + 410);
-      for (const age of [0, timing.release, timing.release + 30, end, end + 1]) {
-        scene.animate(0, null, null, age);
-        const local = age <= timing.release && timing.release > 0 ? age / timing.release * 270 : 270 + (age - timing.release) / Math.max(1, end - timing.release) * 410;
-        const expected = age > end ? 0 : Math.round(Math.min(1, Math.max(0, local / 680)) * 23);
-        if (scene.state.clipFrame !== expected) throw Error('Clip sampling/segment warp failed');
-        if (scene.caster.x !== from.x || scene.caster.y !== from.y) throw Error('Clip moved feet off anchor');
-      }
+    // The stick-figure caster: the ready stance holds the right hand forward, the thrust cocks it back and throws it past the
+    // stance, the pose is the same at the same time however it was reached, and a turn-around bit mirrors it.
+    const idle = scene.rig.hand().x;
+    if (!(idle > 5)) throw Error('Ready stance is not facing the target');
+    const at = age => { scene.animate(0, null, null, age); return scene.rig.hand().x; };
+    for (const timing of [{ windup: 0, release: 433 }, { windup: 0, release: 100 }, { windup: 0, release: 0 }]) {
+      scene.prepare({ move: 'thrust', ...timing });
+      const wound = at(Math.max(0, timing.release - 1)), thrown = at(timing.release + 100), settled = at(timing.release + 90 + 430 + 50);
+      if (!(wound < idle - 5)) throw Error('Windup did not cock the arm back');
+      if (!(thrown > idle + 15)) throw Error('Release did not throw the arm forward');
+      if (Math.abs(settled - idle) > 0.01) throw Error('Caster did not settle back to the ready stance');
+      const again = at(timing.release + 100); at(0); at(timing.release + 40);
+      if (at(timing.release + 100) !== again || again !== thrown) throw Error('Pose depends on how the time was reached');
+      if (scene.caster.x !== from.x || scene.caster.y !== from.y) throw Error('Cast moved the feet off the anchor');
     }
+    scene.animate(0, { x: 0, y: 0, lift: 0, visible: true, facing: -1 }, null, -1);
+    if (!(scene.rig.hand().x < -5)) throw Error('Turn-around bit did not face the caster away');
     scene.reset();
-    if (scene.state.clipFrame !== 0) throw Error('Idle is not frame zero');
+    if (scene.state.casterMs > 0) throw Error('Idle is not the ready stance');
   });
   await page.evaluate(() => {
     const s = window.__showcase; s.app.stop(); s.select('hoa-fireball'); document.getElementById('loop').checked = true; void s.cast();
@@ -157,16 +161,13 @@ export async function showcaseSmoke({ page, browser, url, collection }) {
   await page.evaluate(() => {
     const s = window.__showcase, manifest = s.vfx.getManifest('hoa-fireball'), h = s.current;
     const release = manifest.cues.find(c => c.type === 'sound' && c.id === 'release').t;
-    if (s.scene.state.clipRelease !== release) throw Error('Release did not use selected pack cue');
+    if (s.scene.state.release !== release) throw Error('Release did not use selected pack cue');
     let releases = 0;
     const listen = c => { if (c.handle === h && c.type === 'sound' && c.id === 'release') releases++; };
     s.vfx.on('cue', listen);
     for (let i = 0; i < 400; i++) {
       s.app.ticker.update(s.app.ticker.lastTime + 1000 / 60);
-      const age = h.elapsedMs, end = Math.min(manifest.durationMs, release + 410);
-      const local = age <= release ? age / release * 270 : 270 + (age - release) / (end - release) * 410;
-      const expected = age > end ? 0 : Math.round(Math.min(1, Math.max(0, local / 680)) * 23);
-      if (s.scene.state.clipFrame !== expected) throw Error('Playback clock, hitstop or loop desynchronized clip');
+      if (s.scene.state.casterMs !== h.elapsedMs) throw Error('Playback clock, hitstop or loop desynchronized the caster');
     }
     if (releases < 2 || releases > 4) throw Error('Loop release did not fire once per cast');
     s.vfx.off('cue', listen); h.stop(); document.getElementById('loop').checked = false;
@@ -174,7 +175,7 @@ export async function showcaseSmoke({ page, browser, url, collection }) {
   await page.evaluate(async () => { await window.__showcase.current.finished; });
   await page.evaluate(() => {
     const s = window.__showcase;
-    if (s.scene.state.clipFrame !== 0) throw Error('Stop did not restore idle clip');
+    if (s.scene.state.casterMs > 0) throw Error('Stop did not restore the ready stance');
     const original = s.vfx.getManifest.bind(s.vfx);
     s.vfx.getManifest = id => {
       const manifest = original(id);
@@ -187,10 +188,10 @@ export async function showcaseSmoke({ page, browser, url, collection }) {
   await page.waitForFunction(() => document.getElementById('status').textContent.startsWith('Playing'));
   await page.evaluate(async () => {
     const s = window.__showcase;
-    if (s.scene.state.clipRelease !== 220 || s.scene.state.clipFrame !== 0) throw Error('Missing release fallback or replay reset failed');
+    if (s.scene.state.release !== 250 || s.scene.state.casterMs > 0) throw Error('Missing release fallback or replay reset failed');
     s.current.stop(); await s.current.finished; s.restoreManifest(); delete s.restoreManifest; s.app.start();
   });
-  console.log('Showcase swordsman: PASS (sheet, feet anchor, filtering/scale, idle, segment warp, release cue, playback clock/hitstop/loop/stop, dash/flight/shadows/flags/hit overlay)');
+  console.log('Showcase stick caster: PASS (ready stance, windup, release throw, settle, pose from time alone, turn-around, feet anchor, release cue, playback clock/hitstop/loop/stop, dash/flight/shadows/flags/hit overlay)');
 
   const linkPage = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
   const requests = [], errors = [];
@@ -230,7 +231,6 @@ export async function showcaseSmoke({ page, browser, url, collection }) {
 
   const fallback = await browser.newPage();
   try {
-    await fallback.route('**/actors/ngu-hanh-sword/*.json', route => route.fulfill({ status: 503, body: 'Unavailable' }));
     let release;
     const gate = new Promise(resolve => { release = resolve; });
     await fallback.route('**/hoa-fireball.vfxb', async route => { await gate; await route.fulfill({ status: 503, body: 'Unavailable' }); });
@@ -238,7 +238,7 @@ export async function showcaseSmoke({ page, browser, url, collection }) {
     await fallback.waitForFunction(() => document.getElementById('status')?.classList.contains('is-loading'));
     assert.match(await fallback.locator('#status').textContent(), /Loading · [\d.]+ (KB|MB)/);
     release(); await navigation; await fallback.waitForFunction(() => window.__showcase);
-    assert.equal(await fallback.evaluate(() => !window.__showcase.scene.swordsman && window.__showcase.scene.rig.visible), true);
+    assert.equal(await fallback.evaluate(() => window.__showcase.scene.rig.root.visible), true);
     assert.equal(new URL(fallback.url()).hash, '#hoa-fireball');
     assert.match(await fallback.locator('#status').textContent(), /failed/);
     assert.equal(await fallback.locator('#status').evaluate(el => el.classList.contains('is-loading')), false);

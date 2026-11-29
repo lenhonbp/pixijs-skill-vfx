@@ -8,7 +8,7 @@ import type { VfxPreview } from '../data/catalog.ts';
 // Vite emits these as hashed files under /assets (immutable), so an edited model can never be served stale.
 import targetUrl from '../assets/actor-target.svg?url';
 import { BACKGROUNDS, type Background, type Engine, type Loaded, type Variant, compassOf, packFile, pad3 } from './engine.ts';
-import { type StickRig, type Timeline, createStick, moveFor } from './stick.ts';
+import { type StickRig, type Timeline, createStick, moveFor, timelineOf } from '../../../showcase/src/stick.ts'; // shared with the VFX Store's stage
 
 // The ground is squashed by exactly the ratio the packs are baked with (1/√3), so ground layers, decals and the compass all
 // share one projection. Caster and target stand on opposite stations of a 360 px ring around the stage centre; aiming
@@ -112,7 +112,7 @@ export async function createVfxEngine(host: HTMLElement, preview: VfxPreview): P
   const baked = [0, ...Object.keys(preview.dirs).map(Number)];
   let aimDeg = 0;
   // The effect's own timing, read from its cues when it loads: when the caster winds up and releases, and when blows land.
-  let hits = new Float32Array(0);
+  let hits: Float32Array = new Float32Array(0);
   let timeline: Timeline = { move: moveFor(preview.category, preview.id), windup: 0, release: 250 };
   // Reused every frame for the packs' actor tracks (dashes, knock-backs, lifts). Seeded with fractional values so
   // V8 lays the fields out as doubles up front and the runtime's per-frame writes never change their shape.
@@ -241,15 +241,7 @@ export async function createVfxEngine(host: HTMLElement, preview: VfxPreview): P
       const m = player.getManifest(preview.id)!;
       const resident = player.stats();
       // The effect's own timing drives the dummy: the cast starts at the windup cue and lands at the release (or buff / debuff) cue.
-      let windup = 0, release = -1;
-      const landed: number[] = [];
-      for (const cue of m.cues) {
-        if (cue.type === 'sound' && cue.id === 'windup') windup = cue.t;
-        else if (cue.type === 'sound' && (cue.id === 'release' || cue.id === 'buff' || cue.id === 'debuff') && release < 0) release = cue.t;
-        else if (cue.type === 'hit') landed.push(cue.t);
-      }
-      hits = Float32Array.from(landed.sort((a, z) => a - z));
-      timeline = { move: moveFor(preview.category, preview.id), windup, release: release >= 0 ? release : windup + 250 };
+      ({ timeline, hits } = timelineOf(m.cues, preview.category, preview.id));
       dummy?.rig.setTimeline(timeline);
       fps = m.fps; durationMs = m.durationMs; frames = m.frameCount;
       // Bounds of everything drawn in each frame, in pack pixels (layer frames are stored at their own scale).
