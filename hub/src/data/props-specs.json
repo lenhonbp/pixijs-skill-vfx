@@ -882,35 +882,5 @@
   "tile": 96,
   "vram": 3145728,
   "vramAll": 7340032
- },
- {
-  "id": "pho-co",
-  "kit": true,
-  "vram": 2188256,
-  "vramAll": 2188256,
-  "assets": 16,
-  "directions": 8,
-  "passes": 4,
-  "pngSprites": 528,
-  "atlasPages": 10,
-  "zip": "co-tran-starter-map-v1.0.0.zip",
-  "bytes": 445597,
-  "tile": 96,
-  "parts": [
-   {
-    "id": "co-tran-architecture",
-    "version": "1.0.0",
-    "zip": "co-tran-architecture-v1.0.0.zip",
-    "bytes": 3668618,
-    "assets": 6
-   },
-   {
-    "id": "co-tran-terrain",
-    "version": "1.0.0",
-    "zip": "co-tran-terrain-v1.0.0.zip",
-    "bytes": 1771360,
-    "assets": 10
-   }
-  ]
  }
 ]

@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, type Plugin } from 'vite';
 import { facts, fill } from './src/render.ts';
 import { media } from './src/data/catalog.ts';
+import { addPropsFeature, featureAssets } from './src/data/props-feature.ts';
 import { site } from './src/site.config.ts';
 import specs from './src/data/vfx-specs.json' with { type: 'json' };
 
@@ -86,12 +87,12 @@ function hub(): Plugin {
   const analytics = analyticsOrigin();
   const hero = data.vfx.find(c => c.id === HERO_VFX);
   if (!hero) throw new Error(`Hero effect ${HERO_VFX} is not in the collection`);
-  const tokens = { heroPoster: media(`/media/vfx/${hero.id}.webp`), heroReel: media('/media/vfx/reel.mp4'), heroName: hero.title, cdnMB: Math.round(cdn.bytes / 1e6), cdnFiles: cdn.files, analyticsUrl: site.analytics };
+  const tokens = { heroPoster: media(`/media/vfx/${hero.id}.webp`), heroReel: media('/media/vfx/reel.mp4'), heroName: hero.title, cdnMB: Math.round(cdn.bytes / 1e6), cdnFiles: cdn.files, analyticsUrl: site.analytics, isoAssets: featureAssets + data.props.reduce((n,c)=>n+Number(c.meta[0].split(' ')[0]),0) };
   return {
     name: 'lenhon-hub',
     buildStart: checkSnapshot,
     generateBundle() { this.emitFile({ type: 'asset', fileName: '_headers', source: headers([new URL(rel.base).origin, ...(analytics ? [analytics] : [])]) }); },
-    transformIndexHtml: { order: 'pre', handler: html => fill(html, data, tokens) },
+    transformIndexHtml: { order: 'pre', handler: html => fill(addPropsFeature(html), data, tokens) },
   };
 }
 

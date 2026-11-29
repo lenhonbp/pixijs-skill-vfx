@@ -107,3 +107,22 @@ test('the ponytail trails behind the head, shows over it from behind and the sid
   const calm = len(at(90, 0, 0)), whip = Math.max(...Array.from({ length: 40 }, (_, i) => len(at(90, i * 50, 1.2))));
   assert.ok(whip > calm * 0.85 && whip < calm * 1.2, `length ${calm} -> ${whip}`);
 });
+
+test('Golden Edge V4 plants both feet and lowers its striking hand on two distinct beats in all eight facings', () => {
+  for (const deg of DIRS) {
+    const f = createFigure(SQUASH);
+    f.setFacing(deg);
+    f.setTimeline({ move: 'dao', windup: 0, release: 1367, dao: { first: 1533, second: 1900 } });
+    const sample = time => {
+      f.cast(time, time, 300, 300);
+      return { hand: f.JY[HDR], feet: [f.JX[ANR], f.JY[ANR], f.JX[ANL], f.JY[ANL]] };
+    };
+    const ready = sample(1367), first = sample(1533), raised = sample(1785), second = sample(1900);
+    for (const state of [first, raised, second]) {
+      assert.deepEqual(state.feet, ready.feet, 'feet moved facing ' + deg);
+    }
+    assert.ok(first.hand > ready.hand + 10, 'first strike facing ' + deg);
+    assert.ok(raised.hand < first.hand - 10, 'second chamber facing ' + deg);
+    assert.ok(second.hand > first.hand + 10, 'deeper second strike facing ' + deg);
+  }
+});
