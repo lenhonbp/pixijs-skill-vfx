@@ -39,8 +39,8 @@ export async function showcaseSmoke({ page, browser, url, collection }) {
   await page.click('#aim button[aria-label="Cast up-left"]');
   assert.equal(await pressed(), 'Cast up-left');
   const arena = await page.locator('#stage').boundingBox();
-  // Ground distances are squashed by 0.6 on screen, so the screen offsets below are 200 ground units from the centre.
-  for (const [dx, dy, name] of [[200, 0, 'right'], [0, 120, 'down'], [-141, 85, 'down-left'], [-200, 0, 'left'], [0, -120, 'up'], [141, -85, 'up-right'], [-141, -85, 'up-left'], [141, 85, 'down-right']]) {
+  // Ground distances are squashed by 1/√3 on screen, so the screen offsets below are 200 ground units from the centre.
+  for (const [dx, dy, name] of [[200, 0, 'right'], [0, 115, 'down'], [-141, 82, 'down-left'], [-200, 0, 'left'], [0, -115, 'up'], [141, -82, 'up-right'], [-141, -82, 'up-left'], [141, 82, 'down-right']]) {
     await page.mouse.click(arena.x + arena.width * (480 + dx) / 1000, arena.y + arena.height * (350 + dy) / 580);
     assert.equal(await pressed(), `Cast ${name}`, `a click on the floor aims ${name}`);
   }
