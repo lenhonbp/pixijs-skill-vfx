@@ -16,7 +16,7 @@ const FROM = { x: 300, y: 372 }, TO = { x: 660, y: 372 };
 
 // Actor Dummy, two small vector assets rasterised once at 2.5x their 96 × 130 box, feet_ground at (48, 122):
 //  - caster: an unarmed clay mannequin in a neutral ready stance (suits spells, blades and strikes alike),
-//  - target: a padded wooden training post planted in the ground (symmetric, so never mirrored).
+//  - target: a wooden training post (mộc nhân) with mirrored arm pegs, planted in the ground (symmetric, so never mirrored).
 const DUMMY_RASTER = 2.5, DUMMY_FEET = { x: 48 / 96, y: 122 / 130 };
 const CASTER_DECAL_RX = 22, TARGET_DECAL_RX = 26, TARGET_ZONE_RX = 52;
 

@@ -38,7 +38,7 @@ npm run build     # typecheck → vite build → scripts/check-dist.mjs gate
   assets in clay/AO lead grey (`#21262d`, `#30363d` rim) that load on first use. The caster
   (`src/assets/actor-caster.svg`, ~4 kB) is an unarmed humanoid mannequin, about seven heads tall,
   in a neutral ready stance with open hands, so it suits spells, blades and strikes alike. The target
-  (`src/assets/actor-target.svg`, ~3 kB) is a padded wooden training post planted in an earth collar, with a
+  (`src/assets/actor-target.svg`, ~5 kB) is a wooden training post (mộc nhân: lathed post, two iron bands, mirrored arm pegs, end grain on top) in the lead-grey palette, planted in an earth collar, with a
   chest-height ring marking where most blows land; it is symmetric and never mirrors. Both follow the
   packs' actor tracks (dashes, knock-backs, lifts, visibility) and stand on contact decals locked to
   `feet_ground` (0, 0) in the 1/√3 (0.57735) ground ratio; the target's decal adds a centre tick and
