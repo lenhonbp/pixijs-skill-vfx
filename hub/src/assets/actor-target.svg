@@ -1,39 +1,62 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 130" width="240" height="325">
-  <!-- lenhon.dev inspector Actor Dummy, target: a padded wooden training post planted in the ground.
-       Symmetric, so it never needs mirroring. feet_ground (0, 0) is at (48, 122) in this box. -->
+  <!-- lenhon.dev inspector Actor Dummy, target: a wooden training post (mộc nhân) planted in the ground, in the lead-grey
+       palette so effect colours stay readable. Symmetric (arm pegs mirror each other), so it never needs mirroring.
+       feet_ground (0, 0) is at (48, 122) in this box. -->
   <defs>
     <linearGradient id="wood" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#4a525d"/><stop offset=".38" stop-color="#2a3038"/><stop offset="1" stop-color="#13161b"/>
+      <stop offset="0" stop-color="#5a5650"/><stop offset=".4" stop-color="#37342f"/><stop offset="1" stop-color="#171615"/>
     </linearGradient>
-    <linearGradient id="pad" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#48505b"/><stop offset=".4" stop-color="#262b33"/><stop offset="1" stop-color="#14171c"/>
+    <linearGradient id="peg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6c675f"/><stop offset=".45" stop-color="#3b3834"/><stop offset="1" stop-color="#1c1b19"/>
     </linearGradient>
-    <linearGradient id="strap" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#2d333b"/><stop offset=".5" stop-color="#1b1f25"/><stop offset="1" stop-color="#101317"/>
+    <linearGradient id="iron" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#3a414b"/><stop offset=".5" stop-color="#22272e"/><stop offset="1" stop-color="#12151a"/>
     </linearGradient>
     <linearGradient id="ao" x1="0" y1="0" x2="0" y2="1">
-      <stop offset=".72" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/>
+      <stop offset=".74" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/>
     </linearGradient>
+    <!-- one arm peg, drawn for the left side (mirrored for the right) -->
+    <g id="arm-up">
+      <path d="M40 38 L14 29 Q9 29.5 8.6 34.5 Q9 39.5 14.4 40.5 L40 47Z" fill="url(#peg)" stroke="#30363d" stroke-width="1.1"/>
+      <path d="M38 39.5 L15 32" stroke="#7f796f" stroke-width=".9" opacity=".55" fill="none"/>
+      <ellipse cx="11.6" cy="35" rx="2.8" ry="5.3" transform="rotate(-8 11.6 35)" fill="#807a70" stroke="#4a4640" stroke-width=".8"/>
+      <ellipse cx="11.6" cy="35" rx="1.1" ry="2.3" transform="rotate(-8 11.6 35)" fill="none" stroke="#5c574f" stroke-width=".6"/>
+    </g>
+    <g id="arm-mid">
+      <path d="M40 66 L24 64.6 Q19.4 65 19.2 69 Q19.4 73 24 73.6 L40 74Z" fill="url(#peg)" stroke="#30363d" stroke-width="1.1"/>
+      <path d="M38 67.4 L25 66.4" stroke="#7f796f" stroke-width=".8" opacity=".5" fill="none"/>
+      <ellipse cx="21.2" cy="69" rx="2.3" ry="4.4" fill="#807a70" stroke="#4a4640" stroke-width=".8"/>
+      <ellipse cx="21.2" cy="69" rx="0.9" ry="1.9" fill="none" stroke="#5c574f" stroke-width=".6"/>
+    </g>
   </defs>
   <g stroke-linecap="round" stroke-linejoin="round">
     <!-- packed-earth collar where the post enters the ground, in the 1/sqrt(3) ground ratio -->
     <ellipse cx="48" cy="122" rx="13" ry="7.51" fill="#101317" stroke="#30363d" stroke-width="1.2"/>
     <ellipse cx="48" cy="121.4" rx="9" ry="5.2" fill="#171b21" stroke="#2b3138" stroke-width="1"/>
-    <!-- post -->
-    <path d="M41 119 L41 18 Q41 11 48 11 Q55 11 55 18 L55 119 Q48 123.5 41 119Z" fill="url(#wood)" stroke="#30363d" stroke-width="1.3"/>
-    <path d="M41 119 L41 18 Q41 11 48 11 Q55 11 55 18 L55 119 Q48 123.5 41 119Z" fill="url(#ao)"/>
-    <g stroke="#2e353d" stroke-width=".6" opacity=".8" fill="none"><path d="M45 18 L45 112"/><path d="M50.5 20 L50.5 114"/></g>
-    <!-- leather band near the top and a rounded cap -->
-    <rect x="39.4" y="21" width="17.2" height="6" rx="2.4" fill="url(#strap)" stroke="#30363d" stroke-width=".9"/>
-    <path d="M42 15 Q48 11.6 54 15" stroke="#6b7482" stroke-width="1" opacity=".55" fill="none"/>
-    <!-- long body pad with seams and two straps -->
-    <rect x="34" y="34" width="28" height="50" rx="10" fill="url(#pad)" stroke="#30363d" stroke-width="1.4"/>
-    <rect x="33.4" y="41" width="29.2" height="5" rx="2" fill="url(#strap)" stroke="#30363d" stroke-width=".9"/>
-    <rect x="33.4" y="73" width="29.2" height="5" rx="2" fill="url(#strap)" stroke="#30363d" stroke-width=".9"/>
-    <path d="M48 47 L48 72" stroke="#3a414b" stroke-width=".9" fill="none"/>
-    <path d="M37.5 37.8 Q48 34 58.5 37.8" stroke="#6b7482" stroke-width="1" opacity=".5" fill="none"/>
+    <!-- arm pegs sit behind the post: the left ones, then the right ones mirrored around x = 48 -->
+    <use href="#arm-up"/><use href="#arm-up" transform="translate(96 0) scale(-1 1)"/>
+    <use href="#arm-mid"/><use href="#arm-mid" transform="translate(96 0) scale(-1 1)"/>
+    <!-- lathed post -->
+    <path d="M38 17 L38 116.5 Q48 123.5 58 116.5 L58 17Z" fill="url(#wood)" stroke="#30363d" stroke-width="1.3"/>
+    <path d="M38 17 L38 116.5 Q48 123.5 58 116.5 L58 17Z" fill="url(#ao)"/>
+    <g fill="none" stroke-width=".6">
+      <path d="M42 34 C40 48 44 56 42 76 S41 100 43 112" stroke="#26241f" opacity=".85"/>
+      <path d="M47 33 C45 46 49 58 47 78 S46 100 48 114" stroke="#26241f" opacity=".85"/>
+      <path d="M52.5 34 C51 48 54 60 52.5 78 S52 100 53 112" stroke="#211f1b" opacity=".85"/>
+      <path d="M40.4 24 L40.4 112" stroke="#7a746a" opacity=".35"/>
+    </g>
+    <!-- end grain on the top of the post -->
+    <ellipse cx="48" cy="17" rx="10" ry="5.77" fill="#6a655d" stroke="#30363d" stroke-width="1.2"/>
+    <ellipse cx="48" cy="17" rx="6.4" ry="3.7" fill="none" stroke="#4e4a43" stroke-width=".7"/>
+    <ellipse cx="48" cy="17" rx="3" ry="1.73" fill="none" stroke="#4e4a43" stroke-width=".7"/>
+    <!-- forged bands with rivets -->
+    <path d="M38 25 Q48 29 58 25 L58 31 Q48 35 38 31Z" fill="url(#iron)" stroke="#30363d" stroke-width=".9"/>
+    <path d="M39.4 25.8 Q48 29.2 56.6 25.8" stroke="#7b8594" stroke-width=".7" opacity=".6" fill="none"/>
+    <path d="M38 88 Q48 92 58 88 L58 94 Q48 98 38 94Z" fill="url(#iron)" stroke="#30363d" stroke-width=".9"/>
+    <path d="M39.4 88.8 Q48 92.2 56.6 88.8" stroke="#7b8594" stroke-width=".7" opacity=".6" fill="none"/>
+    <g fill="#8b93a0" opacity=".6"><circle cx="42" cy="29.6" r=".8"/><circle cx="54" cy="29.6" r=".8"/><circle cx="42" cy="92.6" r=".8"/><circle cx="54" cy="92.6" r=".8"/></g>
     <!-- chest-height target ring: the height most blows aim at -->
-    <ellipse cx="48" cy="59.5" rx="7" ry="4.04" fill="none" stroke="#4a525d" stroke-width="1"/>
-    <ellipse cx="48" cy="59.5" rx="2.3" ry="1.33" fill="#4a525d"/>
+    <ellipse cx="48" cy="55" rx="7" ry="4.04" fill="none" stroke="#7a746a" stroke-width="1"/>
+    <ellipse cx="48" cy="55" rx="2.3" ry="1.33" fill="#7a746a"/>
   </g>
 </svg>

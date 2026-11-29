@@ -34,11 +34,25 @@ npm run build     # typecheck → vite build → scripts/check-dist.mjs gate
   facings of Isobaker's native 2× bake on a 2D canvas over a 1/√3 grid. PixiJS and the
   runtime load only when an effect is first inspected; the inspector frame loop swaps
   precomputed HUD strings and allocates nothing of its own.
+- **Cast direction** (eight arrows in the inspector, effects only): the packs are baked for the
+  ground directions 0, ±45 and ±90° with a fixed isometric camera (pitch 35.264°, yaw 45°), and
+  left-facing casts mirror the right-hand bakes, which makes eight directions. Caster and target
+  stand on opposite stations of a 360 px ground ring drawn in the exact 1/√3 ratio the packs are
+  baked with (the stage, the decals and the compass share it); picking an arrow moves them to
+  another pair of stations. The inspector then loads `<id>@<angle>.vfxb` (`.m.vfxb` on the mobile
+  pack) on demand, about 2.2 MB on desktop and 1 MB on mobile, and keeps one bake resident:
+  the previous one leaves the GPU first, so peak VRAM stays one pack's. The HUD's Cast row says
+  which bake plays and whether it is mirrored (for example *SW · 45° bake, mirrored*), the
+  VRAM and sheet counts are measured from the resident bake, and the `.vfxb` and JSON + WebP
+  links follow the bake on stage. 25 of the 28 effects ship the extra bakes; the three omni ones
+  (Spring Bloom, Stone Skin, War Cry) only mirror, so their arrows are disabled. The caster art has no
+  front or back view, so a cast straight up or down keeps the side it last faced; the training
+  post is symmetric and never mirrors. The aim persists between inspectors.
 - **Actor Dummy** (inspector toolbar, or the `A` key; off by default, effects only): two small vector
   assets in clay/AO lead grey (`#21262d`, `#30363d` rim) that load on first use. The caster
   (`src/assets/actor-caster.svg`, ~4 kB) is an unarmed humanoid mannequin, about seven heads tall,
   in a neutral ready stance with open hands, so it suits spells, blades and strikes alike. The target
-  (`src/assets/actor-target.svg`, ~3 kB) is a padded wooden training post planted in an earth collar, with a
+  (`src/assets/actor-target.svg`, ~5 kB) is a wooden training post (mộc nhân: lathed post, two iron bands, mirrored arm pegs, end grain on top) in the lead-grey palette, planted in an earth collar, with a
   chest-height ring marking where most blows land; it is symmetric and never mirrors. Both follow the
   packs' actor tracks (dashes, knock-backs, lifts, visibility) and stand on contact decals locked to
   `feet_ground` (0, 0) in the 1/√3 (0.57735) ground ratio; the target's decal adds a centre tick and

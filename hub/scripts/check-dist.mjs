@@ -43,6 +43,17 @@ for (const p of Object.values(previews)) {
   for (const src of [p.turntable?.src, p.poster, p.spin].filter(Boolean)) checkVersion(src);
 }
 
+// Cast directions: the inspector has the eight ground aims, and an effect that says it is directional lists exactly
+// its four extra bakes with download sizes (an omni effect lists none).
+const aims = [...html.matchAll(/data-pv-aim="(-?\d+)"/g)].map(m => Number(m[1])).sort((a, z) => a - z);
+if (aims.join() !== '-135,-90,-45,0,45,90,135,180') fail.push(`inspector aim buttons are ${aims.join(',') || 'missing'}`);
+for (const p of Object.values(previews)) {
+  if (p.kind !== 'vfx') continue;
+  const keys = Object.keys(p.dirs ?? {}).map(Number).sort((a, z) => a - z);
+  const sized = keys.every(k => p.dirs[k].desktop > 0 && p.dirs[k].mobile > 0);
+  if (p.directions > 1 ? keys.join() !== '-90,-45,45,90' || !sized : keys.length) fail.push(`${p.id}: ${p.directions} bake(s) but dirs lists ${keys.join(',') || 'none'}`);
+}
+
 // Spec badges: exactly the four standard ones, and the tier badge must agree with the measured VRAM.
 const A15 = 45_000_000;
 const cards = [...html.matchAll(/<article class="card[\s\S]*?<\/article>/g)].map(m => m[0]);

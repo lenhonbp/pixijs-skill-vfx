@@ -86,6 +86,7 @@ export function createPropsEngine(host: HTMLElement, preview: PropsPreview): Eng
         source: t ? `${preview.hero} · ${frames} facings` : `${preview.id} starter map`,
         vramBytes: preview.vram,
         sheets: `Y ${preview.compression} · ${preview.tile} px/tile`,
+        cast: '',
       };
     },
     setPlaying(on) { playing = on; last = 0; },
