@@ -169,7 +169,8 @@ export function createStage(world: Container, from: { x: number; y: number }, to
     movement: { rx: 14, ry: -58, lx: -28, ly: -60, lean: 0.2, crouch: 4, staff: -0.5 },
   };
   const pose = { ...idle }, velocity = { ...idle };
-  (Object.keys(velocity) as (keyof typeof idle)[]).forEach(k => { velocity[k] = 0; });
+  const poseKeys = Object.keys(idle) as (keyof typeof idle)[];
+  for (const key of poseKeys) velocity[key] = 0;
   let clock = 0, castAge = Infinity, releaseAge = Infinity, hitAge = Infinity, color = 0x91c9da, category = 'projectile';
   let casterLift = 0, targetLift = 0, daoHit = 0;
   let swordsman: Sprite | undefined, textures: Texture[] = [], clipFrame = 0;
@@ -215,7 +216,7 @@ export function createStage(world: Container, from: { x: number; y: number }, to
     const wind = windups[category] ?? windups.aoe, release = releases[category] ?? releases.aoe;
     for (let remaining = dt; remaining > 0;) {
       const step = Math.min(remaining, 1000 / 120) / 1000; remaining -= step * 1000;
-      for (const key of Object.keys(pose) as (keyof typeof idle)[]) {
+      for (const key of poseKeys) {
         const goal = idle[key] + (wind[key] - idle[key]) * windup + (release[key] - idle[key]) * recoil;
         velocity[key] += ((goal - pose[key]) * 260 - velocity[key] * 23) * step;
         pose[key] += velocity[key] * step;
@@ -223,8 +224,12 @@ export function createStage(world: Container, from: { x: number; y: number }, to
     }
     casterLift = actor(caster, casterShadow, from, casterPose, dt);
     targetLift = actor(dummy, dummyShadow, to, targetPose, dt);
-    if (!swordsman) caster.y -= Math.sin(t * 2.1) * 1.1;
-    sampleCast(elapsedMs ?? castAge);
+    const planted = category === 'planted-dao';
+    if (!swordsman && !planted) caster.y -= Math.sin(t * 2.1) * 1.1;
+    if (swordsman) swordsman.visible = !planted;
+    rig.visible = planted || !swordsman;
+    staff.visible = !planted;
+    if (!planted) sampleCast(elapsedMs ?? castAge);
     legs.scale.y = 1 - pose.crouch / 140; body.y = -55 + pose.crouch; body.rotation = pose.lean;
     head.rotation = -pose.lean * 0.35 + Math.sin(t * 1.4) * 0.008;
     robe.rotation = Math.sin(t * 1.8) * 0.023; hair.rotation = Math.sin(t * 1.5 + 1) * 0.035;
@@ -233,6 +238,20 @@ export function createStage(world: Container, from: { x: number; y: number }, to
     const grip = wind === windups.aoe && Number.isFinite(castAge) ? releaseAge === Infinity ? reach * reach * (3 - 2 * reach) : Math.exp(-releaseAge / 180) : 0;
     pointArm(backArm, pose.lx + (pose.rx - Math.sin(staffAngle) * 9 - pose.lx) * grip, pose.ly + (pose.ry + Math.cos(staffAngle) * 9 - pose.ly) * grip);
     pointArm(frontArm, pose.rx, pose.ry); staff.rotation = staffAngle;
+    if (planted) {
+      // Root/shadow stay on the compass station. Only the upper-body gesture
+      // reacts to the release and the two atlas contact cues.
+      const charge = Number.isFinite(castAge) ? Math.min(1, castAge / Math.max(1, clipRelease)) : 0;
+      const cue = Number.isFinite(hitAge) ? Math.exp(-hitAge / (daoHit === 1 ? 96 : 165)) : 0;
+      const loaded = charge * (daoHit ? Math.exp(-hitAge / (daoHit === 1 ? 300 : 125)) : 1);
+      const strike = cue * (daoHit === 2 ? 1 : 0.58);
+      body.y = -55 + loaded * 3 + strike * 5;
+      body.rotation = -0.09 * loaded + 0.20 * strike;
+      head.rotation = 0.05 * loaded - 0.07 * strike;
+      legs.scale.y = 1;
+      pointArm(frontArm, 24 + 8 * loaded + 9 * strike, -53 - 48 * loaded + 46 * strike);
+      pointArm(backArm, -22 + 34 * loaded + 9 * strike, -51 - 31 * loaded + 22 * strike);
+    }
     orb.tint = color; orb.alpha = 0.28 + Math.sin(t * 3) * 0.08 + windup * 0.35 + recoil * 0.4;
     orb.scale.set((24 + windup * 9 + recoil * 8) / glow.texture.width);
     // The dao's first hit is a short upright flinch; the second is a
