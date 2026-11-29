@@ -237,8 +237,16 @@ const app = new Application();
 await app.init({ width: 1000, height: 580, backgroundColor: 0x0e1118, antialias: true, resolution: Math.min(devicePixelRatio, 2) * el('stage').clientWidth / 1000, autoDensity: true });
 el('stage').prepend(app.canvas);
 let wideSwordRainFrame = false;
+let overheadDaoFrame = false;
 function frameArena(width: number) {
   if (!width) return;
+  // The dao rotates upright above the far dummy. Preserve its hilt and the ground seam.
+  if (overheadDaoFrame && Math.abs(aim % 180) !== 0) {
+    app.stage.scale.set(0.93);
+    app.stage.pivot.set(500, 255);
+    app.stage.position.set(500, 290);
+    return;
+  }
   // Sword Rain needs room to see the blade bank above the upper aim station and the
   // ground ring below the lower one. Horizontal casts still get a close mobile view.
   if (wideSwordRainFrame && Math.abs(aim % 180) !== 0) {
@@ -247,7 +255,7 @@ function frameArena(width: number) {
     app.stage.position.set(500, 290);
     return;
   }
-  const zoom = width < 640 ? (wideSwordRainFrame ? 1.12 : 1.22) : 1;
+  const zoom = width < 640 ? (wideSwordRainFrame || overheadDaoFrame ? 1.12 : 1.22) : 1;
   app.stage.scale.set(zoom);
   app.stage.pivot.set(zoom === 1 ? 0 : CENTRE.x, zoom === 1 ? 0 : CENTRE.y - 5);
   app.stage.position.set(zoom === 1 ? 0 : 500, zoom === 1 ? 0 : 300);
@@ -369,6 +377,7 @@ function showProduct(product: CatalogProduct, play = true) {
 }
 function renderSelection() {
   wideSwordRainFrame = activeProduct.tier === 'free' && selected.id === 'kim-sword-rain';
+  overheadDaoFrame = activeProduct.tier === 'free' && selected.id === 'kim-golden-edge';
   catalogView.renderProduct(activeProduct);
   frameArena(el('stage').clientWidth);
   el('selected-name').textContent = activeProduct.name.en;
