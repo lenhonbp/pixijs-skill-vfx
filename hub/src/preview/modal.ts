@@ -73,6 +73,7 @@ function vramHud(p: Preview, bytes: number) {
   const desktop = p.kind === 'vfx' && state.variant === 'desktop';
   const budget = desktop ? DESKTOP_WARN : A15;
   const scale = budget / 0.7, over = bytes > budget;
+  ui.hud.vram.dataset.short = mb(bytes); // the one-line HUD shows the figure alone
   ui.hud.vram.textContent = `${mb(bytes)} · ${desktop ? 'desktop budget 128 MB' : over ? 'over A15 45 MB' : 'A15 budget 45 MB'}`;
   ui.hud.vramBar.style.setProperty('--fill', String(Math.min(bytes / scale, 1)));
   ui.hud.vramBar.classList.toggle('is-heavy', over);
@@ -160,11 +161,17 @@ export function open(id: string, from: HTMLElement | null) {
   for (const el of [ui.hud.frame, ui.hud.time, ui.hud.dims, ui.hud.gpu, ui.hud.cast, ui.readout]) el.textContent = '—';
   links(p);
   ui.host.replaceChildren();
+  hudOpen(false);
   if (!dialog.open) { dialog.showModal(); document.documentElement.classList.add('is-modal'); }
   void load(p);
 }
 
 function close() { if (dialog.open) dialog.close(); }
+
+// "Stats" opens the full HUD over the stage; every inspector starts with the one-line version.
+const hudBox = $('hud'), hudToggle = $<HTMLButtonElement>('hud-toggle');
+function hudOpen(on: boolean) { hudBox.classList.toggle('is-open', on); hudToggle.setAttribute('aria-expanded', String(on)); hudToggle.textContent = on ? 'Hide' : 'Stats'; }
+hudToggle.addEventListener('click', () => hudOpen(!hudBox.classList.contains('is-open')));
 
 dialog.addEventListener('close', () => {
   state.token++;
