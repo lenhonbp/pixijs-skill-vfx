@@ -14,7 +14,7 @@ export const SQUASH = 1 / Math.sqrt(3);
 export interface Geometry {
   /** Figure scale: the dummy is as tall as the header allows (~43 px of its natural 106). */
   scale: number;
-  /** y of the front of the floor the dummy stands on (just above the header's bottom edge), and the bottom of the header. */
+  /** y of the front of the floor the dummy stands on (on the header's bottom edge), and the bottom of the header. */
   floor: number;
   headerBottom: number;
   /** x of the rift, and where the dummy stops to introduce the logo. */
@@ -27,7 +27,7 @@ export interface Geometry {
 }
 
 /** How far the back of the floor is behind the front, in px on the screen: the rift stands there. */
-export const FLOOR_DEPTH = 10;
+export const FLOOR_DEPTH = 6;
 
 /** Works out the stage from the viewport width, the bottom of the header and the logo lockup's box. */
 export function layoutOf(vw: number, headerBottom: number, logo: Geometry['logo']): Geometry {
@@ -35,7 +35,7 @@ export function layoutOf(vw: number, headerBottom: number, logo: Geometry['logo'
   let stop = logo.right + 26;
   const rift = Math.min(stop + 64, vw - 60);
   stop = Math.min(stop, rift - 64);
-  return { scale, floor: headerBottom - 5, headerBottom, rift, stop, logo, compact: vw < 520 };
+  return { scale, floor: headerBottom - 2, headerBottom, rift, stop, logo, compact: vw < 520 };
 }
 
 /** What to draw at one instant. `face` is rewritten in place by every call. */
@@ -46,7 +46,7 @@ export interface Frame {
   x: number;
   y: number;
   facing: number;
-  /** How deep in the dark of the rift it is (0 in the open, 1 hidden in it): the dark is laid over it by this much. */
+  /** How much of the dummy is inside the mouth of the rift (0 all in the open, 1 all inside): the part inside is drawn dark, the part outside clean. */
   depth: number;
   /** Overall opacity. */
   alpha: number;
@@ -83,8 +83,8 @@ export function newFrame(): Frame {
   return { visible: false, x: 0, y: 0, facing: 135, depth: 1, alpha: 0, dist: 0, gait: 0, wave: 0, waveMs: 0, point: 0, aimX: 0, aimY: 0, face: new Float64Array(10), rift: { len: 0, open: 0, glow: 1 }, caption: { id: 0, chars1: 0, chars2: 0, alpha: 0 }, pulse: -1 };
 }
 
-/** A stretch of walking in a straight line on the ground, with the dark laid over the dummy by `fog0` -> `fog1`. */
-interface Leg { t0: number; t1: number; x0: number; y0: number; x1: number; y1: number; fog0: number; fog1: number; len: number; base: number }
+/** A stretch of walking in a straight line on the ground. */
+interface Leg { t0: number; t1: number; x0: number; y0: number; x1: number; y1: number; len: number; base: number }
 const lerp = (a: number, b: number, u: number) => a + (b - a) * u;
 /** Progress along a leg: constant speed with a short ease at both ends. */
 const along = (p: number) => lerp(p, ease(p), 0.35);
@@ -94,15 +94,15 @@ export function buildScript(g: Geometry): Script {
   const legs: Leg[] = [];
   let base = 0;
   const WALK = 62, CAREFUL = 44; // figure px per second: a walking pace, and the slower pace through the mouth of the rift
-  const leg = (t0: number, x0: number, y0: number, x1: number, y1: number, speed: number, fog0 = 0, fog1 = 0): Leg => {
+  const leg = (t0: number, x0: number, y0: number, x1: number, y1: number, speed: number): Leg => {
     const len = Math.hypot(x1 - x0, (y1 - y0) / SQUASH) / s; // ground distance, in figure px
-    const l = { t0, t1: t0 + Math.max(400, len / speed * 1000), x0, y0, x1, y1, fog0, fog1, len, base };
+    const l = { t0, t1: t0 + Math.max(400, len / speed * 1000), x0, y0, x1, y1, len, base };
     base += len; legs.push(l); return l;
   };
-  const clear = g.rift - 28, mouth = g.rift + 6 - slant;                            // clear of the rift's mouth; where the slanted walk meets the floor
+  const inside = g.rift + 2, clear = g.rift - 28, mouth = inside - slant;             // where it stands inside the mouth, where it is clear of it, and where the slanted walk meets the floor
   // the beats
   const T_OPEN = 1100;
-  const out1 = leg(T_OPEN, g.rift + 6, back, mouth, g.floor, CAREFUL, 1, 0);        // steps out of the dark, toward the front and to the left
+  const out1 = leg(T_OPEN, inside, back, mouth, g.floor, CAREFUL);                  // steps out of the dark, toward the front and to the left
   const out2 = leg(out1.t1, mouth, g.floor, clear, g.floor, WALK);                  // walks on, clear of the rift
   const turnS = { t0: out2.t1, t1: out2.t1 + 350 };                                 // turns to the page
   const hello = { t0: turnS.t1, t1: turnS.t1 + 1750 };                              // waves
@@ -113,10 +113,10 @@ export function buildScript(g: Geometry): Script {
   const turnE = { t0: intro.t1, t1: intro.t1 + 450 };                               // turns around
   const home = leg(turnE.t1, g.stop, g.floor, mouth, g.floor, WALK);                // walks back to the rift
   const turnNE = { t0: home.t1, t1: home.t1 + 300 };                                // turns away from the page
-  const in1 = leg(turnNE.t1, mouth, g.floor, g.rift + 6, back, CAREFUL, 0, 1);      // walks into the dark, away and to the right
+  const in1 = leg(turnNE.t1, mouth, g.floor, inside, back, CAREFUL);                // walks into the dark, away and to the right
   const tEnd = in1.t1, duration = tEnd + 1000;
   const tReopen = home.t1 - 1300;                                                   // the rift flares open again as it comes back
-  const crossIn = out1.t0 + (out1.t1 - out1.t0) * 0.55, crossOut = in1.t0 + (in1.t1 - in1.t0) * 0.45; // the moments it crosses the rift's mouth
+  const crossIn = out1.t0 + (out1.t1 - out1.t0) * 0.8, crossOut = in1.t0 + (in1.t1 - in1.t0) * 0.2;  // the moments it crosses the rift's mouth
   const bursts = [200, crossIn, tReopen, crossOut, tEnd + 60];
   // facing: a list of turns (from, to, over a time); between them it holds the last heading. It steps out heading down-left (135) and in heading up-right (-45).
   const turns = [
@@ -139,14 +139,14 @@ export function buildScript(g: Geometry): Script {
 
   function frameAt(t: number, out: Frame) {
     // where along the path
-    let x = g.rift + 6, y = back, depth = 1, dist = 0, gait = 0;
+    let x = inside, y = back, dist = 0, gait = 0;
     for (const l of legs) {
       if (t < l.t0) break;
       const p = clamp01((t - l.t0) / (l.t1 - l.t0)), a = along(p);
-      x = lerp(l.x0, l.x1, a); y = lerp(l.y0, l.y1, a); depth = lerp(l.fog0, l.fog1, a); dist = l.base + l.len * a;
+      x = lerp(l.x0, l.x1, a); y = lerp(l.y0, l.y1, a); dist = l.base + l.len * a;
       gait = ease(clamp01((t - l.t0) / 220)) * ease(clamp01((l.t1 - t) / 260));
     }
-    out.x = x; out.y = y; out.depth = depth; out.dist = dist; out.gait = t >= tEnd ? 0 : gait;
+    out.x = x; out.y = y; out.depth = clamp01((x - (g.rift - 20)) / 14); out.dist = dist; out.gait = t >= tEnd ? 0 : gait;
     let facing = 135;
     for (const k of turns) if (t >= k.t0) facing = lerp(k.from, k.to, ease(clamp01((t - k.t0) / (k.t1 - k.t0))));
     out.facing = facing;

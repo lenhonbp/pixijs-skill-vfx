@@ -16,7 +16,7 @@ const fr = () => newFrame();
 test('every layout puts a small dummy in the header, the rift to the right of the logo inside the page, with room to walk', () => {
   for (const { vw, g } of LAYOUTS) {
     assert.ok(g.scale >= 0.32 && g.scale <= 0.45, `${vw}: scale ${g.scale}`);
-    assert.ok(g.floor - 106 * g.scale >= 3 && g.floor <= 57, `${vw}: the figure does not fit in the 57 px header (feet ${g.floor}, top ${g.floor - 106 * g.scale})`);
+    assert.ok(g.floor - FLOOR_DEPTH - 106 * g.scale >= 2 && g.floor <= 57, `${vw}: the figure does not fit in the 57 px header (feet ${g.floor}, top at the back of the stage ${g.floor - FLOOR_DEPTH - 106 * g.scale})`);
     assert.ok(g.stop > g.logo.right && g.stop < g.rift, `${vw}: stop ${g.stop} between logo and rift ${g.rift}`);
     assert.ok(g.rift <= vw - 40, `${vw}: rift ${g.rift} off the page`);
     assert.ok(g.rift - g.stop >= 60, `${vw}: only ${g.rift - g.stop} px to walk`);
@@ -27,7 +27,7 @@ test('the visit is about 15 seconds, starts hidden at the back of the rift and e
   for (const { vw, g } of LAYOUTS) {
     const s = buildScript(g), f = fr();
     assert.ok(s.duration > 13500 && s.duration < 16500, `${vw}: ${s.duration} ms`);
-    s.frameAt(0, f); assert.equal(f.visible, false); assert.equal(f.x, g.rift + 6); assert.equal(f.y, g.floor - FLOOR_DEPTH); assert.equal(f.depth, 1);
+    s.frameAt(0, f); assert.equal(f.visible, false); assert.equal(f.x, g.rift + 2); assert.equal(f.y, g.floor - FLOOR_DEPTH); assert.equal(f.depth, 1);
     s.frameAt(s.duration, f); assert.equal(f.visible, false); assert.ok(f.rift.len < 0.01 && f.rift.open < 0.01, `${vw}: the rift is not sealed at the end`);
     assert.ok(s.bursts.every((b, i) => b >= 0 && b < s.duration && (i === 0 || b > s.bursts[i - 1])));
   }
@@ -72,19 +72,18 @@ test('walking is at a walking pace, along the ground in the direction it faces, 
   }
 });
 
-test('the dummy is only in the rifts dark while the rift is wide open, steps out heading down-left and goes in heading up-right', () => {
+test('the dummy is only in the rifts mouth while the rift is wide open: it steps out heading down-left and goes in heading up-right', () => {
   for (const { vw, g } of LAYOUTS) {
     const s = buildScript(g), f = fr();
     let cameOut = false, wentIn = false, deepest = 0;
     for (let t = 0; t <= s.duration; t += 8) {
       s.frameAt(t, f);
-      if (f.visible && f.depth > 0.01) {
-        assert.ok(f.rift.open >= 0.9 && f.rift.len >= 0.99, `${vw}: at ${t} the dummy is ${f.depth} deep in a rift that is open ${f.rift.open}`);
-        if (f.depth > 0.4) assert.ok(Math.abs(f.x - g.rift) <= 13, `${vw}: at ${t} the dummy is ${f.depth} deep but ${f.x - g.rift} px from the middle of the rift`);
-        if (f.depth < 0.7 && f.facing > 0) { cameOut = true; assert.ok(Math.abs(f.facing - 135) < 0.5, `${vw}: comes out facing ${f.facing}`); }
-        if (f.depth < 0.7 && f.facing < 0) { wentIn = true; assert.ok(Math.abs(f.facing + 45) < 0.5, `${vw}: goes in facing ${f.facing}`); }
-        deepest = Math.max(deepest, f.depth);
-      }
+      if (!f.visible || f.depth <= 0.01) continue;
+      assert.ok(f.rift.open >= 0.9 && f.rift.len >= 0.99, `${vw}: at ${t} the dummy is in the mouth of a rift that is open ${f.rift.open}`);
+      assert.ok(f.x <= g.rift + 2.001 && f.x > g.rift - 20, `${vw}: at ${t} the dummy is in the mouth but ${f.x - g.rift} px from the rift`);
+      if (t < s.duration / 2) { cameOut = true; assert.ok(f.facing >= 134.5 && f.facing <= 180.5, `${vw}: steps out facing ${f.facing}`); }
+      else { wentIn = true; assert.ok(f.facing >= -45.5 && f.facing <= 0.5, `${vw}: goes in facing ${f.facing}`); }
+      deepest = Math.max(deepest, f.depth);
     }
     assert.ok(cameOut && wentIn && deepest > 0.99, `${vw}: ${JSON.stringify({ cameOut, wentIn, deepest })}`);
   }

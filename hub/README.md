@@ -98,8 +98,10 @@ npm run build     # typecheck → vite build → scripts/check-dist.mjs gate
 - **First-load cameo** (`src/intro/`): on the first load of a browser session a small dummy (about 43 px, as tall as the
   57 px header allows) plays a ~15 s visit in the header bar, at a walking pace. A jagged glowing rift tears open beside the
   logo with a burst of sparks. The rift stands at the back of the stage and the dummy walks out of it along the packs'
-  isometric ground, heading down-left toward the front: it starts as a dark silhouette inside the rift's dark (the dark is
-  laid over it, thinning as it goes), the mouth flashes as it crosses, and it walks on until it is clear. It turns to the
+  isometric ground, heading down-left toward the front: it starts as a dark silhouette inside the mouth of the rift and the
+  part of it still inside the mouth is drawn dark while the part outside is drawn clean, over the rim (the rim glows
+  under the dummy and is stepped over, never drawn across it), the mouth flashes as it crosses, and it walks on until it is
+  clear. It turns to the
   page and waves with a "Hello!" bubble, walks to the logo and points at it (a gold outline spreads out from the logo) with
   "Hi, I'm Dummy. / Welcome to lenhon.dev.", then walks back the same way and goes into the dark heading up-right with its back
   to the page; the rift flares open to take it and seals. The bubbles hang under the header with a tail up to the dummy.

@@ -9,16 +9,16 @@ const J1 = noise(7, K + 1), J2 = noise(11, K + 1), J3 = noise(13, K + 1), J4 = n
 const SPARKS = 14, PA = noise(23, SPARKS), PV = noise(29, SPARKS), PL = noise(31, SPARKS), PF = noise(37, SPARKS), PZ = noise(41, SPARKS);
 const LX = new Float64Array(K + 1), RX = new Float64Array(K + 1), Y = new Float64Array(K + 1);
 const TAU = Math.PI * 2;
-const WIDE = 13; // half-width of the fully open rift, px
+const WIDE = 14; // half-width of the fully open rift, px
 
 /** The rift stands in the header bar: from just under its top edge to just above its bottom edge. */
-const span = (g: Geometry) => { const top = 6, bottom = g.headerBottom - 2; return { mid: (top + bottom) / 2, half: (bottom - top) / 2 }; };
+const span = (g: Geometry) => { const top = 2, bottom = g.headerBottom - 2; return { mid: (top + bottom) / 2, half: (bottom - top) / 2 }; };
 
 /** Recomputes the rift's two edges (arrays LX, RX at heights Y) for this frame. */
 export function shapeRift(g: Geometry, f: Frame) {
   const { len, open } = f.rift, { mid, half: full } = span(g), half = full * len;
   for (let i = 0; i <= K; i++) {
-    const u = i / K, w = Math.pow(Math.sin(Math.PI * u), 0.7) * WIDE * open * (0.75 + 0.5 * J1[i]);
+    const u = i / K, w = Math.pow(Math.sin(Math.PI * u), 0.45) * WIDE * open * (0.75 + 0.5 * J1[i]);
     const zig = (J2[i] - 0.5) * 3.6 * (0.4 + 0.6 * len);
     Y[i] = mid - half + 2 * half * u;
     LX[i] = g.rift + zig - w - J3[i] * 1.1;
@@ -54,30 +54,50 @@ export function drawRiftBack(ctx: CanvasRenderingContext2D, g: Geometry, f: Fram
   ctx.fillStyle = inside; ctx.fill();
 }
 
-/** The glowing edges, the cracks running off the tips, and the sparks (drawn over the dummy). */
-export function drawRiftFront(ctx: CanvasRenderingContext2D, g: Geometry, f: Frame, t: number, bursts: readonly number[]) {
-  const { len, glow } = f.rift, { mid, half } = span(g);
+/** The glowing edges and the cracks running off the tips (drawn under the dummy: it steps over them, they never cross it). */
+export function drawRiftEdges(ctx: CanvasRenderingContext2D, g: Geometry, f: Frame) {
+  const { len, glow } = f.rift;
+  if (len <= 0.01) return;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  if (len > 0.01) {
-    // a crack at least, even when the rift is shut
-    const cracks = () => {
-      edgePath(ctx);
-      for (const tip of [0, K]) {
-        for (let k = 0; k < 2; k++) {
-          const dir = tip === 0 ? -1 : 1, sx = g.rift + (J2[tip] - 0.5) * 3.6, sy = Y[tip];
-          let x = sx, y = sy;
-          ctx.moveTo(x, y);
-          for (let n = 0; n < 3; n++) { x += (J1[(k * 5 + n * 3 + tip) % K] - 0.5 + (k ? 0.5 : -0.5)) * 3.6 * len; y += dir * 1.5 * len; ctx.lineTo(x, y); }
-        }
+  // a crack at least, even when the rift is shut
+  const cracks = () => {
+    edgePath(ctx);
+    for (const tip of [0, K]) {
+      for (let k = 0; k < 2; k++) {
+        const dir = tip === 0 ? -1 : 1, sx = g.rift + (J2[tip] - 0.5) * 3.6, sy = Y[tip];
+        let x = sx, y = sy;
+        ctx.moveTo(x, y);
+        for (let n = 0; n < 3; n++) { x += (J1[(k * 5 + n * 3 + tip) % K] - 0.5 + (k ? 0.5 : -0.5)) * 3.6 * len; y += dir * 1.5 * len; ctx.lineTo(x, y); }
       }
-    };
-    cracks(); ctx.strokeStyle = `rgba(124,199,214,${0.13 * glow})`; ctx.lineWidth = 4; ctx.stroke();
-    cracks(); ctx.strokeStyle = `rgba(214,180,119,${Math.min(1, 0.5 * glow)})`; ctx.lineWidth = 1.4; ctx.stroke();
-    cracks(); ctx.strokeStyle = `rgba(255,246,222,${Math.min(1, 0.9 * glow)})`; ctx.lineWidth = 0.7; ctx.stroke();
-  }
-  // sparks thrown out of the rift at each burst: a pure function of the time since the burst
+    }
+  };
+  cracks(); ctx.strokeStyle = `rgba(124,199,214,${0.13 * glow})`; ctx.lineWidth = 4; ctx.stroke();
+  cracks(); ctx.strokeStyle = `rgba(214,180,119,${Math.min(1, 0.5 * glow)})`; ctx.lineWidth = 1.4; ctx.stroke();
+  cracks(); ctx.strokeStyle = `rgba(255,246,222,${Math.min(1, 0.9 * glow)})`; ctx.lineWidth = 0.7; ctx.stroke();
+  ctx.restore();
+}
+
+/** The mouth of the rift as a path, pulled in by `inset` px on each side. */
+function lensPath(ctx: CanvasRenderingContext2D, inset: number) {
+  const l = (i: number) => Math.min(LX[i] + inset, (LX[i] + RX[i]) / 2), r = (i: number) => Math.max(RX[i] - inset, (LX[i] + RX[i]) / 2);
+  ctx.moveTo(l(0), Y[0]); for (let i = 1; i <= K; i++) ctx.lineTo(l(i), Y[i]);
+  for (let i = K; i >= 0; i--) ctx.lineTo(r(i), Y[i]);
+  ctx.closePath();
+}
+/** Clips to the inside of the rift's mouth. */
+export function clipInsideRift(ctx: CanvasRenderingContext2D, inset = 0) { ctx.beginPath(); lensPath(ctx, inset); ctx.clip(); }
+/** Clips to everything outside the rift's mouth and its first `inset` px inward, so what is drawn there covers the rim it steps over. */
+export function clipOutsideRift(ctx: CanvasRenderingContext2D, inset: number, x0: number, width: number, height: number) {
+  ctx.beginPath(); ctx.rect(x0, 0, width, height); lensPath(ctx, inset); ctx.clip('evenodd');
+}
+
+/** Sparks thrown out of the rift at each burst: a pure function of the time since the burst. */
+export function drawSparks(ctx: CanvasRenderingContext2D, g: Geometry, f: Frame, t: number, bursts: readonly number[]) {
+  const { mid, half } = span(g);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
   for (const tb of bursts) {
     const tau = t - tb;
     if (tau < 0 || tau > 900) continue;
@@ -92,6 +112,7 @@ export function drawRiftFront(ctx: CanvasRenderingContext2D, g: Geometry, f: Fra
     }
   }
   ctx.restore();
+  void f;
 }
 
 const font = (compact: boolean) => `500 ${compact ? 11.5 : 12.5}px "JetBrains Mono Variable", ui-monospace, "SFMono-Regular", Menlo, monospace`;
