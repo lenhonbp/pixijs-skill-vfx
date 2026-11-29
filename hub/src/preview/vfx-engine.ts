@@ -6,9 +6,9 @@ import { GroundDissolveFilter, ISO_GROUND_SQUASH, VfxPlayer, packDirection, type
 import runtimePkg from '../../../runtime/package.json' with { type: 'json' };
 import type { VfxPreview } from '../data/catalog.ts';
 // Vite emits these as hashed files under /assets (immutable), so an edited model can never be served stale.
-import casterUrl from '../assets/actor-caster.svg?url';
 import targetUrl from '../assets/actor-target.svg?url';
 import { BACKGROUNDS, type Background, type Engine, type Loaded, type Variant, compassOf, packFile, pad3 } from './engine.ts';
+import { type StickRig, type Timeline, createStick, moveFor } from './stick.ts';
 
 // The ground is squashed by exactly the ratio the packs are baked with (1/√3), so ground layers, decals and the compass all
 // share one projection. Caster and target stand on opposite stations of a 360 px ring around the stage centre; aiming
@@ -16,9 +16,11 @@ import { BACKGROUNDS, type Background, type Engine, type Loaded, type Variant, c
 const W = 960, H = 600, SQUASH = ISO_GROUND_SQUASH, RANGE = 360, CENTRE = { x: 480, y: 372 };
 const FROM = { x: 300, y: 372 }, TO = { x: 660, y: 372 };
 
-// Actor Dummy, two small vector assets rasterised once at 2.5x their 96 × 130 box, feet_ground at (48, 122):
-//  - caster: an unarmed clay mannequin in a neutral ready stance (suits spells, blades and strikes alike),
-//  - target: a wooden training post (mộc nhân) with mirrored arm pegs, planted in the ground (symmetric, so never mirrored).
+// Actor Dummy:
+//  - caster: a procedural stick figure (stick.ts), a 3D skeleton turned to the aim and projected with the packs' camera, posed from
+//    the effect's elapsed time and its windup / release cues, so it moves the same way when scrubbed, paused or looped,
+//  - target: a wooden training post (mộc nhân) with mirrored arm pegs, planted in the ground, rasterised once at 2.5x its
+//    96 × 130 box with feet_ground at (48, 122). It is symmetric so it never mirrors; it rocks and flashes on the effect's hit cues.
 const DUMMY_RASTER = 2.5, DUMMY_FEET = { x: 48 / 96, y: 122 / 130 };
 const CASTER_DECAL_RX = 22, TARGET_DECAL_RX = 26, TARGET_ZONE_RX = 52;
 
@@ -48,7 +50,7 @@ function stage(host: HTMLElement): Promise<Stage> {
   return shared.then(s => { if (s.app.canvas.parentElement !== host) host.replaceChildren(s.app.canvas); return s; });
 }
 
-interface Dummy { casterTexture: Texture; targetTexture: Texture; caster: Sprite; target: Sprite; casterDecal: Graphics; targetDecal: Graphics }
+interface Dummy { rig: StickRig; targetTexture: Texture; target: Sprite; targetFlash: Sprite; casterDecal: Graphics; targetDecal: Graphics }
 
 async function rasterise(url: string): Promise<Texture> {
   const image = new Image();
@@ -57,9 +59,9 @@ async function rasterise(url: string): Promise<Texture> {
   return Texture.from(image);
 }
 
-/** Loads both silhouettes and builds the two stations; nothing exists until the toggle is first switched on. */
+/** Builds the stick-figure caster and the post and the two stations; nothing exists until the toggle is first switched on. */
 async function createDummy(s: Stage): Promise<Dummy> {
-  const [casterTexture, targetTexture] = await Promise.all([rasterise(casterUrl), rasterise(targetUrl)]);
+  const targetTexture = await rasterise(targetUrl);
   const body = (texture: Texture) => {
     const sprite = new Sprite(texture);
     sprite.anchor.set(DUMMY_FEET.x, DUMMY_FEET.y);
@@ -83,16 +85,18 @@ async function createDummy(s: Stage): Promise<Dummy> {
     s.decals.addChild(g);
     return g;
   };
+  const target = body(targetTexture), targetFlash = body(targetTexture);
+  targetFlash.blendMode = 'add'; targetFlash.alpha = 0;
   return {
-    casterTexture, targetTexture,
-    caster: body(casterTexture), target: body(targetTexture),
+    rig: createStick(s.actors, SQUASH), targetTexture, target, targetFlash,
     casterDecal: decal(CASTER_DECAL_RX, 0), targetDecal: decal(TARGET_DECAL_RX, TARGET_ZONE_RX),
   };
 }
 
 function destroyDummy(d: Dummy) {
-  for (const node of [d.caster, d.target, d.casterDecal, d.targetDecal]) node.destroy();
-  for (const texture of [d.casterTexture, d.targetTexture]) texture.destroy(true); // frees the GPU copy and the source image
+  d.rig.destroy();
+  for (const node of [d.target, d.targetFlash, d.casterDecal, d.targetDecal]) node.destroy();
+  d.targetTexture.destroy(true); // frees the GPU copy and the source image
 }
 
 let loadedId: string | null = null, loadedDir = 0, loadedVariant: Variant | null = null;
@@ -106,7 +110,10 @@ export async function createVfxEngine(host: HTMLElement, preview: VfxPreview): P
   let dummy: Dummy | null = null, dummyOn = false, dummyLoad: Promise<Dummy> | null = null;
   // Baked ground directions of this effect (0 = the base pack); an effect without any is cast "omni" and only mirrors.
   const baked = [0, ...Object.keys(preview.dirs).map(Number)];
-  let aimDeg = 0, sideFacing = 1;
+  let aimDeg = 0;
+  // The effect's own timing, read from its cues when it loads: when the caster winds up and releases, and when blows land.
+  let hits = new Float32Array(0);
+  let timeline: Timeline = { move: moveFor(preview.category, preview.id), windup: 0, release: 250 };
   // Reused every frame for the packs' actor tracks (dashes, knock-backs, lifts). Seeded with fractional values so
   // V8 lays the fields out as doubles up front and the runtime's per-frame writes never change their shape.
   const casterPose: ActorPose = { x: 0.5, y: 0.5, lift: 0.5, visible: true, facing: 1 };
@@ -114,12 +121,11 @@ export async function createVfxEngine(host: HTMLElement, preview: VfxPreview): P
 
   const play = () => player.play(preview.id, { from: FROM, to: TO, groundSquash: SQUASH, parent: s.world, layers, loop: true });
 
-  /** Puts caster and target on the two stations of the aim; a pure up or down cast keeps the side the caster last faced. */
+  /** Puts caster and target on the two stations of the aim. */
   function aimStations(deg: number) {
     const a = deg * Math.PI / 180, vx = Math.cos(a) * RANGE, vy = Math.sin(a) * RANGE * SQUASH;
     FROM.x = Math.round(CENTRE.x - vx / 2); FROM.y = Math.round(CENTRE.y - vy / 2);
     TO.x = Math.round(CENTRE.x + vx / 2); TO.y = Math.round(CENTRE.y + vy / 2);
-    if (Math.abs(TO.x - FROM.x) > 1) sideFacing = TO.x > FROM.x ? 1 : -1;
   }
 
   function drawBackdrop() {
@@ -159,24 +165,42 @@ export async function createVfxEngine(host: HTMLElement, preview: VfxPreview): P
     dirty = true;
   }
 
-  // Track offsets are relative to each station. The caster looks at the target and a set facing bit turns it
-  // around; the training post is symmetric, so it never mirrors.
-  function place(body: Sprite, decal: Graphics, home: { x: number; y: number }, p: ActorPose | null, turns: boolean) {
-    const x = home.x + (p ? p.x : 0), y = home.y + (p ? p.y : 0), lift = p && p.lift > 0 ? p.lift : 0;
-    const shown = !p || p.visible;
-    body.visible = decal.visible = shown;
-    body.position.set(x, y - lift);
-    // The caster faces the target's side (the art has no front or back view); an actor track's own facing wins on a side cast.
-    body.scale.set((turns ? (p && Math.abs(TO.x - FROM.x) > 1 ? p.facing : sideFacing) : 1) / DUMMY_RASTER, 1 / DUMMY_RASTER);
-    decal.position.set(x, y); // the decal stays on the ground and shrinks as the body lifts
-    const k = 1 / (1 + lift / 48);
-    decal.scale.set(k, k);
-  }
-
+  // Track offsets are relative to each station. The caster faces the target (a set facing bit turns it around) and is posed
+  // from the effect's time; the training post is symmetric so it never mirrors, and rocks and flashes on the hit cues.
+  const AIM_COS = () => Math.cos(aimDeg * Math.PI / 180);
+  const rock3 = (sprite: Sprite, x: number, y: number, rotation: number, energy: number) => {
+    sprite.position.set(x, y); sprite.rotation = rotation;
+    sprite.scale.set((1 + 0.05 * energy) / DUMMY_RASTER, (1 - 0.06 * energy) / DUMMY_RASTER);
+  };
   function placeDummy() {
     if (!dummy || !dummyOn) return;
-    place(dummy.caster, dummy.casterDecal, FROM, handle ? handle.pose('caster', casterPose) : null, true);
-    place(dummy.target, dummy.targetDecal, TO, handle ? handle.pose('target', targetPose) : null, false);
+    const t = handle ? handle.elapsedMs : 0;
+    const cp = handle ? handle.pose('caster', casterPose) : null, tp = handle ? handle.pose('target', targetPose) : null;
+    // caster
+    const cLift = cp && cp.lift > 0 ? cp.lift : 0, cShown = !cp || cp.visible;
+    dummy.rig.root.visible = dummy.casterDecal.visible = cShown;
+    dummy.rig.setFacing(aimDeg + (cp && cp.facing < 0 ? 180 : 0));
+    dummy.rig.update(FROM.x + (cp ? cp.x : 0), FROM.y + (cp ? cp.y : 0), cLift, t);
+    dummy.casterDecal.position.set(FROM.x + (cp ? cp.x : 0), FROM.y + (cp ? cp.y : 0)); // the decal stays on the ground and shrinks as the body lifts
+    dummy.casterDecal.scale.set(1 / (1 + cLift / 48));
+    // target: every hit cue kicks it and the kick dies away; the sum is a function of time alone, so a scrub shows the same rocking
+    let energy = 0, rock = 0;
+    for (let i = 0; i < hits.length; i++) {
+      const dt = t - hits[i];
+      if (dt < 0) break;
+      if (dt > 900) continue;
+      energy += Math.exp(-dt / 170); rock += Math.sin(dt / 52) * Math.exp(-dt / 190);
+    }
+    energy = Math.min(energy, 1.2); rock = Math.max(-1.5, Math.min(1.5, rock));
+    const lift = tp && tp.lift > 0 ? tp.lift : 0, x = TO.x + (tp ? tp.x : 0), y = TO.y + (tp ? tp.y : 0);
+    const shown = !tp || tp.visible, along = AIM_COS();
+    dummy.target.visible = dummy.targetFlash.visible = dummy.targetDecal.visible = shown;
+    // rocks away from the caster along the screen's horizontal; a straight up or down hit only squashes it
+    rock3(dummy.target, x + along * 5 * rock, y - lift, along * 0.1 * rock, energy);
+    rock3(dummy.targetFlash, x + along * 5 * rock, y - lift, along * 0.1 * rock, energy);
+    dummy.targetFlash.alpha = Math.min(0.8, energy * 0.6);
+    dummy.targetDecal.position.set(x, y);
+    dummy.targetDecal.scale.set(1 / (1 + lift / 48));
   }
 
   // One closure for the life of the engine: the loop itself allocates nothing per frame.
@@ -216,6 +240,17 @@ export async function createVfxEngine(host: HTMLElement, preview: VfxPreview): P
       }
       const m = player.getManifest(preview.id)!;
       const resident = player.stats();
+      // The effect's own timing drives the dummy: the cast starts at the windup cue and lands at the release (or buff / debuff) cue.
+      let windup = 0, release = -1;
+      const landed: number[] = [];
+      for (const cue of m.cues) {
+        if (cue.type === 'sound' && cue.id === 'windup') windup = cue.t;
+        else if (cue.type === 'sound' && (cue.id === 'release' || cue.id === 'buff' || cue.id === 'debuff') && release < 0) release = cue.t;
+        else if (cue.type === 'hit') landed.push(cue.t);
+      }
+      hits = Float32Array.from(landed.sort((a, z) => a - z));
+      timeline = { move: moveFor(preview.category, preview.id), windup, release: release >= 0 ? release : windup + 250 };
+      dummy?.rig.setTimeline(timeline);
       fps = m.fps; durationMs = m.durationMs; frames = m.frameCount;
       // Bounds of everything drawn in each frame, in pack pixels (layer frames are stored at their own scale).
       const minX = new Float32Array(frames).fill(Infinity), minY = new Float32Array(frames).fill(Infinity);
@@ -259,6 +294,7 @@ export async function createVfxEngine(host: HTMLElement, preview: VfxPreview): P
         const made = await load;
         if (load !== dummyLoad) return; // released while loading; release() destroys it
         dummy = made;
+        dummy.rig.setTimeline(timeline);
       }
       if (dummy) s.decals.visible = s.actors.visible = dummyOn;
       drawBackdrop();
