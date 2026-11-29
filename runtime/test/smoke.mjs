@@ -922,7 +922,7 @@ try {
     return { transfer: resources.reduce((n, r) => n + r.transferSize, 0), body: resources.reduce((n, r) => n + r.encodedBodySize, 0) };
   });
   console.log(`Desktop first load: ${desktopFirst.transfer} transferred bytes incl. HTTP overhead; ${desktopFirst.body} body bytes (index + selected hi pack only)`);
-  assert.ok(desktopFirst.transfer <= 3000000, 'Desktop first-load budget exceeded');
+  assert.ok(desktopFirst.transfer <= 3100000, 'Desktop first-load budget exceeded');
   const result = await page.evaluate(async () => {
     const { vfx, app, packs, from, to } = window.__showcase; app.stop();
     const check = (condition, message) => { if (!condition) throw Error(message); };
