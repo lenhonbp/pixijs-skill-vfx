@@ -7,37 +7,35 @@
     },
     "element": "kim",
     "category": "aoe",
-    "frameCount": 214,
+    "frameCount": 145,
     "files": [
       {
         "name": "kim-sword-rain.vfxb",
-        "bytes": 2215144
+        "bytes": 1445755
       },
       {
         "name": "kim-sword-rain.m.vfxb",
-        "bytes": 979295
+        "bytes": 594884
       }
     ],
-    "bytes": 2215144,
-    "desktopBytes": 2215144,
-    "mobileBytes": 979295,
+    "bytes": 1445755,
+    "desktopBytes": 1445755,
+    "mobileBytes": 594884,
     "desktopScales": {
-      "ground-feedback-glow-back": 0.75,
       "ground-feedback-base": 1,
-      "ground-feedback-glow": 0.75,
       "ground-under-base": 1,
+      "actor-back-base": 1,
       "glow-back": 0.75,
       "base": 1,
       "glow": 0.75,
       "hit-point-glow-back": 0.75
     },
     "mobileScales": {
-      "ground-feedback-glow-back": 0.36,
-      "ground-feedback-base": 0.75,
-      "ground-feedback-glow": 0.36,
-      "ground-under-base": 0.75,
+      "ground-feedback-base": 0.66,
+      "ground-under-base": 0.66,
+      "actor-back-base": 0.66,
       "glow-back": 0.36,
-      "base": 0.75,
+      "base": 0.66,
       "glow": 0.36,
       "hit-point-glow-back": 0.36
     },
@@ -46,61 +44,61 @@
         "files": [
           {
             "name": "kim-sword-rain@45.vfxb",
-            "bytes": 2198493
+            "bytes": 1469425
           },
           {
             "name": "kim-sword-rain@45.m.vfxb",
-            "bytes": 982766
+            "bytes": 606272
           }
         ],
-        "bytes": 2198493,
-        "desktopBytes": 2198493,
-        "mobileBytes": 982766
+        "bytes": 1469425,
+        "desktopBytes": 1469425,
+        "mobileBytes": 606272
       },
       "90": {
         "files": [
           {
             "name": "kim-sword-rain@90.vfxb",
-            "bytes": 2225415
+            "bytes": 1467162
           },
           {
             "name": "kim-sword-rain@90.m.vfxb",
-            "bytes": 981723
+            "bytes": 606629
           }
         ],
-        "bytes": 2225415,
-        "desktopBytes": 2225415,
-        "mobileBytes": 981723
+        "bytes": 1467162,
+        "desktopBytes": 1467162,
+        "mobileBytes": 606629
       },
       "-90": {
         "files": [
           {
             "name": "kim-sword-rain@-90.vfxb",
-            "bytes": 2222133
+            "bytes": 1461748
           },
           {
             "name": "kim-sword-rain@-90.m.vfxb",
-            "bytes": 976246
+            "bytes": 605006
           }
         ],
-        "bytes": 2222133,
-        "desktopBytes": 2222133,
-        "mobileBytes": 976246
+        "bytes": 1461748,
+        "desktopBytes": 1461748,
+        "mobileBytes": 605006
       },
       "-45": {
         "files": [
           {
             "name": "kim-sword-rain@-45.vfxb",
-            "bytes": 2215468
+            "bytes": 1456778
           },
           {
             "name": "kim-sword-rain@-45.m.vfxb",
-            "bytes": 984417
+            "bytes": 610118
           }
         ],
-        "bytes": 2215468,
-        "desktopBytes": 2215468,
-        "mobileBytes": 984417
+        "bytes": 1456778,
+        "desktopBytes": 1456778,
+        "mobileBytes": 610118
       }
     }
   },
@@ -112,40 +110,36 @@
     },
     "element": "kim",
     "category": "attack",
-    "frameCount": 266,
+    "frameCount": 361,
     "files": [
       {
         "name": "kim-golden-edge.vfxb",
-        "bytes": 2790435
+        "bytes": 2691147
       },
       {
         "name": "kim-golden-edge.m.vfxb",
-        "bytes": 656155
+        "bytes": 688502
       }
     ],
-    "bytes": 2790435,
-    "desktopBytes": 2790435,
-    "mobileBytes": 656155,
+    "bytes": 2691147,
+    "desktopBytes": 2691147,
+    "mobileBytes": 688502,
     "desktopScales": {
-      "ground-feedback-glow-back": 1,
       "ground-feedback-base": 2,
-      "ground-under-glow-back": 1,
+      "ground-feedback-glow": 1,
       "ground-under-base": 2,
       "glow-back": 1,
       "base": 2,
       "glow": 1,
-      "body-residual-glow-back": 1,
       "hit-point-glow-back": 1
     },
     "mobileScales": {
-      "ground-feedback-glow-back": 0.5,
       "ground-feedback-base": 0.75,
-      "ground-under-glow-back": 0.5,
+      "ground-feedback-glow": 0.5,
       "ground-under-base": 0.75,
       "glow-back": 0.5,
       "base": 0.75,
       "glow": 0.5,
-      "body-residual-glow-back": 0.5,
       "hit-point-glow-back": 0.5
     },
     "directions": {
@@ -153,61 +147,61 @@
         "files": [
           {
             "name": "kim-golden-edge@45.vfxb",
-            "bytes": 2771085
+            "bytes": 2536538
           },
           {
             "name": "kim-golden-edge@45.m.vfxb",
-            "bytes": 657798
+            "bytes": 644234
           }
         ],
-        "bytes": 2771085,
-        "desktopBytes": 2771085,
-        "mobileBytes": 657798
+        "bytes": 2536538,
+        "desktopBytes": 2536538,
+        "mobileBytes": 644234
       },
       "90": {
         "files": [
           {
             "name": "kim-golden-edge@90.vfxb",
-            "bytes": 2743002
+            "bytes": 2082333
           },
           {
             "name": "kim-golden-edge@90.m.vfxb",
-            "bytes": 639821
+            "bytes": 507123
           }
         ],
-        "bytes": 2743002,
-        "desktopBytes": 2743002,
-        "mobileBytes": 639821
+        "bytes": 2082333,
+        "desktopBytes": 2082333,
+        "mobileBytes": 507123
       },
       "-90": {
         "files": [
           {
             "name": "kim-golden-edge@-90.vfxb",
-            "bytes": 2778739
+            "bytes": 2171510
           },
           {
             "name": "kim-golden-edge@-90.m.vfxb",
-            "bytes": 655075
+            "bytes": 535076
           }
         ],
-        "bytes": 2778739,
-        "desktopBytes": 2778739,
-        "mobileBytes": 655075
+        "bytes": 2171510,
+        "desktopBytes": 2171510,
+        "mobileBytes": 535076
       },
       "-45": {
         "files": [
           {
             "name": "kim-golden-edge@-45.vfxb",
-            "bytes": 2823670
+            "bytes": 2648941
           },
           {
             "name": "kim-golden-edge@-45.m.vfxb",
-            "bytes": 668796
+            "bytes": 677990
           }
         ],
-        "bytes": 2823670,
-        "desktopBytes": 2823670,
-        "mobileBytes": 668796
+        "bytes": 2648941,
+        "desktopBytes": 2648941,
+        "mobileBytes": 677990
       }
     }
   },
@@ -223,27 +217,25 @@
     "files": [
       {
         "name": "kim-golden-bell.vfxb",
-        "bytes": 2611751
+        "bytes": 2947793
       },
       {
         "name": "kim-golden-bell.m.vfxb",
-        "bytes": 916166
+        "bytes": 888274
       }
     ],
-    "bytes": 2611751,
-    "desktopBytes": 2611751,
-    "mobileBytes": 916166,
+    "bytes": 2947793,
+    "desktopBytes": 2947793,
+    "mobileBytes": 888274,
     "desktopScales": {
-      "ground-under-base": 1.5,
-      "ground-under-glow": 0.75,
+      "ground-feedback-base": 1.5,
       "glow-back": 0.75,
       "base": 1.5,
       "glow": 0.75,
       "hit-point-glow-back": 0.75
     },
     "mobileScales": {
-      "ground-under-base": 0.75,
-      "ground-under-glow": 0.5,
+      "ground-feedback-base": 0.75,
       "glow-back": 0.5,
       "base": 0.75,
       "glow": 0.5,
@@ -254,61 +246,61 @@
         "files": [
           {
             "name": "kim-golden-bell@45.vfxb",
-            "bytes": 2557887
+            "bytes": 2886285
           },
           {
             "name": "kim-golden-bell@45.m.vfxb",
-            "bytes": 898496
+            "bytes": 873879
           }
         ],
-        "bytes": 2557887,
-        "desktopBytes": 2557887,
-        "mobileBytes": 898496
+        "bytes": 2886285,
+        "desktopBytes": 2886285,
+        "mobileBytes": 873879
       },
       "90": {
         "files": [
           {
             "name": "kim-golden-bell@90.vfxb",
-            "bytes": 2500009
+            "bytes": 2852863
           },
           {
             "name": "kim-golden-bell@90.m.vfxb",
-            "bytes": 895748
+            "bytes": 868507
           }
         ],
-        "bytes": 2500009,
-        "desktopBytes": 2500009,
-        "mobileBytes": 895748
+        "bytes": 2852863,
+        "desktopBytes": 2852863,
+        "mobileBytes": 868507
       },
       "-90": {
         "files": [
           {
             "name": "kim-golden-bell@-90.vfxb",
-            "bytes": 2500040
+            "bytes": 2852955
           },
           {
             "name": "kim-golden-bell@-90.m.vfxb",
-            "bytes": 895775
+            "bytes": 868328
           }
         ],
-        "bytes": 2500040,
-        "desktopBytes": 2500040,
-        "mobileBytes": 895775
+        "bytes": 2852955,
+        "desktopBytes": 2852955,
+        "mobileBytes": 868328
       },
       "-45": {
         "files": [
           {
             "name": "kim-golden-bell@-45.vfxb",
-            "bytes": 2557924
+            "bytes": 2886244
           },
           {
             "name": "kim-golden-bell@-45.m.vfxb",
-            "bytes": 898529
+            "bytes": 873681
           }
         ],
-        "bytes": 2557924,
-        "desktopBytes": 2557924,
-        "mobileBytes": 898529
+        "bytes": 2886244,
+        "desktopBytes": 2886244,
+        "mobileBytes": 873681
       }
     }
   },

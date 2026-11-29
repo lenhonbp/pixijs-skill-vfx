@@ -16,7 +16,7 @@
       "collectionId": "free-collection",
       "tier": "free",
       "status": "available",
-      "description": "A storm of gold-hilted blades falls on the area and pins every enemy inside."
+      "description": "Nine swords gather around the caster and launch straight in three successive groups. Each blade strikes the target before dissolving; the ninth impact sends a delayed shock into the ground."
     },
     {
       "id": "kim-golden-edge",
@@ -24,7 +24,7 @@
       "collectionId": "free-collection",
       "tier": "free",
       "status": "available",
-      "description": "Dash in, two crossing metal slashes, the target bleeds."
+      "description": "Gather spiralling qi as a luminous dao forms. Hold the raised blade, then chop through head and torso in two distinct strikes without advancing."
     },
     {
       "id": "kim-golden-bell",
@@ -32,7 +32,7 @@
       "collectionId": "free-collection",
       "tier": "free",
       "status": "available",
-      "description": "A golden temple bell descends, rings under two hits, then shatters on the third."
+      "description": "Raise a golden bell over the caster. A separate strike breaks it, with falling fragments and grounded debris."
     },
     {
       "id": "moc-vine-bind",

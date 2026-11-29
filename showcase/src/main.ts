@@ -337,7 +337,11 @@ async function cast() {
     if (!await loadSelected(id, token) || token !== request) return;
     loading(false);
     const manifest = vfx.getManifest(id)!;
-    scene.prepare(timelineOf(manifest.cues, selected.category, id).timeline); // the caster moves on the pack's own windup / release cues
+    const {timeline,hits} = timelineOf(manifest.cues, selected.category, id);
+    if (id === 'kim-golden-edge' && hits.length === 2 && timeline.release === 1367 && hits[0] === 1533 && hits[1] === 1900) {
+      timeline.move = 'dao'; timeline.dao = { first:hits[0], second:hits[1] };
+    }
+    scene.prepare(timeline); // the caster moves on the pack's own windup / release cues
     const torso = manifest.fit_body_contact === true;
     current = vfx.play(id, { from, to, ...(torso ? { fitDistance: true, contactTo: { x: to.x, y: to.y - 61 } } : {}), groundSquash: SQUASH, parent: world, layers: impactLayers, loop: el<HTMLInputElement>('loop').checked });
     el('status').textContent = 'Playing · ' + sizeLabel();
