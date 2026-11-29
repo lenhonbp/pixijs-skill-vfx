@@ -103,7 +103,7 @@ npm run build     # typecheck → vite build → scripts/check-dist.mjs gate
   in the doorway and walks out past the leaf (Bon is drawn above the frame and the light, so nothing of the door is ever laid
   across its body), the light surges as it crosses the threshold, and it walks on until it is clear. It turns to the page and
   waves with a "Hello!" bubble, walks to the logo and points at it (a gold outline spreads out from the logo) with "Hi, I'm Bon. /
-  Welcome to lenhon.dev.", then walks back the same way and goes in through the doorway heading up-right with its back to the
+  Welcome to lenhon.dev", then walks back the same way and goes in through the doorway heading up-right with its back to the
   page; the door swings wide to take it, shuts and sinks into the floor. The bubbles hang under the header with a tail up to Bon.
   Every step is on the ground it covers: footsteps follow the distance walked, the body only moves in the direction it faces,
   and the stance foot never slides (tested). Bon has a ponytail tied with a gold band, a rope of constant length that
