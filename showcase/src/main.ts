@@ -236,17 +236,29 @@ void indexRequest.then(list => {
 const app = new Application();
 await app.init({ width: 1000, height: 580, backgroundColor: 0x0e1118, antialias: true, resolution: Math.min(devicePixelRatio, 2) * el('stage').clientWidth / 1000, autoDensity: true });
 el('stage').prepend(app.canvas);
+let wideSwordRainFrame = false;
+function frameArena(width: number) {
+  if (!width) return;
+  // Sword Rain needs room to see the blade bank above the upper aim station and the
+  // ground ring below the lower one. Horizontal casts still get a close mobile view.
+  if (wideSwordRainFrame && Math.abs(aim % 180) !== 0) {
+    app.stage.scale.set(0.94);
+    app.stage.pivot.set(500, 290);
+    app.stage.position.set(500, 290);
+    return;
+  }
+  const zoom = width < 640 ? (wideSwordRainFrame ? 1.12 : 1.22) : 1;
+  app.stage.scale.set(zoom);
+  app.stage.pivot.set(zoom === 1 ? 0 : CENTRE.x, zoom === 1 ? 0 : CENTRE.y - 5);
+  app.stage.position.set(zoom === 1 ? 0 : 500, zoom === 1 ? 0 : 300);
+}
 const resize = new ResizeObserver(() => {
   const width = el('stage').clientWidth;
   if (!width) return; // A Premium product hides the live stage.
   app.renderer.resolution = Math.min(devicePixelRatio, 2) * width / 1000;
   app.renderer.resize(1000, 580);
   app.canvas.style.width = app.canvas.style.height = '100%';
-  // On a phone-sized stage the camera moves in a little so the units and effects are larger; clicks use the same transform.
-  const zoom = width < 640 ? 1.22 : 1;
-  app.stage.scale.set(zoom);
-  app.stage.pivot.set(zoom === 1 ? 0 : CENTRE.x, zoom === 1 ? 0 : CENTRE.y - 5);
-  app.stage.position.set(zoom === 1 ? 0 : 500, zoom === 1 ? 0 : 300);
+  frameArena(width);
 });
 resize.observe(el('stage'));
 const world = new Container(); app.stage.addChild(world);
@@ -356,7 +368,9 @@ function showProduct(product: CatalogProduct, play = true) {
   }
 }
 function renderSelection() {
+  wideSwordRainFrame = activeProduct.tier === 'free' && selected.id === 'kim-sword-rain';
   catalogView.renderProduct(activeProduct);
+  frameArena(el('stage').clientWidth);
   el('selected-name').textContent = activeProduct.name.en;
   el('selected-vi').textContent = activeProduct.name.vi === activeProduct.name.en ? '' : activeProduct.name.vi;
   el('description').textContent = activeProduct.description;
