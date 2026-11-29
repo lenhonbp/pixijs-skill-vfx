@@ -22,6 +22,31 @@ void main(void) {
   vTextureCoord = aPosition * (uOutputFrame.zw * uInputSize.zw);
 }`;
 
+// The anti-aliased cut below needs fwidth(). Pixi hands a shader without a `#version 300 es` line to the driver as GLSL ES 1.00 (it
+// adds `#define in varying` and so on), even on a WebGL2 context, and in ES 1.00 fwidth() does not exist on WebGL2 and needs
+// OES_standard_derivatives on WebGL1. So the source comes in three variants (see programFor / variantFor), picked once the renderer
+// is known:
+//   'derivatives300'  WebGL2: `#version 300 es`, where fwidth() is core.
+//   'derivatives100'  WebGL1 that exposes OES_standard_derivatives (enabled on the context before the shader compiles).
+//   'fixed'           anything else: a band of FIXED_AA_BAND / uNoiseScale, the 1.25 px that the default noise averages on screen.
+type Variant = 'derivatives300' | 'derivatives100' | 'fixed';
+/**
+ * Noise units of transition, times screen pixels per noise tile, for 1.25 px of anti-aliasing without derivatives: the default
+ * 128x128 noise changes by 4.5 per tile on average (|dx|+|dy|, what fwidth() reads), so 1.25 * 4.5. A custom noise texture
+ * with a very different gradient gets a proportionally wider or tighter cut here; with derivatives it is exact.
+ */
+const FIXED_AA_BAND = 5.7;
+const FRAGMENT_HEAD: Record<Variant, string> = {
+  derivatives300: '#version 300 es\n',
+  derivatives100: '#extension GL_OES_standard_derivatives : enable\n',
+  fixed: '',
+};
+const FRAGMENT_AA_BAND: Record<Variant, string> = {
+  derivatives300: 'max(1.25 * fwidth(noiseVal), 1e-5)',
+  derivatives100: 'max(1.25 * fwidth(noiseVal), 1e-5)',
+  fixed: `${FIXED_AA_BAND.toFixed(2)} / uNoiseScale`,
+};
+
 // The noise is sampled in screen pixels (not filter UVs, which change with the decal's bounds), so the erosion pattern stays
 // put on the ground. The threshold runs from 0 to 1 + uEdgeWidth, so progress 0 keeps every pixel and 1 removes every pixel.
 // Inputs are premultiplied: scaling the whole colour by alpha erodes it, and the rim adds light only where the decal has coverage.
@@ -31,7 +56,7 @@ void main(void) {
 // rotation, shear and mirroring and ignores how the bounds are clipped; the filtered bounds when no sprite is set). It takes
 // the rim to zero before the quad's border at once, so faint texels at a frame's edges never burn its rectangle, and eases
 // onto the decal itself over the first quarter of the erosion, so the held frame does not lose its corners in one step.
-const FRAGMENT = /* glsl */`
+const fragmentSource = (variant: Variant) => /* glsl */`${FRAGMENT_HEAD[variant]}
 precision highp float;
 in vec2 vTextureCoord;
 out vec4 finalColor;
@@ -54,7 +79,7 @@ void main(void) {
   float noiseVal = texture(uNoise, screen / uNoiseScale + uNoiseOffset).r;
   float threshold = uProgress * (1.0 + uEdgeWidth);
   // One screen pixel is fwidth(noiseVal) of noise units; 1.25 px of transition gives a crisp, anti-aliased cut.
-  float aaBand = max(1.25 * fwidth(noiseVal), 1e-5);
+  float aaBand = ${FRAGMENT_AA_BAND[variant]};
   float alpha = smoothstep(threshold - aaBand, threshold, noiseVal);
   float rim = alpha * (1.0 - smoothstep(threshold, threshold + uEdgeWidth, noiseVal)) * step(0.0001, uProgress);
   vec2 quad = uMask.z > 0.5 ? (uMaskMatrix * vec3(vTextureCoord, 1.0)).xy : vTextureCoord * uInputSize.xy / uOutputFrame.zw;
@@ -64,6 +89,24 @@ void main(void) {
   finalColor = color * (alpha * mix(1.0, radialMask, smoothstep(0.0, 0.25, uProgress)));
   finalColor.rgb += uEdgeColor * (uEdgeIntensity * rim * color.a * radialMask);
 }`;
+
+const programs: Partial<Record<Variant, unknown>> = {};
+/** The shared GlProgram of a variant, built on first use (Pixi 8 only: this module is also imported on Pixi 7). */
+function programFor(variant: Variant): any {
+  return programs[variant] ??= (PIXI as any).GlProgram.from({ vertex: VERTEX, fragment: fragmentSource(variant), name: `lenhon-ground-dissolve-${variant}` });
+}
+const variants = new WeakMap<object, Variant>();
+/** Which shader variant a renderer can run, decided once per GL context. Enabling the WebGL1 extension has to happen before the shader compiles. */
+function variantFor(renderer: any): Variant {
+  const gl = renderer?.gl;
+  if (!gl) return 'fixed';
+  let variant = variants.get(gl);
+  if (!variant) {
+    variant = renderer.context?.webGLVersion === 2 ? 'derivatives300' : gl.getExtension?.('OES_standard_derivatives') ? 'derivatives100' : 'fixed';
+    variants.set(gl, variant);
+  }
+  return variant;
+}
 
 /** Rim colour of neutral ground (cracks, soil scorch): #2b231a. Matches baker/ground-palette.mjs (GROUND_PALETTES.neutral). */
 export const NEUTRAL_GROUND_EDGE = 0x2b231a;
@@ -104,6 +147,8 @@ export interface GroundDissolveOptions {
  */
 export class GroundDissolveFilter extends (PIXI.Filter as unknown as new (options: any) => PIXI.Filter) {
   private readonly u: any;
+  /** The shader variant `glProgram` currently holds (see variantFor). */
+  private variant: Variant;
   /** The shader's `uParams`: progress (0-1), edge width, edge intensity, noise scale. Writing `params[0]` is `progress` without the clamp. */
   readonly params!: Float32Array;
   /**
@@ -119,9 +164,9 @@ export class GroundDissolveFilter extends (PIXI.Filter as unknown as new (option
     if (!v8) throw Error('GroundDissolveFilter needs Pixi 8');
     const noise = options.noise ?? sharedNoiseTexture();
     repeat(noise);
-    const glProgram = (PIXI as any).GlProgram.from({ vertex: VERTEX, fragment: FRAGMENT, name: 'lenhon-ground-dissolve' });
+    // Starts on the variant that compiles on any context; the first apply() switches to the best one the renderer runs.
     super({
-      glProgram,
+      glProgram: programFor('fixed'),
       resources: {
         dissolve: {
           uParams: { value: new Float32Array([0, 0.12, 1.5, 96]), type: 'vec4<f32>' },
@@ -133,6 +178,7 @@ export class GroundDissolveFilter extends (PIXI.Filter as unknown as new (option
     });
     this.u = (this as any).resources.dissolve.uniforms;
     this.params = this.u.uParams;
+    this.variant = 'fixed';
     this.sprite = null;
     this.edgeWidth = options.edgeWidth ?? 0.12;
     this.edgeColor = options.edgeColor ?? NEUTRAL_GROUND_EDGE;
@@ -142,6 +188,8 @@ export class GroundDissolveFilter extends (PIXI.Filter as unknown as new (option
     this.maskSquash = options.maskSquash ?? 1;
   }
   apply(filterManager: any, input: unknown, output: unknown, clearMode: unknown): void {
+    const variant = variantFor(filterManager.renderer);
+    if (variant !== this.variant) { this.variant = variant; (this as any).glProgram = programFor(variant); }
     const sprite = this.sprite, u = this.u;
     u.uMask[2] = sprite ? 1 : 0;
     if (sprite) filterManager.calculateSpriteMatrix(u.uMaskMatrix, sprite);

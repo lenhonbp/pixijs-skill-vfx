@@ -195,7 +195,7 @@ Plays without these options behave as before. A pack without `hit` cues has no c
 
 ## Flow trails
 
-`FlowTrail` draws high-velocity energy, flame and wind ribbons from one small energy texture and one 64x64 wrapping noise texture,
+`FlowTrail` draws high-velocity energy, flame and wind ribbons from one small energy texture and one 128x128 wrapping noise texture,
 animated on the GPU instead of baked into dozens of frames (Pixi 8 on WebGL; `FlowTrail.supported(app)` tells you).
 
 ```ts
@@ -231,9 +231,15 @@ decals; the filter gets the player's colour back when it is released. A pack wit
 
 For each ground root (the under root and each background tier) the player takes the last `ms` of the ground layers' visible span (at most 40% of it), holds the baked frame at
 the start of that window and erodes it: `uProgress` runs 0 to 1 across the window, pixels whose noise value falls under the
-threshold are cut (`smoothstep(threshold - uEdgeWidth, threshold, noise)`), and the band just above it is tinted with
+threshold are cut (`smoothstep(threshold - aaBand, threshold, noise)`), and the band just above it is tinted with
 `uEdgeColor * uEdgeIntensity`. The threshold is `uProgress * (1 + uEdgeWidth)`, so the decal is fully gone at 1. The noise is the same
-shared 64x64 texture `FlowTrail` uses, offset per play so neighbouring decals erode differently.
+shared 128x128 texture `FlowTrail` uses, offset per play so neighbouring decals erode differently.
+
+The cut itself is anti-aliased: `aaBand` is 1.25 screen pixels of noise, `1.25 * fwidth(noise)`, so the boundary stays crisp at any noise
+gradient. Pixi compiles a shader without a `#version 300 es` line as GLSL ES 1.00, where `fwidth` is missing on WebGL2, so the filter
+switches its program on the first frame it renders (nothing to configure): `#version 300 es` on WebGL2, `OES_standard_derivatives` on
+WebGL1 when the context has it, and otherwise a fixed `aaBand = 5.7 / noiseScale` (the same 1.25 px on average for the default noise;
+a custom `noise` texture with a much steeper or flatter gradient gets a proportionally tighter or wider cut).
 
 An elliptical falloff mask then keeps the quad's border at zero alpha: with the layer's frame mapped to -1..1 on both axes, the
 mask is `1 - smoothstep(maskFalloff, 1, length(vec2(x, y / maskSquash)))`. It applies to the burning rim at once, so faint texels at a

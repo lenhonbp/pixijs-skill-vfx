@@ -320,8 +320,9 @@ async function actorSmoke(engine) {
     player.unload('aimed@90');
     check(JSON.stringify(player.directions('aimed')) === '[0]', 'direction unload');
     player.unload('aimed'); check(player.directions('aimed').length === 0, 'family unload');
-    await player.load('/packs/free/kim-golden-edge.vfxb');
-    const dash = player.play('kim-golden-edge', { from: { x: 0, y: 0 } });
+    // A shipped pack whose caster track moves within 200 ms. Golden Edge V4 no longer ships one (the stage plants its feet and strikes).
+    await player.load('/packs/free/phong-whirlwind.vfxb');
+    const dash = player.play('phong-whirlwind', { from: { x: 0, y: 0 } });
     player.update(200);
     check(dash.pose('caster')?.x > 0, 'shipped actor track');
     dash.stop();
@@ -701,10 +702,11 @@ async function flowSmoke(engine) {
   }
   check(FlowTrail.supported(app) && !FlowTrail.supported({ renderer: { name: 'webgpu' } }), 'supported only on WebGL');
   // The shipped noise tiles: the step across the wrap seam is no bigger than a typical neighbouring step.
-  const noise = makeNoiseTexture(), pix = noise.source.resource.getContext('2d').getImageData(0, 0, 64, 64).data, at = (x, y) => pix[(y * 64 + x) * 4];
+  const noise = makeNoiseTexture(), canvas = noise.source.resource, N = canvas.width, pix = canvas.getContext('2d').getImageData(0, 0, N, N).data, at = (x, y) => pix[(y * N + x) * 4];
+  check(N === 128 && canvas.height === N, `the shared noise is 128x128: ${N}x${canvas.height}`);
   let seam = 0, inner = 0;
-  for (let y = 0; y < 64; y++) { seam += Math.abs(at(63, y) - at(0, y)) + Math.abs(at(y, 63) - at(y, 0)); for (let x = 0; x < 63; x++) inner += Math.abs(at(x, y) - at(x + 1, y)) + Math.abs(at(y, x) - at(y, x + 1)); }
-  check(seam / 128 <= (inner / (63 * 128)) * 1.5 + 1, `noise seam ${seam / 128} vs neighbours ${inner / (63 * 128)}`);
+  for (let y = 0; y < N; y++) { seam += Math.abs(at(N - 1, y) - at(0, y)) + Math.abs(at(y, N - 1) - at(y, 0)); for (let x = 0; x < N - 1; x++) inner += Math.abs(at(x, y) - at(x + 1, y)) + Math.abs(at(y, x) - at(y, x + 1)); }
+  check(seam / (2 * N) <= (inner / ((N - 1) * 2 * N)) * 1.5 + 1, `noise seam ${seam / (2 * N)} vs neighbours ${inner / ((N - 1) * 2 * N)}`);
   check(pix[0] !== pix[4] || pix[4] !== pix[8], 'noise has structure');
   // Energy texture with hard bands, so scrolling visibly changes the picture.
   const c = document.createElement('canvas'); c.width = 64; c.height = 16; const x = c.getContext('2d');
@@ -1105,7 +1107,7 @@ try {
   console.log('Pixi v8 direction residency: PASS (thunder-domain and whirlwind cycle 5 directions twice at a flat texture ceiling, LRU keeps the played direction, granular unload, sheets destroyed and out of Pixi caches)');
   await page.evaluate(rampSmoke, 'v8');
   console.log('Pixi v8 ramp packs: PASS (element/preset/custom/native ramps on one atlas, mirror, one batch for six plays, few draw calls, row reuse)');
-  console.log('Pixi v8 flow trails: PASS (WebGL-only support check, seamless 64x64 noise, deterministic render, scrolling/warping over time, dissolve 0/0.5/1, alpha, reused typed arrays)');
+  console.log('Pixi v8 flow trails: PASS (WebGL-only support check, seamless 128x128 noise, deterministic render, scrolling/warping over time, dissolve 0/0.5/1, alpha, reused typed arrays)');
   console.log('Pixi v8 combat juice: PASS (default target as destination, 32 ms micro-freeze replacing the pack hitstop, 2.5 px impulse along the blow and its exact restore, flat white silhouette flash then decay, opt-outs, no stacked filters, reuseEvents, pooled playback records with stale-handle safety, recycleHandles)');
   const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
   mobile.on('pageerror', e => errors.push(e.message)); mobile.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
