@@ -20,14 +20,15 @@
     "check:fetch": "node --test skills/lenhon-vfx/scripts/fetch-packs.test.mjs",
     "check:stick": "node --test showcase/test/stick-core.test.mjs hub/test/intro-script.test.mjs",
     "typecheck": "npm --prefix runtime run typecheck && tsc -p showcase",
-    "check:docs": "node scripts/check-docs.mjs"
+    "check:docs": "node scripts/check-docs.mjs",
+    "sync:brand": "node scripts/sync-brand.mjs"
   },
   "devDependencies": {
-    "vite": "^6.4.1",
-    "pixi7": "npm:pixi.js@^7.4.3",
     "esbuild": "^0.25.0",
     "pixi.js": "^8.6.0",
+    "pixi7": "npm:pixi.js@^7.4.3",
     "playwright": "^1.65.1",
-    "typescript": "^5.6.0"
+    "typescript": "^5.6.0",
+    "vite": "^6.4.1"
   }
 }

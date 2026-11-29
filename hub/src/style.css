@@ -1,6 +1,8 @@
 @import "tailwindcss";
 @import "@fontsource-variable/inter/wght.css";
 @import "@fontsource-variable/jetbrains-mono/wght.css";
+/* Shared lenhon.dev tokens and chrome (vfx.lenhon.dev and props.lenhon.dev use the same file). */
+@import "../../brand/tokens.css";
 
 /* Dark Engine / Slate Studio palette. */
 /* The desktop layout needs room (1280px) or a mouse (1024px): an iPad in landscape keeps the 44px menu instead of 28px nav links. */
@@ -11,23 +13,28 @@
 }
 
 @theme {
-  --color-ink: #0d1117;
-  --color-ink-2: #0a0d12;
-  --color-surface: #12151c;
-  --color-raised: #161b22;
-  --color-line: #21262d;
-  --color-line-strong: #30363d;
-  --color-text: #e6edf3;
-  --color-muted: #9198a1;
+  --color-ink: var(--lh-ink);
+  --color-ink-2: var(--lh-ink-2);
+  --color-surface: var(--lh-surface);
+  --color-raised: var(--lh-raised);
+  --color-line: var(--lh-line);
+  --color-line-strong: var(--lh-line-strong);
+  --color-text: var(--lh-text);
+  --color-muted: var(--lh-muted);
   /* #7d8590 is 5.1:1 on ink, 4.9:1 on surface, 4.6:1 on raised (the old #6e7681 was 3.8 to 4.1:1, below AA). */
-  --color-faint: #7d8590;
-  --color-accent: #d6b477;
-  --color-cyan: #7cc7d6;
-  --color-ok: #56d364;
-  --color-warn: #e3b341;
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono Variable", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --color-faint: var(--lh-faint);
+  --color-accent: var(--lh-accent);
+  --color-cyan: var(--lh-cyan);
+  --color-ok: var(--lh-ok);
+  --color-warn: var(--lh-warn);
+  --font-sans: var(--lh-font-sans);
+  --font-mono: var(--lh-font-mono);
 }
+
+/* The hub's .shell is 80rem wide (96rem from 2xl) with 1rem/1.5rem padding: the network strip lines up with it. */
+:root { --lh-frame: 1232px; --lh-gutter: 16px; }
+@media (min-width: 640px) { :root { --lh-gutter: 24px; } }
+@media (min-width: 1536px) { :root { --lh-frame: 1488px; } }
 
 @layer base {
   :root { color-scheme: dark; }
