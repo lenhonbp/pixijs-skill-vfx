@@ -1,6 +1,6 @@
 // Copyright (c) 2026 lenhonbp <lenhonbp@gmail.com> — https://github.com/lenhonbp/pixijs-skill-vfx
 // SPDX-License-Identifier: MIT
-// Flowmap ribbons: high-velocity energy, flame and wind trails from ONE small energy texture and ONE 64x64 wrapping noise
+// Flowmap ribbons: high-velocity energy, flame and wind trails from ONE small energy texture and ONE 128x128 wrapping noise
 // texture, animated on the GPU instead of baked into dozens of frames. Pixi 8 + WebGL only (see FlowTrail.supported).
 import { Mesh, Point, RopeGeometry, Shader, Texture } from 'pixi.js';
 import { v8 } from './compat.js';
@@ -57,14 +57,16 @@ void main() {
 function rng(seed: number) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ a >>> 15, a | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
 /**
- * A seamlessly tileable greyscale value-noise texture (default 64x64: 16 KB of GPU memory). Two octaves of smooth lattice
- * noise whose lattice wraps, so UVs can scroll forever without a seam. Set `source.style` to repeat addressing.
+ * A seamlessly tileable greyscale value-noise texture (default 128x128: 64 KB of GPU memory). Two octaves of smooth lattice
+ * noise whose lattice wraps, so UVs can scroll forever without a seam. The lattice is denser than the old 64x64 texture
+ * (8 and 16 cells), so the edge has finer structure instead of coarse blobs. Set `source.style` to repeat addressing;
+ * linear filtering is kept for smooth sampling.
  */
-export function makeNoiseTexture(seed = 1, size = 64): Texture {
+export function makeNoiseTexture(seed = 1, size = 128): Texture {
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = size;
   const ctx = canvas.getContext('2d')!, image = ctx.createImageData(size, size), random = rng(seed);
   const lattice = (cells: number) => Float32Array.from({ length: cells * cells }, random);
-  const octaves = [{ cells: 4, grid: lattice(4), weight: 0.65 }, { cells: 8, grid: lattice(8), weight: 0.35 }];
+  const octaves = [{ cells: 8, grid: lattice(8), weight: 0.65 }, { cells: 16, grid: lattice(16), weight: 0.35 }];
   const smooth = (t: number) => t * t * (3 - 2 * t);
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     let value = 0;
@@ -90,7 +92,7 @@ export function sharedNoiseTexture(): Texture { return sharedNoise ??= makeNoise
 export interface FlowTrailOptions {
   /** Energy texture: stretches along the ribbon (x) and across it (y). Should tile in x (it scrolls). */
   texture: Texture;
-  /** 64x64 wrapping noise. Default: one shared procedural texture. */
+  /** 128x128 wrapping noise. Default: one shared procedural texture. */
   noise?: Texture;
   /** Ribbon width in px. Default 40. */
   width?: number;
