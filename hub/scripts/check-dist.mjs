@@ -73,14 +73,15 @@ const vfx = cards.filter(c => c.includes('data-kind="vfx"')).length, props = car
 if (vfx < 1 || props < 1) fail.push(`expected cards in both tabs, found vfx=${vfx} props=${props}`);
 const heavy = cards.filter(c => c.includes('data-tier="heavy"')).map(c => c.match(/data-open-preview="([^"]+)"/)[1]);
 
-// Inspector Actor Dummy: two vector assets (caster mannequin, target training post), hashed by Vite into /assets,
-// loaded only on demand, each under 100 kB.
+// Inspector Actor Dummy: the target training post is one vector asset, hashed by Vite into /assets, loaded only on demand and
+// under 100 kB. The caster is a procedural stick figure drawn from code (preview/stick.ts), so no caster asset may ship.
 const built = readdirSync(join(dist, 'assets'));
-for (const name of ['actor-caster', 'actor-target']) {
+for (const name of ['actor-target']) {
   const file = built.find(f => new RegExp(`^${name}-[\\w-]+\\.svg$`).test(f));
   if (!file) fail.push(`missing hashed assets/${name}-*.svg`);
   else if (statSync(join(dist, 'assets', file)).size >= 100_000) fail.push(`${file} is ${statSync(join(dist, 'assets', file)).size} B (budget 100 kB)`);
 }
+for (const f of built) if (/^actor-caster-/.test(f)) fail.push(`stale caster asset assets/${f}`);
 // No character asset may ship under /media (old single-model dummy, showcase swordsman) or as a sprite sheet.
 const media = (dir) => (existsSync(join(dist, dir)) ? readdirSync(join(dist, dir)) : []);
 for (const f of [...media('media'), ...media('actors')]) if (/^actor-|swordsman|son-ha-kiem/.test(f)) fail.push(`stale character asset ${f}`);

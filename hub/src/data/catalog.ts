@@ -35,7 +35,7 @@ export interface Vram { bytes: number; tier: Tier; label: string; title: string 
 
 export interface VfxPreview {
   kind: 'vfx'; id: string; title: string; native: string; color: string; group: string;
-  fps: number; frames: number; durationMs: number; layers: number; directions: number;
+  fps: number; frames: number; durationMs: number; layers: number; directions: number; category: string;
   /** Extra baked ground directions by degrees (the base pack, 0, is in `packs`): download sizes of their .vfxb files. */
   dirs: Record<string, { desktop: number; mobile: number }>;
   packs: Record<'desktop' | 'mobile', { url: string; bytes: number; vram: number; sheets: number; maxSheet: number }>;
@@ -194,7 +194,7 @@ export function vfxCards(release: Release): Card[] {
       gumroad: site.gumroadProducts[v.id] ?? (site.gumroad || null),
       preview: {
         kind: 'vfx', id: v.id, title: v.en, native: v.vi, color: el.color, group: el.label,
-        fps: d.fps, frames: d.frames, durationMs: d.durationMs, layers: d.layers, directions: v.directions, dirs: v.dirs as VfxPreview['dirs'],
+        fps: d.fps, frames: d.frames, durationMs: d.durationMs, layers: d.layers, directions: v.directions, category: v.category, dirs: v.dirs as VfxPreview['dirs'],
         packs: {
           desktop: { url: `${cdn}/${v.id}.vfxb`, bytes: d.bytes, vram: d.vram, sheets: d.sheets, maxSheet: d.maxSheet },
           mobile: { url: `${cdn}/${v.id}.m.vfxb`, bytes: m.bytes, vram: m.vram, sheets: m.sheets, maxSheet: m.maxSheet },

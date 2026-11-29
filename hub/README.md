@@ -48,18 +48,31 @@ npm run build     # typecheck → vite build → scripts/check-dist.mjs gate
   (Spring Bloom, Stone Skin, War Cry) only mirror, so their arrows are disabled. The caster art has no
   front or back view, so a cast straight up or down keeps the side it last faced; the training
   post is symmetric and never mirrors. The aim persists between inspectors.
-- **Actor Dummy** (inspector toolbar, or the `A` key; off by default, effects only): two small vector
-  assets in clay/AO lead grey (`#21262d`, `#30363d` rim) that load on first use. The caster
-  (`src/assets/actor-caster.svg`, ~4 kB) is an unarmed humanoid mannequin, about seven heads tall,
-  in a neutral ready stance with open hands, so it suits spells, blades and strikes alike. The target
-  (`src/assets/actor-target.svg`, ~5 kB) is a wooden training post (mộc nhân: lathed post, two iron bands, mirrored arm pegs, end grain on top) in the lead-grey palette, planted in an earth collar, with a
-  chest-height ring marking where most blows land; it is symmetric and never mirrors. Both follow the
-  packs' actor tracks (dashes, knock-backs, lifts, visibility) and stand on contact decals locked to
-  `feet_ground` (0, 0) in the 1/√3 (0.57735) ground ratio; the target's decal adds a centre tick and
-  an outer ring with four ticks for the skill's landing point and contact zone. Draw order:
-  ground-under layers < decals < actor bodies < the effect's main layers < body residuals. Closing
-  the inspector destroys both textures with the pack's. The HUD's GPU row counts live textures
-  (Pixi ≥ 8.15 keeps freed slots as `null`, so only live entries are counted).
+- **Actor Dummy** (inspector toolbar, or the `A` key; off by default, effects only), in the lead-grey palette
+  (`#21262d`, `#30363d` rim) so effect colours stay readable.
+  - *Caster*: a procedural **stick figure** (`src/preview/stick.ts`, no asset). It is a small 3D skeleton
+    (pelvis, spine, head, two arms and two legs with two-bone IK for elbows and knees) turned to the aim and
+    projected with the packs' own isometric camera (1/√3 ground, heights in pixels), so it faces each of the
+    eight ground directions exactly with no art per direction; a small dot marks the face. The limbs on the
+    camera's side draw in front of the torso, the others behind it. It moves with the skill: *thrust* (attack,
+    channel: right arm cocked back, then thrown forward in a lunge), *slam* (area: both hands overhead, then down
+    with a crouch), *open* (buff: hands gathered, then arms thrown wide), *point* (debuff, control: one arm drawn
+    back, then pointed at the target) and *lunge* (the three dash skills: a low crouch, then a long stride).
+    Its timing comes from the effect's own cues: the pose eases in from the `windup` cue, strikes at the
+    `release` (or `buff` / `debuff`) cue in 90 ms and settles in 430 ms. The pose is a pure function of the elapsed
+    time, so scrubbing, pause, 0.5× speed and loops show the same pose at the same frame. The packs' actor tracks
+    (dashes, knock-backs, lifts, visibility, a turn-around bit) still move it. About 35 sprites change transform
+    each frame (one white pixel and one disc texture), so the frame loop allocates nothing.
+  - *Target*: `src/assets/actor-target.svg` (~5 kB), a wooden training post (mộc nhân: lathed post, two iron
+    bands, mirrored arm pegs, end grain on top) planted in an earth collar, with a chest-height ring marking where
+    most blows land; it is symmetric and never mirrors. Every `hit` cue of the effect kicks it: it rocks away from
+    the caster along the screen's horizontal, squashes and flashes, and the kick dies away (a sum over the cues, so
+    it is also a function of time alone).
+  - Both stand on contact decals locked to `feet_ground` (0, 0) in the 1/√3 (0.57735) ground ratio; the target's decal
+    adds a centre tick and an outer ring with four ticks for the skill's landing point and contact zone. Draw order:
+    ground-under layers < decals < actor bodies < the effect's main layers < body residuals. Closing the inspector
+    destroys the dummy's textures with the pack's. The HUD's GPU row counts live textures (Pixi ≥ 8.15 keeps freed
+    slots as `null`, so only live entries are counted).
 - **Downloads**: `.vfxb` links straight to the R2 container. **JSON + WebP** fetches the same
   container, unpacks it in the browser with the runtime's `readContainer` and saves the plain
   encoding (`<id>.vfx.json` + WebP sheets + README) as a ZIP; `vfx.load('<id>.vfx.json')`
@@ -163,6 +176,6 @@ Tiers follow from the new sizes automatically (the 2026-11-28-efdfd3a rebake mov
 
 The build warns when `showcase/public/packs/free/index.json` no longer matches the specs
 snapshot, i.e. when a new release needs the media and specs regenerated. `check-dist`
-fails the build if either Actor Dummy asset is missing or not under 100 kB (or a stale actor asset ships), if a card's badges are not the standard four, if a tier badge disagrees with
+fails the build if the target post asset is missing or not under 100 kB (or a caster asset or other stale actor asset ships), if a card's badges are not the standard four, if a tier badge disagrees with
 the measured VRAM, if the CSP does not allow the pack CDN, or if the entry script grows past
 20 kB.
