@@ -29,6 +29,17 @@ const checkVersion = (url) => {
 };
 for (const m of html.matchAll(/\s(?:src|href|data-src|data-spin)="(\/media\/[^"#]*)"/g)) checkVersion(m[1]);
 
+// Phố Cổ links and artwork come from the verified upstream catalogue, not the retired starter card.
+const feature = JSON.parse(readFileSync(new URL('../src/data/props-feature.json', import.meta.url), 'utf8'));
+const site = 'https://props.lenhon.dev';
+const direct = site + feature.route;
+if (!html.includes('id="pho-co-title"') || html.split('href="' + direct + '"').length < 4) fail.push('missing Phố Cổ featured section or direct hero link');
+for (const c of feature.categories) {
+  if (!html.includes('href="' + site + c.route + '"')) fail.push('missing collection group ' + c.id);
+}
+if (html.includes('data-open-preview="pho-co"') || existsSync(join(dist, 'media/props/pho-co.webp')))
+  fail.push('retired Phố Cổ starter card still ships');
+
 // No third-party code or fonts: scripts, styles and fonts are bundled.
 for (const m of html.matchAll(/<(script|link)\b[^>]*\b(?:src|href)="(https?:[^"]+)"/g)) {
   if (m[1] === 'script' || /stylesheet|preload|modulepreload/.test(m[0])) fail.push(`external ${m[1]}: ${m[2]}`);

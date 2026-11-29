@@ -136,7 +136,6 @@ const packs: Record<string, { zone: string; color: string; description: string }
   'son-mon': { zone: 'Mountain', color: '#b6c5cd', description: 'A mountain pass with stone steps, wayside shrine, watch brazier, chain post and markers.' },
   'truc-lam': { zone: 'Retreat', color: '#b4d69c', description: 'A bamboo retreat with screen, stone bench, offering bowl, water basin, wind chime and planter.' },
   'am-duoc': { zone: 'Herbalist', color: '#d1bd88', description: 'A herbalist hut with drying rack, mortar, balance scale, preserve jars and drawer cabinet.' },
-  'pho-co': { zone: 'Map kit', color: '#9fb7d4', description: 'Modular old-town map kit: terrain with corner masks, snap-sized buildings and an editable starter level.' },
 };
 
 export const mb = (bytes: number, digits = 1) => `${(bytes / 1e6).toFixed(digits)} MB`;
@@ -209,20 +208,15 @@ export function propsCards(): Card[] {
   return propsSpecs.map(p => {
     const info = packs[p.id];
     if (!info) throw new Error(`No copy for props pack ${p.id}`);
-    const kit = 'kit' in p && p.kit;
-    const title = kit ? 'Phố Cổ Town Kit' : `${'en' in p ? p.en : p.id}`;
-    const native = kit ? 'Phố Cổ' : 'title' in p ? String(p.title) : '';
-    const atlasVram = 'vram' in p ? p.vram : 0;
+    const title = p.en, native = p.title, atlasVram = p.vram;
     const vram = vramTier(atlasVram, 'The albedo + shadow atlas');
     const live = `${site.props}/${p.id}/`;
     const zip = `${site.props}/${p.id}/${p.zip}`;
     return {
-      kind: 'props', id: p.id, title, native, group: kit ? 'kit' : 'pack', groupLabel: info.zone, color: info.color,
-      tag: kit ? 'Map kit' : `v${'version' in p ? p.version : ''}`,
+      kind: 'props', id: p.id, title, native, group: 'pack', groupLabel: info.zone, color: info.color,
+      tag: `v${p.version}`,
       description: info.description,
-      poster: kit
-        ? { src: media(`/media/props/${p.id}.webp`), width: 820, height: 530, alt: 'Phố Cổ starter map assembled from the modular terrain and building kit' }
-        : { src: media(`/media/props/${p.id}.webp`), width: 880, height: 560, alt: `${title} (${native}) props arranged on their ground plate` },
+      poster: { src: media(`/media/props/${p.id}.webp`), width: 880, height: 560, alt: `${title} (${native}) props arranged on their ground plate` },
       hover: 'hero' in p && p.hero ? { type: 'spin', src: media(`/media/props/${p.id}-spin.webp`), frames: 8, label: String(p.hero).replace(/[-_]/g, ' ') } : null,
       badges: [
         { label: 'PixiJS 8.x', title: 'Isobaker loads the atlas into PixiJS 8 (a standalone import sample needs no runtime)' },
@@ -232,12 +226,10 @@ export function propsCards(): Card[] {
       ],
       fps: { bake: 'Static · 8 facings', target: `Target ${TARGET_FPS} FPS`, title: `Pre-rendered static sprites in eight facings (albedo, shadow, depth, normal); nothing to animate, so they hold the game loop’s ${TARGET_FPS} FPS target` },
       vram,
-      meta: kit
-        ? [`${p.assets} assets`, `${p.pngSprites} sprites`, '3 ZIPs']
-        : [`${p.assets} assets`, `${p.pngSprites} sprites`, `${p.atlasPages} pages`, 'Y 0.57735'],
+      meta: [`${p.assets} assets`, `${p.pngSprites} sprites`, `${p.atlasPages} pages`, 'Y 0.57735'],
       live: { href: live, label: 'Test Live' },
       downloads: [
-        { href: zip, label: kit ? 'Starter map ZIP' : 'WebP Atlas + JSON', detail: mb(p.bytes), download: true, title: kit ? 'Editable starter level (the terrain and building kits are on the kit page)' : `Free pack ZIP: WebP atlas pages, atlas.json and loose PNGs (${mb(p.bytes, 2)})` },
+        { href: zip, label: 'WebP Atlas + JSON', detail: mb(p.bytes), download: true, title: `Free pack ZIP: WebP atlas pages, atlas.json and loose PNGs (${mb(p.bytes, 2)})` },
       ],
       gumroad: site.gumroadProducts[p.id] ?? (site.gumroad || null),
       preview: {
