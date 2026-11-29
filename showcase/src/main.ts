@@ -6,6 +6,7 @@ import { GroundDissolveFilter, ISO_GROUND_SQUASH, VfxPlayer, packDirection } fro
 import type { Playback, CueEvent } from '../../runtime/src/index';
 import './style.css';
 import { createStage } from './stage';
+import { playSwordSound } from './sword-sound';
 import { timelineOf } from './stick';
 import { productDefinitions, resolveCatalog } from './catalog';
 import type { CatalogProduct } from './catalog';
@@ -272,7 +273,8 @@ async function loadDirection(id: string, token: number) {
   if (activeProduct.tier !== 'free' || id !== selectedId()) { vfx.unload(id); resident.delete(id); return false; }
   return token === request;
 }
-let audio: AudioContext | undefined;
+let audio: AudioContext | undefined, swordAudio: GainNode | undefined;
+function stopSwordAudio() { swordAudio?.disconnect(); swordAudio = undefined; }
 async function enableAudio() { audio ??= new AudioContext(); await audio.resume(); }
 const colors: Record<string, string> = { kim: '#d6b477', moc: '#9cbe85', thuy: '#83bfd6', hoa: '#ed9674', tho: '#c6a783', phong: '#91c9b8', loi: '#b6a2e0', neutral: '#b1afbf' };
 const mobileAsset = () => matchMedia('(max-width:720px)').matches || (devicePixelRatio > 1.5 && innerWidth < 900);
@@ -284,7 +286,7 @@ const catalogView = createCatalogView(products, { colors, labels, native, icons 
 function renderList() { catalogView.renderList(activeProduct); }
 function showProduct(product: CatalogProduct, play = true) {
   ++request;
-  current?.stop(); current = undefined; scene.reset(); loading(false);
+  current?.stop(); current = undefined; stopSwordAudio(); scene.reset(); loading(false);
   activeProduct = product;
   if (product.tier === 'free') {
     selected = packs.find(p => p.id === product.packId)!;
@@ -328,17 +330,19 @@ function renderSelection() {
 async function cast() {
   if (activeProduct.tier !== 'free') return;
   const token = ++request, id = selectedId();
-  current?.stop(); current = undefined; scene.reset(); loading(true); unloadOthers(id);
+  current?.stop(); current = undefined; stopSwordAudio(); scene.reset(); loading(true); unloadOthers(id);
   try {
     if (el<HTMLInputElement>('sound').checked) await enableAudio();
     if (token !== request) return;
     if (!await loadSelected(id, token) || token !== request) return;
     loading(false);
-    scene.prepare(timelineOf(vfx.getManifest(id)!.cues, selected.category, id).timeline); // the caster moves on the pack's own windup / release cues
-    current = vfx.play(id, { from, to, groundSquash: SQUASH, parent: world, layers: impactLayers, loop: el<HTMLInputElement>('loop').checked });
+    const manifest = vfx.getManifest(id)!;
+    scene.prepare(timelineOf(manifest.cues, selected.category, id).timeline); // the caster moves on the pack's own windup / release cues
+    const torso = manifest.fit_body_contact === true;
+    current = vfx.play(id, { from, to, ...(torso ? { fitDistance: true, contactTo: { x: to.x, y: to.y - 61 } } : {}), groundSquash: SQUASH, parent: world, layers: impactLayers, loop: el<HTMLInputElement>('loop').checked });
     el('status').textContent = 'Playing · ' + sizeLabel();
     await current.finished;
-    if (token === request) { scene.reset(); el('status').textContent = 'Ready · ' + sizeLabel(); }
+    if (token === request) { stopSwordAudio(); scene.reset(); el('status').textContent = 'Ready · ' + sizeLabel(); }
   } catch (error) {
     if (token === request) { loading(false); scene.reset(); el('status').textContent = 'Could not play. Replay to retry.'; console.warn(error); }
   }
@@ -347,6 +351,11 @@ vfx.on('cue', (cue: CueEvent) => {
   const element = packs.find(p => p.id === cue.packId)?.element ?? 'neutral';
   scene.cue(cue, Number.parseInt((colors[element] ?? colors.neutral).slice(1), 16));
   if (cue.type !== 'sound' || !el<HTMLInputElement>('sound').checked || !audio) return;
+  if (cue.handle.manifest.fit_body_contact) {
+    if (!swordAudio) { swordAudio = audio.createGain(); swordAudio.connect(audio.destination); }
+    playSwordSound(audio, cue.id, audio.currentTime, swordAudio);
+    return;
+  }
   const oscillator = audio.createOscillator(), gain = audio.createGain(), now = audio.currentTime;
   oscillator.type = cue.id === 'impact' ? 'triangle' : 'sine'; oscillator.frequency.setValueAtTime(cue.id === 'impact' ? 100 : cue.id === 'release' ? 420 : 260, now);
   oscillator.frequency.exponentialRampToValueAtTime(55, now + 0.18); gain.gain.setValueAtTime(0.04, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
@@ -381,7 +390,7 @@ function renderAim() {
 }
 renderAim();
 el('loop').onchange = () => void cast();
-el('sound').onchange = () => { if (el<HTMLInputElement>('sound').checked) void enableAudio().catch(() => {}); };
+el('sound').onchange = () => { if (el<HTMLInputElement>('sound').checked) void enableAudio().catch(() => {}); else stopSwordAudio(); };
 el('shake').onchange = () => { vfx.shakeEnabled = el<HTMLInputElement>('shake').checked; };
 el('search').oninput = renderList;
 el('browse').onclick = () => {
@@ -517,5 +526,5 @@ const updateDockHeight = () => document.documentElement.style.setProperty('--doc
 new ResizeObserver(updateDockHeight).observe(dock); phone.addEventListener('change', updateDockHeight);
 window.addEventListener('pagehide', event => {
   if (event.persisted) return;
-  resize.disconnect(); vfx.destroy(); void audio?.close(); app.destroy(true, { children: true });
+  resize.disconnect(); vfx.destroy(); stopSwordAudio(); void audio?.close(); app.destroy(true, { children: true });
 }, { once: true });

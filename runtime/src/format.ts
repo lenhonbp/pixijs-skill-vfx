@@ -66,6 +66,8 @@ export interface Manifest {
   color?: { mode: 'ramp'; channel: 'value'; ramp?: string; lut?: string };
   /** Present on packs whose impact was baked in tiers; see ImpactMeta. Absent or unknown versions are ignored. */
   impact?: ImpactMeta;
+  /** Fit airborne layers and hit-point tiers to the baked target chest, independently of ground effects. */
+  fit_body_contact?: true;
   actors?: Partial<Record<ActorName, ActorTrack>>;
   /** Present on packs baked with the anchor map; see AnchorMeta. Absent or unknown versions are ignored. */
   anchors?: AnchorMeta;
@@ -198,6 +200,12 @@ export function validate(value: unknown): Manifest {
   if (m.color !== undefined) validateColor(m);
   if (m.impact !== undefined) validateImpact(m);
   if (m.anchors !== undefined) validateAnchors(m);
+  if (m.fit_body_contact !== undefined) {
+    const chest = m.anchors?.points.target?.chest;
+    if (m.fit_body_contact !== true || m.anchor !== 'caster' || m.origin.x !== 0 || m.origin.y !== 0 || !chest ||
+      Math.hypot(chest[0] - m.origin.x, chest[1] - m.origin.y) < 1 ||
+      !m.impact?.tiers.some(t => t.id === 'hit_point')) throw Error('Invalid VFX body-contact fit');
+  }
   if (m.ground_dissolve !== undefined) validateGroundDissolve(m);
   if (m.ground_projection !== undefined) validateGroundProjection(m);
   validateLayerDepth(m);

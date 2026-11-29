@@ -51,6 +51,8 @@ export interface PlayOptions {
   element?: string;
   /** Entity the blow lands on. Flashed at contact, and used as `to` when `to` is omitted (read live: its x/y are the feet). */
   target?: FlashTarget;
+  /** Optional live chest position in the same space as from/to. Used only with fit_body_contact packs. */
+  contactTo?: Point;
   /** Silhouette flash of `target` at contact. Default (with a `target`): 100% white, held 2 frames, then a short decay. `false` disables it. */
   flash?: false | { color?: number; frames?: number; decayMs?: number };
   /**
@@ -234,13 +236,16 @@ function cueNums(m: Manifest): (number | undefined)[] {
   return out;
 }
 /** Dissolve windows of a pack's ground layers (see GroundPlan), or null when it has none worth dissolving. */
+function isActorBack(layer: Manifest['layers'][number]): boolean {
+  return layer.default_z_layer === 'background' && layer.name.startsWith('actor-back-');
+}
 function groundPlan(m: Manifest, rampSheets: (Texture[] | null)[], ms: number): GroundPlan | null {
   const tiers = m.impact?.tiers ?? [], slots = 1 + tiers.length, layers = m.layers;
   const window = new Int32Array(2 * slots).fill(-1), holdFrom = new Int32Array(layers.length).fill(-1), holdTo = new Int32Array(layers.length).fill(-1), slot = new Int32Array(layers.length).fill(-1);
   const slotOf = (li: number) => {
     const t = tiers.findIndex(tier => tier.layers.includes(layers[li].name));
     if (t >= 0) return tiers[t].default_z_layer === 'background' ? 1 + t : -1;
-    return layers[li].default_z_layer === 'background' ? 0 : -1;
+    return layers[li].default_z_layer === 'background' && !isActorBack(layers[li]) ? 0 : -1;
   };
   const span = (li: number) => { const f = layers[li].frames; let first = -1, last = -1; for (let i = 0; i < f.length; i++) if (f[i]) { if (first < 0) first = i; last = i; } return [first, last]; };
   let any = false;
@@ -280,11 +285,13 @@ export class Pool<T> {
   drain(each?: (item: T) => void): void { if (each) for (let i = 0; i < this.n; i++) each(this.items[i]); this.items.length = 0; this.n = 0; }
 }
 interface Active {
-  pack: Pack; options: PlayOptions; legacy: boolean; matrix: Float64Array; root: Container;
+  pack: Pack; options: PlayOptions; legacy: boolean; matrix: Float64Array; body: Float64Array; root: Container;
   /** The matrix, `from` and `dest` the roots were last placed with (NaN forces a placement), and the frame each layer last drew (-1: none). */
   placed: Float64Array; shown: number[];
-  /** Root of the pack's `default_z_layer: 'background'` layers (ground decals and floor glows); null when it has none. Shares `root`'s transform. */
-  under: Container | null; sprites: (Sprite | null)[]; time: number; cue: number;
+  /** Root of the pack's `default_z_layer: 'background'` layers (ground decals and floor glows); null when it has none. Uses the ground-plane transform. */
+  under: Container | null;
+  /** Airborne depth pass below actors, using exactly the same transform as the front pass. */
+  actorBack: Container | null; sprites: (Sprite | null)[]; time: number; cue: number;
   /** Ramp layers: their quads, and the ramp row they are coloured with (-1 when the pack has no ramp layers). */
   quads: (QuadRef[] | null)[]; rampRow: number;
   /** Where the blow lands: `to`, else the live target, else `from`. */
@@ -503,13 +510,15 @@ export class VfxPlayer {
     const colored = manifest.color?.mode === 'ramp';
     const rampRow = !colored ? -1 : options.element !== undefined ? this.ramps().rowOf(options.element) : pack.nativeRow >= 0 ? pack.nativeRow : this.ramps().rowOf(manifest.color!.ramp ?? 'hoa');
     const tierOf = a.tierOf, sprites = a.sprites, quads = a.quads;
-    // Ground layers go into their own root, below the characters, whatever tiers the pack has; they move with the pack matrix like `root`.
-    let under: Container | null = null;
+    // Ground-plane and airborne-behind layers share a depth slot, not a coordinate transform.
+    let under: Container | null = null, actorBack: Container | null = null;
     for (let li = 0; li < manifest.layers.length; li++) {
       const layer = manifest.layers[li];
       let plan: TierPlan | undefined;
       for (let t = 0; t < tc && !plan; t++) if (tiers[t].tier.layers.includes(layer.name)) plan = tiers[t];
-      const floor = !plan && layer.default_z_layer === 'background';
+      const rear = !plan && isActorBack(layer);
+      const floor = !plan && !rear && layer.default_z_layer === 'background';
+      if (rear && !actorBack && !pack.rampSheets[li]) { actorBack = this.roots.acquire(); actorBack.zIndex = base + Z_BIAS.background; }
       if (floor && !under) { under = this.roots.acquire(); under.zIndex = base + Z_BIAS.background; }
       put(tierOf, li, plan); put(quads, li, null);
       if (pack.rampSheets[li]) { put(sprites, li, null); continue; }       // drawn by the batched shader below
@@ -517,11 +526,15 @@ export class VfxPlayer {
       setBlend(sprite, layer.blend === 'add', !!plan && options.recommendedBlend !== false && plan.tier.recommended_blend_mode === 'SCREEN');
       // Where the shader is unavailable (Pixi 7, WebGPU) a ramp layer degrades to its mask tinted with the ramp's hue.
       sprite.tint = colored && layer.ramp ? this.ramps().colorAt(rampRow, 0.75) : 0xffffff;
-      (plan ? plan.root : floor ? under! : root).addChild(sprite); put(sprites, li, sprite);
+      (plan ? plan.root : rear ? actorBack! : floor ? under! : root).addChild(sprite); put(sprites, li, sprite);
     }
     truncate(tierOf, manifest.layers.length); truncate(quads, manifest.layers.length); truncate(sprites, manifest.layers.length);
     // Display order bottom to top: background tiers, the pack's own layers, target overlay, foreground.
-    attachTiers(tiers, tc, 'background', options, parent); if (under) (options.layers?.background ?? parent).addChild(under); parent.addChild(root);
+    attachTiers(tiers, tc, 'background', options, parent);
+    const back = options.layers?.background ?? parent;
+    if (under) back.addChild(under);
+    if (actorBack) back.addChild(actorBack);
+    parent.addChild(root);
     attachTiers(tiers, tc, 'target_overlay', options, parent); attachTiers(tiers, tc, 'foreground', options, parent);
     // Batched ramp quads are added last, so each batch mesh ends on top of the materials in its parent.
     for (let li = 0; li < manifest.layers.length; li++) {
@@ -546,7 +559,7 @@ export class VfxPlayer {
     resize(dissolves, slots, null);
     if (pack.ground) a.dissolveSeed = ++this.dissolve!.seed;
     resize(a.shown, manifest.layers.length, -1); a.placed[0] = NaN;
-    a.pack = pack; a.options = options; a.legacy = legacy; a.root = root; a.under = under; a.rampRow = rampRow; a.time = 0; a.cue = 0; a.done = false;
+    a.pack = pack; a.options = options; a.legacy = legacy; a.root = root; a.under = under; a.actorBack = actorBack; a.rampRow = rampRow; a.time = 0; a.cue = 0; a.done = false;
     a.matrix[0] = 1; a.matrix[1] = 0; a.matrix[2] = 0; a.matrix[3] = 1;
     a.dest = options.to ?? (targetOk ? target as Point : options.from);
     a.tierCursor = 0; a.juice = juice;
@@ -564,7 +577,7 @@ export class VfxPlayer {
   }
   private makeActive(): Active {
     // Every field exists from the start, so all records share one shape and numeric fields keep an unboxed representation.
-    const a = { pack: null, options: null, legacy: false, matrix: new Float64Array(4), placed: new Float64Array(8), shown: [], root: null, under: null, sprites: [],
+    const a = { pack: null, options: null, legacy: false, matrix: new Float64Array(4), body: new Float64Array(4), placed: new Float64Array(12), shown: [], root: null, under: null, actorBack: null, sprites: [],
       time: 0, cue: 0, quads: [], rampRow: -1, dest: null, tiers: [], tierCount: 0, tierOf: [], tierOrder: [], tierCursor: 0, juice: false, freezeMs: 0, impulsePx: 0,
       flashColor: 0, flashFrames: 0, flashDecayMs: 0, done: true, gen: 0, handle: null, quadStore: [], dissolves: [], dissolveSeed: 0 } as unknown as Active;
     a.handle = new Handle(this, a, null as unknown as Pack);
@@ -623,6 +636,7 @@ export class VfxPlayer {
     // before this frame's draw refreshes `a.matrix`.
     const mx = this.anchorMatrix, result = out ?? { x: 0, y: 0 }, tx = m.target.x, ty = m.target.y;
     this.matrix(a, mx);
+    if (m.fit_body_contact && actor === 'target' && key === 'chest') this.bodyMatrix(a, mx, mx);
     let ox = a.options.from.x, oy = a.options.from.y;
     if (m.anchor === 'target') { ox = a.dest.x - (mx[0] * tx + mx[2] * ty); oy = a.dest.y - (mx[1] * tx + mx[3] * ty); }
     result.x = ox + mx[0] * x + mx[2] * y; result.y = oy + mx[1] * x + mx[3] * y;
@@ -724,17 +738,60 @@ export class VfxPlayer {
     const manifest = (this.packs.get(id) ?? this.families.get(id)?.[0])?.manifest;
     return manifest ? structuredClone(manifest) : undefined;
   }
+  /**
+   * Hold the caster origin fixed and fit the airborne artwork to the target's upright chest.
+   * The rank-one correction touches only the component parallel to the baked chest vector;
+   * perpendicular motion is retained. Ground marks continue to use the unmodified ground fit.
+   */
+  private bodyMatrix(a: Active, base: Float64Array, out: Float64Array): void {
+    const m = a.pack.manifest, c = m.fit_body_contact && m.anchors?.points.target?.chest;
+    if (!c) { out.set(base); return; }
+    const from = a.options.from, to = a.options.contactTo, target = m.target;
+    const ux = c[0] - m.origin.x, uy = c[1] - m.origin.y, span = ux * ux + uy * uy;
+    const mirror = a.dest.x < from.x ? -1 : 1;
+    const projectedX = base[0] * target.x + base[2] * target.y;
+    const projectedY = base[1] * target.x + base[3] * target.y;
+    const hasLive = to && Number.isFinite(to.x) && Number.isFinite(to.y);
+    const dx = hasLive ? to!.x - from.x : projectedX + mirror * (c[0] - target.x);
+    const dy = hasLive ? to!.y - from.y : projectedY + c[1] - target.y;
+    const ex = (dx - base[0] * c[0] - base[2] * c[1]) / span;
+    const ey = (dy - base[1] * c[0] - base[3] * c[1]) / span;
+    out[0] = base[0] + ex * ux; out[1] = base[1] + ey * ux;
+    out[2] = base[2] + ex * uy; out[3] = base[3] + ey * uy;
+    // Close or unusual casts can make the fitted axes nearly parallel. Fall back to the
+    // unique signed similarity that preserves the endpoint without flattening blade silhouettes.
+    const det = out[0] * out[3] - out[1] * out[2];
+    const t2 = c[0] * c[0] + c[1] * c[1];
+    if (det * mirror < 0.05 && t2 >= 1) {
+      const p = (dx * mirror * c[0] + dy * c[1]) / t2, q = (dy * c[0] - dx * mirror * c[1]) / t2;
+      out[0] = mirror * p; out[1] = q; out[2] = -mirror * q; out[3] = p;
+    }
+  }
   private draw(a: Active) {
     const m = a.pack.manifest, o = a.options, to = a.dest, anchor = m.anchor === 'target' ? to : o.from, mx = a.matrix, p = a.placed;
     this.matrix(a, mx);
+    const body = m.fit_body_contact ? a.body : mx;
+    if (m.fit_body_contact) this.bodyMatrix(a, mx, body);
     // Placement and frames are only rewritten when they change: at 120 FPS a 30 FPS pack holds each frame for 4 updates.
-    const moved = p[0] !== mx[0] || p[1] !== mx[1] || p[2] !== mx[2] || p[3] !== mx[3] || p[4] !== o.from.x || p[5] !== o.from.y || p[6] !== to.x || p[7] !== to.y;
+    const moved = p[0] !== mx[0] || p[1] !== mx[1] || p[2] !== mx[2] || p[3] !== mx[3] || p[4] !== o.from.x || p[5] !== o.from.y || p[6] !== to.x || p[7] !== to.y || p[8] !== body[0] || p[9] !== body[1] || p[10] !== body[2] || p[11] !== body[3];
     if (moved) {
       p[0] = mx[0]; p[1] = mx[1]; p[2] = mx[2]; p[3] = mx[3]; p[4] = o.from.x; p[5] = o.from.y; p[6] = to.x; p[7] = to.y;
-      setMatrix(a.root, mx[0], mx[1], mx[2], mx[3], anchor.x, anchor.y);
+      p[8] = body[0]; p[9] = body[1]; p[10] = body[2]; p[11] = body[3];
+      setMatrix(a.root, body[0], body[1], body[2], body[3], anchor.x, anchor.y);
+      if (a.actorBack) setMatrix(a.actorBack, body[0], body[1], body[2], body[3], anchor.x, anchor.y);
       if (a.under) { const g = this.groundScratch; this.groundMatrix(a, g); setMatrix(a.under, g[0], g[1], g[2], g[3], anchor.x, anchor.y); }
       const s = Math.sign(mx[0]) || 1;
-      for (let i = 0; i < a.tierCount; i++) { const plan = a.tiers[i]; this.tierPoint(a, plan, mx, this.point); setMatrix(plan.root, s, 0, 0, 1, this.point.x, this.point.y); }
+      for (let i = 0; i < a.tierCount; i++) {
+        const plan = a.tiers[i];
+        if (m.fit_body_contact && plan.tier.id === 'hit_point') {
+          const at = plan.tier.anchor_point;
+          setMatrix(plan.root, body[0], body[1], body[2], body[3],
+            anchor.x + body[0] * at.x + body[2] * at.y, anchor.y + body[1] * at.x + body[3] * at.y);
+        } else {
+          this.tierPoint(a, plan, mx, this.point);
+          setMatrix(plan.root, s, 0, 0, 1, this.point.x, this.point.y);
+        }
+      }
     }
     const index = Math.min(m.frameCount - 1, Math.floor(a.time * m.fps / 1000)), layers = m.layers, ground = a.pack.ground, shown = a.shown;
     for (let li = 0; li < a.sprites.length; li++) {
@@ -793,14 +850,16 @@ export class VfxPlayer {
     if (!f || (plan && !plan.enabled)) { for (let i = 0; i < refs.length; i++) refs[i].batch.hide(refs[i].slot); return; }
     const k = 1 / (m.layers[li].scale ?? m.scale), w = f[3] * k, h = f[4] * k;
     let ox: number, oy: number, ax: number, ay: number, s = 1;
-    if (plan) { this.tierPoint(a, plan, mx, this.point); ax = this.point.x; ay = this.point.y; s = Math.sign(mx[0]) || 1; ox = f[5] - plan.tier.anchor_point.x; oy = f[6] - plan.tier.anchor_point.y; }
+    const attached = plan && !(m.fit_body_contact && plan.tier.id === 'hit_point');
+    if (m.fit_body_contact && (!plan || !attached) && !(m.layers[li].default_z_layer === 'background' && !isActorBack(m.layers[li]))) mx = a.body;
+    if (attached) { this.tierPoint(a, plan, mx, this.point); ax = this.point.x; ay = this.point.y; s = Math.sign(mx[0]) || 1; ox = f[5] - plan.tier.anchor_point.x; oy = f[6] - plan.tier.anchor_point.y; }
     else { ax = anchor.x; ay = anchor.y; ox = f[5]; oy = f[6]; }
     const x1 = ox + w, y1 = oy + h;
     for (let si = 0; si < refs.length; si++) {
       const ref = refs[si];
       if (f[0] !== si) { ref.batch.hide(ref.slot); continue; }
       const sheet = sheets[si], sw = sheet.width, sh = sheet.height;
-      if (plan) ref.batch.set(ref.slot, ax + s * ox, ay + oy, ax + s * x1, ay + oy, ax + s * ox, ay + y1, ax + s * x1, ay + y1, f[1] / sw, f[2] / sh, (f[1] + f[3]) / sw, (f[2] + f[4]) / sh, a.rampRow);
+      if (attached) ref.batch.set(ref.slot, ax + s * ox, ay + oy, ax + s * x1, ay + oy, ax + s * ox, ay + y1, ax + s * x1, ay + y1, f[1] / sw, f[2] / sh, (f[1] + f[3]) / sw, (f[2] + f[4]) / sh, a.rampRow);
       else ref.batch.set(ref.slot,
         ax + mx[0] * ox + mx[2] * oy, ay + mx[1] * ox + mx[3] * oy, ax + mx[0] * x1 + mx[2] * oy, ay + mx[1] * x1 + mx[3] * oy,
         ax + mx[0] * ox + mx[2] * y1, ay + mx[1] * ox + mx[3] * y1, ax + mx[0] * x1 + mx[2] * y1, ay + mx[1] * x1 + mx[3] * y1,
@@ -814,6 +873,13 @@ export class VfxPlayer {
    */
   private tierPoint(a: Active, plan: TierPlan, matrix: Float64Array, out: Point): void {
     const m = a.pack.manifest, s = Math.sign(matrix[0]) || 1, at = plan.tier.anchor_point;
+    if (m.fit_body_contact && plan.tier.id === 'hit_point') {
+      const body = a.body;
+      this.bodyMatrix(a, matrix, body);
+      out.x = a.options.from.x + body[0] * at.x + body[2] * at.y;
+      out.y = a.options.from.y + body[1] * at.x + body[3] * at.y;
+      return;
+    }
     let fx: number, fy: number;
     if (m.anchor === 'target') { fx = a.dest.x; fy = a.dest.y; }
     else { fx = a.options.from.x + matrix[0] * m.target.x + matrix[2] * m.target.y; fy = a.options.from.y + matrix[1] * m.target.x + matrix[3] * m.target.y; }
@@ -973,7 +1039,7 @@ export class VfxPlayer {
       const a = this.spent[r];
       for (let i = 0; i < a.tierCount; i++) this.plans.release(a.tiers[i]);
       a.tierCount = 0;
-      (a as any).options = null; (a as any).pack = null; (a as any).root = null; a.under = null;
+      (a as any).options = null; (a as any).pack = null; (a as any).root = null; a.under = null; a.actorBack = null;
       this.actives!.release(a);
     }
     this.spentCount = 0;
@@ -1006,8 +1072,8 @@ export class VfxPlayer {
     if (a.done) return;
     a.done = true; this.live--;
     for (let s = 0; s < a.dissolves.length; s++) if (a.dissolves[s]) this.endDissolve(a, s);
-    for (let i = -2; i < a.tierCount; i++) {
-      const root = i === -2 ? a.under : i < 0 ? a.root : a.tiers[i].root;
+    for (let i = -3; i < a.tierCount; i++) {
+      const root = i === -3 ? a.actorBack : i === -2 ? a.under : i < 0 ? a.root : a.tiers[i].root;
       if (root) { root.removeFromParent(); root.removeChildren(); this.roots.release(root); }
     }
     for (let i = 0; i < a.sprites.length; i++) {
