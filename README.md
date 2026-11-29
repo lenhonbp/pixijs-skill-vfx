@@ -72,7 +72,7 @@ node skills/lenhon-vfx/scripts/fetch-packs.mjs hoa-fireball --out public/vfx
   skill's category: a glare and a shout for attacks, a steady channel, a roar for area blasts,
   a laugh for buffs, a smirk for control and a sneer for curses. lenhon.dev's inspector uses
   the same figure, and its landing page greets a first-time visitor with a short cameo of it,
-  small enough to live in the header bar and named Bon (it tears a rift beside the logo, walks out of it at
+  small enough to live in the header bar and named Bon (a door rises beside the logo and swings open, Bon walks out of it at
   a walking pace, says hello, introduces the site and goes back in; about 15 s, and it keeps playing while the page scrolls).
 - **English + Vietnamese** names, searchable collection, shareable skill links,
   copyable integration snippets and per-skill desktop/mobile pack downloads.

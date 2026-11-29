@@ -1,12 +1,12 @@
-// The first-load cameo (lenhon.dev): the dummy, small enough to live in the header bar, tears the space open beside the logo, walks out of it
-// toward the viewer, says hello, walks to the logo and introduces the site, then turns its back and walks into the rift, which seals behind it.
-// It is a decoration on one transparent canvas laid over the top of the page: pointer-events none, aria-hidden, no layout change, and it needs no
+// The first-load cameo (lenhon.dev): the dummy, small enough to live in the header bar, sets a door down beside the logo, walks out of it toward
+// the viewer, says hello, walks to the logo and introduces the site, then turns its back and walks in through the door, which closes behind it.
+// It is a decoration on one transparent canvas fixed over the sticky header: pointer-events none, aria-hidden, no layout change, and it needs no
 // Pixi (the figure is stick-core.ts drawn by stick-canvas.ts), so this whole chunk is a few kB and is fetched only when the cameo is about to play.
-// Any click, key, wheel, scroll or resize ends it at once.
+// A click or tap, or Escape, ends it; scrolling does not.
 import { HR, LF, PH, STRIDE, TW, createFigure, walk, wave } from '../../../showcase/src/stick-core.ts';
 import { drawFigure } from '../../../showcase/src/stick-canvas.ts';
 import { SQUASH, buildScript, layoutOf, newFrame, type Frame, type Script } from './script.ts';
-import { drawCaption, drawPulse, drawRiftBack, drawRiftEdges, drawSparks, shapeRift } from './rift.ts';
+import { drawCaption, drawDoorBack, drawDoorLeaf, drawMotes, drawPulse } from './door.ts';
 
 const TAU = Math.PI * 2;
 const POINTING = [22, 6, 96]; // the right hand's pose while it points at the logo; the pointing target pulls it the rest of the way
@@ -36,10 +36,10 @@ export async function playIntro(options: { paused?: boolean } = {}): Promise<Int
   // the geometry of the header, in viewport px (it is sticky at the top, so the same at any scroll position)
   const vw = document.documentElement.clientWidth, box = link.getBoundingClientRect();
   const g = layoutOf(vw, header.getBoundingClientRect().bottom, { left: box.left, top: box.top, right: box.right, bottom: box.bottom });
-  if (g.rift - g.stop < 40 || g.rift > vw - 40) return undefined;
+  if (g.door - g.stop < 40 || g.door > vw - 40) return undefined;
   try { await Promise.race([document.fonts.load('500 12.5px "JetBrains Mono Variable"'), new Promise(r => setTimeout(r, 700))]); } catch { /* the caption falls back to a system mono */ }
 
-  const s = g.scale, left = Math.max(0, Math.floor(g.logo.left - 20)), right = Math.min(vw, Math.ceil(Math.max(g.rift + 50, g.stop + 230)));
+  const s = g.scale, left = Math.max(0, Math.floor(g.logo.left - 20)), right = Math.min(vw, Math.ceil(Math.max(g.door + 50, g.stop + 230)));
   const width = right - left, height = Math.ceil(g.headerBottom + 72), dpr = Math.min(window.devicePixelRatio || 1, 2);
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr);
@@ -54,9 +54,7 @@ export async function playIntro(options: { paused?: boolean } = {}): Promise<Int
     ctx.setTransform(dpr, 0, 0, dpr, -left * dpr, 0);
     ctx.clearRect(left, 0, width, height);
     script.frameAt(t, frame);
-    shapeRift(g, frame, t);
-    drawRiftBack(ctx, g, frame, t);
-    drawRiftEdges(ctx, g, frame, t); // the rim and the dark are under the dummy: it is never crossed by them
+    drawDoorBack(ctx, g, frame, t); // the frame, the lit doorway and the light on the floor are under the dummy
     if (frame.visible) {
       const p = fig.pose;
       walk(p, frame.dist, frame.gait);
@@ -69,12 +67,13 @@ export async function playIntro(options: { paused?: boolean } = {}): Promise<Int
       fig.solve(frame.point > 0 ? frame.aimX : Number.NaN, frame.aimY, frame.point);
       ctx.save();
       ctx.globalAlpha = frame.alpha;
-      // the dummy is above the rift, rim and dark alike: it is stood in the doorway and walks out of it (it fades in and out inside the mouth)
+      // the dummy stands in the doorway, above the frame and the light, and walks out of it (it fades in and out in the doorway)
       ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.beginPath(); ctx.ellipse(frame.x, frame.y + 0.5, 21 * s, 21 * s * SQUASH, 0, 0, TAU); ctx.fill();
       drawFigure(ctx, fig, frame.x, frame.y, s);
       ctx.restore();
     }
-    drawSparks(ctx, g, frame, t, script.bursts);
+    drawDoorLeaf(ctx, g, frame, t); // the leaf is hinged on the right and swings toward the viewer, clear of where the dummy walks out
+    drawMotes(ctx, g, frame, t, script.bursts);
     drawPulse(ctx, g, frame);
     drawCaption(ctx, g, frame, left, width);
   }
