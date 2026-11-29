@@ -171,7 +171,7 @@ export function createStage(world: Container, from: { x: number; y: number }, to
   const pose = { ...idle }, velocity = { ...idle };
   (Object.keys(velocity) as (keyof typeof idle)[]).forEach(k => { velocity[k] = 0; });
   let clock = 0, castAge = Infinity, releaseAge = Infinity, hitAge = Infinity, color = 0x91c9da, category = 'projectile';
-  let casterLift = 0, targetLift = 0;
+  let casterLift = 0, targetLift = 0, daoHit = 0;
   let swordsman: Sprite | undefined, textures: Texture[] = [], clipFrame = 0;
   let clipRelease = 270, clipEnd = 680;
   function setCaster(frames: Texture[]) {
@@ -235,21 +235,30 @@ export function createStage(world: Container, from: { x: number; y: number }, to
     pointArm(frontArm, pose.rx, pose.ry); staff.rotation = staffAngle;
     orb.tint = color; orb.alpha = 0.28 + Math.sin(t * 3) * 0.08 + windup * 0.35 + recoil * 0.4;
     orb.scale.set((24 + windup * 9 + recoil * 8) / glow.texture.width);
-    dummy.x += 10 * spring; dummy.rotation = Math.sin(t * 1.4) * 0.009 + spring * 0.14;
-    dummy.scale.x *= 1 + hit * 0.075; dummy.scale.y = 1 - hit * 0.07;
-    dummyFlash.tint = hitAge < 65 ? 0xffffff : color; dummyFlash.alpha = Math.exp(-hitAge / 85) * 0.85;
+    // The dao's first hit is a short upright flinch; the second is a
+    // heavier, planted compression. Ground feedback is already in the pack.
+    const dao = daoHit > 0;
+    const recoilX = dao ? (daoHit === 1 ? 2 : 9) * sideFacing : 10;
+    const compression = dao ? (daoHit === 1 ? 0.035 : 0.145) : 0.07;
+    dummy.x += recoilX * spring; dummy.rotation = Math.sin(t * 1.4) * 0.009 + spring * (dao ? (daoHit === 1 ? 0.055 : 0.19) * sideFacing : 0.14);
+    dummy.scale.x *= 1 + hit * 0.075; dummy.scale.y = 1 - (dao ? Math.exp(-hitAge / (daoHit === 1 ? 83 : 165)) : hit) * compression;
+    dummyFlash.tint = hitAge < 65 ? 0xffffff : color; dummyFlash.alpha = Math.exp(-hitAge / 85) * (daoHit === 1 ? 0.38 : 0.85);
     floorFlash.position.set(to.x + (targetPose?.x ?? 0), to.y + (targetPose?.y ?? 0));
-    floorFlash.tint = color; floorFlash.alpha = Math.exp(-hitAge / 160) * 0.5;
+    floorFlash.tint = color; floorFlash.alpha = dao ? 0 : Math.exp(-hitAge / 160) * 0.5;
     motes.forEach((s, i) => { s.x = 90 + (i * 59 + Math.sin(t * 0.2 + i) * 15) % 830; s.y = 180 + (i * 31 - t * (3 + i % 4) + 10000) % 210; s.alpha = 0.06 + (Math.sin(t + i) + 1) * 0.06; });
   }
   function cue(event: CueEvent, tint: number) {
     color = tint;
-    if (event.type === 'sound' && event.id === 'windup') { castAge = 0; releaseAge = Infinity; }
+    if (event.type === 'sound' && event.id === 'windup') { castAge = 0; releaseAge = Infinity; hitAge = Infinity; daoHit = 0; }
     if (event.type === 'sound' && ['release', 'buff', 'debuff'].includes(event.id ?? '')) releaseAge = 0;
-    if (event.type === 'hit') hitAge = 0;
+    if (event.type === 'hit') {
+      hitAge = 0;
+      daoHit = event.packId === 'kim-golden-edge' ? Math.min(2, daoHit + 1) : 0;
+    }
   }
   function reset() {
     castAge = releaseAge = hitAge = Infinity;
+    daoHit = 0;
     caster.alpha = dummy.alpha = 1; animate(0);
   }
   drawCompass();
