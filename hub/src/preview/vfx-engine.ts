@@ -8,7 +8,7 @@ import type { VfxPreview } from '../data/catalog.ts';
 // Vite emits these as hashed files under /assets (immutable), so an edited model can never be served stale.
 import targetUrl from '../assets/actor-target.svg?url';
 import { BACKGROUNDS, type Background, type Engine, type Loaded, type Variant, compassOf, packFile, pad3 } from './engine.ts';
-import { type StickRig, type Timeline, createStick, moveFor, timelineOf } from '../../../showcase/src/stick.ts'; // shared with the VFX Store's stage
+import { type StickRig, type Timeline, createStick, facingOf, moveFor, timelineOf } from '../../../showcase/src/stick.ts'; // shared with the VFX Store's stage
 
 // The ground is squashed by exactly the ratio the packs are baked with (1/√3), so ground layers, decals and the compass all
 // share one projection. Caster and target stand on opposite stations of a 360 px ring around the stage centre; aiming
@@ -118,6 +118,7 @@ export async function createVfxEngine(host: HTMLElement, preview: VfxPreview): P
   // V8 lays the fields out as doubles up front and the runtime's per-frame writes never change their shape.
   const casterPose: ActorPose = { x: 0.5, y: 0.5, lift: 0.5, visible: true, facing: 1 };
   const targetPose: ActorPose = { x: 0.5, y: 0.5, lift: 0.5, visible: true, facing: 1 };
+  const handAnchor = { x: 0, y: 0 }; // the pack's hand_r anchor, reused every frame
 
   const play = () => player.play(preview.id, { from: FROM, to: TO, groundSquash: SQUASH, parent: s.world, layers, loop: true });
 
@@ -179,8 +180,9 @@ export async function createVfxEngine(host: HTMLElement, preview: VfxPreview): P
     // caster
     const cLift = cp && cp.lift > 0 ? cp.lift : 0, cShown = !cp || cp.visible;
     dummy.rig.root.visible = dummy.casterDecal.visible = cShown;
-    dummy.rig.setFacing(aimDeg + (cp && cp.facing < 0 ? 180 : 0));
-    dummy.rig.update(FROM.x + (cp ? cp.x : 0), FROM.y + (cp ? cp.y : 0), cLift, t);
+    dummy.rig.setFacing(facingOf(aimDeg, cp ? cp.facing : undefined, FROM.x, TO.x, t));
+    const cx = FROM.x + (cp ? cp.x : 0), cy = FROM.y + (cp ? cp.y : 0), hand = handle ? handle.anchor('hand_r', 'caster', handAnchor) : null;
+    dummy.rig.update(cx, cy, cLift, t, undefined, hand ? hand.x - cx : Number.NaN, hand ? hand.y - (cy - cLift) : Number.NaN);
     dummy.casterDecal.position.set(FROM.x + (cp ? cp.x : 0), FROM.y + (cp ? cp.y : 0)); // the decal stays on the ground and shrinks as the body lifts
     dummy.casterDecal.scale.set(1 / (1 + cLift / 48));
     // target: every hit cue kicks it and the kick dies away; the sum is a function of time alone, so a scrub shows the same rocking

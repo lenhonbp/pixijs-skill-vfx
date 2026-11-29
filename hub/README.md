@@ -61,7 +61,17 @@ npm run build     # typecheck → vite build → scripts/check-dist.mjs gate
     Its timing comes from the effect's own cues: the pose eases in from the `windup` cue, strikes at the
     `release` (or `buff` / `debuff`) cue in 90 ms and settles in 430 ms. The pose is a pure function of the elapsed
     time, so scrubbing, pause, 0.5× speed and loops show the same pose at the same frame. The packs' actor tracks
-    (dashes, knock-backs, lifts, visibility, a turn-around bit) still move it. About 35 sprites change transform
+    (dashes, knock-backs, lifts, visibility, a turn-around bit) still move it. The runtime reports `pose.facing`
+    already mirrored for casts to the left, so only a facing that differs from the cast's own side turns the figure
+    around (`facingOf` in `showcase/src/stick.ts`).
+    *Hands*: in the thrust and point moves the right hand goes to the pack's own `hand_r` anchor (in the baked
+    direction, from `handle.anchor`) from the windup until the recovery, so the spark is charged in, and the effect
+    leaves, the figure's palm in all eight facings. The point is lifted back into the figure's frame by moving the
+    pose's hand the least that lands it on the anchor (a closed form, no singular facing).
+    *Face*: two eyes, brows, a mouth and its corners sit on the front of the head sphere and show only while that
+    part faces the camera: a face from the front, one eye in profile, nothing from behind. The expression follows the
+    move and the same clock: focus and angry brows while winding up and a shout at the release (thrust, slam, lunge),
+    a smirk (point), a smile with raised brows (open), and a blink every 3.3 s. About 45 sprites change transform
     each frame (one white pixel and one disc texture), so the frame loop allocates nothing.
   - *Target*: `src/assets/actor-target.svg` (~5 kB), a wooden training post (mộc nhân: lathed post, two iron
     bands, mirrored arm pegs, end grain on top) planted in an earth collar, with a chest-height ring marking where

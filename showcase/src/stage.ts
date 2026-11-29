@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 import { Container, Graphics, Sprite, Texture } from 'pixi.js';
 import type { ActorPose, CueEvent } from '../../runtime/src/index';
-import { type Timeline, createStick } from './stick';
+import { type Timeline, createStick, facingOf } from './stick';
 
 function painted(width: number, height: number, draw: (ctx: CanvasRenderingContext2D) => void, density = 2) {
   const canvas = document.createElement('canvas');
@@ -144,14 +144,14 @@ export function createStage(world: Container, from: { x: number; y: number }, to
     shadow.alpha = node.alpha * 0.85 / (1 + lift / 100);
     return lift;
   }
-  function animate(ms: number, casterPose?: ActorPose | null, targetPose?: ActorPose | null, elapsedMs?: number) {
+  function animate(ms: number, casterPose?: ActorPose | null, targetPose?: ActorPose | null, elapsedMs?: number, handAnchor?: { x: number; y: number } | null) {
     const dt = Math.min(ms, 50); clock += dt; castAge += dt; releaseAge += dt; hitAge += dt;
     const hit = Math.exp(-hitAge / 210), spring = Number.isFinite(hitAge) ? Math.sin(hitAge / 67) * hit : 0;
     // caster: faces the target along the aim (exactly one of the eight ground directions), a pack's turn-around bit faces it away
     const cx = from.x + (casterPose?.x ?? 0), cy = from.y + (casterPose?.y ?? 0), cLift = Math.max(0, casterPose?.lift ?? 0);
-    rig.setFacing(Math.round(Math.atan2((to.y - from.y) / ground.squash, to.x - from.x) * 180 / Math.PI) + (casterPose && casterPose.facing < 0 ? 180 : 0));
     casterMs = elapsedMs ?? (Number.isFinite(castAge) ? castAge : -1); // the playback clock, or the cast started by a windup cue
-    rig.update(cx, cy, cLift, casterMs, clock);
+    rig.setFacing(facingOf(Math.round(Math.atan2((to.y - from.y) / ground.squash, to.x - from.x) * 180 / Math.PI), casterPose?.facing, from.x, to.x, casterMs));
+    rig.update(cx, cy, cLift, casterMs, clock, handAnchor ? handAnchor.x - cx : Number.NaN, handAnchor ? handAnchor.y - (cy - cLift) : Number.NaN);
     casterLift = grounded(caster, casterShadow, cx, cy, cLift, casterPose?.visible !== false, dt);
     // target: the training dummy
     const tx = to.x + (targetPose?.x ?? 0), ty = to.y + (targetPose?.y ?? 0), tLift = Math.max(0, targetPose?.lift ?? 0);
