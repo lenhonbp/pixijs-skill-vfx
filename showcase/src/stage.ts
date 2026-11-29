@@ -135,6 +135,7 @@ export function createStage(world: Container, from: { x: number; y: number }, to
     const s = new Sprite(glow.texture); s.anchor.set(0.5); s.width = s.height = 3 + i % 3; s.tint = 0xd6b477; s.alpha = 0.2; world.addChild(s); return s;
   });
   let clock = 0, castAge = Infinity, releaseAge = Infinity, hitAge = Infinity, color = 0x91c9da;
+  let swordContact = false, hitWeight = 1;
   let casterLift = 0, targetLift = 0, casterMs = -1, timeline: Timeline = { move: 'thrust', windup: 0, release: 250 };
   /** Fades a unit in or out and keeps its shadow on the ground (the shadow shrinks as the unit lifts). */
   function grounded(node: Container, shadow: Sprite, x: number, y: number, lift: number, visible: boolean, dt: number) {
@@ -146,7 +147,8 @@ export function createStage(world: Container, from: { x: number; y: number }, to
   }
   function animate(ms: number, casterPose?: ActorPose | null, targetPose?: ActorPose | null, elapsedMs?: number, handAnchor?: { x: number; y: number } | null) {
     const dt = Math.min(ms, 50); clock += dt; castAge += dt; releaseAge += dt; hitAge += dt;
-    const hit = Math.exp(-hitAge / 210), spring = Number.isFinite(hitAge) ? Math.sin(hitAge / 67) * hit : 0;
+    const hit = hitWeight * Math.exp(-hitAge / (swordContact ? 100 : 210));
+    const spring = Number.isFinite(hitAge) ? Math.sin(hitAge / (swordContact ? 40 : 67)) * hit : 0;
     // caster: faces the target along the aim (exactly one of the eight ground directions), a pack's turn-around bit faces it away
     const cx = from.x + (casterPose?.x ?? 0), cy = from.y + (casterPose?.y ?? 0), cLift = Math.max(0, casterPose?.lift ?? 0);
     casterMs = elapsedMs ?? (Number.isFinite(castAge) ? castAge : -1); // the playback clock, or the cast started by a windup cue
@@ -158,21 +160,24 @@ export function createStage(world: Container, from: { x: number; y: number }, to
     dummy.position.set(tx, ty - tLift); dummy.scale.x = targetPose?.facing ?? sideFacing;
     targetLift = grounded(dummy, dummyShadow, tx, ty, tLift, targetPose?.visible !== false, dt);
     const t = clock / 1000;
-    dummy.x += 10 * spring; dummy.rotation = Math.sin(t * 1.4) * 0.009 + spring * 0.14;
+    dummy.x += (swordContact && to.x < from.x ? -1 : 1) * (swordContact ? 5 : 10) * spring; dummy.rotation = Math.sin(t * 1.4) * 0.009 + spring * 0.14;
     dummy.scale.x *= 1 + hit * 0.075; dummy.scale.y = 1 - hit * 0.07;
-    dummyFlash.tint = hitAge < 65 ? 0xffffff : color; dummyFlash.alpha = Math.exp(-hitAge / 85) * 0.85;
+    dummyFlash.tint = hitAge < 65 ? 0xffffff : color; dummyFlash.alpha = Math.exp(-hitAge / (swordContact ? 48 : 85)) * 0.85 * hitWeight;
     floorFlash.position.set(to.x + (targetPose?.x ?? 0), to.y + (targetPose?.y ?? 0));
-    floorFlash.tint = color; floorFlash.alpha = Math.exp(-hitAge / 160) * 0.5;
+    floorFlash.tint = color; floorFlash.alpha = swordContact ? 0 : Math.exp(-hitAge / 160) * 0.5;
     motes.forEach((s, i) => { s.x = 90 + (i * 59 + Math.sin(t * 0.2 + i) * 15) % 830; s.y = 180 + (i * 31 - t * (3 + i % 4) + 10000) % 210; s.alpha = 0.06 + (Math.sin(t + i) + 1) * 0.06; });
   }
   function cue(event: CueEvent, tint: number) {
     color = tint;
-    if (event.type === 'sound' && event.id === 'windup') { castAge = 0; releaseAge = Infinity; }
+    if (event.type === 'sound' && event.id === 'windup') {
+      castAge = 0; releaseAge = Infinity; swordContact = event.handle.manifest.fit_body_contact === true;
+    }
     if (event.type === 'sound' && ['release', 'buff', 'debuff'].includes(event.id ?? '')) releaseAge = 0;
-    if (event.type === 'hit') hitAge = 0;
+    if (swordContact && event.type === 'visual-hit') { hitAge = 0; hitWeight = event.amp ?? 0.35; }
+    else if (!swordContact && event.type === 'hit') { hitAge = 0; hitWeight = 1; }
   }
   function reset() {
-    castAge = releaseAge = hitAge = Infinity;
+    castAge = releaseAge = hitAge = Infinity; hitWeight = 1; swordContact = false;
     caster.alpha = dummy.alpha = 1; animate(0);
   }
   drawCompass();
