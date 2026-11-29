@@ -95,30 +95,33 @@ npm run build     # typecheck → vite build → scripts/check-dist.mjs gate
   encoding (`<id>.vfx.json` + WebP sheets + README) as a ZIP; `vfx.load('<id>.vfx.json')`
   plays it. Prop packs link their release ZIP (WebP atlas + JSON + PNGs) on props.lenhon.dev,
   which is where Isobaker publishes them (they are not on R2).
-- **First-load cameo** (`src/intro/`): on the first load of a browser session a small dummy (about 43 px, as tall as the
-  57 px header allows) plays a ~15 s visit in the header bar, at a walking pace. A jagged glowing rift tears open beside the
-  logo with a burst of sparks. The rift stands at the back of the stage and the dummy walks out of it along the packs'
+- **First-load cameo** (`src/intro/`): on the first load of a browser session Bon, the dummy (about 43 px, as tall as the
+  57 px header allows), plays a ~15 s visit in the header bar, at a walking pace. A jagged glowing rift tears open beside the
+  logo with a burst of sparks, and keeps shimmering while it is open (the glow breathes and flickers, the edges move a fraction of
+  a px, a few motes drift up off the rim). The rift stands at the back of the stage and Bon walks out of it along the packs'
   isometric ground, heading down-left toward the front: it fades in standing in the mouth of the rift and walks out over
-  the rim (the dummy is drawn above the rift, its dark and its glowing rim alike, so nothing of the rift is ever laid across
-  its body), the mouth flashes as it crosses, and it walks on until it is clear. It turns to the
-  page and waves with a "Hello!" bubble, walks to the logo and points at it (a gold outline spreads out from the logo) with
-  "Hi, I'm Dummy. / Welcome to lenhon.dev.", then walks back the same way and goes into the dark heading up-right with its back
-  to the page; the rift flares open to take it and seals. The bubbles hang under the header with a tail up to the dummy.
+  the rim (Bon is drawn above the rift, its dark and its glowing rim alike, so nothing of the rift is ever laid across
+  its body), the mouth flashes as it crosses, and it walks on until it is clear. It turns to the page and waves with a
+  "Hello!" bubble, walks to the logo and points at it (a gold outline spreads out from the logo) with "Hi, I'm Bon. /
+  Welcome to lenhon.dev.", then walks back the same way and goes into the dark heading up-right with its back to the page;
+  the rift flares open to take it and seals. The bubbles hang under the header with a tail up to Bon.
   Every step is on the ground it covers: footsteps follow the distance walked, the body only moves in the direction it faces,
-  and the stance foot never slides (tested). The dummy has a ponytail tied with a gold band, a rope of constant length that
+  and the stance foot never slides (tested). Bon has a ponytail tied with a gold band, a rope of constant length that
   sways on the clock, streams back as the chest leans, bounces with the steps and whips at a cast's release. It is one
-  transparent canvas over the top of the page (`pointer-events: none`, `aria-hidden`, no layout change; CLS is identical with and
-  without it). It never loads PixiJS: the same `stick-core.ts` figure is drawn with Canvas2D, so the whole cameo is a ~12 kB lazy
-  chunk fetched only when it is about to play, and `check-dist` gates its size, that it is not in the entry and that it holds
-  no Pixi code. *When*: once per browser session (`sessionStorage`, set when it starts, so a reload in the same tab does not
-  repeat it) and only at the top of the page; never with `prefers-reduced-motion`, Save-Data, a deep link (`#section`,
-  `#inspect/...`), back/forward navigation or browser automation (`navigator.webdriver`); a tab opened in the background waits
-  until it is looked at. Any click, key, wheel, touch, scroll past 24 px, resize or tab switch ends it at once with a short
-  fade. *On demand*: `/#hello` or the footer's "Replay intro" button play it again (an explicit request, so also under reduced
-  motion). The visit is data: `intro/script.ts` computes position, heading, footsteps, wave, point, face, rift and bubbles as a
-  pure function of the time from the logo's measured box (7 layouts from 320 to 1920 px are tested for continuity, for the
-  walking pace, for moving only where it faces, for the dummy only being in the dark while the rift is wide open, and for each
-  bubble being typed in full: `npm run check:stick`), and `intro/rift.ts` draws the rift, sparks, bubbles and highlight.
+  transparent canvas fixed to the top of the viewport, where the sticky header is (`pointer-events: none`, `aria-hidden`, no layout
+  change; CLS is identical with and without it), so **it plays on, in place over the header, while the page is scrolled**. It
+  never loads PixiJS: the same `stick-core.ts` figure is drawn with Canvas2D, so the whole cameo is a ~12 kB lazy chunk fetched
+  only when it is about to play, and `check-dist` gates its size, that it is not in the entry and that it holds no Pixi code.
+  *When*: once per browser session (`sessionStorage`, set when it starts, so a reload in the same tab does not repeat it);
+  never with `prefers-reduced-motion`, Save-Data, a deep link (`#section`, `#inspect/...`), back/forward navigation or browser
+  automation (`navigator.webdriver`); a tab opened in the background waits until it is looked at. *Ending it*: a click or tap,
+  or Escape, ends it at once with a short fade, as does a change of the window's width or switching tab; scrolling (wheel,
+  touch, keys) and a phone's address bar growing and shrinking do not. *On demand*: `/#hello` or the footer's "Replay intro"
+  button play it again, wherever the page is scrolled (an explicit request, so also under reduced motion). The visit is data:
+  `intro/script.ts` computes position, heading, footsteps, wave, point, face, rift and bubbles as a pure function of the time
+  from the logo's measured box (7 layouts from 320 to 1920 px are tested for continuity, for the walking pace, for moving only
+  where it faces, for Bon only being in the rift's mouth while the rift is wide open, and for each bubble being typed in full:
+  `npm run check:stick`), and `intro/rift.ts` draws the rift, sparks, bubbles and highlight.
 - **Tech Docs** in the nav jumps to the on-page `#pipeline` section (marked *Docs v1.4 · soon*)
   until docs.lenhon.dev is deployed; `/docs` and `/#docs` land there too.
 

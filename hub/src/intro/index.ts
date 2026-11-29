@@ -25,17 +25,17 @@ export interface Intro {
 let active: Intro | undefined;
 
 /**
- * Plays the cameo over the page's top. Resolves with a handle once the canvas is up, or with `undefined` when the page has no logo to point at,
- * the viewport is too narrow, or the browser lacks `roundRect`. `paused` draws nothing until `seek()` is called (for tests).
+ * Plays the cameo over the header. The canvas is fixed to the viewport's top, where the sticky header is, so it plays on whatever the visitor does
+ * (including scrolling the page). Resolves with a handle once the canvas is up, or with `undefined` when the page has no logo to point at, the viewport
+ * is too narrow, or the browser lacks `roundRect`. `paused` draws nothing until `seek()` is called (for tests).
  */
 export async function playIntro(options: { paused?: boolean } = {}): Promise<Intro | undefined> {
   active?.stop();
-  if (scrollY > 24) return undefined; // the cameo belongs to the top of the page
   const header = document.querySelector('header'), link = header?.querySelector<HTMLElement>('a[aria-label="lenhon.dev home"]');
   if (!header || !link || !('roundRect' in CanvasRenderingContext2D.prototype)) return undefined;
-  // the geometry of the page at scroll 0
-  const vw = document.documentElement.clientWidth, top0 = scrollY, box = link.getBoundingClientRect();
-  const g = layoutOf(vw, header.getBoundingClientRect().bottom + top0, { left: box.left + scrollX, top: box.top + top0, right: box.right + scrollX, bottom: box.bottom + top0 });
+  // the geometry of the header, in viewport px (it is sticky at the top, so the same at any scroll position)
+  const vw = document.documentElement.clientWidth, box = link.getBoundingClientRect();
+  const g = layoutOf(vw, header.getBoundingClientRect().bottom, { left: box.left, top: box.top, right: box.right, bottom: box.bottom });
   if (g.rift - g.stop < 40 || g.rift > vw - 40) return undefined;
   try { await Promise.race([document.fonts.load('500 12.5px "JetBrains Mono Variable"'), new Promise(r => setTimeout(r, 700))]); } catch { /* the caption falls back to a system mono */ }
 
@@ -44,7 +44,7 @@ export async function playIntro(options: { paused?: boolean } = {}): Promise<Int
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr);
   canvas.setAttribute('aria-hidden', 'true');
-  canvas.style.cssText = `position:absolute;left:${left}px;top:0;width:${width}px;height:${height}px;z-index:45;pointer-events:none;transition:opacity .22s ease-out`;
+  canvas.style.cssText = `position:fixed;left:${left}px;top:0;width:${width}px;height:${height}px;z-index:45;pointer-events:none;transition:opacity .22s ease-out`;
   const context = canvas.getContext('2d');
   if (!context) return undefined;
   const ctx: CanvasRenderingContext2D = context;
@@ -54,9 +54,9 @@ export async function playIntro(options: { paused?: boolean } = {}): Promise<Int
     ctx.setTransform(dpr, 0, 0, dpr, -left * dpr, 0);
     ctx.clearRect(left, 0, width, height);
     script.frameAt(t, frame);
-    shapeRift(g, frame);
-    drawRiftBack(ctx, g, frame);
-    drawRiftEdges(ctx, g, frame); // the rim and the dark are under the dummy: it is never crossed by them
+    shapeRift(g, frame, t);
+    drawRiftBack(ctx, g, frame, t);
+    drawRiftEdges(ctx, g, frame, t); // the rim and the dark are under the dummy: it is never crossed by them
     if (frame.visible) {
       const p = fig.pose;
       walk(p, frame.dist, frame.gait);
@@ -81,11 +81,9 @@ export async function playIntro(options: { paused?: boolean } = {}): Promise<Int
 
   let raf = 0, finish!: () => void, ending = false;
   const done = new Promise<void>(resolve => { finish = resolve; });
-  const events = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const;
   const cleanup = () => {
     cancelAnimationFrame(raf);
-    for (const e of events) removeEventListener(e, skip, true);
-    removeEventListener('scroll', onScroll); removeEventListener('resize', stop); document.removeEventListener('visibilitychange', onHidden);
+    removeEventListener('click', stop, true); removeEventListener('keydown', onKey, true); removeEventListener('resize', onResize); document.removeEventListener('visibilitychange', onHidden);
     canvas.remove(); if (active === handle) active = undefined; finish();
   };
   function stop() {
@@ -93,11 +91,12 @@ export async function playIntro(options: { paused?: boolean } = {}): Promise<Int
     ending = true; cancelAnimationFrame(raf);
     canvas.style.opacity = '0'; setTimeout(cleanup, 260);
   }
-  const skip = () => stop();
-  const onScroll = () => { if (scrollY > 24) stop(); };
+  // A click or tap, or Escape, skips it; scrolling (wheel, touch, keys) does not, and neither does the address bar of a phone growing and shrinking
+  // (only a change of width ends it, since the stage was measured for that width).
+  const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') stop(); };
+  const onResize = () => { if (document.documentElement.clientWidth !== vw) stop(); };
   const onHidden = () => { if (document.hidden) { ending = true; cleanup(); } };
-  for (const e of events) addEventListener(e, skip, { capture: true, passive: true });
-  addEventListener('scroll', onScroll, { passive: true }); addEventListener('resize', stop); document.addEventListener('visibilitychange', onHidden);
+  addEventListener('click', stop, true); addEventListener('keydown', onKey, true); addEventListener('resize', onResize); document.addEventListener('visibilitychange', onHidden);
 
   const handle: Intro = { duration: script.duration, seek: render, stop, done };
   active = handle;

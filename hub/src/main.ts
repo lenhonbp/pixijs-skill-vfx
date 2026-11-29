@@ -271,10 +271,10 @@ new IntersectionObserver(([entry]) => { toTop.hidden = entry.isIntersecting || e
 toTop.addEventListener('click', () => scrollTo({ top: 0, behavior: reducedMotion.matches ? 'auto' : 'smooth' }));
 
 // ───────────── First-load cameo (src/intro/) ─────────────
-// The dummy tears the space open beside the logo, says hello, introduces the site and goes back in (about 7.5 s, a decoration over the page's top).
-// It plays once per browser session, on the first load only, and never with reduced motion, Save-Data, a deep link (#section or #inspect/...),
-// a restored scroll position, back/forward navigation or browser automation. `#hello` and the footer button play it on demand. The chunk
-// is fetched only when it is about to play, so the page itself carries just this gate.
+// Bon, the dummy, tears the space open beside the logo, says hello, introduces the site and goes back in (about 15 s, a decoration over the header;
+// it keeps playing while the page is scrolled). It plays once per browser session, on the first load only, and never with reduced motion,
+// Save-Data, a deep link (#section or #inspect/...), back/forward navigation or browser automation. `#hello` and the footer button play it on
+// demand. The chunk is fetched only when it is about to play, so the page itself carries just this gate.
 const INTRO_KEY = 'lenhon.intro';
 function playIntro() {
   const go = () => void import('./intro/index.ts').then(m => m.playIntro()).catch(() => {});
@@ -285,14 +285,11 @@ function playIntro() {
 function firstLoadIntro() {
   const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
   const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
-  if (reducedMotion.matches || saveData || navigator.webdriver || location.hash.length > 1 || scrollY > 8 || nav?.type === 'back_forward') return;
+  if (reducedMotion.matches || saveData || navigator.webdriver || location.hash.length > 1 || nav?.type === 'back_forward') return;
   try { if (sessionStorage.getItem(INTRO_KEY)) return; sessionStorage.setItem(INTRO_KEY, '1'); } catch { return; }
   if ('requestIdleCallback' in window) requestIdleCallback(playIntro, { timeout: 3000 }); else setTimeout(playIntro, 1500);
 }
-function replayIntro() {
-  scrollTo({ top: 0, behavior: 'instant' });
-  requestAnimationFrame(playIntro);
-}
+function replayIntro() { requestAnimationFrame(playIntro); }
 if (location.hash === '#hello') { history.replaceState(null, '', location.pathname + location.search); replayIntro(); }
 else firstLoadIntro();
 $('[data-replay-intro]').addEventListener('click', replayIntro);

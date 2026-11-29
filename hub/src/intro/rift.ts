@@ -6,7 +6,7 @@ const K = 16; // samples along the rift
 // fixed, repeatable noise (a rift is jagged, but it must be the same jagged rift at the same time on every run)
 const noise = (seed: number, n: number) => { const out = new Float64Array(n); let a = seed; for (let i = 0; i < n; i++) { a = (a * 1664525 + 1013904223) >>> 0; out[i] = a / 4294967296; } return out; };
 const J1 = noise(7, K + 1), J2 = noise(11, K + 1), J3 = noise(13, K + 1), J4 = noise(17, K + 1);
-const SPARKS = 14, PA = noise(23, SPARKS), PV = noise(29, SPARKS), PL = noise(31, SPARKS), PF = noise(37, SPARKS), PZ = noise(41, SPARKS);
+const MOTES = 7, SPARKS = 14, PA = noise(23, SPARKS), PV = noise(29, SPARKS), PL = noise(31, SPARKS), PF = noise(37, SPARKS), PZ = noise(41, SPARKS);
 const LX = new Float64Array(K + 1), RX = new Float64Array(K + 1), Y = new Float64Array(K + 1);
 const TAU = Math.PI * 2;
 const WIDE = 14; // half-width of the fully open rift, px
@@ -14,15 +14,18 @@ const WIDE = 14; // half-width of the fully open rift, px
 /** The rift stands in the header bar: from just under its top edge to just above its bottom edge. */
 const span = (g: Geometry) => { const top = 2, bottom = g.headerBottom - 2; return { mid: (top + bottom) / 2, half: (bottom - top) / 2 }; };
 
-/** Recomputes the rift's two edges (arrays LX, RX at heights Y) for this frame. */
-export function shapeRift(g: Geometry, f: Frame) {
+/** How the glow of an open rift breathes and flickers over time (about 1 +- 0.15). */
+const flicker = (t: number) => 1 + 0.1 * Math.sin(t * 0.0071) + 0.05 * Math.sin(t * 0.0173 + 1.3) + 0.03 * Math.sin(t * 0.031 + 0.4);
+
+/** Recomputes the rift's two edges (arrays LX, RX at heights Y) for this frame; they shimmer a little all the time (well under a px). */
+export function shapeRift(g: Geometry, f: Frame, t: number) {
   const { len, open } = f.rift, { mid, half: full } = span(g), half = full * len;
   for (let i = 0; i <= K; i++) {
     const u = i / K, w = Math.pow(Math.sin(Math.PI * u), 0.45) * WIDE * open * (0.75 + 0.5 * J1[i]);
-    const zig = (J2[i] - 0.5) * 3.6 * (0.4 + 0.6 * len);
+    const zig = (J2[i] - 0.5) * 3.6 * (0.4 + 0.6 * len) + 0.45 * Math.sin(t * 0.0042 + i * 0.9);
     Y[i] = mid - half + 2 * half * u;
-    LX[i] = g.rift + zig - w - J3[i] * 1.1;
-    RX[i] = g.rift + zig + w + J4[i] * 1.1;
+    LX[i] = g.rift + zig - w - J3[i] * 1.1 + 0.4 * Math.sin(t * 0.0061 + i * 1.7);
+    RX[i] = g.rift + zig + w + J4[i] * 1.1 + 0.4 * Math.sin(t * 0.0053 + i * 1.3 + 2);
   }
 }
 
@@ -33,8 +36,8 @@ function edgePath(ctx: CanvasRenderingContext2D) {
 }
 
 /** The depth behind the tear and the light it spills (drawn under the dummy). */
-export function drawRiftBack(ctx: CanvasRenderingContext2D, g: Geometry, f: Frame) {
-  const { open, len, glow } = f.rift;
+export function drawRiftBack(ctx: CanvasRenderingContext2D, g: Geometry, f: Frame, t: number) {
+  const { open, len } = f.rift, glow = f.rift.glow * flicker(t);
   if (len <= 0.01) return;
   const { mid } = span(g);
   ctx.save();
@@ -55,8 +58,8 @@ export function drawRiftBack(ctx: CanvasRenderingContext2D, g: Geometry, f: Fram
 }
 
 /** The glowing edges and the cracks running off the tips (drawn under the dummy: it steps over them, they never cross it). */
-export function drawRiftEdges(ctx: CanvasRenderingContext2D, g: Geometry, f: Frame) {
-  const { len, glow } = f.rift;
+export function drawRiftEdges(ctx: CanvasRenderingContext2D, g: Geometry, f: Frame, t: number) {
+  const { len } = f.rift, glow = f.rift.glow * flicker(t);
   if (len <= 0.01) return;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
@@ -84,6 +87,15 @@ export function drawSparks(ctx: CanvasRenderingContext2D, g: Geometry, f: Frame,
   const { mid, half } = span(g);
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
+  // a few motes always drifting up off the rim of an open rift: each loops with its own period, rising a few px and fading
+  if (f.rift.open > 0.15 && f.rift.len > 0.9) {
+    for (let i = 0; i < MOTES; i++) {
+      const period = 1500 + 1700 * PL[i], u = ((t + PF[i] * period * 3) % period) / period, side = PA[i] < 0.5 ? -1 : 1;
+      const x = g.rift + side * (WIDE * f.rift.open * (0.5 + 0.5 * PV[i]) + 0.8) + Math.sin(u * 6 + i) * 1.1, y = mid + (PZ[i] - 0.5) * 1.6 * half - u * 9;
+      ctx.fillStyle = i % 2 ? `rgba(214,180,119,${0.7 * Math.sin(u * Math.PI)})` : `rgba(160,225,236,${0.7 * Math.sin(u * Math.PI)})`;
+      ctx.fillRect(x - 0.6, y - 0.6, 1.2, 1.2);
+    }
+  }
   for (const tb of bursts) {
     const tau = t - tb;
     if (tau < 0 || tau > 900) continue;

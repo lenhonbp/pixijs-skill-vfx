@@ -69,7 +69,7 @@ export interface Frame {
   pulse: number;
 }
 
-export const HELLO = 'Hello!', LINE1 = "Hi, I'm Dummy.", LINE2 = 'Welcome to lenhon.dev.';
+export const HELLO = 'Hello!', LINE1 = "Hi, I'm Bon.", LINE2 = 'Welcome to lenhon.dev.';
 
 export interface Script {
   duration: number;
