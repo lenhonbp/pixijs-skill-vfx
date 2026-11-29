@@ -2,16 +2,18 @@
 // This chunk (PixiJS + runtime) loads only when a VFX preview is first opened.
 import 'pixi.js/unsafe-eval';
 import { Application, Container, Graphics, Sprite, Texture } from 'pixi.js';
-import { GroundDissolveFilter, ISO_GROUND_SQUASH, VfxPlayer, type ActorPose, type Playback } from '../../../runtime/src/index.ts';
+import { GroundDissolveFilter, ISO_GROUND_SQUASH, VfxPlayer, packDirection, type ActorPose, type Playback } from '../../../runtime/src/index.ts';
 import runtimePkg from '../../../runtime/package.json' with { type: 'json' };
 import type { VfxPreview } from '../data/catalog.ts';
 // Vite emits these as hashed files under /assets (immutable), so an edited model can never be served stale.
 import casterUrl from '../assets/actor-caster.svg?url';
 import targetUrl from '../assets/actor-target.svg?url';
-import { BACKGROUNDS, type Background, type Engine, type Loaded, type Variant, pad3 } from './engine.ts';
+import { BACKGROUNDS, type Background, type Engine, type Loaded, type Variant, compassOf, packFile, pad3 } from './engine.ts';
 
-// Same stage as the showcase: caster and target 360 px apart on a ground squashed by 0.6.
-const W = 960, H = 600, SQUASH = 0.6;
+// The ground is squashed by exactly the ratio the packs are baked with (1/√3), so ground layers, decals and the compass all
+// share one projection. Caster and target stand on opposite stations of a 360 px ring around the stage centre; aiming
+// moves them to another pair of the ring's eight stations (every 45°, measured on the ground).
+const W = 960, H = 600, SQUASH = ISO_GROUND_SQUASH, RANGE = 360, CENTRE = { x: 480, y: 372 };
 const FROM = { x: 300, y: 372 }, TO = { x: 660, y: 372 };
 
 // Actor Dummy, two small vector assets rasterised once at 2.5x their 96 × 130 box, feet_ground at (48, 122):
@@ -93,7 +95,7 @@ function destroyDummy(d: Dummy) {
   for (const texture of [d.casterTexture, d.targetTexture]) texture.destroy(true); // frees the GPU copy and the source image
 }
 
-let loadedId: string | null = null;
+let loadedId: string | null = null, loadedDir = 0, loadedVariant: Variant | null = null;
 
 export async function createVfxEngine(host: HTMLElement, preview: VfxPreview): Promise<Engine> {
   const s = await stage(host);
@@ -102,6 +104,9 @@ export async function createVfxEngine(host: HTMLElement, preview: VfxPreview): P
   let handle: Playback | null = null, fps = 30, durationMs = 1, frames = 1;
   let playing = true, speed = 1, raf = 0, last = 0, frame = -1, dirty = true, bg: Background = 'studio';
   let dummy: Dummy | null = null, dummyOn = false, dummyLoad: Promise<Dummy> | null = null;
+  // Baked ground directions of this effect (0 = the base pack); an effect without any is cast "omni" and only mirrors.
+  const baked = [0, ...Object.keys(preview.dirs).map(Number)];
+  let aimDeg = 0, sideFacing = 1;
   // Reused every frame for the packs' actor tracks (dashes, knock-backs, lifts). Seeded with fractional values so
   // V8 lays the fields out as doubles up front and the runtime's per-frame writes never change their shape.
   const casterPose: ActorPose = { x: 0.5, y: 0.5, lift: 0.5, visible: true, facing: 1 };
@@ -109,12 +114,20 @@ export async function createVfxEngine(host: HTMLElement, preview: VfxPreview): P
 
   const play = () => player.play(preview.id, { from: FROM, to: TO, groundSquash: SQUASH, parent: s.world, layers, loop: true });
 
+  /** Puts caster and target on the two stations of the aim; a pure up or down cast keeps the side the caster last faced. */
+  function aimStations(deg: number) {
+    const a = deg * Math.PI / 180, vx = Math.cos(a) * RANGE, vy = Math.sin(a) * RANGE * SQUASH;
+    FROM.x = Math.round(CENTRE.x - vx / 2); FROM.y = Math.round(CENTRE.y - vy / 2);
+    TO.x = Math.round(CENTRE.x + vx / 2); TO.y = Math.round(CENTRE.y + vy / 2);
+    if (Math.abs(TO.x - FROM.x) > 1) sideFacing = TO.x > FROM.x ? 1 : -1;
+  }
+
   function drawBackdrop() {
     const g = s.backdrop, c = BACKGROUNDS[bg];
     g.clear().rect(0, 0, W, H).fill(c.fill);
     if (bg === 'grid') {
-      // Isometric ground grid on the effect's own ground plane (squash 0.6), centred between caster and target.
-      const cx = (FROM.x + TO.x) / 2, cy = FROM.y, step = 60;
+      // Isometric ground grid on the effect's own ground plane (squash 1/√3), centred on the ring.
+      const cx = CENTRE.x, cy = CENTRE.y, step = 60;
       for (let k = -24; k <= 24; k++) {
         const ox = k * step;
         g.moveTo(cx + ox - 1200, cy - 1200 * SQUASH).lineTo(cx + ox + 1200, cy + 1200 * SQUASH);
@@ -126,6 +139,18 @@ export async function createVfxEngine(host: HTMLElement, preview: VfxPreview): P
       for (let r = 5; r >= 1; r--) g.ellipse(TO.x, TO.y, 40 * r, 40 * r * SQUASH).fill({ color: 0x120d08, alpha: 0.12 });
       for (let r = 3; r >= 1; r--) g.ellipse(FROM.x, FROM.y, 26 * r, 26 * r * SQUASH).fill({ color: 0x120d08, alpha: 0.1 });
     }
+    // Ground compass: the ring both stations stand on, its eight stations and the aim line between caster and target.
+    g.ellipse(CENTRE.x, CENTRE.y, RANGE / 2, RANGE / 2 * SQUASH).stroke({ width: 1, color: c.mark, alpha: 0.7 });
+    for (let k = 0; k < 8; k++) {
+      const a = k * Math.PI / 4;
+      g.ellipse(CENTRE.x + Math.cos(a) * RANGE / 2, CENTRE.y + Math.sin(a) * RANGE / 2 * SQUASH, 9, 9 * SQUASH).stroke({ width: 1, color: c.mark, alpha: 0.85 });
+    }
+    const span = Math.hypot(TO.x - FROM.x, (TO.y - FROM.y) / SQUASH);
+    for (let at = 22; at < span - 22; at += 14) {
+      const t0 = at / span, t1 = Math.min(span - 22, at + 7) / span;
+      g.moveTo(FROM.x + (TO.x - FROM.x) * t0, FROM.y + (TO.y - FROM.y) * t0).lineTo(FROM.x + (TO.x - FROM.x) * t1, FROM.y + (TO.y - FROM.y) * t1);
+    }
+    g.stroke({ width: 1, color: c.mark, alpha: 0.8 });
     // Caster and target marks on the ground (the dummy's own decal replaces them while it is shown).
     if (!dummyOn) {
       g.ellipse(FROM.x, FROM.y, 26, 26 * SQUASH).stroke({ width: 1.5, color: c.mark, alpha: 1 });
@@ -141,7 +166,8 @@ export async function createVfxEngine(host: HTMLElement, preview: VfxPreview): P
     const shown = !p || p.visible;
     body.visible = decal.visible = shown;
     body.position.set(x, y - lift);
-    body.scale.set((turns && p ? p.facing : 1) / DUMMY_RASTER, 1 / DUMMY_RASTER);
+    // The caster faces the target's side (the art has no front or back view); an actor track's own facing wins on a side cast.
+    body.scale.set((turns ? (p && Math.abs(TO.x - FROM.x) > 1 ? p.facing : sideFacing) : 1) / DUMMY_RASTER, 1 / DUMMY_RASTER);
     decal.position.set(x, y); // the decal stays on the ground and shrinks as the body lifts
     const k = 1 / (1 + lift / 48);
     decal.scale.set(k, k);
@@ -170,13 +196,26 @@ export async function createVfxEngine(host: HTMLElement, preview: VfxPreview): P
 
   const engine: Engine = {
     onFrame: () => {},
+    setAim(deg) {
+      // An effect without baked directions only mirrors, so its stations stay on the base aim.
+      aimDeg = baked.length > 1 ? deg : 0;
+      aimStations(aimDeg);
+      drawBackdrop();
+    },
     async load(variant: Variant): Promise<Loaded> {
       handle?.stop(); handle = null;
-      if (loadedId) player.unload(loadedId);
-      const pack = preview.packs[variant];
-      await player.load(pack.url);
-      loadedId = preview.id;
+      // The bake nearest this aim, and whether the cast plays it mirrored (left-facing casts do).
+      const { direction, mirror } = packDirection(FROM, TO, SQUASH, baked);
+      const file = packFile(preview, variant, direction);
+      if (loadedId !== preview.id || loadedDir !== direction || loadedVariant !== variant) {
+        // Never two bakes resident: the old one leaves the GPU before the new one is fetched, so peak VRAM stays one pack's.
+        if (loadedId) player.unload(loadedId);
+        loadedId = null;
+        await player.load(file.url);
+        loadedId = preview.id; loadedDir = direction; loadedVariant = variant;
+      }
       const m = player.getManifest(preview.id)!;
+      const resident = player.stats();
       fps = m.fps; durationMs = m.durationMs; frames = m.frameCount;
       // Bounds of everything drawn in each frame, in pack pixels (layer frames are stored at their own scale).
       const minX = new Float32Array(frames).fill(Infinity), minY = new Float32Array(frames).fill(Infinity);
@@ -196,9 +235,10 @@ export async function createVfxEngine(host: HTMLElement, preview: VfxPreview): P
         timeLabels: Array.from({ length: frames }, (_, i) => `${(i / fps).toFixed(2)} / ${total} s`),
         dimLabels: Array.from({ length: frames }, (_, i) => (maxX[i] > minX[i] ? `${Math.round(maxX[i] - minX[i])}×${Math.round(maxY[i] - minY[i])} px` : 'empty')),
         runtime: `pixijs-vfx ${runtimePkg.version} · PixiJS 8 · ${String((app.renderer as { name?: string }).name ?? 'gl').toUpperCase()}`,
-        source: `${preview.id}${variant === 'mobile' ? '.m' : ''}.vfxb · ${(pack.bytes / 1e6).toFixed(2)} MB`,
-        vramBytes: pack.vram,
-        sheets: `${pack.sheets} WebP sheets ≤ ${pack.maxSheet}px`,
+        source: `${file.name} · ${(file.bytes / 1e6).toFixed(2)} MB`,
+        vramBytes: resident.textureBytes, // decoded size of the one resident bake, measured by the runtime
+        sheets: direction === 0 ? `${resident.sheets} WebP sheets ≤ ${preview.packs[variant].maxSheet}px` : `${resident.sheets} WebP sheets`,
+        cast: baked.length > 1 ? `${compassOf(aimDeg)} · ${direction}° bake${mirror ? ', mirrored' : ''}` : `${compassOf(aimDeg)} · omni pack${mirror ? ', mirrored' : ''}`,
       };
       handle = play(); player.update(0); frame = -1; dirty = true;
       return loaded;
@@ -235,7 +275,8 @@ export async function createVfxEngine(host: HTMLElement, preview: VfxPreview): P
     stop() { cancelAnimationFrame(raf); raf = 0; },
     release() {
       handle?.stop(); handle = null;
-      if (loadedId) { player.unload(loadedId); loadedId = null; }
+      player.unload(preview.id); // also cancels a load still in flight, so a closed inspector never leaves a bake resident
+      loadedId = null; loadedDir = 0; loadedVariant = null;
       // The dummy belongs to this inspector session: free its texture with the pack.
       const pending = dummyLoad;
       dummyLoad = null; dummyOn = false;

@@ -28,6 +28,8 @@ const out = index.map(e => {
   const d = read(`${e.id}.vfxb`), mo = read(`${e.id}.m.vfxb`);
   if (d.vram !== d.measuredVram || mo.vram !== mo.measuredVram) console.warn('VRAM mismatch', e.id);
   return { id: e.id, en: e.name.en, vi: e.name.vi, element: e.element, category: e.category,
-    directions: 1 + Object.keys(e.directions ?? {}).length, desktop: d, mobile: mo };
+    directions: 1 + Object.keys(e.directions ?? {}).length, desktop: d, mobile: mo,
+    // Extra baked ground directions (degrees; 0 is the base pack): download sizes only, the inspector measures the rest when it loads one.
+    dirs: Object.fromEntries(Object.entries(e.directions ?? {}).map(([deg, v]) => [deg, { desktop: v.desktopBytes, mobile: v.mobileBytes }])) };
 });
 process.stdout.write(JSON.stringify(out, null, 1) + '\n');

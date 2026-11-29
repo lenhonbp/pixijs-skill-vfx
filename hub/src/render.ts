@@ -2,6 +2,7 @@
 // deployed page ships every card as static markup; main.ts only adds tabs, filters, previews and downloads.
 import { type Action, type Card, type ExportAction, type Release, type Spec, A15_DIRECTION_BUDGET, VRAM_SCALE, elements, mb, propsCards, vfxCards } from './data/catalog.ts';
 import { site } from './site.config.ts';
+import { AIMS } from './preview/engine.ts';
 
 const esc = (s: string | number) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -128,6 +129,12 @@ function chips(cards: Card[]): string {
   return [chip('all', 'All', cards.length), ...Object.entries(elements).filter(([k]) => counts.has(k)).map(([k, e]) => chip(k, e.label, counts.get(k)!, e.color))].join('');
 }
 
+/** The inspector's eight cast-direction buttons (same order and arrows as vfx.lenhon.dev); the arrow is turned by CSS. */
+function aimButtons(): string {
+  const arrow = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>';
+  return AIMS.map(a => `<button type="button" data-pv-aim="${a.deg}" aria-pressed="${a.deg === 0}" aria-label="Cast ${a.name}" title="Cast ${a.name} (${a.compass})">${arrow}</button>`).join('');
+}
+
 export interface Facts { release: Release; vfx: Card[]; props: Card[] }
 
 export function facts(release: Release): Facts {
@@ -149,6 +156,7 @@ export function fill(html: string, f: Facts, extra: Record<string, string | numb
     'vfx-cards': f.vfx.map(card).join('\n'),
     'props-cards': f.props.map(card).join('\n'),
     'vfx-chips': chips(f.vfx),
+    'aim-buttons': aimButtons(),
     data: data(f),
   };
   const tokens: Record<string, string | number> = {
