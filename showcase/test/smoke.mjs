@@ -101,7 +101,8 @@ export async function showcaseSmoke({ page, browser, url, collection }) {
   assert.ok(zip.length > (entry.desktopBytes ?? entry.bytes) + entry.mobileBytes);
 
   await page.evaluate(() => { document.getElementById('loop').checked = false; });
-  for (const id of ['kim-golden-edge', 'phong-tailwind']) {
+  // Shipped caster tracks that move the caster (Golden Edge V4 plants its feet and ships none; the stage animates its strikes).
+  for (const id of ['phong-whirlwind', 'phong-tailwind']) {
     await page.evaluate(id => { const s = window.__showcase; s.select(id); void s.cast(); }, id);
     await page.waitForFunction(() => document.getElementById('status').textContent.startsWith('Playing'));
     const motion = await page.evaluate(async () => {
