@@ -32,7 +32,8 @@
 }
 
 @layer base {
-  :root { color-scheme: dark; }
+  /* --hub-header is the sticky header's height (56px + 1px rule); the sticky showcase toolbar sticks right under it. */
+  :root { color-scheme: dark; --hub-header: 57px; }
   /* A stable gutter means locking scroll for the inspector never shifts the page sideways. */
   html { scroll-behavior: smooth; scroll-padding-top: 4.5rem; scrollbar-gutter: stable; -webkit-text-size-adjust: 100%; }
   html.is-modal { overflow: hidden; }
@@ -63,17 +64,30 @@
   }
   .chip[aria-pressed="true"] { @apply border-line-strong bg-raised text-text; }
 
-  /* Filter rail: a swipeable single line on phones (snap per chip), wrapping from 640px up. */
+  /* The showcase toolbar: type tabs and search on the first line, the category rail on the second, stuck under the header while the grid scrolls.
+     Its height never changes (the rail is one line at every width), so nothing below it shifts. */
+  .toolbar {
+    position: sticky; top: var(--hub-header); z-index: 20;
+    border-block: 1px solid var(--color-line);
+    background: color-mix(in srgb, var(--color-ink) 90%, transparent); backdrop-filter: blur(10px);
+  }
+  .toolbar-inner { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 0.5rem; padding-block: 0.25rem; }
+
+  /* Filter rail: one swipeable line at every width, snapping chip by chip (it bleeds to the screen edge on phones and fits whole from 1024px). */
   .chip-rail {
-    display: flex; align-items: center; gap: 0.5rem;
-    margin-inline: -1rem; padding: 0 1rem 0.25rem;
-    overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
+    display: flex; align-items: center; gap: 0.5rem; min-height: 2.25rem;
+    flex: 0 0 calc(100% + 2rem); margin-inline: -1rem; padding-inline: 1rem;
+    overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: 1rem; scrollbar-width: none;
   }
   .chip-rail::-webkit-scrollbar { display: none; }
   .chip-rail > * { flex-shrink: 0; scroll-snap-align: start; }
+  .chip-rail > .chip-sep { flex: none; width: 1px; height: 1.25rem; margin-inline: 0.125rem; background: var(--color-line-strong); scroll-snap-align: none; }
   @media (min-width: 640px) {
-    .chip-rail { margin-inline: 0; padding-inline: 0; flex-wrap: wrap; scroll-snap-type: none; }
+    .chip-rail { flex-basis: 100%; margin-inline: 0; padding-inline: 0; scroll-padding-inline: 0; }
   }
+  /* A plain swipeable row (the Phố Cổ groups on a phone). */
+  .rail { scrollbar-width: none; overscroll-behavior-x: contain; }
+  .rail::-webkit-scrollbar { display: none; }
 
   .tab {
     @apply relative inline-flex h-9 items-center gap-2 rounded-md px-3.5 text-[13px] font-medium text-muted transition-colors hover:text-text;
@@ -87,6 +101,17 @@
     @apply border-line-strong;
     box-shadow: 0 0 0 1px rgb(255 255 255 / 0.02), 0 18px 40px -22px rgb(0 0 0 / 0.9);
   }
+
+  /* Specs & downloads: a native <details> under the glance row. */
+  .card-more-summary {
+    display: flex; min-height: 2.25rem; cursor: pointer; align-items: center; justify-content: space-between;
+    font: 500 11.5px/1 var(--font-mono); color: var(--color-muted); transition: color 150ms;
+  }
+  .card-more-summary:hover { color: var(--color-text); }
+  .card-chevron { transition: transform 150ms; }
+  .card-more[open] .card-chevron { transform: rotate(180deg); }
+  /* An open card grows alone; its row-mates keep their own height. */
+  [data-panel]:has(.card-more[open]) { align-items: start; }
 
   .panel { @apply rounded-xl border border-line bg-surface; }
 
@@ -205,7 +230,7 @@ details > summary::-webkit-details-marker { display: none; }
 
 /* ── Touch (any width, tablets included): 44px targets ── */
 @media (pointer: coarse) {
-  .btn, .tab { min-height: 44px; }
+  .btn, .tab, .card-more-summary { min-height: 44px; }
   .chip { min-height: 44px; height: auto; }
   .scrubber { height: 44px; }
   .seg button { min-height: 40px; height: auto; }
@@ -216,12 +241,10 @@ details > summary::-webkit-details-marker { display: none; }
   [data-copy] { min-width: 44px; min-height: 44px; }
   .pv-play { width: 44px; height: 44px; }
   /* Small visual controls keep their look and get a 44px hit area from an invisible halo. */
-  [data-hero-toggle], [data-pv-close] { position: relative; }
-  [data-hero-toggle]::after, [data-pv-close]::after { content: ""; position: absolute; inset: -8px; }
-  [data-hero-toggle] { position: absolute; }
+  [data-hero-toggle], [data-hero-open], [data-pv-close] { position: relative; }
+  [data-hero-toggle]::after, [data-hero-open]::after, [data-pv-close]::after { content: ""; position: absolute; inset: -8px; }
+  [data-hero-toggle], [data-hero-open] { position: absolute; }
 }
-
-.card-tier-short { display: none; }
 
 /* ── Mobile (≤639px, iPhone 13 mini at 375px) ── */
 @media (max-width: 639px) {
@@ -243,8 +266,8 @@ details > summary::-webkit-details-marker { display: none; }
   [role="tablist"]::-webkit-scrollbar { display: none; }
   [role="tablist"] .tab { flex: 0 0 auto; }
 
-  /* Filter rail: snaps chip-by-chip, scroll-padding keeps the first chip off the edge. */
-  [data-chips="vfx"] { scroll-padding-inline: 1rem; scroll-behavior: smooth; overscroll-behavior-x: contain; }
+  /* Filter rail: smooth when it is nudged (arrow keys, focus); snapping and edge padding come from .chip-rail. */
+  .chip-rail { scroll-behavior: smooth; }
 
   /* Inspector: the stage takes the free height so the transport and speed row stay on screen. */
   .inspector { display: flex; flex-direction: column; }
@@ -266,20 +289,17 @@ details > summary::-webkit-details-marker { display: none; }
 
 /* ── Compact asset tiles: phones in portrait, and landscape phones (short viewport) ── */
 @media (max-width: 639px), (orientation: landscape) and (max-height: 520px) {
-  /* Card grid: compact two-up tiles. The full card is ~560px tall, so 28 of them made a 23,000px page; a tile keeps
-     what identifies the asset (poster, name, VRAM tier) and a tap anywhere on it opens the inspector, which carries
-     the description, specs, Test Live and every download. The hidden parts stay in the DOM for crawlers. */
+  /* Card grid: compact two-up tiles. The full card is ~400px tall, so 28 of them made a 11,000px page; a tile keeps what identifies
+     the asset (poster with its element, name, tier badge) and a tap anywhere on it opens the inspector, which carries the description,
+     specs, Test Live and every download. The hidden parts stay in the DOM for crawlers. */
   [data-panel] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
   .card, .card > * { min-width: 0; }
   .card { cursor: pointer; }
-  .card > div:not(.preview) { padding: 0.625rem 0.75rem 0.75rem; }
+  .card-body { padding: 0.625rem 0.75rem 0.75rem; }
   .card h3 { overflow-wrap: anywhere; font-size: 14px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .card-tag, .card-size, .card-desc, .card-specs, .card-fps, .card-meta, .card-actions, .card-free, .card-hint, .card-tier, .card-word { display: none; }
-  .card-tier-short { display: inline; }
-  .card-native { width: 100%; }
-  .card-vram { margin-top: 0.5rem; }
+  .card-native, .card-perf-x, .card-live, .card-more, .card-free, .card-hint { display: none; }
+  .card-perf { margin-top: 0.5rem; }
   .card [data-preview] { aspect-ratio: 16 / 10; }
-  .card .vram-bar { flex-shrink: 0; }
 }
 @media (orientation: landscape) and (min-width: 640px) and (max-height: 520px) {
   [data-panel] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -288,7 +308,9 @@ details > summary::-webkit-details-marker { display: none; }
 /* ── Landscape phones (short and wide): the header scrolls away, the inspector is stage | controls ── */
 @media (orientation: landscape) and (max-height: 520px) {
   html { scroll-padding-top: 0; }
+  :root { --hub-header: 0px; }
   header.sticky { position: static; }
+  .toolbar { position: static; }
   .inspector { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border: 0; border-radius: 0; overflow: hidden; }
   .inspector > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(17rem, 22rem); grid-template-rows: auto auto minmax(0, 1fr); height: 100dvh; min-height: 0; }
   .inspector > div > header { grid-column: 1 / -1; padding: 6px 12px; }
@@ -303,6 +325,17 @@ details > summary::-webkit-details-marker { display: none; }
   .inspector [data-pv-links] .btn:first-child:last-child { grid-column: 1 / -1; }
   .inspector [data-pv-speed], .inspector [data-pv-bgs], .inspector [data-pv-packs] { flex: 1 1 100%; }
   .inspector [data-pv-speed] button, .inspector [data-pv-bgs] button, .inspector [data-pv-packs] button { flex: 1 1 0; }
+}
+
+/* ── Feature matrix: a table from 640px up, stacked rows on a phone (each cell carries its column name in data-label).
+   Unlayered on purpose: the cells carry px-4 / py-3 utilities, and unlayered rules win over any layer. ── */
+@media (max-width: 639px) {
+  .matrix thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .matrix tr { display: block; padding: 0.625rem 1rem; }
+  .matrix tr > * { display: block; padding: 0; }
+  .matrix tbody th { margin-bottom: 0.25rem; }
+  .matrix td { position: relative; padding: 0.125rem 0 0.125rem 3.75rem; }
+  .matrix td::before { content: attr(data-label); position: absolute; left: 0; top: 0.1875rem; font: 500 11px/1.65 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-faint); }
 }
 
 /* ── Back to top: long phone lists (the grid is about 23,000px there) ── */

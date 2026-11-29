@@ -87,7 +87,7 @@ function hub(): Plugin {
   const analytics = analyticsOrigin();
   const hero = data.vfx.find(c => c.id === HERO_VFX);
   if (!hero) throw new Error(`Hero effect ${HERO_VFX} is not in the collection`);
-  const tokens = { heroPoster: media(`/media/vfx/${hero.id}.webp`), heroReel: media('/media/vfx/reel.mp4'), heroName: hero.title, cdnMB: Math.round(cdn.bytes / 1e6), cdnFiles: cdn.files, analyticsUrl: site.analytics, isoAssets: featureAssets + data.props.reduce((n,c)=>n+Number(c.meta[0].split(' ')[0]),0) };
+  const tokens = { heroPoster: media(`/media/vfx/${hero.id}.webp`), heroReel: media('/media/vfx/reel.mp4'), heroName: hero.title, heroId: hero.id, cdnMB: Math.round(cdn.bytes / 1e6), cdnFiles: cdn.files, analyticsUrl: site.analytics, isoAssets: featureAssets + data.props.reduce((n,c)=>n+Number(c.meta[0].split(' ')[0]),0) };
   return {
     name: 'lenhon-hub',
     buildStart: checkSnapshot,
