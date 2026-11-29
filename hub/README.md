@@ -96,15 +96,15 @@ npm run build     # typecheck → vite build → scripts/check-dist.mjs gate
   plays it. Prop packs link their release ZIP (WebP atlas + JSON + PNGs) on props.lenhon.dev,
   which is where Isobaker publishes them (they are not on R2).
 - **First-load cameo** (`src/intro/`): on the first load of a browser session Bon, the dummy (about 43 px, as tall as the
-  57 px header allows), plays a ~15 s visit in the header bar, at a walking pace. A jagged glowing rift tears open beside the
-  logo with a burst of sparks, and keeps shimmering while it is open (the glow breathes and flickers, the edges move a fraction of
-  a px, a few motes drift up off the rim). The rift stands at the back of the stage and Bon walks out of it along the packs'
-  isometric ground, heading down-left toward the front: it fades in standing in the mouth of the rift and walks out over
-  the rim (Bon is drawn above the rift, its dark and its glowing rim alike, so nothing of the rift is ever laid across
-  its body), the mouth flashes as it crosses, and it walks on until it is clear. It turns to the page and waves with a
-  "Hello!" bubble, walks to the logo and points at it (a gold outline spreads out from the logo) with "Hi, I'm Bon. /
-  Welcome to lenhon.dev.", then walks back the same way and goes into the dark heading up-right with its back to the page;
-  the rift flares open to take it and seals. The bubbles hang under the header with a tail up to Bon.
+  57 px header allows), plays a ~15 s visit in the header bar, at a walking pace. A small door rises out of the floor beside the
+  logo, its leaf (hinged on the right) swings toward the viewer and light pours out of the doorway and onto the floor, with
+  dust drifting up through it; the light breathes and flickers for as long as the door is open. The door stands at the back of
+  the stage and Bon walks out of it along the packs' isometric ground, heading down-left toward the front: it fades in standing
+  in the doorway and walks out past the leaf (Bon is drawn above the frame and the light, so nothing of the door is ever laid
+  across its body), the light surges as it crosses the threshold, and it walks on until it is clear. It turns to the page and
+  waves with a "Hello!" bubble, walks to the logo and points at it (a gold outline spreads out from the logo) with "Hi, I'm Bon. /
+  Welcome to lenhon.dev.", then walks back the same way and goes in through the doorway heading up-right with its back to the
+  page; the door swings wide to take it, shuts and sinks into the floor. The bubbles hang under the header with a tail up to Bon.
   Every step is on the ground it covers: footsteps follow the distance walked, the body only moves in the direction it faces,
   and the stance foot never slides (tested). Bon has a ponytail tied with a gold band, a rope of constant length that
   sways on the clock, streams back as the chest leans, bounces with the steps and whips at a cast's release. It is one
@@ -118,10 +118,10 @@ npm run build     # typecheck → vite build → scripts/check-dist.mjs gate
   or Escape, ends it at once with a short fade, as does a change of the window's width or switching tab; scrolling (wheel,
   touch, keys) and a phone's address bar growing and shrinking do not. *On demand*: `/#hello` or the footer's "Replay intro"
   button play it again, wherever the page is scrolled (an explicit request, so also under reduced motion). The visit is data:
-  `intro/script.ts` computes position, heading, footsteps, wave, point, face, rift and bubbles as a pure function of the time
+  `intro/script.ts` computes position, heading, footsteps, wave, point, face, door and bubbles as a pure function of the time
   from the logo's measured box (7 layouts from 320 to 1920 px are tested for continuity, for the walking pace, for moving only
-  where it faces, for Bon only being in the rift's mouth while the rift is wide open, and for each bubble being typed in full:
-  `npm run check:stick`), and `intro/rift.ts` draws the rift, sparks, bubbles and highlight.
+  where it faces, for Bon only being in the doorway while the door is wide open, and for each bubble being typed in full:
+  `npm run check:stick`), and `intro/door.ts` draws the door, light, dust, bubbles and highlight.
 - **Tech Docs** in the nav jumps to the on-page `#pipeline` section (marked *Docs v1.4 · soon*)
   until docs.lenhon.dev is deployed; `/docs` and `/#docs` land there too.
 
