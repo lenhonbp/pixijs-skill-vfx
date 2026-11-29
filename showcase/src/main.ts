@@ -4,8 +4,7 @@ import 'pixi.js/unsafe-eval'; // lets the page's CSP keep script-src 'self' (see
 import { Application, Container, Sprite, Texture } from 'pixi.js';
 import { GroundDissolveFilter, ISO_GROUND_SQUASH, VfxPlayer, packDirection } from '../../runtime/src/index';
 import type { Playback, CueEvent } from '../../runtime/src/index';
-import '@fontsource-variable/inter/wght.css';
-import '@fontsource-variable/jetbrains-mono/wght.css';
+import '../../brand/fonts.css'; // latin + vietnamese only: the full @fontsource sets would add ~85 KB to the first load (budget in runtime/test/smoke.mjs)
 import '../../brand/tokens.css';
 import './style.css';
 import { eco, footer } from '../../brand/chrome.mjs';
