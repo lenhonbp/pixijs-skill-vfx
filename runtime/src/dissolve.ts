@@ -25,6 +25,8 @@ void main(void) {
 // The noise is sampled in screen pixels (not filter UVs, which change with the decal's bounds), so the erosion pattern stays
 // put on the ground. The threshold runs from 0 to 1 + uEdgeWidth, so progress 0 keeps every pixel and 1 removes every pixel.
 // Inputs are premultiplied: scaling the whole colour by alpha erodes it, and the rim adds light only where the decal has coverage.
+// Edge anti-aliasing: the cut-out transition is a band of about 1.25 screen pixels, computed from fwidth() of the noise sample
+// (the noise change per pixel), so the boundary stays crisp at any noise gradient and does not step on mobile.
 // The radial mask is measured in the decal's own quad (its frame UVs through uMaskMatrix, normalised to -1..1, so it follows
 // rotation, shear and mirroring and ignores how the bounds are clipped; the filtered bounds when no sprite is set). It takes
 // the rim to zero before the quad's border at once, so faint texels at a frame's edges never burn its rectangle, and eases
@@ -51,7 +53,9 @@ void main(void) {
   vec2 screen = vTextureCoord * uInputSize.xy + uOutputFrame.xy;
   float noiseVal = texture(uNoise, screen / uNoiseScale + uNoiseOffset).r;
   float threshold = uProgress * (1.0 + uEdgeWidth);
-  float alpha = smoothstep(threshold - uEdgeWidth, threshold, noiseVal);
+  // One screen pixel is fwidth(noiseVal) of noise units; 1.25 px of transition gives a crisp, anti-aliased cut.
+  float aaBand = max(1.25 * fwidth(noiseVal), 1e-5);
+  float alpha = smoothstep(threshold - aaBand, threshold, noiseVal);
   float rim = alpha * (1.0 - smoothstep(threshold, threshold + uEdgeWidth, noiseVal)) * step(0.0001, uProgress);
   vec2 quad = uMask.z > 0.5 ? (uMaskMatrix * vec3(vTextureCoord, 1.0)).xy : vTextureCoord * uInputSize.xy / uOutputFrame.zw;
   vec2 centerCoord = (quad - 0.5) * 2.0;
@@ -61,22 +65,27 @@ void main(void) {
   finalColor.rgb += uEdgeColor * (uEdgeIntensity * rim * color.a * radialMask);
 }`;
 
-/** Rim colour of neutral ground (cracks, soil): GroundDissolveFilter's default and the fallback for elements without a palette. */
+/** Core colour of neutral ground (cracks, soil scorch): dark #2b231a. Kept as the export that other modules already import. */
 export const NEUTRAL_GROUND_EDGE = 0x2b231a;
+/**
+ * Rim (burning char edge) of neutral ground. Sits between #4a3c2c and #6b5440 so the rupture reads against the stage
+ * background instead of disappearing into the #2b231a core. Used as the default edgeColor and for the neutral element palettes.
+ */
+export const NEUTRAL_GROUND_RIM = 0x4a3c2c;
 /**
  * Element-strict ground rims, the factory's ground palettes: what a pack's ground layers burn with when its manifest has no
  * `ground_dissolve` and the player sets no `edgeColor`. Only Hỏa burns ember; no element falls back to an orange rim.
  */
 export const GROUND_EDGE_COLORS: Readonly<Record<string, number>> = Object.freeze({
-  moc: 0x3ccf8e, hoa: 0x7a2410, thuy: 0x4fc3ff, phong: 0x8ff0d0, loi: 0x8a7dff, kim: 0xdfe8ff, tho: NEUTRAL_GROUND_EDGE, neutral: NEUTRAL_GROUND_EDGE,
+  moc: 0x3ccf8e, hoa: 0x7a2410, thuy: 0x4fc3ff, phong: 0x8ff0d0, loi: 0x8a7dff, kim: 0xdfe8ff, tho: NEUTRAL_GROUND_RIM, neutral: NEUTRAL_GROUND_RIM,
 });
 
 export interface GroundDissolveOptions {
-  /** Wrapping greyscale noise (red channel). Default: the 64x64 procedural texture FlowTrail also uses. */
+  /** Wrapping greyscale noise (red channel). Default: the 128x128 procedural texture FlowTrail also uses. */
   noise?: Texture;
-  /** Width of the soft eroding band, in noise units 0-1. Default 0.12. */
+  /** Width of the soft glow band of the rim, in noise units 0-1. Default 0.12. */
   edgeWidth?: number;
-  /** Colour of the burning rim. Default NEUTRAL_GROUND_EDGE (0x2b231a, dark soil). */
+  /** Colour of the burning rim. Default NEUTRAL_GROUND_RIM (0x4a3c2c, char edge over the dark soil core). */
   edgeColor?: number;
   /** Brightness of the rim added on top of the decal. Default 1.5. */
   edgeIntensity?: number;
@@ -130,7 +139,7 @@ export class GroundDissolveFilter extends (PIXI.Filter as unknown as new (option
     this.params = this.u.uParams;
     this.sprite = null;
     this.edgeWidth = options.edgeWidth ?? 0.12;
-    this.edgeColor = options.edgeColor ?? NEUTRAL_GROUND_EDGE;
+    this.edgeColor = options.edgeColor ?? NEUTRAL_GROUND_RIM;
     this.edgeIntensity = options.edgeIntensity ?? 1.5;
     this.noiseScale = options.noiseScale ?? 96;
     this.maskFalloff = options.maskFalloff ?? 0.7;
