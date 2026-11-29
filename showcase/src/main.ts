@@ -236,17 +236,38 @@ void indexRequest.then(list => {
 const app = new Application();
 await app.init({ width: 1000, height: 580, backgroundColor: 0x0e1118, antialias: true, resolution: Math.min(devicePixelRatio, 2) * el('stage').clientWidth / 1000, autoDensity: true });
 el('stage').prepend(app.canvas);
+let wideSwordRainFrame = false;
+let overheadDaoFrame = false;
+function frameArena(width: number) {
+  if (!width) return;
+  // The dao rotates upright above the far dummy. Preserve its hilt and the ground seam.
+  if (overheadDaoFrame) {
+    const steep = Math.abs(aim % 180) !== 0;
+    app.stage.scale.set(steep ? 0.93 : width < 640 ? 1.08 : 1);
+    app.stage.pivot.set(500, steep ? 255 : 270);
+    app.stage.position.set(500, steep ? 290 : 320);
+    return;
+  }
+  // Sword Rain needs room to see the blade bank above the upper aim station and the
+  // ground ring below the lower one. Horizontal casts still get a close mobile view.
+  if (wideSwordRainFrame && Math.abs(aim % 180) !== 0) {
+    app.stage.scale.set(0.94);
+    app.stage.pivot.set(500, 290);
+    app.stage.position.set(500, 290);
+    return;
+  }
+  const zoom = width < 640 ? (wideSwordRainFrame ? 1.12 : 1.22) : 1;
+  app.stage.scale.set(zoom);
+  app.stage.pivot.set(zoom === 1 ? 0 : CENTRE.x, zoom === 1 ? 0 : CENTRE.y - 5);
+  app.stage.position.set(zoom === 1 ? 0 : 500, zoom === 1 ? 0 : 300);
+}
 const resize = new ResizeObserver(() => {
   const width = el('stage').clientWidth;
   if (!width) return; // A Premium product hides the live stage.
   app.renderer.resolution = Math.min(devicePixelRatio, 2) * width / 1000;
   app.renderer.resize(1000, 580);
   app.canvas.style.width = app.canvas.style.height = '100%';
-  // On a phone-sized stage the camera moves in a little so the units and effects are larger; clicks use the same transform.
-  const zoom = width < 640 ? 1.22 : 1;
-  app.stage.scale.set(zoom);
-  app.stage.pivot.set(zoom === 1 ? 0 : CENTRE.x, zoom === 1 ? 0 : CENTRE.y - 5);
-  app.stage.position.set(zoom === 1 ? 0 : 500, zoom === 1 ? 0 : 300);
+  frameArena(width);
 });
 resize.observe(el('stage'));
 const world = new Container(); app.stage.addChild(world);
@@ -356,7 +377,10 @@ function showProduct(product: CatalogProduct, play = true) {
   }
 }
 function renderSelection() {
+  wideSwordRainFrame = activeProduct.tier === 'free' && selected.id === 'kim-sword-rain';
+  overheadDaoFrame = activeProduct.tier === 'free' && selected.id === 'kim-golden-edge';
   catalogView.renderProduct(activeProduct);
+  frameArena(el('stage').clientWidth);
   el('selected-name').textContent = activeProduct.name.en;
   el('selected-vi').textContent = activeProduct.name.vi === activeProduct.name.en ? '' : activeProduct.name.vi;
   el('description').textContent = activeProduct.description;
@@ -395,11 +419,11 @@ async function cast() {
     if (token !== request) return;
     if (!await loadSelected(id, token) || token !== request) return;
     loading(false);
-    const movement = ['kim-golden-edge', 'phong-whirlwind', 'phong-tailwind'].includes(selected.id);
+    const movement = ['phong-whirlwind', 'phong-tailwind'].includes(selected.id);
     const manifest = vfx.getManifest(id)!;
     const release = manifest.cues.find(c => c.type === 'sound' && c.id === 'release')?.t
       ?? manifest.cues.find(c => c.type === 'sound' && ['buff', 'debuff'].includes(c.id ?? ''))?.t ?? 220;
-    scene.prepare(movement ? 'movement' : selected.category === 'attack' || selected.category === 'channel' ? 'projectile' : selected.category, { release, duration: manifest.durationMs });
+    scene.prepare(overheadDaoFrame ? 'planted-dao' : movement ? 'movement' : selected.category === 'attack' || selected.category === 'channel' ? 'projectile' : selected.category, { release, duration: manifest.durationMs });
     current = vfx.play(id, { from, to, groundSquash: SQUASH, parent: world, layers: impactLayers, loop: el<HTMLInputElement>('loop').checked });
     el('status').textContent = 'Playing · ' + sizeLabel();
     await current.finished;
