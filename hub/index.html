@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>lenhon.dev — Real-time graphics toolchains, VFX & isometric assets</title>
-  <meta name="description" content="Real-time graphics architecture and toolchains for PixiJS: {{vfxCount}} baked skill VFX and {{propsCount}} isometric prop packs, generated end-to-end, zero-GC at runtime and budget-gated for mobile.">
+  <title>lenhon.dev — High-performance 2.5D isometric VFX &amp; toolchains for mobile and web</title>
+  <meta name="description" content="High-performance 2.5D isometric VFX and toolchains for mobile and web: {{vfxCount}} baked PixiJS skill effects and {{propsCount}} isometric prop packs, generated end to end, zero-GC at runtime and gated to the A15 (iPhone 13 mini) VRAM budget.">
   <meta name="theme-color" content="#0d1117">
   <meta name="color-scheme" content="dark">
   <link rel="canonical" href="https://lenhon.dev/">
@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://lenhon.dev/">
-  <meta property="og:title" content="lenhon.dev — Real-time graphics toolchains">
+  <meta property="og:title" content="lenhon.dev — High-performance 2.5D isometric VFX &amp; toolchains">
   <meta property="og:description" content="{{vfxCount}} PixiJS skill VFX and {{propsCount}} isometric prop packs, baked by pipeline and verified in the browser.">
   <meta property="og:image" content="https://lenhon.dev/og.jpg">
   <meta property="og:image:width" content="1200">
@@ -67,60 +67,134 @@
   </header>
 
   <main>
-    <!-- ─────────────── Hero ─────────────── -->
+    <!-- ─────────────── 1 · Hero: value proposition, two entry points, architecture proof ─────────────── -->
     <section class="relative overflow-hidden border-b border-line" aria-labelledby="hero-title">
       <div class="glow pointer-events-none absolute inset-0" aria-hidden="true"></div>
       <div class="grid-bg pointer-events-none absolute inset-0" aria-hidden="true"></div>
-      <div class="shell relative grid grid-cols-1 items-center gap-10 py-10 sm:gap-12 sm:py-20 lg:grid-cols-[1.05fr_0.95fr] lg:py-24">
+      <div class="shell relative grid grid-cols-1 items-center gap-6 pt-6 pb-8 sm:gap-10 sm:pt-16 sm:pb-16 lg:grid-cols-[1.05fr_0.95fr] lg:py-20">
         <div class="min-w-0">
           <p class="inline-flex max-w-full items-center gap-2 rounded-full border border-line bg-surface/80 px-3 py-1 font-mono text-[11px] tracking-wide whitespace-nowrap text-muted" data-status data-analytics="{{analyticsUrl}}">
             <span class="relative flex size-1.5 shrink-0" aria-hidden="true"><span class="absolute inline-flex h-full w-full rounded-full bg-ok opacity-60 motion-safe:animate-ping"></span><span class="relative inline-flex size-1.5 rounded-full bg-ok"></span></span>
             <span class="text-text">Live</span><span class="text-faint">·</span><span class="min-w-0 truncate" title="Current R2 release">release {{release}}</span><span class="text-faint" data-visitors-sep hidden>·</span><span class="text-text" data-visitors hidden></span>
           </p>
-          <h1 id="hero-title" class="mt-5 text-[2rem] leading-[1.1] font-semibold tracking-[-0.025em] text-balance sm:mt-6 sm:text-5xl lg:text-[3.4rem]">
-            Principal Real-Time Graphics Architect <span class="text-gradient">&amp; Toolchain Engineer</span>
+          <h1 id="hero-title" class="mt-4 text-[1.625rem] leading-[1.15] font-semibold tracking-[-0.025em] sm:mt-6 sm:text-balance sm:text-5xl lg:text-[2.85rem] lg:leading-[1.1]">
+            High-performance 2.5D isometric VFX <span class="text-gradient">&amp; toolchains for mobile and web</span>
           </h1>
-          <p class="mt-5 max-w-xl text-[15px] leading-relaxed text-muted sm:mt-6 sm:text-base">
-            I build the pipelines behind lenhon.dev. Procedural VFX recipes and Blender scenes go in;
-            verified PixiJS atlases come out — baked headless, budget-gated in CI and shipped to an R2 CDN
-            without a single hand-exported frame.
+          <p class="mt-3 max-w-xl text-[15px] leading-relaxed text-muted sm:mt-5 sm:text-base">
+            {{vfxCount}} baked skill effects and {{propsCount}} isometric prop packs for PixiJS: zero-GC at runtime, gated to the iPhone 13 mini&rsquo;s VRAM budget.
           </p>
-          <div class="mt-7 grid grid-cols-2 gap-2.5 sm:mt-8 sm:flex sm:flex-wrap sm:gap-3">
-            <a href="#assets" class="btn btn-primary h-11 px-4 text-sm sm:h-10">Explore assets
+          <div class="mt-5 grid grid-cols-2 gap-2.5 sm:mt-7 sm:flex sm:flex-wrap sm:gap-3">
+            <a href="#assets" class="btn btn-primary col-span-2 h-11 px-4 text-sm sm:col-span-1 sm:h-10">Explore the showcase
               <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M4 9l4 4 4-4"/></svg>
             </a>
-            <a href="{{vfxUrl}}" class="btn btn-ghost h-11 px-4 text-sm sm:h-10">Cast a spell live <span class="hidden font-mono text-[11px] text-faint sm:inline">{{vfxHost}}</span></a>
+            <a href="{{vfxUrl}}" class="btn btn-ghost h-11 px-4 text-sm sm:h-10">Live demo <span class="hidden font-mono text-[11px] text-faint sm:inline">{{vfxHost}}</span></a>
           </div>
-          <div class="mt-5 max-w-xl">
-            <div class="flex min-h-12 items-center gap-2.5 rounded-lg border border-line bg-ink-2/90 py-1.5 pr-1.5 pl-3.5 shadow-[inset_0_1px_0_rgb(255_255_255/0.03)] sm:h-11 sm:min-h-0 sm:py-0">
+          <div class="mt-5 hidden max-w-xl sm:block">
+            <div class="flex h-11 items-center gap-2.5 rounded-lg border border-line bg-ink-2/90 pr-1.5 pl-3.5 shadow-[inset_0_1px_0_rgb(255_255_255/0.03)]">
               <span class="font-mono text-[13px] text-ok select-none" aria-hidden="true">$</span>
               <code class="install-cmd min-w-0 flex-1 truncate font-mono text-[13px] text-text">npm i @lenhonbp/pixijs-vfx-runtime</code>
-              <button type="button" class="btn btn-ghost h-9 shrink-0 px-2 sm:h-8 w-[6.25rem]" data-copy="npm i @lenhonbp/pixijs-vfx-runtime" aria-label="Copy install command"><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg> <span data-label>Copy</span></button>
+              <button type="button" class="btn btn-ghost h-8 w-[6.25rem] shrink-0 px-2" data-copy="npm i @lenhonbp/pixijs-vfx-runtime" aria-label="Copy install command"><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg> <span data-label>Copy</span></button>
             </div>
             <p class="mt-2 font-mono text-[11px] leading-5 text-faint">MIT · PixiJS 7/8 · zero runtime deps · packs load from the R2 CDN</p>
           </div>
-          <dl class="mt-10 grid max-w-xl grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line sm:mt-12 sm:grid-cols-4">
-            <div class="bg-ink/90 px-4 py-4 sm:py-3.5"><dt class="kicker">Skill VFX</dt><dd class="mt-1.5 font-mono text-2xl text-text sm:text-xl">{{vfxCount}}</dd></div>
-            <div class="bg-ink/90 px-4 py-4 sm:py-3.5"><dt class="kicker">Prop packs</dt><dd class="mt-1.5 font-mono text-2xl text-text sm:text-xl">{{propsCount}}</dd></div>
-            <div class="bg-ink/90 px-4 py-4 sm:py-3.5"><dt class="kicker">Iso assets</dt><dd class="mt-1.5 font-mono text-2xl text-text sm:text-xl">{{isoAssets}}</dd></div>
-            <div class="bg-ink/90 px-4 py-4 sm:py-3.5"><dt class="kicker">On R2 CDN</dt><dd class="mt-1.5 font-mono text-2xl text-text sm:text-xl">{{cdnMB}}<span class="text-sm text-faint"> MB</span></dd></div>
+          <!-- Architecture proof, glanceable: the numbers behind the standard badges (measured in benchmarks/latest.md and the pack gate) -->
+          <dl class="mt-6 grid max-w-xl grid-cols-3 gap-px overflow-hidden rounded-xl border border-line bg-line sm:mt-8 sm:grid-cols-4" aria-label="Architecture at a glance">
+            <div class="bg-ink/90 px-3 py-2.5 sm:px-4 sm:py-3.5"><dt class="kicker">FPS target</dt><dd class="mt-1 font-mono text-lg text-text sm:text-xl">60–120</dd></div>
+            <div class="bg-ink/90 px-3 py-2.5 sm:px-4 sm:py-3.5"><dt class="kicker">Zero-GC</dt><dd class="mt-1 font-mono text-lg text-text sm:text-xl">≤65 B<span class="text-sm text-faint">/fr</span></dd></div>
+            <div class="bg-ink/90 px-3 py-2.5 sm:px-4 sm:py-3.5"><dt class="kicker">A15 VRAM</dt><dd class="mt-1 font-mono text-lg text-text sm:text-xl">&lt;45<span class="text-sm text-faint"> MB</span></dd></div>
+            <div class="hidden bg-ink/90 px-4 py-3.5 sm:block"><dt class="kicker">A15 verified</dt><dd class="mt-1 font-mono text-xl text-text">{{mobileTier}}<span class="text-sm text-faint">/{{vfxCount}}</span></dd></div>
           </dl>
         </div>
 
-        <!-- Pipeline console -->
+        <!-- Live capture: the demo entry (opens the same inspector as a card) -->
         <figure class="panel relative min-w-0 overflow-hidden shadow-[0_40px_80px_-40px_rgb(0_0_0/0.9)]">
-          <div class="flex items-center justify-between border-b border-line px-4 py-2.5">
+          <div class="hidden items-center justify-between border-b border-line px-4 py-2.5 sm:flex">
             <div class="flex gap-1.5" aria-hidden="true"><i class="size-2.5 rounded-full bg-line-strong"></i><i class="size-2.5 rounded-full bg-line-strong"></i><i class="size-2.5 rounded-full bg-line-strong"></i></div>
-            <span class="font-mono text-[11px] text-faint">pipeline.log — showcase reel</span>
+            <span class="font-mono text-[11px] text-faint">showcase.reel — live PixiJS capture</span>
           </div>
-          <div class="preview relative aspect-[16/10] bg-ink-2" data-hero>
+          <div class="preview relative aspect-[16/9] bg-ink-2 sm:aspect-[16/10]" data-hero>
             <img src="{{heroPoster}}" width="800" height="500" alt="{{heroName}} effect captured from the live PixiJS showcase; plays a reel of six effects" fetchpriority="high" class="absolute inset-0 size-full object-cover">
             <video class="preview-media absolute inset-0 size-full object-cover opacity-0 transition-opacity duration-500" data-src="{{heroReel}}" muted loop playsinline preload="none" aria-hidden="true"></video>
+            <button type="button" class="absolute bottom-3 left-3 inline-flex h-7 items-center gap-1.5 rounded-full border border-white/10 bg-ink/70 px-2.5 font-mono text-[10.5px] text-text backdrop-blur hover:border-white/25" data-hero-open data-open-preview="{{heroId}}" aria-haspopup="dialog">
+              <svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9"/></svg>Inspect live
+            </button>
             <button type="button" class="absolute right-3 bottom-3 inline-flex h-7 items-center gap-1.5 rounded-full border border-white/10 bg-ink/70 px-2.5 font-mono text-[10.5px] text-muted backdrop-blur hover:text-text" data-hero-toggle aria-pressed="false">
               <span data-label>Play loop</span>
             </button>
           </div>
-          <figcaption>
+          <figcaption class="hidden items-center justify-between gap-3 px-4 py-2.5 sm:flex">
+            <span class="min-w-0"><span class="block font-mono text-[11px] text-faint">Live capture</span><span class="block truncate text-[13px] font-medium text-text">{{heroName}}</span></span>
+            <span class="shrink-0 font-mono text-[11px] text-faint">PixiJS 8 · real runtime</span>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- ─────────────── 2 · Live showcase: grouped sticky toolbar, then the glanceable cards ─────────────── -->
+    <section id="assets" class="pt-10 pb-10 sm:pt-16 sm:pb-16" aria-labelledby="assets-title">
+      <div class="shell">
+        <p class="kicker">Live showcase</p>
+        <h2 id="assets-title" class="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">Production assets, verified in the browser</h2>
+        <p class="mt-2 hidden max-w-2xl text-sm leading-relaxed text-muted sm:block">Every preview is captured from the live PixiJS build. Hover to play it, click to <span class="text-text">inspect</span> it frame by frame in the real runtime, open <span class="text-text">Test Live</span> to drive it yourself, or open <span class="text-text">Specs &amp; downloads</span> for the exact VRAM, engine and pack sizes.</p>
+      </div>
+
+      <!-- One sticky toolbar: type tabs and search on the first line, the category rail below. On a phone the rail swipes sideways and snaps chip by chip. -->
+      <div class="toolbar mt-4 sm:mt-6" data-toolbar>
+        <div class="shell toolbar-inner">
+          <div class="inline-flex w-fit shrink-0 gap-1 rounded-lg border border-line bg-surface p-0.5 sm:p-1" role="tablist" aria-label="Asset type">
+            <button type="button" class="tab" role="tab" id="tab-vfx" aria-controls="panel-vfx" aria-selected="true" data-tab="vfx">
+              <i class="size-1.5 rounded-full bg-accent"></i><span class="sm:hidden">VFX</span><span class="hidden sm:inline">VFX Skills</span><span class="font-mono text-[11px] text-faint">{{vfxCount}}</span>
+            </button>
+            <button type="button" class="tab" role="tab" id="tab-props" aria-controls="panel-props" aria-selected="false" tabindex="-1" data-tab="props">
+              <i class="size-1.5 rounded-full bg-cyan"></i><span class="sm:hidden">Props</span><span class="hidden sm:inline">Iso Props</span><span class="hidden text-[11.5px] text-faint lg:inline">(Powered by Isobaker)</span><span class="font-mono text-[11px] text-faint">{{propsCount}}</span>
+            </button>
+          </div>
+          <label class="relative block min-w-0 flex-1 sm:ml-auto sm:w-64 sm:flex-none">
+            <span class="sr-only">Search assets</span>
+            <svg class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-faint" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
+            <input type="search" data-search placeholder="Search…" autocomplete="off" class="h-11 w-full rounded-md border border-line bg-surface pr-3 pl-9 text-[13px] text-text placeholder:text-faint focus:border-line-strong focus:outline-none sm:h-9 pointer-coarse:h-11">
+          </label>
+          <div class="chip-rail" data-chips="vfx" role="group" aria-label="Filter by element and VRAM tier"><!--hub:vfx-chips--><span class="chip-sep" data-chip-sep aria-hidden="true"></span><button type="button" class="chip" data-tier-chip="a15" aria-pressed="false" title="Show only assets whose mobile pack fits the A15 (iPhone 13 mini) budget of 45 MB per direction"><i class="size-1.5 rounded-full bg-ok"></i>A15 Verified</button></div>
+        </div>
+      </div>
+
+      <div class="shell">
+        <div class="sm:mt-4 sm:flex sm:items-center sm:justify-between">
+          <p class="sr-only font-mono text-[11px] text-faint sm:not-sr-only" aria-live="polite" data-count></p>
+          <p class="hidden font-mono text-[11px] text-faint sm:block">Hover to play · click to inspect</p>
+        </div>
+
+        <div id="panel-vfx" role="tabpanel" aria-labelledby="tab-vfx" class="mt-4 grid grid-cols-1 gap-4 sm:mt-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5" data-panel="vfx">
+<!--hub:vfx-cards-->
+        </div>
+        <div id="panel-props" role="tabpanel" aria-labelledby="tab-props" class="mt-4 grid grid-cols-1 gap-4 sm:mt-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5" data-panel="props" hidden>
+<!--hub:props-cards-->
+        </div>
+        <div class="mt-6 hidden rounded-xl border border-dashed border-line px-6 py-14 text-center text-sm text-muted" data-empty>
+          No assets match <span class="font-mono text-text" data-empty-query></span>. <button type="button" class="text-accent underline-offset-4 hover:underline pointer-coarse:min-h-11" data-reset>Clear filters</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- The Phố Cổ featured collection is injected here by src/data/props-feature.ts (before #pipeline). -->
+
+    <!-- ─────────────── 3 · Technical deep-dive + feature matrix ─────────────── -->
+    <section id="pipeline" class="border-t border-line py-10 sm:py-16" aria-labelledby="docs-title">
+      <span id="docs" aria-hidden="true"></span>
+      <div class="shell">
+        <div class="flex flex-wrap items-center gap-3">
+          <p class="kicker">Technical deep-dive · Tech Docs</p>
+          <span class="badge border-line bg-raised/60 text-faint" title="The full docs site is being deployed; until then the references below are the docs">docs.lenhon.dev · v1.4 soon</span>
+        </div>
+        <h2 id="docs-title" class="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">From recipe to your game loop</h2>
+        <p class="mt-2 max-w-2xl text-sm leading-relaxed text-muted">Recipes and Blender scenes are baked headless, packed, QA-gated and released by scripts. A full re-bake is one command, not a week of exporting frames by hand.</p>
+
+        <div class="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div class="panel overflow-hidden">
+            <div class="flex items-center justify-between border-b border-line px-4 py-2.5">
+              <div class="flex gap-1.5" aria-hidden="true"><i class="size-2.5 rounded-full bg-line-strong"></i><i class="size-2.5 rounded-full bg-line-strong"></i><i class="size-2.5 rounded-full bg-line-strong"></i></div>
+              <span class="font-mono text-[11px] text-faint">pipeline.log</span>
+            </div>
             <ol class="divide-y divide-line/70 font-mono text-[11.5px] leading-5">
               <li class="flex items-center justify-between gap-3 px-4 py-2.5"><span class="min-w-0"><span class="text-faint">01</span> recipe → headless bake</span><span class="shrink-0 text-right text-faint">seed 12345 · 60 Hz</span></li>
               <li class="flex items-center justify-between gap-3 px-4 py-2.5"><span class="min-w-0"><span class="text-faint">02</span> shelf-pack WebP ≤ 2048²</span><span class="shrink-0 text-right text-faint">LVFX v1 container</span></li>
@@ -128,117 +202,88 @@
               <li class="flex items-center justify-between gap-3 px-4 py-2.5"><span class="min-w-0"><span class="text-faint">04</span> zero-GC bench</span><span class="shrink-0 text-right text-ok">PASS 16/16</span></li>
               <li class="flex items-center justify-between gap-3 px-4 py-2.5"><span class="min-w-0"><span class="text-faint">05</span> release → R2 CDN</span><span class="shrink-0 text-right text-faint">immutable · {{cdnFiles}} files</span></li>
             </ol>
-          </figcaption>
-        </figure>
-      </div>
-    </section>
-
-    <!-- ─────────────── Philosophy ─────────────── -->
-    <section class="border-b border-line" aria-labelledby="principles-title">
-      <h2 id="principles-title" class="sr-only">Engineering principles</h2>
-      <div class="shell grid grid-cols-1 gap-px py-0 md:grid-cols-3">
-        <article class="py-10 md:border-r md:border-line md:pr-8">
-          <p class="kicker">Principle 01</p>
-          <h3 class="mt-3 text-lg font-semibold tracking-tight">Zero Manual Work</h3>
-          <p class="mt-2 text-sm leading-relaxed text-muted">Recipes and Blender scenes are baked headless, packed, QA-gated and released by scripts. A full re-bake is one command — not a week of exporting frames by hand.</p>
-          <ul class="mt-4 flex flex-wrap gap-1.5"><li class="badge border-line text-muted">bake.mjs</li><li class="badge border-line text-muted">verify:packs</li><li class="badge border-line text-muted">pages:build</li><li class="badge border-line text-muted">release-free.yml</li></ul>
-        </article>
-        <article class="border-t border-line py-10 md:border-t-0 md:border-r md:px-8">
-          <p class="kicker">Principle 02</p>
-          <h3 class="mt-3 text-lg font-semibold tracking-tight">Zero-GC <span class="text-faint">/</span> A15 Verified <span class="font-mono text-sm font-normal text-accent">60–120 FPS</span></h3>
-          <p class="mt-2 text-sm leading-relaxed text-muted">Steady-state playback allocates under 100 B/frame with no major GC — measured with 50–100 concurrent casts at 60 and 120 FPS loops. Every asset's decoded VRAM is checked against the iPhone 13 mini (A15) budget of 45 MB per direction: {{mobileTier}} of {{vfxCount}} effects pass and carry the A15 badge; {{heavyPhrase}} as Desktop Tier.</p>
-          <dl class="mt-4 grid grid-cols-3 gap-2 font-mono">
-            <div class="rounded-md border border-line bg-surface px-2.5 py-2"><dt class="text-[10px] text-faint uppercase">alloc</dt><dd class="text-sm text-text">≤65 B<span class="text-[10px] text-faint">/fr</span></dd></div>
-            <div class="rounded-md border border-line bg-surface px-2.5 py-2"><dt class="text-[10px] text-faint uppercase">major GC</dt><dd class="text-sm text-text">0</dd></div>
-            <div class="rounded-md border border-line bg-surface px-2.5 py-2"><dt class="text-[10px] text-faint uppercase">runs</dt><dd class="text-sm text-ok">16/16</dd></div>
-          </dl>
-        </article>
-        <article class="border-t border-line py-10 md:border-t-0 md:pl-8">
-          <p class="kicker">Principle 03</p>
-          <h3 class="mt-3 text-lg font-semibold tracking-tight">One anchor, every layer</h3>
-          <p class="mt-2 text-sm leading-relaxed text-muted">Isometric props share a true 1/√3 projection and a single <code class="font-mono text-[12.5px] text-text">feet_ground</code> anchor for texture, collision hull, roof cutaway and VFX sockets — across all eight facings.</p>
-          <ul class="mt-4 flex flex-wrap gap-1.5"><li class="badge border-accent/30 bg-accent/5 text-accent">Y 0.57735</li><li class="badge border-line text-muted">8-dir × 4 pass</li><li class="badge border-line text-muted">socket_fx</li><li class="badge border-line text-muted">auto 2D hull</li></ul>
-        </article>
-      </div>
-    </section>
-
-    <!-- ─────────────── Asset Explorer ─────────────── -->
-    <section id="assets" class="py-16 sm:py-20" aria-labelledby="assets-title">
-      <div class="shell">
-        <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <p class="kicker">Asset Explorer</p>
-            <h2 id="assets-title" class="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">Production assets, verified in the browser</h2>
-            <p class="mt-2 max-w-2xl text-sm leading-relaxed text-muted">Every preview is captured from the live PixiJS build. Hover to play it, click to <span class="text-text">inspect</span> it frame by frame in the real runtime, open <span class="text-text">Test Live</span> to drive it yourself, or pull the JSON + WebP straight from the R2 CDN.</p>
+            <ul class="flex flex-wrap gap-1.5 border-t border-line px-4 py-3"><li class="badge border-line text-muted">bake.mjs</li><li class="badge border-line text-muted">verify:packs</li><li class="badge border-line text-muted">pages:build</li><li class="badge border-line text-muted">release-free.yml</li></ul>
           </div>
-          <label class="relative block w-full lg:w-72">
-            <span class="sr-only">Search assets</span>
-            <svg class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-faint" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
-            <input type="search" data-search placeholder="Search fireball, lantern, Hỏa…" autocomplete="off" class="h-11 w-full rounded-md border border-line bg-surface pr-3 pl-9 text-[13px] text-text placeholder:text-faint focus:border-line-strong focus:outline-none sm:h-9 pointer-coarse:h-11">
-          </label>
-        </div>
 
-        <div class="mt-8 flex flex-col gap-4 border-b border-line pb-4 sm:flex-row sm:items-center sm:justify-between">
-          <div class="inline-flex w-fit gap-1 rounded-lg border border-line bg-surface p-1" role="tablist" aria-label="Asset type">
-            <button type="button" class="tab" role="tab" id="tab-vfx" aria-controls="panel-vfx" aria-selected="true" data-tab="vfx">
-              <i class="size-1.5 rounded-full bg-accent"></i>VFX Skills<span class="font-mono text-[11px] text-faint">{{vfxCount}}</span>
-            </button>
-            <button type="button" class="tab" role="tab" id="tab-props" aria-controls="panel-props" aria-selected="false" tabindex="-1" data-tab="props">
-              <i class="size-1.5 rounded-full bg-cyan"></i>Iso Props<span class="hidden text-[11.5px] text-faint sm:inline">(Powered by Isobaker)</span><span class="font-mono text-[11px] text-faint">{{propsCount}}</span>
-            </button>
-          </div>
-          <p class="font-mono text-[11px] text-faint" aria-live="polite" data-count></p>
-        </div>
-
-        <div class="mt-4 flex flex-col gap-3" data-filters>
-          <!-- Horizontal rail on narrow screens (iPhone 13 mini, 375 px): one line, swipe sideways, no wrapping. Styled by .chip-rail in style.css. -->
-          <div class="chip-rail" data-chips="vfx" role="group" aria-label="Filter VFX by element and VRAM tier"><!--hub:vfx-chips--><button type="button" class="chip" data-tier-chip="a15" aria-pressed="false" title="Show only effects whose mobile pack fits the A15 (iPhone 13 mini) budget of 45 MB per direction"><i class="size-1.5 rounded-full bg-ok"></i>A15 Verified</button></div>
-          <p class="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[10.5px] text-faint" aria-label="VRAM tiers">
-            <span class="inline-flex items-center gap-1.5"><i class="h-1.5 w-3 rounded-full bg-ok/80"></i>Mobile Tier (A15 &lt;45MB)</span>
-            <span class="inline-flex items-center gap-1.5"><i class="h-1.5 w-3 rounded-full bg-warn/80"></i>Desktop / Heavy Tier</span>
-          </p>
-        </div>
-
-        <div id="panel-vfx" role="tabpanel" aria-labelledby="tab-vfx" class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5" data-panel="vfx">
-<!--hub:vfx-cards-->
-        </div>
-        <div id="panel-props" role="tabpanel" aria-labelledby="tab-props" class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5" data-panel="props" hidden>
-<!--hub:props-cards-->
-        </div>
-        <div class="mt-6 hidden rounded-xl border border-dashed border-line px-6 py-14 text-center text-sm text-muted" data-empty>
-          No assets match <span class="font-mono text-text" data-empty-query></span>. <button type="button" class="text-accent underline-offset-4 hover:underline" data-reset>Clear filters</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- ─────────────── Tech Docs ─────────────── -->
-    <section id="pipeline" class="border-t border-line py-16 sm:py-20" aria-labelledby="docs-title">
-      <span id="docs" aria-hidden="true"></span>
-      <div class="shell">
-        <div class="flex flex-wrap items-center gap-3">
-          <p class="kicker">Pipeline · Tech Docs</p>
-          <span class="badge border-line bg-raised/60 text-faint" title="The full docs site is being deployed; until then the references below are the docs">docs.lenhon.dev · v1.4 soon</span>
-        </div>
-        <h2 id="docs-title" class="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">From preview to your game loop</h2>
-        <div class="mt-8 grid grid-cols-1 gap-4 md:grid-cols-[1.1fr_1fr]">
-          <div class="panel overflow-hidden">
-            <div class="flex items-center justify-between border-b border-line px-4 py-2.5">
+          <div class="panel min-w-0 overflow-hidden">
+            <div class="flex items-center justify-between gap-3 border-b border-line py-1.5 pr-2 pl-4">
               <span class="font-mono text-[11px] text-faint">game.ts — PixiJS 8</span>
-              <span class="badge border-line text-muted">npm i @lenhonbp/pixijs-vfx-runtime</span>
+              <button type="button" class="btn btn-ghost h-8 w-[6.25rem] shrink-0 px-2" data-copy="npm i @lenhonbp/pixijs-vfx-runtime" aria-label="Copy install command"><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg> <span data-label>Copy</span></button>
             </div>
-            <pre class="overflow-x-auto p-4 font-mono text-[12.5px] leading-6 text-muted"><code><span class="text-cyan">import</span> { VfxPlayer } <span class="text-cyan">from</span> <span class="text-accent">'@lenhonbp/pixijs-vfx-runtime'</span>;
+            <pre class="overflow-x-auto p-4 font-mono text-[12.5px] leading-6 text-muted"><code><span class="text-faint">$ npm i @lenhonbp/pixijs-vfx-runtime</span>
+
+<span class="text-cyan">import</span> { VfxPlayer } <span class="text-cyan">from</span> <span class="text-accent">'@lenhonbp/pixijs-vfx-runtime'</span>;
 
 <span class="text-cyan">const</span> vfx = <span class="text-cyan">await</span> VfxPlayer.create(app, {
   packs: [<span class="text-accent">'packs/free/hoa-fireball.vfxb'</span>],
 });
 vfx.play(<span class="text-accent">'hoa-fireball'</span>, { from: caster, to: target });</code></pre>
           </div>
-          <ul class="grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-2">
-            <li class="bg-surface"><a href="{{repo}}/blob/main/runtime/README.md" target="_blank" rel="noopener" class="block h-full p-4 transition-colors hover:bg-raised"><span class="font-mono text-[11px] text-faint">runtime/README.md</span><span class="mt-1 block text-sm font-medium">VFX Runtime API</span><span class="mt-1 block text-xs text-muted">Pooling, cues, actor tracks, PixiJS 7/8.</span></a></li>
-            <li class="bg-surface"><a href="{{repo}}/blob/main/docs/pack-format.md" target="_blank" rel="noopener" class="block h-full p-4 transition-colors hover:bg-raised"><span class="font-mono text-[11px] text-faint">docs/pack-format.md</span><span class="mt-1 block text-sm font-medium">LVFX pack format</span><span class="mt-1 block text-xs text-muted">Manifest, layers, sheets and download sizes.</span></a></li>
-            <li class="bg-surface"><a href="{{repo}}/blob/main/benchmarks/latest.md" target="_blank" rel="noopener" class="block h-full p-4 transition-colors hover:bg-raised"><span class="font-mono text-[11px] text-faint">benchmarks/latest.md</span><span class="mt-1 block text-sm font-medium">Zero-GC benchmark</span><span class="mt-1 block text-xs text-muted">Allocation, GC and frame-time gate.</span></a></li>
-            <li class="bg-surface"><a href="{{repo}}/tree/main/skills/lenhon-vfx" target="_blank" rel="noopener" class="block h-full p-4 transition-colors hover:bg-raised"><span class="font-mono text-[11px] text-faint">skills/lenhon-vfx</span><span class="mt-1 block text-sm font-medium">AI agent skill</span><span class="mt-1 block text-xs text-muted">Wire packs into a project from Claude Code or Codex.</span></a></li>
-          </ul>
+        </div>
+
+        <h3 id="matrix-title" class="mt-10 text-lg font-semibold tracking-tight">Feature matrix</h3>
+        <div class="matrix mt-3 overflow-hidden rounded-xl border border-line bg-surface">
+          <table class="w-full border-collapse text-left text-[13px]">
+            <caption class="sr-only">Feature matrix: VFX Skills compared with Iso Props</caption>
+            <thead>
+              <tr class="border-b border-line bg-raised/50 font-mono text-[11px] tracking-[0.1em] text-faint uppercase">
+                <th scope="col" class="px-4 py-2.5 font-medium">Capability</th>
+                <th scope="col" class="px-4 py-2.5 font-medium"><span class="text-text">VFX Skills</span></th>
+                <th scope="col" class="px-4 py-2.5 font-medium"><span class="text-text">Iso Props</span> <span class="normal-case">(Powered by Isobaker)</span></th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-line/70 text-muted">
+              <tr><th scope="row" class="px-4 py-3 font-mono text-[11.5px] font-medium text-text">Source</th><td data-label="VFX" class="px-4 py-3">Procedural recipes, seed 12345 at 60 Hz</td><td data-label="Props" class="px-4 py-3">Blender scenes, 8 facings × 4 passes (albedo, shadow, depth, normal)</td></tr>
+              <tr><th scope="row" class="px-4 py-3 font-mono text-[11.5px] font-medium text-text">Output</th><td data-label="VFX" class="px-4 py-3">LVFX v1 <code class="font-mono text-[12px] text-text">.vfxb</code>, shelf-packed WebP ≤ 2048²</td><td data-label="Props" class="px-4 py-3">Trimmed WebP atlas + JSON, loose PNGs, 96 px tiles</td></tr>
+              <tr><th scope="row" class="px-4 py-3 font-mono text-[11.5px] font-medium text-text">Projection</th><td data-label="VFX" class="px-4 py-3">Isometric 1/√3 ground, 8 cast directions</td><td data-label="Props" class="px-4 py-3">True 1/√3 (<code class="font-mono text-[12px] text-text">Y 0.57735</code>), one <code class="font-mono text-[12px] text-text">feet_ground</code> anchor</td></tr>
+              <tr><th scope="row" class="px-4 py-3 font-mono text-[11.5px] font-medium text-text">Runtime</th><td data-label="VFX" class="px-4 py-3">Pooled <code class="font-mono text-[12px] text-text">VfxPlayer</code> with cues and actor tracks, PixiJS 7/8</td><td data-label="Props" class="px-4 py-3">Isobaker adapter with no steady-state allocation, PixiJS 8</td></tr>
+              <tr><th scope="row" class="px-4 py-3 font-mono text-[11.5px] font-medium text-text">Budget gate</th><td data-label="VFX" class="px-4 py-3">A15 line: 45 MB per direction, 128 MB resident</td><td data-label="Props" class="px-4 py-3">Albedo + shadow atlas held to the same A15 line</td></tr>
+              <tr><th scope="row" class="px-4 py-3 font-mono text-[11.5px] font-medium text-text">Delivery</th><td data-label="VFX" class="px-4 py-3">Immutable R2 CDN release <code class="font-mono text-[12px] text-text">{{release}}</code></td><td data-label="Props" class="px-4 py-3">Release ZIPs on {{propsHost}}</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <ul class="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line lg:grid-cols-4" aria-label="Documentation">
+          <li class="bg-surface"><a href="{{repo}}/blob/main/runtime/README.md" target="_blank" rel="noopener" class="block h-full p-3 transition-colors hover:bg-raised sm:p-4"><span class="font-mono text-[11px] text-faint">runtime/README.md</span><span class="mt-1 block text-sm font-medium">VFX Runtime API</span><span class="mt-1 block text-xs text-muted">Pooling, cues, actor tracks, PixiJS 7/8.</span></a></li>
+          <li class="bg-surface"><a href="{{repo}}/blob/main/docs/pack-format.md" target="_blank" rel="noopener" class="block h-full p-3 transition-colors hover:bg-raised sm:p-4"><span class="font-mono text-[11px] text-faint">docs/pack-format.md</span><span class="mt-1 block text-sm font-medium">LVFX pack format</span><span class="mt-1 block text-xs text-muted">Manifest, layers, sheets and download sizes.</span></a></li>
+          <li class="bg-surface"><a href="{{repo}}/blob/main/benchmarks/latest.md" target="_blank" rel="noopener" class="block h-full p-3 transition-colors hover:bg-raised sm:p-4"><span class="font-mono text-[11px] text-faint">benchmarks/latest.md</span><span class="mt-1 block text-sm font-medium">Zero-GC benchmark</span><span class="mt-1 block text-xs text-muted">Allocation, GC and frame-time gate.</span></a></li>
+          <li class="bg-surface"><a href="{{repo}}/tree/main/skills/lenhon-vfx" target="_blank" rel="noopener" class="block h-full p-3 transition-colors hover:bg-raised sm:p-4"><span class="font-mono text-[11px] text-faint">skills/lenhon-vfx</span><span class="mt-1 block text-sm font-medium">AI agent skill</span><span class="mt-1 block text-xs text-muted">Wire packs into a project from Claude Code or Codex.</span></a></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ─────────────── 4 · Architecture & spec proof ─────────────── -->
+    <section id="proof" class="border-t border-line py-10 sm:py-16" aria-labelledby="proof-title">
+      <div class="shell">
+        <p class="kicker">Architecture &amp; spec proof</p>
+        <h2 id="proof-title" class="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">Measured, gated and reproducible</h2>
+        <p class="mt-2 max-w-2xl text-sm leading-relaxed text-muted">Every badge on a card is derived from a measurement, not written by hand: the allocation bench, the decoded VRAM of the shipped pack and the shared projection.</p>
+        <div class="rail -mx-4 mt-5 flex scroll-px-4 snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 md:mx-0 md:mt-6 md:grid md:snap-none md:grid-cols-3 md:gap-4 md:overflow-visible md:px-0">
+          <article class="panel w-[85%] shrink-0 snap-start p-5 md:w-auto">
+            <p class="flex flex-wrap items-center gap-1.5"><span class="badge border-ok/30 bg-ok/5 text-ok">Zero-GC</span><span class="badge border-accent/30 bg-accent/5 text-accent">60–120 FPS</span></p>
+            <h3 class="mt-3 text-lg font-semibold tracking-tight">Nothing to collect</h3>
+            <p class="mt-2 text-sm leading-relaxed text-muted">Steady-state playback allocates under 100 B per frame with no major GC, measured with 50–100 concurrent casts in 60 and 120 FPS loops.</p>
+            <dl class="mt-4 grid grid-cols-3 gap-2 font-mono">
+              <div class="rounded-md border border-line bg-ink-2/60 px-2.5 py-2"><dt class="text-[10px] text-faint uppercase">alloc</dt><dd class="text-sm text-text">≤65 B<span class="text-[10px] text-faint">/fr</span></dd></div>
+              <div class="rounded-md border border-line bg-ink-2/60 px-2.5 py-2"><dt class="text-[10px] text-faint uppercase">major GC</dt><dd class="text-sm text-text">0</dd></div>
+              <div class="rounded-md border border-line bg-ink-2/60 px-2.5 py-2"><dt class="text-[10px] text-faint uppercase">runs</dt><dd class="text-sm text-ok">16/16</dd></div>
+            </dl>
+          </article>
+          <article class="panel w-[85%] shrink-0 snap-start p-5 md:w-auto">
+            <p class="flex flex-wrap items-center gap-1.5"><span class="badge border-ok/30 bg-ok/5 text-ok">A15 Verified</span><span class="badge border-line text-muted">&lt;45 MB VRAM</span></p>
+            <h3 class="mt-3 text-lg font-semibold tracking-tight">Checked against the phone</h3>
+            <p class="mt-2 text-sm leading-relaxed text-muted">Each asset&rsquo;s decoded VRAM is held to the iPhone 13 mini (A15) budget of 45 MB per direction. {{mobileTier}} of {{vfxCount}} effects pass and carry the badge; {{heavyPhrase}} as Desktop Tier.</p>
+            <p class="mt-4 flex flex-col gap-1.5 font-mono text-[11px] text-faint" aria-label="VRAM tiers">
+              <span class="inline-flex items-center gap-2"><i class="h-1.5 w-4 rounded-full bg-ok/80"></i>Mobile Tier (A15 &lt;45MB)</span>
+              <span class="inline-flex items-center gap-2"><i class="h-1.5 w-4 rounded-full bg-warn/80"></i>Desktop / Heavy Tier</span>
+            </p>
+          </article>
+          <article class="panel w-[85%] shrink-0 snap-start p-5 md:w-auto">
+            <p class="flex flex-wrap items-center gap-1.5"><span class="badge border-accent/30 bg-accent/5 text-accent">Y 0.57735</span><span class="badge border-line text-muted">8-dir × 4 pass</span></p>
+            <h3 class="mt-3 text-lg font-semibold tracking-tight">One anchor, every layer</h3>
+            <p class="mt-2 text-sm leading-relaxed text-muted">Isometric props share a true 1/√3 projection and a single <code class="font-mono text-[12.5px] text-text">feet_ground</code> anchor for texture, collision hull, roof cutaway and VFX sockets, across all eight facings.</p>
+            <ul class="mt-4 flex flex-wrap gap-1.5"><li class="badge border-line text-muted">socket_fx</li><li class="badge border-line text-muted">auto 2D hull</li></ul>
+          </article>
         </div>
       </div>
     </section>
@@ -247,29 +292,29 @@ vfx.play(<span class="text-accent">'hoa-fireball'</span>, { from: caster, to: ta
   <!-- ─────────────── CTA Footer ─────────────── -->
   <footer id="contact" class="relative overflow-hidden border-t border-line">
     <div class="glow pointer-events-none absolute inset-0 opacity-70" aria-hidden="true"></div>
-    <div class="shell relative py-16 sm:py-20">
+    <div class="shell relative py-10 sm:py-20">
       <p class="kicker">Get the assets</p>
       <h2 class="mt-2 max-w-2xl text-2xl font-semibold tracking-tight text-balance sm:text-3xl">Ship the effect, not the export pipeline.</h2>
       <div class="mt-8 grid grid-cols-1 gap-4 md:grid-cols-3">
-        <!--gumroad:live--><a href="{{gumroad}}" target="_blank" rel="noopener" class="panel group block p-5 transition-colors hover:border-line-strong">
+        <!--gumroad:live--><a href="{{gumroad}}" target="_blank" rel="noopener" class="panel group block p-4 transition-colors hover:border-line-strong sm:p-5">
           <div class="flex items-center justify-between"><span class="kicker">Store</span><span class="badge border-ok/30 bg-ok/5 text-ok">Open</span></div>
           <h3 class="mt-4 text-lg font-semibold">Gumroad Store</h3>
           <p class="mt-1.5 text-sm text-muted">Premium packs and bundles with commercial licensing.</p>
           <span class="mt-5 inline-flex items-center gap-1.5 text-[13px] text-text">Visit store <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 4.5h6v6M11.5 4.5l-7 7"/></svg></span>
         </a><!--/gumroad-->
-        <!--gumroad:soon--><div class="panel p-5" aria-disabled="true">
+        <!--gumroad:soon--><div class="panel p-4 sm:p-5" aria-disabled="true">
           <div class="flex items-center justify-between"><span class="kicker">Store</span><span class="badge border-warn/35 bg-warn/5 text-warn">Coming soon</span></div>
           <h3 class="mt-4 text-lg font-semibold">Gumroad Store</h3>
           <p class="mt-1.5 text-sm text-muted">Premium packs will be listed here. Everything above is free today for commercial games — MIT for the VFX collection, a per-pack asset license for props.</p>
           <a href="{{vfxUrl}}" class="mt-5 inline-flex items-center gap-1.5 text-[13px] text-text hover:text-accent pointer-coarse:min-h-11">Browse the free collection <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 4.5h6v6M11.5 4.5l-7 7"/></svg></a>
         </div><!--/gumroad-->
-        <a href="{{cdn}}" target="_blank" rel="noopener" class="panel group block p-5 transition-colors hover:border-line-strong">
+        <a href="{{cdn}}" target="_blank" rel="noopener" class="panel group block p-4 transition-colors hover:border-line-strong sm:p-5">
           <div class="flex items-center justify-between"><span class="kicker">CDN</span><span class="badge border-line text-muted">CORS *</span></div>
           <h3 class="mt-4 text-lg font-semibold">R2 Asset CDN</h3>
           <p class="mt-1.5 text-sm text-muted">Immutable release <span class="font-mono text-[12px] text-text">{{release}}</span> — {{cdnFiles}} desktop/mobile containers, loadable cross-origin.</p>
           <span class="mt-5 inline-flex items-center gap-1.5 font-mono text-[12px] text-text">{{cdnShort}}/index.json <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 4.5h6v6M11.5 4.5l-7 7"/></svg></span>
         </a>
-        <a href="{{contact}}" class="panel group block p-5 transition-colors hover:border-line-strong">
+        <a href="{{contact}}" class="panel group block p-4 transition-colors hover:border-line-strong sm:p-5">
           <div class="flex items-center justify-between"><span class="kicker">Contact</span><span class="badge border-line text-muted">Toolchains · VFX</span></div>
           <h3 class="mt-4 text-lg font-semibold">Work together</h3>
           <p class="mt-1.5 text-sm text-muted">Custom effect packs, asset pipelines, PixiJS performance reviews.</p>
@@ -277,7 +322,7 @@ vfx.play(<span class="text-accent">'hoa-fireball'</span>, { from: caster, to: ta
         </a>
       </div>
 
-      <div class="mt-14 flex flex-col gap-4 border-t border-line pt-6 text-[12.5px] text-faint sm:flex-row sm:items-center sm:justify-between">
+      <div class="mt-10 flex flex-col gap-4 border-t border-line pt-6 sm:mt-14 text-[12.5px] text-faint sm:flex-row sm:items-center sm:justify-between">
         <p>© {{year}} lenhonbp · Runtime &amp; Free VFX collection MIT · Iso packs under their asset license</p>
         <nav class="flex flex-wrap gap-x-5 gap-y-1 [&>a]:pointer-coarse:inline-flex [&>a]:pointer-coarse:min-h-11 [&>a]:pointer-coarse:min-w-11 [&>a]:pointer-coarse:items-center" aria-label="Footer">
           <a href="{{vfxUrl}}" class="hover:text-text">VFX Store</a>

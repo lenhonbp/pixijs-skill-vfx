@@ -62,7 +62,7 @@ export interface Card {
   description: string;
   poster: { src: string; width: number; height: number; alt: string };
   hover: { type: 'video'; src: string } | { type: 'spin'; src: string; frames: number; label: string } | null;
-  /** Exactly four: PixiJS 8.x, WebP Atlas, Zero-GC and the A15 / desktop tier. */
+  /** Exactly four: PixiJS 8.x, WebP Atlas, Zero-GC and the A15 / desktop tier. A card glances at the tier, 60–120 FPS and Zero-GC; the engine and format go to its Specs & downloads. */
   badges: Spec[];
   fps: { bake: string; target: string; title: string };
   vram: Vram;

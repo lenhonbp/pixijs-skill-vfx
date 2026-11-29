@@ -14,6 +14,7 @@ const panels = new Map($$('[data-panel]').map(p => [p.dataset.panel as Kind, p])
 const chipsRow = $('[data-chips="vfx"]');
 const chipButtons = $$<HTMLButtonElement>('[data-chip]', chipsRow);
 const tierChip = $<HTMLButtonElement>('[data-tier-chip="a15"]');
+const chipSep = $('[data-chip-sep]');
 const search = $<HTMLInputElement>('[data-search]');
 const count = $('[data-count]');
 const empty = $('[data-empty]');
@@ -68,6 +69,7 @@ function apply() {
     chip.hidden = kind === 'props'; // element families apply to VFX only
     chip.setAttribute('aria-pressed', String(chip.dataset.chip === state.element));
   }
+  chipSep.hidden = kind === 'props'; // the divider between the element chips and the A15 filter
   tierChip.setAttribute('aria-pressed', String(state.a15));
   count.textContent = shown === total ? `${total} assets` : `${shown} of ${total} assets`;
   empty.classList.toggle('hidden', shown > 0);
@@ -200,7 +202,8 @@ document.addEventListener('click', e => {
 // /#vfx or /#props opens the explorer on that tab; /#inspect/<id> opens that asset's inspector.
 // The opener may sit in a detached grid, so it is looked up in the document first, then in the stash.
 function findOpener(id: string): HTMLElement | null {
-  const selector = `[data-open-preview="${CSS.escape(id)}"]`;
+  // the card's own opener: the hero's "Inspect live" button carries the same id but is not a card
+  const selector = `[data-card] [data-open-preview="${CSS.escape(id)}"]`;
   const live = document.querySelector<HTMLElement>(selector);
   if (live) return live;
   for (const fragment of stash.values()) {

@@ -65,20 +65,25 @@ for (const p of Object.values(previews)) {
   if (p.directions > 1 ? keys.join() !== '-90,-45,45,90' || !sized : keys.length) fail.push(`${p.id}: ${p.directions} bake(s) but dirs lists ${keys.join(',') || 'none'}`);
 }
 
-// Spec badges: exactly the four standard ones, and the tier badge must agree with the measured VRAM.
+// Card badges. The glance row (.card-perf) is exactly the three standard performance badges: the tier badge (which must agree with the
+// measured VRAM), 60–120 FPS and Zero-GC. The engine and format facts live in the Specs expander, which also carries the VRAM bar.
 const A15 = 45_000_000;
 const cards = [...html.matchAll(/<article class="card[\s\S]*?<\/article>/g)].map(m => m[0]);
 for (const card of cards) {
   const id = card.match(/data-open-preview="([^"]+)"/)?.[1];
-  const badges = [...card.matchAll(/<li class="badge[^"]*"[^>]*>([^<]+)<\/li>/g)].map(m => m[1]);
-  const tier = badges[3];
-  if (badges.slice(0, 3).join() !== 'PixiJS 8.x,WebP Atlas,Zero-GC' || !['A15 Verified', 'Desktop Tier'].includes(tier)) fail.push(`${id}: non-standard badges ${badges.join(' | ')}`);
+  const perf = card.match(/<ul class="card-perf[^"]*"[^>]*>([\s\S]*?)<\/ul>/)?.[1] ?? '';
+  const badges = [...perf.matchAll(/<li class="badge[^"]*"[^>]*>([^<]+)<\/li>/g)].map(m => m[1]);
+  const tier = badges[0];
+  if (badges.slice(1).join() !== '60–120 FPS,Zero-GC' || !['A15 Verified', 'Desktop Tier'].includes(tier)) fail.push(`${id}: non-standard glance badges ${badges.join(' | ')}`);
+  const more = card.match(/<details class="card-more[\s\S]*?<\/details>/)?.[0] ?? '';
+  if (!more || !/<dd[^>]*>PixiJS 8\.x<\/dd>/.test(more) || !/<dd[^>]*>WebP Atlas<\/dd>/.test(more) || !more.includes('<summary')) fail.push(`${id}: the Specs & downloads expander lacks the engine / format rows`);
+  if (!/class="card-live[^"]*"[\s\S]*?data-live/.test(card)) fail.push(`${id}: Test Live is missing from the glance`);
   const p = previews[id];
   if (!p) continue;
   const vram = p.kind === 'vfx' ? p.packs.mobile.vram : p.vram;
   const expected = vram <= A15 ? 'A15 Verified' : 'Desktop Tier';
   if (tier !== expected || p.tier !== (vram <= A15 ? 'mobile' : 'heavy')) fail.push(`${id}: tier badge "${tier}" contradicts ${(vram / 1e6).toFixed(1)} MB`);
-  if (!card.includes(vram <= A15 ? 'Mobile Tier (A15 &lt;45MB)' : 'Desktop / Heavy Tier')) fail.push(`${id}: VRAM bar label missing`);
+  if (!more.includes(vram <= A15 ? 'Mobile Tier (A15 &lt;45MB)' : 'Desktop / Heavy Tier')) fail.push(`${id}: VRAM bar label missing from the expander`);
 }
 const vfx = cards.filter(c => c.includes('data-kind="vfx"')).length, props = cards.length - vfx;
 if (vfx < 1 || props < 1) fail.push(`expected cards in both tabs, found vfx=${vfx} props=${props}`);
@@ -103,6 +108,20 @@ const headers = existsSync(join(dist, '_headers')) ? readFileSync(join(dist, '_h
 const cdn = Object.values(previews).find(p => p.kind === 'vfx')?.packs.desktop.url;
 if (!cdn || !headers.includes(`connect-src 'self' ${new URL(cdn).origin}`)) fail.push('_headers CSP does not allow the pack CDN');
 
+// Narrative order: hero -> live showcase -> featured collection -> technical deep-dive -> spec proof -> footer. The showcase must come
+// before any explanatory section, so a phone reaches it without scrolling past the philosophy.
+const at = (needle) => html.indexOf(needle);
+const order = ['id="hero-title"', '<section id="assets"', '<section id="pho-co"', '<section id="pipeline"', '<section id="proof"', '<footer id="contact"'];
+const positions = order.map(at);
+if (positions.some(i => i < 0) || positions.some((p, i) => i > 0 && p <= positions[i - 1])) fail.push(`sections are missing or out of narrative order: ${order.map((o, i) => `${o}@${positions[i]}`).join(' ')}`);
+if (!/<h1 id="hero-title"[^>]*>[\s\S]*2\.5D isometric VFX[\s\S]*toolchains for mobile and web/.test(html)) fail.push('the hero headline lost the value proposition');
+// One grouped sticky toolbar holds the tabs, the search and the category rail, in that order.
+const toolbar = html.match(/<div class="toolbar[^"]*" data-toolbar>([\s\S]*?)<div class="shell">/)?.[1] ?? '';
+const parts = ['role="tablist"', 'data-search', 'data-chips="vfx"'].map(k => toolbar.indexOf(k));
+if (parts.some(i => i < 0) || parts.some((p, i) => i > 0 && p <= parts[i - 1])) fail.push('the sticky toolbar must hold the tabs, the search and the category rail');
+if (html.includes('data-filters')) fail.push('the old loose filter block is back');
+if (!/<table[\s\S]*?<th scope="col"[\s\S]*?<th scope="row"/.test(html.match(/<div class="matrix[\s\S]*?<\/table>/)?.[0] ?? '')) fail.push('the feature matrix table is missing');
+
 // Bundle budget: the page itself stays tiny; the inspector (PixiJS + runtime) loads only on demand.
 const assets = built;
 const size = f => statSync(join(dist, 'assets', f)).size;
@@ -124,6 +143,9 @@ if (!entry) fail.push('no entry script');
 if (entryJs > 20_000) fail.push(`entry JS ${entryJs} B exceeds 20 kB`);
 if (lazyJs > 900_000) fail.push(`lazy JS ${lazyJs} B exceeds 900 kB`);
 if (css > 70_000) fail.push(`CSS bundle ${css} B exceeds 70 kB`);
+// The category rail swipes and snaps chip by chip, and the toolbar is sticky.
+const allCss = assets.filter(f => f.endsWith('.css')).map(f => readFileSync(join(dist, 'assets', f), 'utf8')).join('\n');
+if (!/scroll-snap-type:\s*x mandatory/.test(allCss) || !/\.toolbar\{[^}]*position:\s*sticky/.test(allCss)) fail.push('the filter rail lost its scroll-snap, or the toolbar its sticky position');
 
 // Not a failure, but loud: the specs and media are a snapshot of one Free release; if the showcase index has moved on
 // (a new release was pointed at), the numbers on the cards no longer match what the CDN serves.

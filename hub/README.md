@@ -7,7 +7,7 @@ effect and prop pack.
 
 Vite + vanilla TypeScript + Tailwind CSS v4. Every card is rendered into `index.html`
 at build time from the specs snapshots, so the deployed page is plain HTML/CSS with a
-~7 kB entry script for tabs, filters, hover previews, copy and downloads. Fonts are
+~10 kB entry script for tabs, filters, hover previews, copy and downloads. Fonts are
 self-hosted; nothing is loaded from third parties except packs from the R2 CDN.
 
 ```sh
@@ -19,12 +19,25 @@ npm run build     # typecheck → vite build → scripts/check-dist.mjs gate
 
 ## What the page does
 
-- **Cards** carry exactly four spec badges: `PixiJS 8.x`, `WebP Atlas`, `Zero-GC` and the
-  tier badge. The tier comes from one rule applied to the measured decoded VRAM (the mobile
-  pack for effects, the albedo + shadow atlas for props): ≤ 45 MB is **A15 Verified** /
-  *Mobile Tier (A15 <45MB)* with an emerald bar; above it is **Desktop Tier** / *Desktop /
-  Heavy Tier* with the overflow past the A15 line in amber. The FPS line separates the bake
-  rate of the frames from the 60–120 FPS game-loop target.
+- **Narrative** (top to bottom, gated by `check-dist`): **Hero** (value proposition, *Explore the showcase* and *Live demo*
+  entry points, the architecture numbers: 60–120 FPS, ≤ 65 B/frame, < 45 MB A15 VRAM, and a live capture whose *Inspect live*
+  button opens the same inspector as a card) → **Live showcase** (`#assets`) → **Featured collection** (`#pho-co`, Phố Cổ,
+  injected by `src/data/props-feature.ts` before `#pipeline`) → **Technical deep-dive and feature matrix** (`#pipeline`: the
+  pipeline log, the runtime snippet with a Copy button, VFX Skills compared with Iso Props, the docs) → **Architecture & spec
+  proof** (`#proof`: Zero-GC, A15 Verified, one anchor) → footer. The showcase comes before any explanatory section, so a phone
+  reaches the filter toolbar within about one screen (it used to sit 3,600 px down, below the philosophy and the featured collection).
+- **Toolbar**: one sticky bar under the header groups the type tabs (VFX Skills / Iso Props), search and the category rail
+  (element chips, a divider, the A15 Verified filter). It is two fixed lines at every width, so switching tabs or filtering never
+  moves anything below it. The rail is a single swipeable line that snaps chip by chip (`scroll-snap-type: x mandatory`, edge
+  padding so the first chip clears the screen edge); it fits whole from 1024 px. On landscape phones the toolbar scrolls with the page.
+- **Cards** are glanceable: poster (with its element), name, the three standard performance badges (**A15 Verified** or **Desktop
+  Tier**, **60–120 FPS**, **Zero-GC**) and Test Live. Everything secondary sits in a native *Specs & downloads* `<details>`:
+  description, engine (`PixiJS 8.x`), format (`WebP Atlas`), category / version, the bake-to-target frame rate, contents, pack size,
+  the exact decoded VRAM with its bar, the downloads and Gumroad. The tier comes from one rule applied to the measured decoded VRAM
+  (the mobile pack for effects, the albedo + shadow atlas for props): ≤ 45 MB is **A15 Verified** / *Mobile Tier (A15 <45MB)* with
+  an emerald bar; above it is **Desktop Tier** / *Desktop / Heavy Tier* with the overflow past the A15 line in amber. A card is
+  ~390 px tall (it was 572 px); opening one card never stretches its neighbours. Showcase posters are **pure VFX**: no character,
+  caster or dummy is in any capture.
 - **Inspector** (click a preview, or open `/#inspect/<id>`): play/pause, a frame scrubber,
   0.5× / 1.0× speed, Dark Studio / Iso Grid / Ground Scorch backdrops and a live HUD (VRAM,
   frame, time, bounds). Effects play the released `.vfxb` from the R2 CDN through this repo's
@@ -138,10 +151,11 @@ No horizontal overflow at any of them; every image has intrinsic `width`/`height
 - **Touch** (`pointer: coarse`, tablets included): buttons, tabs, chips, the scrubber, menu links, footer
   links and the Copy / Pause buttons are ≥ 44 px (small controls get an invisible hit-area halo).
 - **Type**: nothing below 11 px; the faint text colour meets WCAG AA (4.5:1) on every surface.
-- **Phones** (≤ 639 px, and landscape phones): the asset grid turns into compact tiles (poster, name, VRAM
-  figure and tier). A full card is ~560 px tall, so 28 of them made a 23,000 px page; the tiles bring it to
-  ~8,900 px (landscape: 12,800 → 5,500 px). A tap anywhere on a tile opens the inspector, which carries the
-  description, specs, Test Live and every download. The hidden card parts stay in the HTML.
+- **Phones** (≤ 639 px, and landscape phones): the asset grid turns into compact two-up tiles (poster with its element, name,
+  tier badge). A tap anywhere on a tile opens the inspector, which carries the description, specs, Test Live and every download.
+  The hidden card parts stay in the HTML. The page is ~8,900 px tall on a 375 px phone (the featured-collection groups and the
+  proof cards are swipeable rows, the feature matrix stacks its columns, the hero is ~700 px with the install command left to
+  the deep-dive's Copy button); the hero, filter toolbar and first tiles are all within the first 1.2 screens.
 - **Landscape phones** get a two-column inspector (stage | controls) and a header that scrolls away.
 - The mobile menu closes on a link, Escape, an outside tap and when the viewport becomes desktop-sized;
   a back-to-top button appears once the explorer has scrolled past the top.
@@ -224,6 +238,6 @@ Tiers follow from the new sizes automatically (the 2026-11-28-efdfd3a rebake mov
 
 The build warns when `showcase/public/packs/free/index.json` no longer matches the specs
 snapshot, i.e. when a new release needs the media and specs regenerated. `check-dist`
-fails the build if the target post asset is missing or not under 100 kB (or a caster asset or other stale actor asset ships), if a card's badges are not the standard four, if a tier badge disagrees with
-the measured VRAM, if the CSP does not allow the pack CDN, or if the entry script grows past
+fails the build if the target post asset is missing or not under 100 kB (or a caster asset or other stale actor asset ships), if a card's glance badges are not the standard three (tier, 60–120 FPS, Zero-GC) or its *Specs & downloads* lacks the engine, format and VRAM rows, if a tier badge disagrees with
+the measured VRAM, if the sections are out of narrative order or the sticky toolbar is missing or lost its scroll-snap, if the CSP does not allow the pack CDN, or if the entry script grows past
 20 kB.

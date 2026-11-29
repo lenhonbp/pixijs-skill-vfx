@@ -20,6 +20,7 @@ jobs:
       - run: npm run check:docs
       - run: npm run check:catalog
       - run: npm run check:stick
+      - run: npm run check:hub
       - run: npm run check:fetch
       - run: npm run typecheck
       - name: Restore hosted Free packs for the smoke tests
