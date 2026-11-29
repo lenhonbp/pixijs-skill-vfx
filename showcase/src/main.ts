@@ -241,10 +241,11 @@ let overheadDaoFrame = false;
 function frameArena(width: number) {
   if (!width) return;
   // The dao rotates upright above the far dummy. Preserve its hilt and the ground seam.
-  if (overheadDaoFrame && Math.abs(aim % 180) !== 0) {
-    app.stage.scale.set(0.93);
-    app.stage.pivot.set(500, 255);
-    app.stage.position.set(500, 290);
+  if (overheadDaoFrame) {
+    const steep = Math.abs(aim % 180) !== 0;
+    app.stage.scale.set(steep ? 0.93 : width < 640 ? 1.08 : 1);
+    app.stage.pivot.set(500, steep ? 255 : 270);
+    app.stage.position.set(500, steep ? 290 : 320);
     return;
   }
   // Sword Rain needs room to see the blade bank above the upper aim station and the
@@ -255,7 +256,7 @@ function frameArena(width: number) {
     app.stage.position.set(500, 290);
     return;
   }
-  const zoom = width < 640 ? (wideSwordRainFrame || overheadDaoFrame ? 1.12 : 1.22) : 1;
+  const zoom = width < 640 ? (wideSwordRainFrame ? 1.12 : 1.22) : 1;
   app.stage.scale.set(zoom);
   app.stage.pivot.set(zoom === 1 ? 0 : CENTRE.x, zoom === 1 ? 0 : CENTRE.y - 5);
   app.stage.position.set(zoom === 1 ? 0 : 500, zoom === 1 ? 0 : 300);
