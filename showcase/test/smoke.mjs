@@ -176,6 +176,23 @@ export async function showcaseSmoke({ page, browser, url, collection }) {
     }
     scene.reset();
     if (scene.state.casterMs > 0) throw Error('Idle is not the ready stance');
+    // The face has a mood per kind of skill: a glare then a shout, a steady channel, eyes up then a roar, a laugh with closed eyes, a smirk, a sneer;
+    // each is a function of time alone, and every one returns to the calm face.
+    const look = (timeline, ms) => { scene.prepare({ windup: 0, release: 400, ...timeline }); scene.animate(0, null, null, ms); return { ...scene.rig.expression }; };
+    const fierce = look({ move: 'thrust', mood: 'fierce' }, 500), glare = look({ move: 'thrust', mood: 'fierce' }, 399);
+    if (!(fierce.tilt > 0.6 && fierce.open > 0.6 && fierce.smile < 0 && fierce.eyes < 0.6)) throw Error('Fierce release is not a shout: ' + JSON.stringify(fierce));
+    if (!(glare.tilt > 0.4 && glare.open < 0.05 && glare.eyes < 0.8)) throw Error('Fierce windup is not a glare: ' + JSON.stringify(glare));
+    const wide = look({ move: 'slam', mood: 'roar' }, 399), roar = look({ move: 'slam', mood: 'roar' }, 500);
+    if (!(wide.eyes > 1.1 && roar.eyes < 0.4 && roar.open > 0.9 && roar.tilt > 0.7)) throw Error('Roar does not go from wide eyes to a squeezed-shut shout: ' + JSON.stringify([wide, roar]));
+    const joy = look({ move: 'open' }, 500); // the move's own mood when none is named
+    if (!(joy.happy === 1 && joy.smile > 0.9 && joy.open > 0.3 && joy.tilt < 0)) throw Error('Buff release is not a laugh: ' + JSON.stringify(joy));
+    const smirk = look({ move: 'point', mood: 'smirk' }, 500), sneer = look({ move: 'point', mood: 'sneer' }, 500), focus = look({ move: 'thrust', mood: 'focus' }, 500);
+    if (!(smirk.smile > 0.6 && sneer.smile > 0.3 && sneer.smile < smirk.smile && sneer.eyes < smirk.eyes && focus.open < 0.4 && Math.abs(focus.smile) < 0.2)) throw Error('Smirk, sneer and focus are not told apart: ' + JSON.stringify([smirk, sneer, focus]));
+    const calm = look({ move: 'thrust', mood: 'fierce' }, 400 + 90 + 180 + 430 + 20);
+    if (!(Math.abs(calm.tilt) < 1e-6 && Math.abs(calm.smile - 0.12) < 1e-6 && calm.eyes === 1 && calm.open === 0 && calm.happy === 0)) throw Error('The face did not settle back to calm: ' + JSON.stringify(calm));
+    const again = look({ move: 'thrust', mood: 'fierce' }, 500); look({ move: 'thrust', mood: 'fierce' }, 0); look({ move: 'thrust', mood: 'fierce' }, 450);
+    if (JSON.stringify(look({ move: 'thrust', mood: 'fierce' }, 500)) !== JSON.stringify(again) || JSON.stringify(again) !== JSON.stringify(fierce)) throw Error('The face depends on how the time was reached');
+    scene.reset();
   });
   await page.evaluate(() => {
     const s = window.__showcase; s.app.stop(); s.select('hoa-fireball'); document.getElementById('loop').checked = true; void s.cast();
@@ -185,6 +202,7 @@ export async function showcaseSmoke({ page, browser, url, collection }) {
     const s = window.__showcase, manifest = s.vfx.getManifest('hoa-fireball'), h = s.current;
     const release = manifest.cues.find(c => c.type === 'sound' && c.id === 'release').t;
     if (s.scene.state.release !== release) throw Error('Release did not use selected pack cue');
+    if (s.scene.state.mood !== 'fierce') throw Error('An attack skill does not get the fierce face: ' + s.scene.state.mood);
     let releases = 0;
     const listen = c => { if (c.handle === h && c.type === 'sound' && c.id === 'release') releases++; };
     s.vfx.on('cue', listen);

@@ -1,8 +1,8 @@
 // The caster of the Hub's inspector and of the VFX Store's stage: a procedural stick figure. It is a small 3D skeleton (joints in metres-of-pixels around the feet) that is
 // turned to any of the eight ground directions and projected with the packs' own isometric camera, so no art exists per direction.
-// Its pose is a pure function of the effect's elapsed time and cue times (windup, release), never of earlier frames, so the scrubber,
-// pause, 0.5x speed and a loop restart all show exactly the same pose at the same frame. Drawing moves ~35 sprites and allocates nothing.
-import { Container, Sprite, Texture } from 'pixi.js';
+// Its pose and its face are pure functions of the effect's elapsed time and cue times (windup, release), never of earlier frames, so the
+// scrubber, pause, 0.5x speed and a loop restart all show exactly the same figure at the same frame. Drawing moves ~40 sprites and allocates nothing.
+import { Container, Matrix, Sprite, Texture } from 'pixi.js';
 
 /** How the caster moves a skill: chosen from the effect's category (a dash effect lunges). */
 export type Move = 'thrust' | 'slam' | 'open' | 'point' | 'lunge';
@@ -12,7 +12,16 @@ export function moveFor(category: string, id: string): Move {
   return category === 'attack' || category === 'channel' ? 'thrust' : category === 'aoe' ? 'slam' : category === 'buff' ? 'open' : 'point';
 }
 
-export interface Timeline { move: Move; windup: number; release: number }
+/** How the caster feels about a skill, shown on its face: fierce attack, steady channel, roaring area blast, joyful buff, smug control, sneering curse. */
+export type Mood = 'fierce' | 'focus' | 'roar' | 'joy' | 'smirk' | 'sneer';
+const MOODS_BY_CATEGORY = new Map<string, Mood>([['attack', 'fierce'], ['channel', 'focus'], ['aoe', 'roar'], ['buff', 'joy'], ['control', 'smirk'], ['debuff', 'sneer']]);
+const MOOD_OF_MOVE: Record<Move, Mood> = { thrust: 'fierce', slam: 'roar', open: 'joy', point: 'smirk', lunge: 'fierce' };
+export function moodFor(category: string, id: string): Mood {
+  return LUNGES.has(id) ? 'fierce' : MOODS_BY_CATEGORY.get(category) ?? 'smirk';
+}
+
+/** `mood` is optional: without one the face follows the move. */
+export interface Timeline { move: Move; windup: number; release: number; mood?: Mood }
 
 /**
  * The yaw (degrees) a unit faces: the aim, turned around only when an actor track says so. The runtime's `pose.facing` is already
@@ -36,7 +45,7 @@ export function timelineOf(cues: readonly { type: string; id?: string; t: number
     else if (cue.type === 'sound' && (cue.id === 'release' || cue.id === 'buff' || cue.id === 'debuff') && release < 0) release = cue.t;
     else if (cue.type === 'hit') landed.push(cue.t);
   }
-  return { timeline: { move: moveFor(category, id), windup, release: release >= 0 ? release : windup + 250 }, hits: Float32Array.from(landed.sort((a, z) => a - z)) };
+  return { timeline: { move: moveFor(category, id), mood: moodFor(category, id), windup, release: release >= 0 ? release : windup + 250 }, hits: Float32Array.from(landed.sort((a, z) => a - z)) };
 }
 
 // Body, in px at the inspector's scale (about 112 px from the soles to the top of the head).
@@ -56,12 +65,12 @@ const KEYS: Record<Move, { wind: Float64Array; rel: Float64Array }> = {
   // both hands overhead, then slammed down in front with a crouch
   slam: {
     wind: pose(0, 0, 50, -4, 0, -1, 0, 5, 9, 124, 5, -9, 124, 0, 11, 0, 0, -11, 0),
-    rel: pose(6, 0, 40, 14, 0, 6, 0, 32, 8, 20, 32, -8, 20, -5, 12, 0, 9, -12, 0),
+    rel: pose(6, 0, 38, 17, 0, 8, 0, 46, 8, 30, 46, -8, 30, -6, 12, 0, 10, -12, 0),
   },
   // hands gathered at the chest, then arms thrown open
   open: {
     wind: pose(0, 0, 47, 2, 0, 1, 0, 14, 3, 84, 14, -3, 84, -3, 11, 0, 3, -11, 0),
-    rel: pose(0, 0, 52, -3, 0, -2, 0, 4, 42, 94, 4, -42, 94, 0, 12, 0, 0, -12, 0),
+    rel: pose(0, 0, 52, -3, 0, -2, 0, 6, 40, 108, 6, -40, 108, 0, 12, 0, 0, -12, 0),
   },
   // one arm drawn to the shoulder, then pointed at the target while the other stays low
   point: {
@@ -70,15 +79,33 @@ const KEYS: Record<Move, { wind: Float64Array; rel: Float64Array }> = {
   },
   // a low crouch with both arms back, then a long forward stride (dash skills)
   lunge: {
-    wind: pose(-4, 0, 38, 10, 0, 4, 0.2, -18, 10, 62, -14, -10, 60, -14, 12, 0, 10, -12, 0),
-    rel: pose(14, 0, 36, 18, 0, 6, 0, -28, 8, 72, -24, -9, 68, -24, 11, 0, 28, -11, 0),
+    wind: pose(-4, 0, 38, 10, 0, 4, 0.2, -18, 10, 56, -14, -10, 54, -14, 12, 0, 10, -12, 0),
+    rel: pose(14, 0, 36, 18, 0, 6, 0, -30, 8, 54, -26, -9, 50, -24, 11, 0, 28, -11, 0),
   },
 };
-const STRIKE = 90, RECOVER = 430; // ms to reach the release pose, and to settle back to the ready stance
+// An expression is 10 numbers, blended with the same clock as the body (ready face -> the mood's windup face -> its release face -> back):
+// brow tilt (rad, + = inner ends down, angry) | brow raise R, L (+ up) | eye openness R, L (1 open, < 1 narrowed, > 1 wide) |
+// happy eyes (0..1, closed arches) | smile (-1 frown .. 1 broad) | smirk (one corner pulled up) | mouth open | head pitch (rad, + = chin down).
+const NX = 10, XT = 0, XRR = 1, XRL = 2, XER = 3, XEL = 4, XHA = 5, XSM = 6, XSK = 7, XOP = 8, XPT = 9;
+const look = (...v: number[]) => Float64Array.from(v);
+const CALM = look(0, 0, 0, 1, 1, 0, 0.12, 0, 0, 0);
+const LOOKS: Record<Mood, { wind: Float64Array; rel: Float64Array }> = {
+  //           tilt  riseR riseL  eyeR eyeL happy smile smirk open pitch
+  fierce: { wind: look(0.5, -0.5, -0.5, 0.72, 0.72, 0, -0.35, 0, 0, 0.14), rel: look(0.75, -0.7, -0.7, 0.45, 0.45, 0, -0.6, 0, 0.8, -0.12) }, // glare, then a shout
+  focus: { wind: look(0.2, -0.2, -0.2, 0.8, 0.8, 0, 0, 0, 0, 0.1), rel: look(0.3, -0.3, -0.3, 0.68, 0.68, 0, -0.1, 0, 0.3, 0.05) },      // steady, a slow breath out
+  roar: { wind: look(0.1, 0.9, 0.9, 1.22, 1.22, 0, -0.15, 0, 0.3, -0.3), rel: look(0.85, -0.5, -0.5, 0.3, 0.3, 0, -0.7, 0, 1, 0.3) },   // eyes up and wide, then squeezed shut around a roar
+  joy: { wind: look(-0.1, 0.7, 0.7, 1.05, 1.05, 0, 0.5, 0, 0, -0.04), rel: look(-0.2, 1, 1, 1, 1, 1, 1, 0, 0.5, -0.2) },               // a bright face, then ^ ^ eyes and a laugh
+  smirk: { wind: look(0.2, 0.9, -0.3, 0.8, 0.95, 0, 0.3, 0.5, 0, 0), rel: look(0.3, 1.2, -0.4, 0.62, 0.9, 0, 0.8, 1, 0.1, 0.1) },      // one brow up, a half grin
+  sneer: { wind: look(0.45, -0.2, -0.2, 0.6, 0.75, 0, 0, 0.6, 0, 0.12), rel: look(0.6, -0.3, -0.3, 0.45, 0.7, 0, 0.5, 1, 0.12, 0.2) },   // looking down the nose
+};
+const STRIKE = 90, RECOVER = 430, LINGER = 180; // ms to reach the release pose, to settle back to the ready stance, and the face's hold at the release // ms to reach the release pose, and to settle back to the ready stance
+const mix = (out: Float64Array, a: Float64Array, b: Float64Array, u: number) => { for (let i = 0; i < out.length; i++) out[i] = a[i] + (b[i] - a[i]) * u; };
 const ease = (x: number) => x * x * (3 - 2 * x), easeOut = (x: number) => 1 - (1 - x) * (1 - x), clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
 
 // Joint indices.
-const PELVIS = 0, CHEST = 1, HEAD = 2, SHR = 3, SHL = 4, ELR = 5, ELL = 6, HDR = 7, HDL = 8, HPR = 9, HPL = 10, KNR = 11, KNL = 12, ANR = 13, ANL = 14, TOR = 15, TOL = 16, EYR = 17, EYL = 18, BRR = 19, BRL = 20, MOU = 21, CRR = 22, CRL = 23, NJ = 24;
+const PELVIS = 0, CHEST = 1, HEAD = 2, SHR = 3, SHL = 4, ELR = 5, ELL = 6, HDR = 7, HDL = 8, HPR = 9, HPL = 10, KNR = 11, KNL = 12, ANR = 13, ANL = 14, TOR = 15, TOL = 16;
+// Face joints: each eye is the two ends of its width, each brow its inner and outer end, the mouth its two corners and middle plus two ends of its opening, and a hair knot.
+const E1R = 17, E2R = 18, E1L = 19, E2L = 20, B1R = 21, B2R = 22, B1L = 23, B2L = 24, MCR = 25, MCC = 26, MCL = 27, MO1 = 28, MO2 = 29, KNOT = 30, NJ = 31;
 type Limb = 'armR' | 'armL' | 'legR' | 'legL' | 'trunk';
 // bones: from joint, to joint, thickness (px), the limb it belongs to
 const BONES: readonly (readonly [number, number, number, Limb])[] = [
@@ -93,7 +120,8 @@ const CAPS: readonly (readonly [number, number, Limb])[] = [
   [KNR, 5.5, 'legR'], [KNL, 5.5, 'legL'], [ANR, 5, 'legR'], [ANL, 5, 'legL'], [TOR, 4, 'legR'], [TOL, 4, 'legL'],
 ];
 const FAR = 0x46505b, TRUNK = 0x6b7580, NEAR = 0x9aa4ae, HANDS = 0xc0c8d0, HEAD_FILL = 0xaeb7c0, HEAD_RIM = 0x161b22;
-const FACE_INK = 0x161b22, HEAD_R = 9.75, CIRCLE = 64;
+const FACE_INK = 0x161b22, HAIR = 0x56606b, HEAD_R = 9.75, FACE_R = 9.2, CIRCLE = 64;
+const EYE_Y = 1.4, BROW_Y = 4.9, MOUTH_Y = -3.6; // heights of the features on the head sphere, from its centre
 const REACHES = new Set<Move>(['thrust', 'point']); // moves whose right hand follows the pack's hand_r anchor at the release
 
 export interface StickRig {
@@ -113,15 +141,21 @@ export interface StickRig {
   hand(): { x: number; y: number };
   /** True while some part of the face is turned toward the camera (a face in front view, one eye in profile, none from behind). */
   faceShown(): boolean;
+  /** The expression of the last update, for tests and for effects that react to it (one object, rewritten in place): brow tilt (+ angry), eye openness, smile (-1..1), mouth open (0..1), happy eyes (0..1). */
+  readonly expression: { tilt: number; eyes: number; smile: number; open: number; happy: number };
   destroy(): void;
 }
 
 export function createStick(parent: Container, squash: number): StickRig {
-  const circleCanvas = document.createElement('canvas');
-  circleCanvas.width = circleCanvas.height = CIRCLE;
-  const g = circleCanvas.getContext('2d')!;
-  g.fillStyle = '#fff'; g.beginPath(); g.arc(CIRCLE / 2, CIRCLE / 2, CIRCLE / 2 - 1, 0, Math.PI * 2); g.fill();
-  const circle = Texture.from(circleCanvas);
+  const makeDisc = (draw: (g: CanvasRenderingContext2D) => void) => {
+    const c = document.createElement('canvas');
+    c.width = c.height = CIRCLE;
+    draw(c.getContext('2d')!);
+    return Texture.from(c);
+  };
+  const circle = makeDisc(g => { g.fillStyle = '#fff'; g.beginPath(); g.arc(CIRCLE / 2, CIRCLE / 2, CIRCLE / 2 - 1, 0, Math.PI * 2); g.fill(); });
+  // closed, smiling eyes: an arch
+  const arch = makeDisc(g => { g.strokeStyle = '#fff'; g.lineWidth = 13; g.lineCap = 'round'; g.beginPath(); g.arc(CIRCLE / 2, CIRCLE * 0.8, CIRCLE * 0.34, Math.PI * 1.06, Math.PI * 1.94); g.stroke(); });
 
   const root = new Container();
   const back = new Container(), mid = new Container(), front = new Container();
@@ -137,23 +171,24 @@ export function createStick(parent: Container, squash: number): StickRig {
     const sprite = new Sprite(circle); sprite.anchor.set(0.5); sprite.scale.set(d / CIRCLE); sprites[limb].push(sprite);
     return { j, sprite, limb };
   });
-  const headRim = new Sprite(circle), headFill = new Sprite(circle);
-  for (const s of [headRim, headFill]) s.anchor.set(0.5);
-  headRim.scale.set(23 / CIRCLE); headFill.scale.set(19.5 / CIRCLE);
-  headRim.tint = HEAD_RIM; headFill.tint = HEAD_FILL;
-  // The face: two eyes, two brows, a mouth and its two corners. They sit on the front of the head sphere and are shown only while
-  // that part of the sphere faces the camera, so a face reads in front view, a single eye in profile, and nothing from behind.
-  const eyeR = new Sprite(circle), eyeL = new Sprite(circle), mouth = new Sprite(circle), cornerR = new Sprite(circle), cornerL = new Sprite(circle);
-  const browR = new Sprite(Texture.WHITE), browL = new Sprite(Texture.WHITE);
-  for (const s of [eyeR, eyeL, mouth, cornerR, cornerL, browR, browL]) { s.anchor.set(0.5); s.tint = FACE_INK; }
-  front.addChild(headRim, headFill, eyeR, eyeL, mouth, cornerR, cornerL, browR, browL); // discs first, then the brows: fewer texture switches in a batch
+  // The head: a rimmed disc with a hair knot, then the face. The face sits on the sphere of the head and each part is shown only
+  // while that part of the sphere is turned toward the camera: a whole face in front view, one eye in profile, hair from behind.
+  const disc = (tint: number, d: number, texture = circle) => { const s = new Sprite(texture); s.anchor.set(0.5); s.tint = tint; s.scale.set(d / CIRCLE); return s; };
+  const bar = (tint: number) => { const s = new Sprite(Texture.WHITE); s.anchor.set(0.5); s.tint = tint; return s; };
+  const headRim = disc(HEAD_RIM, 23), headFill = disc(HEAD_FILL, 19.5), knotRim = disc(HEAD_RIM, 7.6), knot = disc(HAIR, 5.8);
+  const eyeR = disc(FACE_INK, 1), eyeL = disc(FACE_INK, 1), mouthOpen = disc(FACE_INK, 1);
+  const mouthR = bar(FACE_INK), mouthL = bar(FACE_INK), browR = bar(FACE_INK), browL = bar(FACE_INK);
+  const headParts = [headRim, headFill, knotRim, knot, eyeR, eyeL, mouthOpen, mouthR, mouthL, browR, browL]; // discs first, then the bars: fewer texture switches in a batch
+  front.addChild(...headParts);
 
-  const J3 = new Float64Array(NJ * 3), JX = new Float64Array(NJ), JY = new Float64Array(NJ), cur = new Float64Array(N);
+  const J3 = new Float64Array(NJ * 3), JX = new Float64Array(NJ), JY = new Float64Array(NJ), cur = new Float64Array(N), ex = new Float64Array(NX);
+  const mat = new Matrix();
+  const expression = { tilt: 0, eyes: 1, smile: 0, open: 0, happy: 0 };
   let yaw = 0, cosA = 1, sinA = 0, faceDeg = Number.NaN;
   let timeline: Timeline = { move: 'thrust', windup: 0, release: 250 };
-  let keys = KEYS.thrust;
-  // expression: brow tilt (rad, positive = angry), eye openness, mouth openness, smile (-1 frown .. 1 broad smile)
-  let exBrow = 0, exEye = 1, exOpen = 0, exSmile = 0.15;
+  let keys = KEYS.thrust, looks = LOOKS.fierce;
+  let hx = 0, hy = 0, hz = 0, cp = 1, sp = 0; // the head's centre (forward, right, up) and the cosine / sine of its pitch, set each frame before the face is placed
+  let ct = 1, st = 0; // the head's turn toward the camera (cosine / sine), set with the facing
 
   // Which layer a limb draws in: the limbs on the camera's side of the body go in front of the torso and the others behind it.
   // Facing straight toward or away from the camera, the arms (held forward) are in front or behind, and the legs stay beside the torso.
@@ -168,7 +203,7 @@ export function createStick(parent: Container, squash: number): StickRig {
     place('legR', side(true, false)); place('legL', side(false, false));
     for (const b of bones) if (b.sprite.parent === front || b.sprite.parent === back || b.sprite.parent === mid) b.sprite.tint = b.sprite.parent === front ? NEAR : b.sprite.parent === back ? FAR : TRUNK;
     for (const c of caps) c.sprite.tint = c.limb === 'trunk' ? TRUNK : c.sprite.parent === front ? (c.j === HDR || c.j === HDL ? HANDS : NEAR) : c.sprite.parent === back ? FAR : TRUNK;
-    front.addChild(headRim, headFill, eyeR, eyeL, mouth, cornerR, cornerL, browR, browL); // the head and its face draw last in the front layer
+    front.addChild(...headParts); // the head and its face draw last in the front layer
   }
 
   // Local (forward f, right r, up h) to the stage: the ground plane is squashed by the packs' ratio, heights are plain pixels.
@@ -192,50 +227,89 @@ export function createStick(parent: Container, squash: number): StickRig {
     put(tip, sx + dx * d, sy + dy * d, sz + dz * d); // a target out of reach ends where the straightened limb ends
   }
 
-  const mix = (a: Float64Array, b: Float64Array, u: number) => { for (let i = 0; i < N; i++) cur[i] = a[i] + (b[i] - a[i]) * u; };
   function evaluate(ms: number, breath: number) {
     const { windup, release } = timeline;
-    if (ms < release) mix(IDLE, keys.wind, ease(clamp01((ms - windup) / Math.max(160, Math.min(450, (release - windup) * 0.7)))));
-    else if (ms < release + STRIKE) mix(keys.wind, keys.rel, easeOut((ms - release) / STRIKE));
-    else mix(keys.rel, IDLE, ease(clamp01((ms - release - STRIKE) / RECOVER)));
+    const lead = Math.max(160, Math.min(450, (release - windup) * 0.7));
+    if (ms < release) { const u = ease(clamp01((ms - windup) / lead)); mix(cur, IDLE, keys.wind, u); mix(ex, CALM, looks.wind, u); }
+    else if (ms < release + STRIKE) { const u = easeOut((ms - release) / STRIKE); mix(cur, keys.wind, keys.rel, u); mix(ex, looks.wind, looks.rel, u); }
+    else { mix(cur, keys.rel, IDLE, ease(clamp01((ms - release - STRIKE) / RECOVER))); mix(ex, looks.rel, CALM, ease(clamp01((ms - release - STRIKE - LINGER) / RECOVER))); } // the face lingers a moment after the body
     cur[PH] += Math.sin(breath * 0.0027) * 0.7; // a slow breath
     cur[LF] += Math.sin(breath * 0.0027 + 0.6) * 0.5;
-    // the face follows the same clock as the body: focus while winding up, a shout or a smirk at the release, then settles
-    const act = ms < release ? 0.8 * ease(clamp01((ms - windup) / Math.max(160, Math.min(450, (release - windup) * 0.7)))) : ms < release + STRIKE ? easeOut((ms - release) / STRIKE) : 1 - ease(clamp01((ms - release - STRIKE) / RECOVER));
-    const shout = ms < release ? 0 : act;
-    const move = timeline.move;
-    if (move === 'point') { exBrow = 0.22 * act; exEye = 1 - 0.3 * act; exOpen = 0; exSmile = 0.15 + 0.6 * act; }
-    else if (move === 'open') { exBrow = -0.15 * act; exEye = 1 - 0.2 * act; exOpen = 0.35 * shout; exSmile = 0.15 + 0.75 * act; }
-    else { exBrow = 0.5 * act; exEye = 1 - 0.5 * act; exOpen = 0.9 * shout; exSmile = 0.15 - 0.45 * act; }
     const phase = ((breath % 3300) + 3300) % 3300;
-    if (phase < 120) exEye *= 1 - 0.9 * Math.sin(phase / 120 * Math.PI); // a blink every 3.3 s
+    if (phase < 120) { const shut = 1 - 0.9 * Math.sin(phase / 120 * Math.PI); ex[XER] *= shut; ex[XEL] *= shut; } // a blink every 3.3 s
   }
 
-  // A point on the front of the head: put at (f, r, h) and return how squarely it faces the camera (> 0 is visible), from its
-  // offset from the head's centre. Defined once, so the frame loop creates no closures.
-  const face = (j: number, f: number, r: number, h: number, df: number, dr: number, dh: number) => {
-    put(j, f, r, h);
-    return ((df * sinA + dr * cosA) * 0.816 + dh * 0.577) / HEAD_R;
+  // A point on the head sphere, at (r to the figure's right, h up) from its centre, pitched with the head and put on the stage.
+  // Returns how squarely it faces the camera (1 = square on, < 0 = on the far side).
+  const onHead = (j: number, r: number, h: number) => {
+    const f0 = Math.sqrt(Math.max(0, FACE_R * FACE_R - r * r - h * h));
+    const fr = f0 * ct - r * st, rr = f0 * st + r * ct; // turned toward the camera, then pitched
+    const f = fr * cp + h * sp, up = h * cp - fr * sp;
+    put(j, hx + f, hy + rr, hz + up);
+    return ((f * sinA + rr * cosA) * 0.816 + up * 0.577) / FACE_R;
   };
-  const eye = (sprite: Sprite, brow: Sprite, j: number, bj: number, nv: number) => {
-    const sx = nv < 0.04 ? 0 : Math.min(1, Math.max(0.3, nv * 1.7)); // squeezed toward the profile edge
-    sprite.visible = brow.visible = sx > 0;
-    if (!sx) return;
-    sprite.position.set(JX[j], JY[j]); sprite.scale.set(3.1 * sx / CIRCLE, 3.1 * Math.max(0.12, exEye) / CIRCLE);
-    brow.position.set(JX[bj], JY[bj]); brow.scale.set(4.2 * sx, 1.1);
-    brow.rotation = JX[j] < JX[HEAD] ? exBrow : -exBrow; // the inner ends of the two brows dip toward each other when angry
+  // A disc stretched along two projected diameters: a round feature on the sphere seen from this angle. `a` -> `b` is the width, `h` the plain height.
+  const ellipse = (s: Sprite, a: number, b: number, h: number) => {
+    let dx = JX[b] - JX[a], dy = JY[b] - JY[a];
+    if (dx < 0) { dx = -dx; dy = -dy; }
+    if (dx < 0.8) dx = 0.8; // never fully edge-on
+    mat.set(dx / CIRCLE, dy / CIRCLE, 0, h / CIRCLE, (JX[a] + JX[b]) / 2, (JY[a] + JY[b]) / 2);
+    s.setFromMatrix(mat);
+  };
+  const stroke = (s: Sprite, a: number, b: number, thick: number) => {
+    const dx = JX[b] - JX[a], dy = JY[b] - JY[a];
+    s.position.set((JX[a] + JX[b]) / 2, (JY[a] + JY[b]) / 2); s.rotation = Math.atan2(dy, dx); s.scale.set(Math.max(0.6, Math.hypot(dx, dy)), thick);
   };
   const setFacing = (deg: number) => {
     if (deg === faceDeg) return;
     faceDeg = deg; yaw = deg * Math.PI / 180; cosA = Math.cos(yaw); sinA = Math.sin(yaw);
+    // The head turns up to 22 degrees toward the camera (90 degrees on the ground) while the body faces the target, so a profile shows
+    // more than the rim of a face; a figure facing away keeps its head straight.
+    const toCamera = ((90 - deg + 540) % 360) - 180, turn = Math.max(-22, Math.min(22, toCamera * 0.3)) * (1 - clamp01((Math.abs(toCamera) - 90) / 50)) * Math.PI / 180;
+    ct = Math.cos(turn); st = Math.sin(turn);
     layout();
   };
   layout();
 
+  // The face for this frame, from the expression `ex` and the head's place in J3.
+  function drawFace() {
+    hx = J3[HEAD * 3]; hy = J3[HEAD * 3 + 1]; hz = J3[HEAD * 3 + 2];
+    cp = Math.cos(ex[XPT]); sp = Math.sin(ex[XPT]);
+    expression.tilt = ex[XT]; expression.eyes = (ex[XER] + ex[XEL]) / 2; expression.smile = ex[XSM]; expression.open = ex[XOP]; expression.happy = ex[XHA];
+    // hair knot at the top back of the head: seen above it from the front, on it from behind
+    const kf = -3 * cp + 8.6 * sp, ku = 8.6 * cp + 3 * sp;
+    put(KNOT, hx + kf * ct, hy + kf * st, hz + ku);
+    knotRim.position.set(JX[KNOT], JY[KNOT]); knot.position.set(JX[KNOT], JY[KNOT]);
+    // eyes
+    const happy = ex[XHA] > 0.5;
+    const nvR = (onHead(E1R, 2, EYE_Y) + onHead(E2R, 5, EYE_Y)) / 2, nvL = (onHead(E1L, -2, EYE_Y) + onHead(E2L, -5, EYE_Y)) / 2;
+    eyeR.visible = nvR > 0.05; eyeL.visible = nvL > 0.05;
+    const tex = happy ? arch : circle;
+    if (eyeR.visible) { eyeR.texture = tex; ellipse(eyeR, E1R, E2R, happy ? 3.4 : 3.2 * Math.max(0.1, ex[XER])); }
+    if (eyeL.visible) { eyeL.texture = tex; ellipse(eyeL, E1L, E2L, happy ? 3.4 : 3.2 * Math.max(0.1, ex[XEL])); }
+    // brows: the inner ends dip toward each other when angry, rise when worried; each raises on its own
+    const dip = ex[XT] * 2.2, yR = BROW_Y + ex[XRR] * 1.5, yL = BROW_Y + ex[XRL] * 1.5;
+    const bR = onHead(B1R, 1.6, yR - dip) + onHead(B2R, 5.8, yR + dip), bL = onHead(B1L, -1.6, yL - dip) + onHead(B2L, -5.8, yL + dip);
+    browR.visible = bR > 0.1; browL.visible = bL > 0.1;
+    if (browR.visible) stroke(browR, B1R, B2R, 1.2);
+    if (browL.visible) stroke(browL, B1L, B2L, 1.2);
+    // mouth: corners lift with a smile and one lifts more in a smirk; the middle drops with the jaw
+    const smile = ex[XSM], smirk = ex[XSK], open = ex[XOP];
+    const mw = 3.3 - 0.8 * open, mc = MOUTH_Y - 0.6 * smile - 1.1 * open;
+    const nvM = onHead(MCR, mw, MOUTH_Y + 1.4 * smile + 1.1 * smirk) + onHead(MCC, 0, mc) + onHead(MCL, -mw, MOUTH_Y + 1.4 * smile - 0.4 * smirk);
+    const seen = nvM > -0.9; // the lower face is allowed to turn a little past the rim (the camera looks down on the head)
+    mouthR.visible = mouthL.visible = seen;
+    mouthOpen.visible = seen && open > 0.08;
+    if (seen) {
+      stroke(mouthR, MCR, MCC, 1.15); stroke(mouthL, MCC, MCL, 1.15);
+      if (mouthOpen.visible) { const ow = 1.2 + 1.9 * open; onHead(MO1, ow, mc); onHead(MO2, -ow, mc); ellipse(mouthOpen, MO1, MO2, 0.8 + 4.6 * open); }
+    }
+  }
+
   return {
     root,
     setFacing,
-    setTimeline(next) { timeline = next; keys = KEYS[next.move]; },
+    setTimeline(next) { timeline = next; keys = KEYS[next.move]; looks = LOOKS[next.mood ?? MOOD_OF_MOVE[next.move]]; },
     update(x, y, lift, ms, breath = ms, reachX = Number.NaN, reachY = Number.NaN) {
       root.position.set(x, y - lift);
       evaluate(ms, breath);
@@ -277,24 +351,11 @@ export function createStick(parent: Container, squash: number): StickRig {
       }
       for (const c of caps) c.sprite.position.set(JX[c.j], JY[c.j]);
       headRim.position.set(JX[HEAD], JY[HEAD]); headFill.position.set(JX[HEAD], JY[HEAD]);
-      // the face, on the front of the head sphere (forward, right, up offsets from its centre)
-      const hx = J3[HEAD * 3], hy = J3[HEAD * 3 + 1], hz = J3[HEAD * 3 + 2];
-      const nvR = face(EYR, hx + 7.9, hy + 3.4, hz + 1.6, 7.9, 3.4, 1.6), nvL = face(EYL, hx + 7.9, hy - 3.4, hz + 1.6, 7.9, -3.4, 1.6);
-      face(BRR, hx + 8, hy + 3.5, hz + 5.2, 8, 3.5, 5.2); face(BRL, hx + 8, hy - 3.5, hz + 5.2, 8, -3.5, 5.2);
-      const nvM = face(MOU, hx + 7.8, hy, hz - 3.6, 7.8, 0, -3.6);
-      face(CRR, hx + 7.6, hy + 2.6, hz - 3.6 + 1.4 * exSmile, 7.6, 2.6, -3.6); face(CRL, hx + 7.6, hy - 2.6, hz - 3.6 + 1.4 * exSmile, 7.6, -2.6, -3.6);
-      eye(eyeR, browR, EYR, BRR, nvR); eye(eyeL, browL, EYL, BRL, nvL);
-      const mx = nvM < 0.04 ? 0 : Math.min(1, Math.max(0.3, nvM * 1.7));
-      mouth.visible = cornerR.visible = cornerL.visible = mx > 0;
-      if (mx) {
-        const wide = Math.hypot(-sinA, cosA * squash); // the width of the mouth along the head's right axis, as projected
-        mouth.position.set(JX[MOU], JY[MOU]); mouth.scale.set(5 * wide * mx / CIRCLE, (1.3 + 3.6 * exOpen) / CIRCLE);
-        cornerR.position.set(JX[CRR], JY[CRR]); cornerL.position.set(JX[CRL], JY[CRL]);
-        cornerR.scale.set(1.5 * mx / CIRCLE, 1.5 / CIRCLE); cornerL.scale.set(1.5 * mx / CIRCLE, 1.5 / CIRCLE);
-      }
+      drawFace();
     },
     hand: () => ({ x: JX[HDR], y: JY[HDR] }),
-    faceShown: () => eyeR.visible || eyeL.visible || mouth.visible,
-    destroy() { root.destroy({ children: true }); circle.destroy(true); },
+    faceShown: () => eyeR.visible || eyeL.visible || mouthR.visible,
+    expression,
+    destroy() { root.destroy({ children: true }); circle.destroy(true); arch.destroy(true); },
   };
 }
