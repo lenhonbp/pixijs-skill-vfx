@@ -170,7 +170,7 @@ export function createStage(world: Container, from: { x: number; y: number }, to
   function cue(event: CueEvent, tint: number) {
     color = tint;
     if (event.type === 'sound' && event.id === 'windup') {
-      castAge = 0; releaseAge = Infinity; swordContact = event.handle.manifest.fit_body_contact === true;
+      castAge = 0; releaseAge = Infinity; swordContact = event.handle?.manifest.fit_body_contact === true; // a cue sent by hand (tests, tools) has no handle
     }
     if (event.type === 'sound' && ['release', 'buff', 'debuff'].includes(event.id ?? '')) releaseAge = 0;
     if (swordContact && event.type === 'visual-hit') { hitAge = 0; hitWeight = event.amp ?? 0.35; }
