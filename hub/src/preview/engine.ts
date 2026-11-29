@@ -26,11 +26,15 @@ export function packFile(p: { id: string; dirs: Record<string, { desktop: number
   return { name, url: base.url.slice(0, base.url.lastIndexOf('/') + 1) + name, bytes: p.dirs[String(dir)]?.[variant] ?? 0 };
 }
 
-/** Colours shared by both engines so a background looks the same for effects and props. */
+/**
+ * Colours shared by both engines so a background looks the same for effects and props.
+ * The scorch stage is darker than the neutral scorch core (#2b231a, baker/ground-palette.mjs) so a scorch decal reads as a
+ * separate mark on the stage instead of vanishing into it.
+ */
 export const BACKGROUNDS: Record<Background, { fill: number; css: string; line: number; mark: number }> = {
   studio: { fill: 0x0d1117, css: '#0d1117', line: 0x21262d, mark: 0x30363d },
   grid: { fill: 0x10141b, css: '#10141b', line: 0x2a313b, mark: 0x3d4652 },
-  scorch: { fill: 0x2b231a, css: '#2b231a', line: 0x3a2f23, mark: 0x4a3c2c },
+  scorch: { fill: 0x17120d, css: '#17120d', line: 0x3a2f23, mark: 0x4a3c2c },
 };
 
 export interface Loaded {
