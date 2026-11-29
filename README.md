@@ -66,7 +66,9 @@ node skills/lenhon-vfx/scripts/fetch-packs.mjs hoa-fireball --out public/vfx
   sprite sheet) turned to any of the eight ground directions and projected with the packs'
   isometric camera. Its pose is a function of the playback clock and the pack's `windup`
   and `release` cues (thrust, slam, open, point or lunge, by skill category), so it lands
-  each cast on the effect's own beat. lenhon.dev's inspector uses the same figure.
+  each cast on the effect's own beat; the casting hand follows the pack's `hand_r` anchor,
+  and a face (eyes, brows, mouth) changes expression with the move. lenhon.dev's inspector
+  uses the same figure.
 - **English + Vietnamese** names, searchable collection, shareable skill links,
   copyable integration snippets and per-skill desktop/mobile pack downloads.
 

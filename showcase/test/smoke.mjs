@@ -149,8 +149,31 @@ export async function showcaseSmoke({ page, browser, url, collection }) {
       if (at(timing.release + 100) !== again || again !== thrown) throw Error('Pose depends on how the time was reached');
       if (scene.caster.x !== from.x || scene.caster.y !== from.y) throw Error('Cast moved the feet off the anchor');
     }
-    scene.animate(0, { x: 0, y: 0, lift: 0, visible: true, facing: -1 }, null, -1);
-    if (!(scene.rig.hand().x < -5)) throw Error('Turn-around bit did not face the caster away');
+    // Facing: the runtime's pose.facing is already mirrored for casts to the left, so only a facing that differs from the side the cast
+    // already faces turns the caster around (and never on the reset pose a finished playback reports, which has no elapsed time).
+    scene.prepare({ move: 'thrust', windup: 0, release: 100 });
+    const pose = facing => ({ x: 0, y: 0, lift: 0, visible: true, facing });
+    const handAt = (p, age) => { scene.animate(0, p, null, age); return scene.rig.hand().x; };
+    if (!(handAt(null, 400) > 5) || !(handAt(pose(1), 400) > 5)) throw Error('A right cast does not face right');
+    if (!(handAt(pose(-1), 400) < -5)) throw Error('Turn-around bit did not face the caster away on a right cast');
+    if (!(handAt(pose(-1), 0) > 5)) throw Error('A reset pose turned the caster around');
+    const keep = { x: to.x, y: to.y };
+    to.x = from.x - 360; to.y = from.y; // a cast straight to the left
+    if (!(handAt(null, 400) < -5) || !(handAt(pose(-1), 400) < -5)) throw Error('A mirrored left cast turned the caster away from the target');
+    if (!(handAt(pose(1), 400) > 5)) throw Error('Turn-around bit did not face the caster away on a left cast');
+    to.x = keep.x; to.y = keep.y;
+    scene.reset();
+    // The pack's hand_r anchor: from the windup on, the right hand goes to it, in every one of the eight facings.
+    for (const deg of [0, 45, 90, 135, 180, -135, -90, -45]) {
+      // an anchor the figure can reach in that facing: a point 26 forward, 4 to the right and 62 up, as the camera sees it
+      const a = deg * Math.PI / 180, ax = 26 * Math.cos(a) - 4 * Math.sin(a), ay = (26 * Math.sin(a) + 4 * Math.cos(a)) / Math.sqrt(3) - 62;
+      scene.rig.setFacing(deg);
+      scene.rig.update(from.x, from.y, 0, 250, 250, ax, ay);
+      const hand = scene.rig.hand();
+      if (Math.hypot(hand.x - ax, hand.y - ay) > 1.5) throw Error('Right hand missed the pack anchor facing ' + deg + ': ' + JSON.stringify([hand, ax, ay]));
+      // the face follows the head: seen from the front or in profile, hidden from behind
+      if (scene.rig.faceShown() !== (deg !== -135 && deg !== -90 && deg !== -45)) throw Error('Face visibility is wrong facing ' + deg);
+    }
     scene.reset();
     if (scene.state.casterMs > 0) throw Error('Idle is not the ready stance');
   });
@@ -191,7 +214,7 @@ export async function showcaseSmoke({ page, browser, url, collection }) {
     if (s.scene.state.release !== 250 || s.scene.state.casterMs > 0) throw Error('Missing release fallback or replay reset failed');
     s.current.stop(); await s.current.finished; s.restoreManifest(); delete s.restoreManifest; s.app.start();
   });
-  console.log('Showcase stick caster: PASS (ready stance, windup, release throw, settle, pose from time alone, turn-around, feet anchor, release cue, playback clock/hitstop/loop/stop, dash/flight/shadows/flags/hit overlay)');
+  console.log('Showcase stick caster: PASS (ready stance, windup, release throw, settle, pose from time alone, turn-around and left casts, hand on the pack anchor in eight facings, face, feet anchor, release cue, playback clock/hitstop/loop/stop, dash/flight/shadows/flags/hit overlay)');
 
   const linkPage = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
   const requests = [], errors = [];
