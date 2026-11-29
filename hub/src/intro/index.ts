@@ -3,12 +3,11 @@
 // It is a decoration on one transparent canvas laid over the top of the page: pointer-events none, aria-hidden, no layout change, and it needs no
 // Pixi (the figure is stick-core.ts drawn by stick-canvas.ts), so this whole chunk is a few kB and is fetched only when the cameo is about to play.
 // Any click, key, wheel, scroll or resize ends it at once.
-import { HR, LF, PH, TW, createFigure, walk, wave } from '../../../showcase/src/stick-core.ts';
+import { HR, LF, PH, STRIDE, TW, createFigure, walk, wave } from '../../../showcase/src/stick-core.ts';
 import { drawFigure } from '../../../showcase/src/stick-canvas.ts';
-import { buildScript, layoutOf, newFrame, type Frame, type Script } from './script.ts';
+import { SQUASH, buildScript, layoutOf, newFrame, type Frame, type Script } from './script.ts';
 import { drawCaption, drawPulse, drawRiftBack, drawRiftFront, shapeRift } from './rift.ts';
 
-const SQUASH = 1 / Math.sqrt(3); // the packs' isometric ground ratio (ISO_GROUND_SQUASH in the runtime)
 const TAU = Math.PI * 2;
 const POINTING = [22, 6, 96]; // the right hand's pose while it points at the logo; the pointing target pulls it the rest of the way
 
@@ -50,7 +49,7 @@ export async function playIntro(options: { paused?: boolean } = {}): Promise<Int
   if (!context) return undefined;
   const ctx: CanvasRenderingContext2D = context;
   document.body.appendChild(canvas);
-  // the dummy is drawn into a small buffer first when it is back in the rift, so the dark can be laid over it
+  // the dummy is drawn into a small buffer first while it is in the rift's dark, so the dark can be laid over it (and only over it)
   const BUF = 96, FEET = 78;
   const buffer = document.createElement('canvas');
   buffer.width = buffer.height = Math.round(BUF * dpr);
@@ -64,13 +63,14 @@ export async function playIntro(options: { paused?: boolean } = {}): Promise<Int
     shapeRift(g, frame);
     drawRiftBack(ctx, g, frame);
     if (frame.visible) {
-      // deeper in the rift: smaller, higher and darker, so it seems to come out of the distance
-      const d = frame.depth, size = s * (1 - 0.5 * d), feetY = g.floor - d * 26 * s;
+      // while it is in the dark of the rift, the dark is laid over it
+      const d = frame.depth, size = s, feetY = frame.y;
       const p = fig.pose;
       walk(p, frame.dist, frame.gait);
       p[PH] += Math.sin(t * 0.0027) * 0.7 * (1 - frame.gait); // breathing while it stands
       if (frame.wave > 0) wave(p, frame.waveMs, frame.wave);
       if (frame.point > 0) { const k = frame.point; for (let i = 0; i < 3; i++) p[HR + i] += (POINTING[i] - p[HR + i]) * k; p[TW] -= 0.25 * k; p[LF] += 3 * k; }
+      fig.bounce = frame.dist / STRIDE * TAU * 2; fig.bounceAmp = 0.7 * frame.gait; // the ponytail bounces with the steps
       fig.look.set(frame.face);
       fig.setFacing(frame.facing); fig.clock = t;
       fig.solve(frame.point > 0 ? frame.aimX : Number.NaN, frame.aimY, frame.point);

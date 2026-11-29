@@ -136,9 +136,9 @@ export function walk(p: Float64Array, dist: number, k: number) {
   p.set(RELAXED);
   if (k <= 0) return;
   const a = dist / STRIDE * TAU, s = Math.sin(a);
-  footPath(p, FR, a, 14 * k, 8 * k); footPath(p, FL, a + Math.PI, 14 * k, 8 * k);
-  p[PH] += k * Math.cos(2 * a); p[LF] += 2 * k; p[TW] = 0.14 * k * s;
-  p[HR] -= 9 * k * s; p[HL] += 9 * k * s;
+  footPath(p, FR, a, 14 * k, 11 * k); footPath(p, FL, a + Math.PI, 14 * k, 11 * k);
+  p[PH] -= 0.8 * k * (1 - Math.cos(2 * a)); p[LF] += 3 * k; // the hips dip as the legs spread (never rise above standing height: the legs could not reach the ground) p[TW] = 0.18 * k * s;
+  p[HR] -= 11 * k * s; p[HL] += 11 * k * s;
 }
 /** Raises the right hand and waves it (`ms` is the time since the wave began; `k` 0..1 how raised the arm is). */
 export function wave(p: Float64Array, ms: number, k: number) {
@@ -149,8 +149,9 @@ export function wave(p: Float64Array, ms: number, k: number) {
 
 // Joint indices.
 const PELVIS = 0, CHEST = 1, HEAD = 2, SHR = 3, SHL = 4, ELR = 5, ELL = 6, HDR = 7, HDL = 8, HPR = 9, HPL = 10, KNR = 11, KNL = 12, ANR = 13, ANL = 14, TOR = 15, TOL = 16;
-// Face joints: each eye is the two ends of its width, each brow its inner and outer end, the mouth its two corners and middle plus two ends of its opening, and a hair knot.
-const E1R = 17, E2R = 18, E1L = 19, E2L = 20, B1R = 21, B2R = 22, B1L = 23, B2L = 24, MCR = 25, MCC = 26, MCL = 27, MO1 = 28, MO2 = 29, KNOT = 30, NJ = 31;
+// Face joints: each eye is the two ends of its width, each brow its inner and outer end, the mouth its two corners and middle plus two ends of its opening, and the
+// ponytail: KNOT (where it is tied, at the top back of the head) and four more joints along it.
+const E1R = 17, E2R = 18, E1L = 19, E2L = 20, B1R = 21, B2R = 22, B1L = 23, B2L = 24, MCR = 25, MCC = 26, MCL = 27, MO1 = 28, MO2 = 29, KNOT = 30, TL1 = 31, TL2 = 32, TL3 = 33, TL4 = 34, NJ = 35;
 export { PELVIS, CHEST, HEAD, SHR, SHL, ELR, ELL, HDR, HDL, HPR, HPL, KNR, KNL, ANR, ANL, TOR, TOL, KNOT, B1R, B2R, B1L, B2L, MCR, MCC, MCL };
 export type Limb = 'armR' | 'armL' | 'legR' | 'legL' | 'trunk';
 // bones: from joint, to joint, thickness (px), the limb it belongs to
@@ -167,7 +168,7 @@ export const CAPS: readonly (readonly [number, number, Limb])[] = [
 ];
 /** Limbs on the far side of the body, beside it, and on the camera's side. */
 export const BACK = 0, MID = 1, FRONT = 2;
-export const PALETTE = { far: 0x46505b, trunk: 0x6b7580, near: 0x9aa4ae, hands: 0xc0c8d0, headFill: 0xaeb7c0, headRim: 0x161b22, ink: 0x161b22, hair: 0x56606b };
+export const PALETTE = { far: 0x46505b, trunk: 0x6b7580, near: 0x9aa4ae, hands: 0xc0c8d0, headFill: 0xaeb7c0, headRim: 0x161b22, ink: 0x161b22, hair: 0x5d6874, tie: 0xd6b477 };
 export const HEAD_R = 9.75, EYE_STROKE = 1.2, MOUTH_STROKE = 1.15;
 const FACE_R = 9.2;
 const EYE_Y = 1.4, BROW_Y = 4.9, MOUTH_Y = -3.6; // heights of the features on the head sphere, from its centre
@@ -184,6 +185,8 @@ export interface FaceView {
   ell: Float64Array;
 }
 export const ELL_EYE_R = 0, ELL_EYE_L = 5, ELL_MOUTH = 10;
+/** The ponytail is drawn as this many discs along its length, three numbers each (x, y, diameter), thick at the tie and thin at the tip. */
+export const TAIL_N = 25;
 
 export interface Figure {
   /** Joints on the stage, relative to the feet. */
@@ -195,6 +198,12 @@ export interface Figure {
   readonly face: FaceView;
   /** Which layer each limb draws in (BACK, MID or FRONT), following the facing. */
   readonly layer: Readonly<Record<Limb, number>>;
+  /** The ponytail as TAIL_N discs (x, y, diameter), and whether it draws in front of the head (seen from behind or from the side) or behind it (seen from the front). */
+  readonly tail: Float64Array;
+  tailFront: boolean;
+  /** What makes the ponytail swing besides time and the body's lean: a phase (radians) and how hard (0..1), set by the caller (a cast sets them from the strike, a walk from the step). */
+  bounce: number;
+  bounceAmp: number;
   /** The expression of the last solve (one object, rewritten in place): brow tilt (+ angry), eye openness, smile (-1..1), mouth open (0..1), happy eyes (0..1). */
   readonly expression: { tilt: number; eyes: number; smile: number; open: number; happy: number };
   /** Time (ms) that drives the blink, every 3.3 s. */
@@ -217,7 +226,8 @@ export function createFigure(squash: number): Figure {
   let timeline: Timeline = { move: 'thrust', windup: 0, release: 250 };
   let keys = KEYS.thrust, looks = LOOKS.fierce;
   let hx = 0, hy = 0, hz = 0, cp = 1, sp = 0; // the head's centre (forward, right, up) and the cosine / sine of its pitch, set each solve before the face is placed
-  const fig: Figure = { JX, JY, pose: cur, look: ex, face, layer, expression, clock: 0, setFacing, setTimeline, cast, solve };
+  const tail = new Float64Array(TAIL_N * 3);
+  const fig: Figure = { JX, JY, pose: cur, look: ex, face, layer, tail, tailFront: true, bounce: 0, bounceAmp: 0, expression, clock: 0, setFacing, setTimeline, cast, solve };
 
   // Local (forward f, right r, up h) to the stage: the ground plane is squashed by the packs' ratio, heights are plain pixels.
   const put = (j: number, f: number, r: number, h: number) => {
@@ -251,6 +261,7 @@ export function createFigure(squash: number): Figure {
     // camera, the arms (held forward) are in front or behind, and the legs stay beside the torso.
     const side = (right: boolean, arm: boolean) => Math.abs(cosA) > 0.25 ? ((cosA > 0) === right ? FRONT : BACK) : arm ? (sinA > 0 ? FRONT : BACK) : MID;
     layer.armR = side(true, true); layer.armL = side(false, true); layer.legR = side(true, false); layer.legL = side(false, false);
+    fig.tailFront = sinA < 0.12; // facing away or sideways the ponytail is seen over the head, facing the camera it is behind it
     return true;
   }
   function setTimeline(next: Timeline) { timeline = next; keys = KEYS[next.move]; looks = LOOKS[next.mood ?? MOOD_OF_MOVE[next.move]]; }
@@ -264,6 +275,7 @@ export function createFigure(squash: number): Figure {
     cur[PH] += Math.sin(breath * 0.0027) * 0.7; // a slow breath
     cur[LF] += Math.sin(breath * 0.0027 + 0.6) * 0.5;
     fig.clock = breath;
+    fig.bounce = ms * 0.018; fig.bounceAmp = ms >= release ? 1.2 * Math.exp(-(ms - release) / 260) : 0; // the ponytail whips at the release
     // The pack states where its casting hand is (the hand_r anchor, relative to the feet, in the baked direction). From the windup
     // until the recovery the right hand goes there, so the effect is charged in, and leaves, the figure's palm.
     let w = 0;
@@ -288,13 +300,39 @@ export function createFigure(squash: number): Figure {
     face.ell[slot] = (JX[a] + JX[b]) / 2; face.ell[slot + 1] = (JY[a] + JY[b]) / 2; face.ell[slot + 2] = dx; face.ell[slot + 3] = dy; face.ell[slot + 4] = h;
   };
 
+  // The ponytail: tied at the top back of the head, it rises, arcs back and falls, each joint swinging a little more than the one before
+  // (a slow sway on the clock, a bounce from the caller, streaming back as the chest leans forward).
+  const TAIL_AT = [-3, 0, 9, -8, 0, 12.6, -13.4, 0, 12, -17.6, 0, 7.2, -19.2, 0, 0.6];
+  const TAIL_LEN = [0, 1, 2, 3, 4].map(i => (i ? Math.hypot(TAIL_AT[i * 3] - TAIL_AT[i * 3 - 3], TAIL_AT[i * 3 + 1] - TAIL_AT[i * 3 - 2], TAIL_AT[i * 3 + 2] - TAIL_AT[i * 3 - 1]) : 0));
+  function solveTail() {
+    const swing = 0.3 + fig.bounceAmp, c = fig.clock, lean = cur[LF];
+    let pf = 0, pr = 0, ph = 0;
+    for (let i = 0; i <= 4; i++) {
+      const sway = Math.sin(c * 0.0035 + i * 0.8 + fig.bounce), flutter = Math.sin(c * 0.005 + i * 1.1 + fig.bounce * 1.3);
+      let f0 = TAIL_AT[i * 3] - 0.1 * i * lean, r0 = TAIL_AT[i * 3 + 1] + 1.1 * i * swing * sway, h0 = TAIL_AT[i * 3 + 2] + 0.8 * i * swing * flutter + 0.04 * i * lean;
+      if (i) { // a rope, not a rubber band: each joint stays its own distance from the one before
+        const df = f0 - pf, dr = r0 - pr, dh = h0 - ph, k = TAIL_LEN[i] / (Math.hypot(df, dr, dh) || 1);
+        f0 = pf + df * k; r0 = pr + dr * k; h0 = ph + dh * k;
+      }
+      pf = f0; pr = r0; ph = h0;
+      const fr = f0 * ct - r0 * st, rr = f0 * st + r0 * ct; // turned with the head, then pitched
+      put(KNOT + i, hx + fr * cp + h0 * sp, hy + rr, hz + h0 * cp - fr * sp);
+    }
+    // discs along a smooth curve through the five joints (Catmull-Rom), tapering from the tie to the tip; close enough to read as one tapered stroke
+    for (let k = 0; k < TAIL_N; k++) {
+      const u = k / (TAIL_N - 1) * 4, seg = Math.min(3, Math.floor(u)), t = u - seg, t2 = t * t, t3 = t2 * t;
+      const j1 = KNOT + seg, j0 = Math.max(KNOT, j1 - 1), j2 = j1 + 1, j3 = Math.min(KNOT + 4, j2 + 1);
+      tail[k * 3] = 0.5 * (2 * JX[j1] + (JX[j2] - JX[j0]) * t + (2 * JX[j0] - 5 * JX[j1] + 4 * JX[j2] - JX[j3]) * t2 + (3 * JX[j1] - JX[j0] - 3 * JX[j2] + JX[j3]) * t3);
+      tail[k * 3 + 1] = 0.5 * (2 * JY[j1] + (JY[j2] - JY[j0]) * t + (2 * JY[j0] - 5 * JY[j1] + 4 * JY[j2] - JY[j3]) * t2 + (3 * JY[j1] - JY[j0] - 3 * JY[j2] + JY[j3]) * t3);
+      tail[k * 3 + 2] = 5 - 3.2 * k / (TAIL_N - 1);
+    }
+  }
+
   function solveFace() {
     hx = J3[HEAD * 3]; hy = J3[HEAD * 3 + 1]; hz = J3[HEAD * 3 + 2];
     cp = Math.cos(ex[XPT]); sp = Math.sin(ex[XPT]);
     expression.tilt = ex[XT]; expression.eyes = (ex[XER] + ex[XEL]) / 2; expression.smile = ex[XSM]; expression.open = ex[XOP]; expression.happy = ex[XHA];
-    // hair knot at the top back of the head: seen above it from the front, on it from behind
-    const kf = -3 * cp + 8.6 * sp, ku = 8.6 * cp + 3 * sp;
-    put(KNOT, hx + kf * ct, hy + kf * st, hz + ku);
+    solveTail();
     // eyes (a blink every 3.3 s shuts them for 120 ms)
     const phase = ((fig.clock % 3300) + 3300) % 3300, shut = phase < 120 ? 1 - 0.9 * Math.sin(phase / 120 * Math.PI) : 1;
     const happy = face.happy = ex[XHA] > 0.5;

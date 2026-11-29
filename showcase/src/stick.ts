@@ -4,7 +4,7 @@
 // (a white pixel, a disc and an arch texture) to where the core put the joints, and allocates nothing per frame.
 import { Container, Matrix, Sprite, Texture } from 'pixi.js';
 import {
-  BACK, BONES, CAPS, ELL_EYE_L, ELL_EYE_R, ELL_MOUTH, EYE_STROKE, FRONT, HDL, HDR, HEAD, KNOT, MOUTH_STROKE, PALETTE,
+  BACK, BONES, CAPS, ELL_EYE_L, ELL_EYE_R, ELL_MOUTH, EYE_STROKE, FRONT, HDL, HDR, HEAD, KNOT, MOUTH_STROKE, PALETTE, TAIL_N,
   B1L, B1R, B2L, B2R, MCC, MCL, MCR, MID, createFigure, type Limb, type Timeline,
 } from './stick-core';
 
@@ -61,15 +61,19 @@ export function createStick(parent: Container, squash: number): StickRig {
     const sprite = new Sprite(circle); sprite.anchor.set(0.5); sprite.scale.set(d / CIRCLE); sprites[limb].push(sprite);
     return { j, sprite, limb };
   });
-  // The head: a rimmed disc with a hair knot, then the face. The face sits on the sphere of the head and each part is shown only
-  // while that part of the sphere is turned toward the camera: a whole face in front view, one eye in profile, hair from behind.
+  // The head: a rimmed disc with a ponytail, then the face. The face sits on the sphere of the head and each part is shown only
+  // while that part of the sphere is turned toward the camera: a whole face in front view, one eye in profile. The ponytail is a chain of
+  // discs (a dark rim under each, then the hair) with a gold tie, behind the head from the front and over it from behind or the side.
   const disc = (tint: number, d: number, texture = circle) => { const s = new Sprite(texture); s.anchor.set(0.5); s.tint = tint; s.scale.set(d / CIRCLE); return s; };
   const bar = (tint: number) => { const s = new Sprite(Texture.WHITE); s.anchor.set(0.5); s.tint = tint; return s; };
-  const headRim = disc(PALETTE.headRim, 23), headFill = disc(PALETTE.headFill, 19.5), knotRim = disc(PALETTE.headRim, 7.6), knot = disc(PALETTE.hair, 5.8);
+  const headRim = disc(PALETTE.headRim, 23), headFill = disc(PALETTE.headFill, 19.5), tie = disc(PALETTE.tie, 3.4);
+  const tailRims = Array.from({ length: TAIL_N }, () => disc(PALETTE.headRim, 1)), tailHair = Array.from({ length: TAIL_N }, () => disc(PALETTE.hair, 1));
   const eyeR = disc(PALETTE.ink, 1), eyeL = disc(PALETTE.ink, 1), mouthOpen = disc(PALETTE.ink, 1);
   const mouthR = bar(PALETTE.ink), mouthL = bar(PALETTE.ink), browR = bar(PALETTE.ink), browL = bar(PALETTE.ink);
-  const headParts = [headRim, headFill, knotRim, knot, eyeR, eyeL, mouthOpen, mouthR, mouthL, browR, browL]; // discs first, then the bars: fewer texture switches in a batch
-  layers[FRONT].addChild(...headParts);
+  const faceParts = [eyeR, eyeL, mouthOpen, mouthR, mouthL, browR, browL]; // discs first, then the bars: fewer texture switches in a batch
+  const ponytail = [...tailRims, ...tailHair, tie];
+  const headParts = () => (fig.tailFront ? [headRim, headFill, ...ponytail, ...faceParts] : [...ponytail, headRim, headFill, ...faceParts]);
+  layers[FRONT].addChild(...headParts());
   const mat = new Matrix();
 
   // Which layer a limb draws in follows the facing; limbs are tinted by it (far side dark, camera side light).
@@ -79,7 +83,7 @@ export function createStick(parent: Container, squash: number): StickRig {
     for (const limb of ['armR', 'armL', 'legR', 'legL'] as const) place(limb, layers[fig.layer[limb]]);
     for (const b of bones) b.sprite.tint = b.sprite.parent === layers[FRONT] ? PALETTE.near : b.sprite.parent === layers[BACK] ? PALETTE.far : PALETTE.trunk;
     for (const c of caps) c.sprite.tint = c.limb === 'trunk' ? PALETTE.trunk : c.sprite.parent === layers[FRONT] ? (c.j === HDR || c.j === HDL ? PALETTE.hands : PALETTE.near) : c.sprite.parent === layers[BACK] ? PALETTE.far : PALETTE.trunk;
-    layers[FRONT].addChild(...headParts); // the head and its face draw last in the front layer
+    layers[FRONT].addChild(...headParts()); // the head, its ponytail and its face draw last in the front layer
   }
   layout();
 
@@ -103,7 +107,11 @@ export function createStick(parent: Container, squash: number): StickRig {
       }
       for (const c of caps) c.sprite.position.set(JX[c.j], JY[c.j]);
       headRim.position.set(JX[HEAD], JY[HEAD]); headFill.position.set(JX[HEAD], JY[HEAD]);
-      knotRim.position.set(JX[KNOT], JY[KNOT]); knot.position.set(JX[KNOT], JY[KNOT]);
+      tie.position.set(JX[KNOT], JY[KNOT]);
+      for (let k = 0; k < TAIL_N; k++) {
+        const x = fig.tail[k * 3], y = fig.tail[k * 3 + 1], d = fig.tail[k * 3 + 2];
+        tailRims[k].position.set(x, y); tailRims[k].scale.set((d + 1.5) / CIRCLE); tailHair[k].position.set(x, y); tailHair[k].scale.set(d / CIRCLE);
+      }
       const tex = face.happy ? arch : circle;
       eyeR.visible = face.eyeR; eyeL.visible = face.eyeL;
       if (face.eyeR) { eyeR.texture = tex; fit(eyeR, ELL_EYE_R); }

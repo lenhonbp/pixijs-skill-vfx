@@ -1,13 +1,13 @@
 // Copyright (c) 2026 lenhonbp <lenhonbp@gmail.com> — MIT
-// The first-load cameo's script: from any layout it is a short, continuous visit by a dummy small enough for the header bar that starts and ends
-// inside the rift, is only inside a rift that is wide open, comes out facing the viewer and goes in with its back to it, stops where the logo is,
-// and gives the same frame for the same time.
+// The first-load cameo's script: from any layout it is a ~15 s, continuous visit by a dummy small enough for the header bar that starts and ends
+// inside the rift, walks at a walking pace along the ground in the direction it faces (so its footsteps never slide), is only in the rift's dark
+// while the rift is wide open, stops where the logo is, and gives the same frame for the same time.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 
 const out = await build({ entryPoints: [new URL('../src/intro/script.ts', import.meta.url).pathname], bundle: true, format: 'esm', write: false, platform: 'node', logLevel: 'silent' });
-const { buildScript, layoutOf, newFrame, HELLO, LINE1, LINE2 } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
+const { buildScript, layoutOf, newFrame, SQUASH, FLOOR_DEPTH, HELLO, LINE1, LINE2 } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
 
 const logoAt = left => ({ left, top: 15, right: left + 122, bottom: 41 });
 const LAYOUTS = [[320, 16], [375, 16], [390, 16], [768, 24], [1024, 24], [1440, 97], [1920, 337]].map(([vw, left]) => ({ vw, g: layoutOf(vw, 57, logoAt(left)) }));
@@ -19,15 +19,15 @@ test('every layout puts a small dummy in the header, the rift to the right of th
     assert.ok(g.floor - 106 * g.scale >= 3 && g.floor <= 57, `${vw}: the figure does not fit in the 57 px header (feet ${g.floor}, top ${g.floor - 106 * g.scale})`);
     assert.ok(g.stop > g.logo.right && g.stop < g.rift, `${vw}: stop ${g.stop} between logo and rift ${g.rift}`);
     assert.ok(g.rift <= vw - 40, `${vw}: rift ${g.rift} off the page`);
-    assert.ok(g.rift - g.stop >= 40, `${vw}: only ${g.rift - g.stop} px to walk`);
+    assert.ok(g.rift - g.stop >= 60, `${vw}: only ${g.rift - g.stop} px to walk`);
   }
 });
 
-test('the visit is 6 to 9 seconds, starts hidden inside the rift and ends hidden again', () => {
+test('the visit is about 15 seconds, starts hidden at the back of the rift and ends hidden again', () => {
   for (const { vw, g } of LAYOUTS) {
     const s = buildScript(g), f = fr();
-    assert.ok(s.duration > 6000 && s.duration < 9000, `${vw}: ${s.duration} ms`);
-    s.frameAt(0, f); assert.equal(f.visible, false); assert.equal(f.x, g.rift); assert.equal(f.depth, 1);
+    assert.ok(s.duration > 13500 && s.duration < 16500, `${vw}: ${s.duration} ms`);
+    s.frameAt(0, f); assert.equal(f.visible, false); assert.equal(f.x, g.rift + 6); assert.equal(f.y, g.floor - FLOOR_DEPTH); assert.equal(f.depth, 1);
     s.frameAt(s.duration, f); assert.equal(f.visible, false); assert.ok(f.rift.len < 0.01 && f.rift.open < 0.01, `${vw}: the rift is not sealed at the end`);
     assert.ok(s.bursts.every((b, i) => b >= 0 && b < s.duration && (i === 0 || b > s.bursts[i - 1])));
   }
@@ -39,7 +39,7 @@ test('position, heading and footsteps are continuous, and nothing is outside its
     s.frameAt(0, prev);
     for (let t = 4; t <= s.duration; t += 4) {
       s.frameAt(t, f);
-      assert.ok(Math.abs(f.x - prev.x) <= 1, `${vw}: x jumps ${f.x - prev.x} at ${t}`);
+      assert.ok(Math.abs(f.x - prev.x) <= 1 && Math.abs(f.y - prev.y) <= 1, `${vw}: position jumps at ${t}`);
       assert.ok(Math.abs(f.depth - prev.depth) <= 0.02 && Math.abs(f.alpha - prev.alpha) <= 0.05, `${vw}: depth or opacity jumps at ${t}`);
       assert.ok(Math.abs(f.facing - prev.facing) <= 3, `${vw}: heading jumps ${f.facing - prev.facing} at ${t}`);
       assert.ok(f.dist >= prev.dist - 1e-9, `${vw}: walks backwards at ${t}`);
@@ -47,12 +47,32 @@ test('position, heading and footsteps are continuous, and nothing is outside its
       assert.ok(f.rift.len >= 0 && f.rift.len <= 1 && f.rift.open >= 0 && f.rift.open <= 1 && f.rift.glow >= 0, `${vw}: rift out of range at ${t}`);
       assert.ok([...f.face].every(Number.isFinite) && Math.abs(f.face[9]) < 0.45, `${vw}: bad face at ${t}`);
       assert.ok(f.caption.alpha >= 0 && f.caption.alpha <= 1 && f.caption.chars1 <= LINE1.length && f.caption.chars2 <= LINE2.length && (f.caption.id !== 1 || f.caption.chars1 <= HELLO.length));
-      prev.x = f.x; prev.facing = f.facing; prev.dist = f.dist; prev.depth = f.depth; prev.alpha = f.alpha;
+      prev.x = f.x; prev.y = f.y; prev.facing = f.facing; prev.dist = f.dist; prev.depth = f.depth; prev.alpha = f.alpha;
     }
   }
 });
 
-test('the dummy is only inside the rift while it is wide open, comes out facing the viewer and goes in facing away, deeper means smaller and darker', () => {
+test('walking is at a walking pace, along the ground in the direction it faces, with footsteps that cover exactly the ground it covers', () => {
+  for (const { vw, g } of LAYOUTS) {
+    const s = buildScript(g), a = fr(), b = fr();
+    let walked = 0, fastest = 0;
+    for (let t = 0; t < s.duration; t += 4) {
+      s.frameAt(t, a); s.frameAt(t + 4, b);
+      fastest = Math.max(fastest, (b.dist - a.dist) / 0.004);
+      if (a.gait < 0.9 || b.gait < 0.9) continue;
+      const dx = b.x - a.x, dy = b.y - a.y, move = Math.hypot(dx, dy / SQUASH) / g.scale;
+      if (move < 0.01) continue;
+      walked += move;
+      const th = a.facing * Math.PI / 180, hx = Math.cos(th), hy = Math.sin(th) * SQUASH;
+      assert.ok((dx * hx + dy * hy) / (Math.hypot(dx, dy) * Math.hypot(hx, hy)) > Math.cos(12 * Math.PI / 180), `${vw}: at ${t} it moves (${dx.toFixed(3)}, ${dy.toFixed(3)}) while facing ${a.facing.toFixed(1)}`);
+      assert.ok(Math.abs((b.dist - a.dist) - move) <= 0.02 * move + 1e-6, `${vw}: at ${t} the feet cover ${b.dist - a.dist} but the body ${move}`);
+    }
+    assert.ok(walked > 250, `${vw}: only ${walked} figure px walked`);
+    assert.ok(fastest <= 85, `${vw}: it hurries at ${fastest} figure px/s`);
+  }
+});
+
+test('the dummy is only in the rifts dark while the rift is wide open, steps out heading down-left and goes in heading up-right', () => {
   for (const { vw, g } of LAYOUTS) {
     const s = buildScript(g), f = fr();
     let cameOut = false, wentIn = false, deepest = 0;
@@ -61,8 +81,8 @@ test('the dummy is only inside the rift while it is wide open, comes out facing 
       if (f.visible && f.depth > 0.01) {
         assert.ok(f.rift.open >= 0.9 && f.rift.len >= 0.99, `${vw}: at ${t} the dummy is ${f.depth} deep in a rift that is open ${f.rift.open}`);
         if (f.depth > 0.4) assert.ok(Math.abs(f.x - g.rift) <= 13, `${vw}: at ${t} the dummy is ${f.depth} deep but ${f.x - g.rift} px from the middle of the rift`);
-        if (f.depth < 0.7 && f.facing > 0) { cameOut = true; assert.ok(f.facing >= 89 && f.facing <= 126, `${vw}: comes out facing ${f.facing}`); }
-        if (f.depth < 0.7 && f.facing < 0) { wentIn = true; assert.ok(f.facing <= -40 && f.facing >= -81, `${vw}: goes in facing ${f.facing}`); }
+        if (f.depth < 0.7 && f.facing > 0) { cameOut = true; assert.ok(Math.abs(f.facing - 135) < 0.5, `${vw}: comes out facing ${f.facing}`); }
+        if (f.depth < 0.7 && f.facing < 0) { wentIn = true; assert.ok(Math.abs(f.facing + 45) < 0.5, `${vw}: goes in facing ${f.facing}`); }
         deepest = Math.max(deepest, f.depth);
       }
     }

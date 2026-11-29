@@ -22,7 +22,7 @@ test('walking: stance feet stay planted while the body goes by (no sliding), and
   for (let d = 0; d < STRIDE * 3; d += 0.5) {
     walk(f.pose, d, 1); f.solve();
     assert.ok(f.pose[FR + 2] >= 0 && f.pose[FL + 2] >= 0, 'foot below the ground at ' + d);
-    assert.ok(f.pose[FR + 2] <= 8.001 && f.pose[FL + 2] <= 8.001, 'foot lifted too high at ' + d);
+    assert.ok(f.pose[FR + 2] <= 11.001 && f.pose[FL + 2] <= 11.001, 'foot lifted too high at ' + d);
     const phase = d % STRIDE;
     if (phase >= STRIDE / 2 + 0.5 && phase < STRIDE - 0.5) note(worldR, Math.floor(d / STRIDE), d + f.JX[ANR]); // right foot on the ground
     if (phase >= 0.5 && phase < STRIDE / 2 - 0.5) note(worldL, Math.floor(d / STRIDE), d + f.JX[ANL]);          // left foot on the ground
@@ -88,4 +88,22 @@ test('moves, moods and cue timing are chosen from the skill', () => {
   assert.deepEqual([...hits], [420, 500]);
   assert.equal(timelineOf([], 'buff', 'x').timeline.release, 250);
   assert.equal(facingOf(0, -1, 0, 100, 50), 180); assert.equal(facingOf(180, -1, 100, 0, 50), 180); assert.equal(facingOf(0, -1, 0, 100, 0), 0);
+});
+
+test('the ponytail trails behind the head, shows over it from behind and the side and behind it from the front, and swings deterministically', () => {
+  const { TAIL_N, HEAD, KNOT } = core;
+  const at = (deg, clock = 0, amp = 0) => { const f = createFigure(SQUASH); f.pose.set(RELAXED); f.look.set(FACES.calm); f.setFacing(deg); f.clock = clock; f.bounceAmp = amp; f.solve(); return f; };
+  for (const deg of [0, 180]) { // in profile the tip is on the side the figure is not facing
+    const f = at(deg), tipX = f.tail[(TAIL_N - 1) * 3], headX = f.JX[HEAD];
+    assert.ok(deg === 0 ? tipX < headX - 8 : tipX > headX + 8, `facing ${deg}: tip at ${tipX - headX} from the head`);
+  }
+  assert.deepEqual(DIRS.map(d => at(d).tailFront), [true, false, false, false, true, true, true, true]); // seen over the head except when the figure faces the camera
+  const a = at(90, 1234, 0.5), b = at(90, 1234, 0.5), c = at(90, 2000, 0.5);
+  assert.deepEqual([...a.tail], [...b.tail]); assert.notDeepEqual([...a.tail], [...c.tail]);
+  // it is tied at the top of the head, tapers to the tip, and never stretches or shrinks much however hard it swings
+  const len = f => { let n = 0; for (let k = 1; k < TAIL_N; k++) n += Math.hypot(f.tail[k * 3] - f.tail[(k - 1) * 3], f.tail[k * 3 + 1] - f.tail[(k - 1) * 3 + 1]); return n; };
+  assert.ok(a.JY[KNOT] < a.JY[HEAD] - 4, 'the tie is not on top of the head');
+  assert.ok(a.tail[2] > a.tail[(TAIL_N - 1) * 3 + 2] + 2, 'it does not taper');
+  const calm = len(at(90, 0, 0)), whip = Math.max(...Array.from({ length: 40 }, (_, i) => len(at(90, i * 50, 1.2))));
+  assert.ok(whip > calm * 0.85 && whip < calm * 1.2, `length ${calm} -> ${whip}`);
 });

@@ -68,12 +68,12 @@ node skills/lenhon-vfx/scripts/fetch-packs.mjs hoa-fireball --out public/vfx
   isometric camera. Its pose is a function of the playback clock and the pack's `windup`
   and `release` cues (thrust, slam, open, point or lunge, by skill category), so it lands
   each cast on the effect's own beat; the casting hand follows the pack's `hand_r` anchor,
-  and a face (eyes, brows, mouth, a hair knot that tells front from back) takes the mood of the
+  and a face (eyes, brows, mouth) and a swinging ponytail with a gold tie (which tells front from back) take the mood of the
   skill's category: a glare and a shout for attacks, a steady channel, a roar for area blasts,
   a laugh for buffs, a smirk for control and a sneer for curses. lenhon.dev's inspector uses
   the same figure, and its landing page greets a first-time visitor with a short cameo of it,
-  small enough to live in the header bar (it tears a rift beside the logo, walks out of it,
-  says hello, introduces the site and goes back in).
+  small enough to live in the header bar (it tears a rift beside the logo, walks out of it at
+  a walking pace, says hello, introduces the site and goes back in; about 15 s).
 - **English + Vietnamese** names, searchable collection, shareable skill links,
   copyable integration snippets and per-skill desktop/mobile pack downloads.
 
