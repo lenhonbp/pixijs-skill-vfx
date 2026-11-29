@@ -195,7 +195,7 @@ Plays without these options behave as before. A pack without `hit` cues has no c
 
 ## Flow trails
 
-`FlowTrail` draws high-velocity energy, flame and wind ribbons from one small energy texture and one 64x64 wrapping noise texture,
+`FlowTrail` draws high-velocity energy, flame and wind ribbons from one small energy texture and one 128x128 wrapping noise texture,
 animated on the GPU instead of baked into dozens of frames (Pixi 8 on WebGL; `FlowTrail.supported(app)` tells you).
 
 ```ts
