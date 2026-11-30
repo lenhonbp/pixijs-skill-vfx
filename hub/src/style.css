@@ -357,3 +357,13 @@ details > summary::-webkit-details-marker { display: none; }
 .to-top:hover { border-color: var(--color-accent); }
 @media (prefers-reduced-motion: reduce) { .to-top { transition: none; } }
 @media (min-width: 1024px) and (pointer: fine) { .to-top { right: 24px; bottom: 24px; } }
+
+/* ── Ink wash behind the header logo ──
+   Static (drawn once, composited), a touch warmer than the header, never behind anything that is not the lockup. --bloom (0..1) is set
+   by the first-load cameo while Bon's hand is on the logo: the wash grows and darkens-in for about a second and settles back to rest. */
+header a[aria-label="lenhon.dev home"] { position: relative; isolation: isolate; }
+.logo-ink {
+  position: absolute; z-index: -1; left: -30px; top: 50%; width: 232px; height: 54px; margin-top: -27px; overflow: visible; pointer-events: none;
+  filter: blur(2.6px); transform-origin: 18% 50%; will-change: transform, opacity;
+  opacity: calc(var(--ink-rest, 0.2) + 0.12 * var(--bloom, 0)); transform: scale(calc(1 + 0.16 * var(--bloom, 0)));
+}

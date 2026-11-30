@@ -79,3 +79,10 @@ test('the glance tier agrees with the measured VRAM', () => {
     assert.equal(first, c.vram.bytes <= 45_000_000 ? 'A15 Verified' : 'Desktop Tier', c.id);
   }
 });
+
+test('the header logo carries one decorative ink wash and stays a plain accessible link', () => {
+  const link = html.match(/<a href="\/"[^>]*aria-label="lenhon\.dev home">[\s\S]*?<\/a>/)[0];
+  assert.equal((link.match(/class="logo-ink"/g) ?? []).length, 1);
+  assert.match(link, /class="logo-ink"[^>]*aria-hidden="true"/);
+  assert.match(link, /lenhon<span class="text-accent">\.dev<\/span>/);
+});

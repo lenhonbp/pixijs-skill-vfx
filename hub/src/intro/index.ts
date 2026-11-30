@@ -76,26 +76,27 @@ export async function playIntro(options: { paused?: boolean } = {}): Promise<Int
     drawMotes(ctx, g, frame, t, script.bursts);
     drawPulse(ctx, g, frame);
     drawCaption(ctx, g, frame, left, width);
-    soften(frame.blur);
+    soften(frame.blur); bloom(frame.bloom);
   }
   // The logo is a real link, so it is only ever softened, never hidden: up to 2.4 px of blur and a little dimming, put back by every way out.
   function soften(b: number) {
     logo.style.filter = b > 0.004 ? `blur(${(b * 2.4).toFixed(2)}px)` : '';
     logo.style.opacity = b > 0.004 ? String((1 - b * 0.42).toFixed(3)) : '';
   }
+  function bloom(k: number) { if (k > 0.002) logo.style.setProperty('--bloom', k.toFixed(3)); else logo.style.removeProperty('--bloom'); }
 
   let raf = 0, finish!: () => void, ending = false;
   const done = new Promise<void>(resolve => { finish = resolve; });
   const cleanup = () => {
     cancelAnimationFrame(raf);
     removeEventListener('click', stop, true); removeEventListener('keydown', onKey, true); removeEventListener('resize', onResize); document.removeEventListener('visibilitychange', onHidden);
-    soften(0); logo.style.transition = '';
+    soften(0); bloom(0); logo.style.transition = '';
     canvas.remove(); if (active === handle) active = undefined; finish();
   };
   function stop() {
     if (ending) return;
     ending = true; cancelAnimationFrame(raf);
-    logo.style.transition = 'filter .22s ease-out, opacity .22s ease-out'; soften(0); // in focus again as it fades
+    logo.style.transition = 'filter .22s ease-out, opacity .22s ease-out'; soften(0); bloom(0); // in focus again as it fades
     canvas.style.opacity = '0'; setTimeout(cleanup, 260);
   }
   // A click or tap, or Escape, skips it; scrolling (wheel, touch, keys) does not, and neither does the address bar of a phone growing and shrinking

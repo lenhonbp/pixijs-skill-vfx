@@ -134,3 +134,21 @@ test('the logo softens only while Bon is on its way to it, and is sharp again by
   }
   { const s = buildScript(LAYOUTS[0].g), f = fr(); s.frameAt(0, f); assert.equal(f.blur, 0); s.frameAt(s.duration, f); assert.equal(f.blur, 0); }
 });
+
+test('the ink wash blooms once, while the highlight is on, and is at rest (0) everywhere else', () => {
+  for (const { vw, g } of LAYOUTS) {
+    const s = buildScript(g), f = fr();
+    let peak = 0, from = -1, until = -1, prev = 0, pulseAt = -1;
+    for (let t = 0; t <= s.duration; t += 10) {
+      s.frameAt(t, f);
+      assert.ok(f.bloom >= 0 && f.bloom <= 1, `${vw}@${t}: bloom ${f.bloom}`);
+      assert.ok(Math.abs(f.bloom - prev) < 0.06, `${vw}@${t}: bloom jumps ${prev} -> ${f.bloom}`);
+      prev = f.bloom; peak = Math.max(peak, f.bloom);
+      if (f.bloom > 0) { if (from < 0) from = t; until = t; }
+      if (pulseAt < 0 && f.pulse >= 0) pulseAt = t;
+    }
+    assert.ok(peak > 0.98, `${vw}: never really blooms (${peak})`);
+    assert.ok(from >= pulseAt - 300 && until <= pulseAt + 2000, `${vw}: bloom ${from}..${until} is not around the highlight at ${pulseAt}`);
+    s.frameAt(0, f); assert.equal(f.bloom, 0); s.frameAt(s.duration, f); assert.equal(f.bloom, 0);
+  }
+});

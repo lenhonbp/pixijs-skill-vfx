@@ -28,6 +28,17 @@
   <header class="sticky top-0 z-40 border-b border-line/80 bg-ink/80 backdrop-blur-md supports-[backdrop-filter]:bg-ink/65">
     <div class="shell flex h-14 items-center justify-between gap-4">
       <a href="/" class="group flex items-center gap-2.5" aria-label="lenhon.dev home">
+        <!-- An ink wash behind the lockup: static, soft, a touch warmer than the header; Bon's touch makes it bloom (see src/intro). -->
+        <svg class="logo-ink" viewBox="0 0 240 60" aria-hidden="true" focusable="false">
+          <defs>
+            <radialGradient id="ink-core" cx="38%" cy="52%" r="62%"><stop offset="0" stop-color="#d6b477" stop-opacity=".95"/><stop offset=".55" stop-color="#d6b477" stop-opacity=".5"/><stop offset="1" stop-color="#d6b477" stop-opacity=".12"/></radialGradient>
+            <radialGradient id="ink-tail" cx="30%" cy="50%" r="70%"><stop offset="0" stop-color="#7cc7d6" stop-opacity=".55"/><stop offset="1" stop-color="#7cc7d6" stop-opacity="0"/></radialGradient>
+          </defs>
+          <path d="M16 31C8 18 44 6 82 10c36-8 86-2 114 8 32 6 40 22 10 30-30 8-78 4-114 6C54 56 20 48 16 31Z" fill="url(#ink-core)"/>
+          <path d="M16 31C8 18 44 6 82 10c36-8 86-2 114 8 32 6 40 22 10 30-30 8-78 4-114 6C54 56 20 48 16 31Z" fill="none" stroke="#d6b477" stroke-opacity=".55" stroke-width="1.1"/>
+          <path d="M150 24c24-6 56 0 62 10s-24 14-52 12-28-14-10-22Z" fill="url(#ink-tail)"/>
+          <circle cx="224" cy="14" r="2.4" fill="#d6b477"/><circle cx="234" cy="30" r="1.4" fill="#d6b477"/><circle cx="7" cy="46" r="1.8" fill="#d6b477"/>
+        </svg>
         <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true" class="shrink-0">
           <rect x="0.5" y="0.5" width="31" height="31" rx="8" fill="#11161d" stroke="#30363d"/>
           <path d="M16 6.5 25.5 12v9.5L16 27 6.5 21.5V12Z" fill="none" stroke="#d6b477" stroke-width="1.6" stroke-linejoin="round"/>
