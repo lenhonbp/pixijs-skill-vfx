@@ -19,14 +19,22 @@ export const network = {
 /**
  * The strip every site carries.
  * @param {'hub' | 'vfx' | 'props'} current the site this page belongs to (marked aria-current)
- * @param {{ label?: string }} [options] label: accessible name of the nav (localised by Vietnamese pages)
+ * @param {{ label?: string, compact?: {actionHref: string, actionLabel: string, menuLabel: string} }} [options]
  */
 export function eco(current, options = {}) {
   const label = esc(options.label ?? 'lenhon.dev network');
   const links = network.sites.map(s =>
     `<a href="${s.href}" data-site="${s.id}"${s.id === current ? ' aria-current="page"' : ''}><i aria-hidden="true"></i><span>${s.label}</span></a>`).join('');
-  return `<nav class="eco" aria-label="${label}"><a class="eco-home" href="${network.hub}"${current === 'hub' ? ' aria-current="page"' : ''}>${ecoMark}<span>lenhon<b>.dev</b></span></a>`
-    + `<span class="eco-links">${links}<a class="eco-gh" href="${network.github.href}" rel="noopener" aria-label="GitHub ${network.github.handle}">${ghMark}<span>${network.github.handle}</span></a></span></nav>`;
+  const site = network.sites.find(s => s.id === current);
+  const other = network.sites.find(s => s.id !== current);
+  const mobile = options.compact && site && other
+    ? `<div class="eco-mobile"><a class="eco-mobile-home" href="${site.href}">${ecoMark}<span>${site.label}</span></a>`
+      + `<div class="eco-mobile-actions"><a class="eco-mobile-action" href="${esc(options.compact.actionHref)}">${esc(options.compact.actionLabel)}</a>`
+      + `<details class="eco-menu"><summary aria-label="${esc(options.compact.menuLabel)}"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/></svg></summary>`
+      + `<div class="eco-menu-links"><a href="${network.hub}">lenhon.dev</a><a href="${other.href}">${other.label}</a></div></details></div></div>`
+    : '';
+  return `<nav class="eco${mobile ? ' eco-compact' : ''}" aria-label="${label}"><a class="eco-home" href="${network.hub}"${current === 'hub' ? ' aria-current="page"' : ''}>${ecoMark}<span>lenhon<b>.dev</b></span></a>`
+    + `<span class="eco-links">${links}<a class="eco-gh" href="${network.github.href}" rel="noopener" aria-label="GitHub ${network.github.handle}">${ghMark}<span>${network.github.handle}</span></a></span>${mobile}</nav>`;
 }
 
 /**

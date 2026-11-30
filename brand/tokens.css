@@ -89,3 +89,21 @@
 .lh-btn-accent { border-color: var(--lh-accent); background: var(--lh-accent); color: var(--lh-ink); }
 .lh-btn-accent:hover { background: color-mix(in srgb, var(--lh-accent) 85%, #fff); border-color: transparent; }
 @media (pointer: coarse) { .lh-btn { min-height: 44px; } }
+
+/* Compact storefront navigation: one pinned row, with cross-site links behind a native disclosure. */
+.eco-mobile { display: none; }
+@media (max-width: 720px) {
+  .eco-compact > .eco-home, .eco-compact > .eco-links { display: none; }
+  .eco-compact { padding-inline: max(12px, var(--lh-gutter)); }
+  .eco-compact .eco-mobile { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .eco-compact .eco-mobile-home { color: var(--lh-text); font: 600 13px var(--lh-font-mono); }
+  .eco-mobile-home svg { flex: none; color: var(--lh-gold); }
+  .eco-mobile-actions { display: flex; align-items: center; gap: 4px; }
+  .eco-compact .eco-mobile-action { padding-inline: 8px; color: var(--lh-gold); font-weight: 600; }
+  .eco-menu { position: relative; }
+  .eco-menu summary { box-sizing: border-box; display: grid; place-items: center; width: 44px; min-height: calc(var(--lh-eco-height) - 1px); cursor: pointer; color: var(--lh-text); list-style: none; }
+  .eco-menu summary::-webkit-details-marker { display: none; }
+  .eco-menu summary:focus-visible { outline: 2px solid var(--lh-gold); outline-offset: -3px; }
+  .eco-menu-links { position: absolute; top: 100%; right: 0; min-width: 144px; padding: 4px; border: 1px solid var(--lh-line); border-radius: var(--lh-radius); background: var(--lh-ink-2); box-shadow: 0 8px 18px #0008; }
+  .eco-menu-links a { display: flex; padding: 0 10px; }
+}

@@ -366,6 +366,7 @@ h1 { margin-bottom: 10px; font-size: clamp(34px, 2.9vw, 44px); line-height: 1.1;
 @media (pointer: coarse) { .tip-mouse { display: none; } .tip-touch { display: inline; } }
 @media (max-width: 720px) {
   html { scroll-padding-top: calc(var(--lh-eco-height) + var(--dock-h, 0px)); }
+  .eco-compact + .site-header { display: none; }
   .viewer { display: contents; }
   .dock { position: sticky; top: var(--lh-eco-height); z-index: 12; background: var(--surface); border-bottom: 1px solid var(--line-strong); box-shadow: 0 12px 22px -14px #000d; }
   /* Compact header: the name and badge. */
