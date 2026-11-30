@@ -32,8 +32,7 @@
 }
 
 @layer base {
-  /* --hub-header is the sticky header's height (56px + 1px rule); the sticky showcase toolbar sticks right under it. */
-  :root { color-scheme: dark; --hub-header: 57px; }
+  :root { color-scheme: dark; }
   /* A stable gutter means locking scroll for the inspector never shifts the page sideways. */
   html { scroll-behavior: smooth; scroll-padding-top: 4.5rem; scrollbar-gutter: stable; -webkit-text-size-adjust: 100%; }
   html.is-modal { overflow: hidden; }
@@ -59,32 +58,29 @@
 
   .badge { @apply rounded border px-1.5 py-0.5 font-mono text-[10.5px] leading-4 whitespace-nowrap; }
 
-  .chip {
-    @apply inline-flex h-8 items-center gap-2 rounded-full border border-line bg-surface px-3 text-[12.5px] text-muted transition-colors hover:border-line-strong hover:text-text;
-  }
-  .chip[aria-pressed="true"] { @apply border-line-strong bg-raised text-text; }
 
-  /* The showcase toolbar: type tabs and search on the first line, the category rail on the second, stuck under the header while the grid scrolls.
-     Its height never changes (the rail is one line at every width), so nothing below it shifts. */
-  .toolbar {
-    position: sticky; top: var(--hub-header); z-index: 20;
-    border-block: 1px solid var(--color-line);
-    background: color-mix(in srgb, var(--color-ink) 90%, transparent); backdrop-filter: blur(10px);
+  /* The showcase bar: the type tabs, and a link to the whole collection on that tab's store. */
+  .catalog-link {
+    display: inline-flex; min-height: 2.25rem; align-items: center; gap: 6px; padding: 0 2px; white-space: nowrap;
+    font: 500 12.5px/1 var(--font-mono); color: var(--color-muted); transition: color 150ms;
   }
-  .toolbar-inner { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 0.5rem; padding-block: 0.25rem; }
+  .catalog-link:hover { color: var(--color-text); }
+  /* The last tile of a curated grid: the way to the rest. Same footprint as a card, quieter surface. */
+  .catalog-more {
+    grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 6px 24px; padding: 18px 20px;
+    border: 1px dashed var(--color-line-strong); border-radius: 12px; color: var(--color-text); transition: border-color 150ms, background-color 150ms;
+    background: radial-gradient(28rem 14rem at 100% 0%, color-mix(in srgb, var(--color-accent) 8%, transparent), transparent 70%);
+  }
+  .catalog-more:hover { border-color: var(--color-accent); background-color: color-mix(in srgb, var(--color-raised) 40%, transparent); }
+  .catalog-more-title { display: inline-flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+  .catalog-more-note { max-width: 32ch; font-size: 13px; line-height: 1.55; color: var(--color-muted); }
+  .catalog-more-host { font: 400 11px/1 var(--font-mono); color: var(--color-faint); }
+  @media (min-width: 1024px) {
+    /* one quiet row under the grid: count | title | note | host */
+    .catalog-more { grid-template-columns: auto auto minmax(0, 1fr) auto; }
+    .catalog-more-note { max-width: none; }
+  }
 
-  /* Filter rail: one swipeable line at every width, snapping chip by chip (it bleeds to the screen edge on phones and fits whole from 1024px). */
-  .chip-rail {
-    display: flex; align-items: center; gap: 0.5rem; min-height: 2.25rem;
-    flex: 0 0 calc(100% + 2rem); margin-inline: -1rem; padding-inline: 1rem;
-    overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: 1rem; scrollbar-width: none;
-  }
-  .chip-rail::-webkit-scrollbar { display: none; }
-  .chip-rail > * { flex-shrink: 0; scroll-snap-align: start; }
-  .chip-rail > .chip-sep { flex: none; width: 1px; height: 1.25rem; margin-inline: 0.125rem; background: var(--color-line-strong); scroll-snap-align: none; }
-  @media (min-width: 640px) {
-    .chip-rail { flex-basis: 100%; margin-inline: 0; padding-inline: 0; scroll-padding-inline: 0; }
-  }
   /* A plain swipeable row (the Phố Cổ groups on a phone). */
   .rail { scrollbar-width: none; overscroll-behavior-x: contain; }
   .rail::-webkit-scrollbar { display: none; }
@@ -101,17 +97,6 @@
     @apply border-line-strong;
     box-shadow: 0 0 0 1px rgb(255 255 255 / 0.02), 0 18px 40px -22px rgb(0 0 0 / 0.9);
   }
-
-  /* Specs & downloads: a native <details> under the glance row. */
-  .card-more-summary {
-    display: flex; min-height: 2.25rem; cursor: pointer; align-items: center; justify-content: space-between;
-    font: 500 11.5px/1 var(--font-mono); color: var(--color-muted); transition: color 150ms;
-  }
-  .card-more-summary:hover { color: var(--color-text); }
-  .card-chevron { transition: transform 150ms; }
-  .card-more[open] .card-chevron { transform: rotate(180deg); }
-  /* An open card grows alone; its row-mates keep their own height. */
-  [data-panel]:has(.card-more[open]) { align-items: start; }
 
   .panel { @apply rounded-xl border border-line bg-surface; }
 
@@ -195,6 +180,7 @@ details > summary::-webkit-details-marker { display: none; }
 .pv-label { display: none; margin-bottom: 5px; font: 500 10.5px/1 var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-faint); }
 .pv-links { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
 .pv-links .btn { min-width: 0; padding-inline: 8px; }
+.pv-note { margin: -2px 0 0; font-size: 12px; line-height: 1.5; color: var(--color-faint); }
 .pv-hint { display: none; margin-top: auto; padding-top: 6px; font: 400 10.5px/1.5 var(--font-mono); color: var(--color-faint); }
 
 [data-pv-stage][data-bg="grid"] { background: #10141b; }
@@ -263,8 +249,7 @@ details > summary::-webkit-details-marker { display: none; }
 
 /* ── Touch (any width, tablets included): 44px targets ── */
 @media (pointer: coarse) {
-  .btn, .tab, .card-more-summary { min-height: 44px; }
-  .chip { min-height: 44px; height: auto; }
+  .btn, .tab, .catalog-link { min-height: 44px; }
   .scrubber { height: 44px; }
   .seg button { min-height: 44px; height: auto; }
   .pv-close { width: 44px; height: 44px; }
@@ -285,7 +270,6 @@ details > summary::-webkit-details-marker { display: none; }
 @media (max-width: 639px) {
   /* Touch targets: 44px minimum for header menu, tabs, chips, copy and download buttons, and the scrubber. */
   .tab { min-height: 44px; padding-inline: 12px; }
-  .chip { min-height: 44px; height: auto; padding-block: 0; padding-inline: 14px; }
   .scrubber { height: 44px; }
   .btn { min-height: 44px; }
   [data-menu] > summary { width: 44px; height: 44px; }
@@ -299,9 +283,6 @@ details > summary::-webkit-details-marker { display: none; }
   [role="tablist"] { max-width: 100%; overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; }
   [role="tablist"]::-webkit-scrollbar { display: none; }
   [role="tablist"] .tab { flex: 0 0 auto; }
-
-  /* Filter rail: smooth when it is nudged (arrow keys, focus); snapping and edge padding come from .chip-rail. */
-  .chip-rail { scroll-behavior: smooth; }
 
   /* Inspector: a full-screen sheet. The stage takes the free height; the transport and the controls (about 250px) stay on screen. */
   .inspector { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border: 0; border-radius: 0; }
@@ -323,7 +304,9 @@ details > summary::-webkit-details-marker { display: none; }
   .card { cursor: pointer; }
   .card-body { padding: 0.625rem 0.75rem 0.75rem; }
   .card h3 { overflow-wrap: anywhere; font-size: 14px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .card-native, .card-perf-x, .card-live, .card-more, .card-free, .card-hint { display: none; }
+  .card-native, .card-perf-x, .card-live, .card-free, .card-hint { display: none; }
+  /* the way to the rest spans the two-up grid on a phone */
+  .catalog-more { padding: 16px; }
   .card-perf { margin-top: 0.5rem; }
   .card [data-preview] { aspect-ratio: 16 / 10; }
 }
@@ -334,9 +317,7 @@ details > summary::-webkit-details-marker { display: none; }
 /* ── Landscape phones (short and wide): the header scrolls away ── */
 @media (orientation: landscape) and (max-height: 520px) {
   html { scroll-padding-top: 0; }
-  :root { --hub-header: 0px; }
   header.sticky { position: static; }
-  .toolbar { position: static; }
 }
 
 /* ── Inspector workbench: stage and transport left, one control column right (desktop, and landscape phones) ── */

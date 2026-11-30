@@ -73,6 +73,16 @@ export interface Card {
   preview: Preview;
 }
 
+/**
+ * The Hub shows a curated selection and sends visitors to the full stores for the rest (and for every download):
+ * one effect per element, mixed categories, and four prop packs. The hero reel's effect keeps its inspector data too.
+ */
+export const FEATURED = {
+  vfx: ['hoa-fireball', 'thuy-frost-nova', 'moc-toxic-spores', 'kim-sword-rain', 'tho-fissure', 'phong-gale-blade', 'loi-heaven-strike', 'curse-weaken'],
+  props: ['co-tran', 'ngu-hanh', 'phe-tich', 'duong-kiem'],
+} as const;
+export const HERO_VFX = 'hoa-fire-dragon-crossing';
+
 /** Mobile tier budget the factory gates every pack against (iPhone 13 mini / A15), decimal bytes. */
 export const A15_DIRECTION_BUDGET = 45_000_000;
 /** The VRAM bar's full scale: room to show the heaviest mobile pack past the A15 line. */

@@ -25,88 +25,28 @@ npm run build     # typecheck → vite build → scripts/check-dist.mjs gate
   pipeline log, the runtime snippet with a Copy button, VFX Skills compared with Iso Props, the docs) → **Architecture & spec
   proof** (`#proof`: Zero-GC, A15 Verified, one anchor) → footer. The showcase comes before any explanatory section, so a phone
   reaches the filter toolbar within about one screen (it used to sit 3,600 px down, below the philosophy and the featured collection).
-- **Toolbar**: one sticky bar under the header groups the type tabs (VFX Skills / Iso Props), search and the category rail
-  (element chips, a divider, the A15 Verified filter). It is two fixed lines at every width, so switching tabs or filtering never
-  moves anything below it. The rail is a single swipeable line that snaps chip by chip (`scroll-snap-type: x mandatory`, edge
-  padding so the first chip clears the screen edge); it fits whole from 1024 px. On landscape phones the toolbar scrolls with the page.
-- **Cards** are glanceable: poster (with its element), name, the three standard performance badges (**A15 Verified** or **Desktop
-  Tier**, **60–120 FPS**, **Zero-GC**) and Test Live. Everything secondary sits in a native *Specs & downloads* `<details>`:
-  description, engine (`PixiJS 8.x`), format (`WebP Atlas`), category / version, the bake-to-target frame rate, contents, pack size,
-  the exact decoded VRAM with its bar, the downloads and Gumroad. The tier comes from one rule applied to the measured decoded VRAM
-  (the mobile pack for effects, the albedo + shadow atlas for props): ≤ 45 MB is **A15 Verified** / *Mobile Tier (A15 <45MB)* with
-  an emerald bar; above it is **Desktop Tier** / *Desktop / Heavy Tier* with the overflow past the A15 line in amber. A card is
-  ~390 px tall (it was 572 px); opening one card never stretches its neighbours. Showcase posters are **pure VFX**: no character,
-  caster or dummy is in any capture.
-- **Inspector** (click a preview, or open `/#inspect/<id>`): play/pause, a frame scrubber,
-  0.5× / 1.0× speed, Dark Studio / Iso Grid / Ground Scorch backdrops and a live HUD (VRAM,
-  frame, time, bounds). Effects play the released `.vfxb` from the R2 CDN through this repo's
+- **Curated showcase**: the Hub shows a selection, not the catalogue: one effect per element (`FEATURED` in `src/data/catalog.ts`)
+  and four prop packs, after Phố Cổ on the Iso Props tab. Each grid ends with a *Browse all* tile to its store, and the bar above the
+  grid links to the whole collection of the open tab. Filtering, search and every download live on the stores (vfx.lenhon.dev,
+  props.lenhon.dev), so the Hub never competes with them. An old `/#inspect/<id>` link to an asset the Hub does not show opens it on
+  its store page.
+- **Cards** are a glance: poster (with its element), name, the three standard performance badges (**A15 Verified** or **Desktop
+  Tier**, **60–120 FPS**, **Zero-GC**, from the measured decoded VRAM: ≤ 45 MB is A15 Verified) and Test Live, which opens the asset
+  on its store. Showcase posters are **pure VFX**: no character, caster or dummy is in any capture.
+- **Quick inspector** (click a preview, or open `/#inspect/<id>`): play/pause, a frame scrubber,
+  0.5× / 1.0× speed, Dark Studio / Iso Grid / Ground Scorch backdrops, a live HUD (VRAM,
+  frame, time, bounds) and one link out, *Test Live & download*. It plays the straight (0°) cast of the pack that suits the screen;
+  the other directions, the other pack and the Actor Dummy are the VFX Store's job. Effects play the released `.vfxb` from the R2 CDN through this repo's
   runtime (`../runtime/src`) on PixiJS 8.23, with the showcase's ground squash, impact layers
   and ground dissolve; hitstop and shake are off so the scrubber maps 1:1 to frames. A
   desktop/mobile switch loads either pack. Props turn their landmark prop through the eight
   facings of Isobaker's native 2× bake on a 2D canvas over a 1/√3 grid. PixiJS and the
   runtime load only when an effect is first inspected; the inspector frame loop swaps
   precomputed HUD strings and allocates nothing of its own.
-- **Cast direction** (eight arrows in the inspector, effects only): the packs are baked for the
-  ground directions 0, ±45 and ±90° with a fixed isometric camera (pitch 35.264°, yaw 45°), and
-  left-facing casts mirror the right-hand bakes, which makes eight directions. Caster and target
-  stand on opposite stations of a 360 px ground ring drawn in the exact 1/√3 ratio the packs are
-  baked with (the stage, the decals and the compass share it); picking an arrow moves them to
-  another pair of stations. The inspector then loads `<id>@<angle>.vfxb` (`.m.vfxb` on the mobile
-  pack) on demand, about 2.2 MB on desktop and 1 MB on mobile, and keeps one bake resident:
-  the previous one leaves the GPU first, so peak VRAM stays one pack's. The HUD's Cast row says
-  which bake plays and whether it is mirrored (for example *SW · 45° bake, mirrored*), the
-  VRAM and sheet counts are measured from the resident bake, and the `.vfxb` and JSON + WebP
-  links follow the bake on stage. 25 of the 28 effects ship the extra bakes; the three omni ones
-  (Spring Bloom, Stone Skin, War Cry) only mirror, so their arrows are disabled. The caster art has no
-  front or back view, so a cast straight up or down keeps the side it last faced; the training
-  post is symmetric and never mirrors. The aim persists between inspectors.
-- **Actor Dummy** (inspector toolbar, or the `A` key; off by default, effects only), in the lead-grey palette
-  (`#21262d`, `#30363d` rim) so effect colours stay readable.
-  - *Caster*: a procedural **stick figure** (`showcase/src/stick-core.ts` for the skeleton, pose and face, drawn by
-    `stick.ts` with Pixi sprites or by `stick-canvas.ts` with Canvas2D; no asset). It is a small 3D skeleton
-    (pelvis, spine, head, two arms and two legs with two-bone IK for elbows and knees) turned to the aim and
-    projected with the packs' own isometric camera (1/√3 ground, heights in pixels), so it faces each of the
-    eight ground directions exactly with no art per direction; a small dot marks the face. The limbs on the
-    camera's side draw in front of the torso, the others behind it. It moves with the skill: *thrust* (attack,
-    channel: right arm cocked back, then thrown forward in a lunge), *slam* (area: both hands overhead, then down
-    with a crouch), *open* (buff: hands gathered, then arms thrown wide), *point* (debuff, control: one arm drawn
-    back, then pointed at the target) and *lunge* (the three dash skills: a low crouch, then a long stride).
-    Its timing comes from the effect's own cues: the pose eases in from the `windup` cue, strikes at the
-    `release` (or `buff` / `debuff`) cue in 90 ms and settles in 430 ms. The pose is a pure function of the elapsed
-    time, so scrubbing, pause, 0.5× speed and loops show the same pose at the same frame. The packs' actor tracks
-    (dashes, knock-backs, lifts, visibility, a turn-around bit) still move it. The runtime reports `pose.facing`
-    already mirrored for casts to the left, so only a facing that differs from the cast's own side turns the figure
-    around (`facingOf` in `showcase/src/stick.ts`).
-    *Hands*: in the thrust and point moves the right hand goes to the pack's own `hand_r` anchor (in the baked
-    direction, from `handle.anchor`) from the windup until the recovery, so the spark is charged in, and the effect
-    leaves, the figure's palm in all eight facings. The point is lifted back into the figure's frame by moving the
-    pose's hand the least that lands it on the anchor (a closed form, no singular facing).
-    *Face*: two eyes, two brows and a mouth are placed on the sphere of the head (each eye and the open mouth is a disc
-    stretched along its two projected diameters, each brow and the mouth line a stroke between surface points), so they
-    wrap with the head: a face from the front, a squeezed 3/4 face, one eye in profile, nothing from behind, where a
-    small ponytail shows which way the figure faces. The head turns up to 22° toward the camera
-    so a profile still shows its eye, brow and mouth, and it pitches with the expression. The expression is a mood
-    chosen by skill category (`moodFor`): *fierce* attack (glare, then a shout), *focus* channel (steady, a breath out),
-    *roar* area (eyes up and wide, then squeezed shut around a roar), *joy* buff (^ ^ eyes and a laugh), *smirk*
-    control (one brow up, a half grin), *sneer* curse (looking down the nose). It is a blend of ten numbers (brow tilt,
-    raise per brow, eye openness per eye, happy eyes, smile, smirk, mouth open, pitch) on the same clock as the body
-    (the face lingers 180 ms after the release), plus a blink every 3.3 s. About 45 sprites change transform each frame
-    (one white pixel and two small textures: a disc and an arch), so the frame loop allocates nothing.
-  - *Target*: `src/assets/actor-target.svg` (~5 kB), a wooden training post (mộc nhân: lathed post, two iron
-    bands, mirrored arm pegs, end grain on top) planted in an earth collar, with a chest-height ring marking where
-    most blows land; it is symmetric and never mirrors. Every `hit` cue of the effect kicks it: it rocks away from
-    the caster along the screen's horizontal, squashes and flashes, and the kick dies away (a sum over the cues, so
-    it is also a function of time alone).
-  - Both stand on contact decals locked to `feet_ground` (0, 0) in the 1/√3 (0.57735) ground ratio; the target's decal
-    adds a centre tick and an outer ring with four ticks for the skill's landing point and contact zone. Draw order:
-    ground-under layers < decals < actor bodies < the effect's main layers < body residuals. Closing the inspector
-    destroys the dummy's textures with the pack's. The HUD's GPU row counts live textures (Pixi ≥ 8.15 keeps freed
-    slots as `null`, so only live entries are counted).
-- **Downloads**: `.vfxb` links straight to the R2 container. **JSON + WebP** fetches the same
-  container, unpacks it in the browser with the runtime's `readContainer` and saves the plain
-  encoding (`<id>.vfx.json` + WebP sheets + README) as a ZIP; `vfx.load('<id>.vfx.json')`
-  plays it. Prop packs link their release ZIP (WebP atlas + JSON + PNGs) on props.lenhon.dev,
-  which is where Isobaker publishes them (they are not on R2).
+- **What moved to the stores**: the eight cast directions, the desktop/mobile pack switch, the Actor Dummy and every download
+  (`.vfxb`, JSON + WebP, prop ZIPs) are on vfx.lenhon.dev and props.lenhon.dev. The inspector engine (`src/preview/vfx-engine.ts`)
+  still carries the direction and dummy machinery (it is what the Store's stage is built on, and `check-dist` still gates the
+  target-post asset), but the Hub's quick inspector does not expose it.
 - **First-load cameo** (`src/intro/`): on the first load of a browser session Bon, the dummy (about 43 px, as tall as the
   57 px header allows), plays a ~15 s visit in the header bar, at a walking pace. A small door rises out of the floor beside the
   logo, its leaf (hinged on the right) swings toward the viewer and light pours out of the doorway and onto the floor, with

@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, type Plugin } from 'vite';
 import { facts, fill } from './src/render.ts';
-import { media } from './src/data/catalog.ts';
+import { HERO_VFX, media } from './src/data/catalog.ts';
 import { addPropsFeature, featureAssets } from './src/data/props-feature.ts';
 import { site } from './src/site.config.ts';
 import specs from './src/data/vfx-specs.json' with { type: 'json' };
@@ -54,7 +54,6 @@ function analyticsOrigin(): string {
   return new URL(site.analytics).origin;
 }
 
-const HERO_VFX = 'hoa-fire-dragon-crossing';
 
 // Response headers for Cloudflare Pages. Everything under /assets and /media is referenced by a content-hashed URL
 // (Vite's file names, or `?v=<hash>` from catalog.ts#media), so a year-long immutable cache can never serve a stale file. The CSP allows exactly the outside origins the page calls: the R2 CDN the inspector

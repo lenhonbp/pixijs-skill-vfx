@@ -130,48 +130,34 @@
       </div>
     </section>
 
-    <!-- ─────────────── 2 · Live showcase: grouped sticky toolbar, then the glanceable cards ─────────────── -->
+    <!-- ─────────────── 2 · Live showcase: a curated selection; the full collections (and every download) live on the stores ─────────────── -->
     <section id="assets" class="pt-10 pb-10 sm:pt-16 sm:pb-16" aria-labelledby="assets-title">
       <div class="shell">
-        <p class="kicker">Live showcase</p>
-        <h2 id="assets-title" class="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">Production assets, verified in the browser</h2>
-        <p class="mt-2 hidden max-w-2xl text-sm leading-relaxed text-muted sm:block">Every preview is captured from the live PixiJS build. Hover to play it, click to <span class="text-text">inspect</span> it frame by frame in the real runtime, open <span class="text-text">Test Live</span> to drive it yourself, or open <span class="text-text">Specs &amp; downloads</span> for the exact VRAM, engine and pack sizes.</p>
-      </div>
+        <div class="flex flex-col gap-2 lg:flex-row lg:items-end lg:justify-between lg:gap-8">
+          <div>
+            <p class="kicker">Live showcase</p>
+            <h2 id="assets-title" class="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">Production assets, verified in the browser</h2>
+          </div>
+          <p class="max-w-md text-sm leading-relaxed text-muted lg:text-right">A curated selection, captured from the live PixiJS build. <span class="hidden sm:inline">Hover to play, click to inspect. </span>The full collections and every download live on the stores.</p>
+        </div>
 
-      <!-- One sticky toolbar: type tabs and search on the first line, the category rail below. On a phone the rail swipes sideways and snaps chip by chip. -->
-      <div class="toolbar mt-4 sm:mt-6" data-toolbar>
-        <div class="shell toolbar-inner">
+        <div class="mt-6 flex items-center justify-between gap-3">
           <div class="inline-flex w-fit shrink-0 gap-1 rounded-lg border border-line bg-surface p-0.5 sm:p-1" role="tablist" aria-label="Asset type">
             <button type="button" class="tab" role="tab" id="tab-vfx" aria-controls="panel-vfx" aria-selected="true" data-tab="vfx">
-              <i class="size-1.5 rounded-full bg-accent"></i><span class="sm:hidden">VFX</span><span class="hidden sm:inline">VFX Skills</span><span class="font-mono text-[11px] text-faint">{{vfxCount}}</span>
+              <i class="size-1.5 rounded-full bg-accent"></i><span class="sm:hidden">VFX</span><span class="hidden sm:inline">VFX Skills</span>
             </button>
             <button type="button" class="tab" role="tab" id="tab-props" aria-controls="panel-props" aria-selected="false" tabindex="-1" data-tab="props">
-              <i class="size-1.5 rounded-full bg-cyan"></i><span class="sm:hidden">Props</span><span class="hidden sm:inline">Iso Props</span><span class="hidden text-[11.5px] text-faint lg:inline">(Powered by Isobaker)</span><span class="font-mono text-[11px] text-faint">{{propsCount}}</span>
+              <i class="size-1.5 rounded-full bg-cyan"></i><span class="sm:hidden">Props</span><span class="hidden sm:inline">Iso Props</span><span class="hidden text-[11.5px] text-faint lg:inline">(Powered by Isobaker)</span>
             </button>
           </div>
-          <label class="relative block min-w-0 flex-1 sm:ml-auto sm:w-64 sm:flex-none">
-            <span class="sr-only">Search assets</span>
-            <svg class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-faint" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
-            <input type="search" data-search placeholder="Search…" autocomplete="off" class="h-11 w-full rounded-md border border-line bg-surface pr-3 pl-9 text-[13px] text-text placeholder:text-faint focus:border-line-strong focus:outline-none sm:h-9 pointer-coarse:h-11">
-          </label>
-          <div class="chip-rail" data-chips="vfx" role="group" aria-label="Filter by element and VRAM tier"><!--hub:vfx-chips--><span class="chip-sep" data-chip-sep aria-hidden="true"></span><button type="button" class="chip" data-tier-chip="a15" aria-pressed="false" title="Show only assets whose mobile pack fits the A15 (iPhone 13 mini) budget of 45 MB per direction"><i class="size-1.5 rounded-full bg-ok"></i>A15 Verified</button></div>
-        </div>
-      </div>
-
-      <div class="shell">
-        <div class="sm:mt-4 sm:flex sm:items-center sm:justify-between">
-          <p class="sr-only font-mono text-[11px] text-faint sm:not-sr-only" aria-live="polite" data-count></p>
-          <p class="hidden font-mono text-[11px] text-faint sm:block">Hover to play · click to inspect</p>
+          <a href="{{vfxUrl}}" class="catalog-link" data-catalog-link data-vfx-href="{{vfxUrl}}" data-vfx-label="All {{vfxCount}} effects" data-props-href="{{propsUrl}}/packs/" data-props-label="All {{propsCount}} packs"><span data-label>All {{vfxCount}} effects</span><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 4.5h6v6M11.5 4.5l-7 7"/></svg></a>
         </div>
 
-        <div id="panel-vfx" role="tabpanel" aria-labelledby="tab-vfx" class="mt-4 grid grid-cols-1 gap-4 sm:mt-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5" data-panel="vfx">
+        <div id="panel-vfx" role="tabpanel" aria-labelledby="tab-vfx" class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" data-panel="vfx">
 <!--hub:vfx-cards-->
         </div>
-        <div id="panel-props" role="tabpanel" aria-labelledby="tab-props" class="mt-4 grid grid-cols-1 gap-4 sm:mt-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5" data-panel="props" hidden>
+        <div id="panel-props" role="tabpanel" aria-labelledby="tab-props" class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" data-panel="props" hidden>
 <!--hub:props-cards-->
-        </div>
-        <div class="mt-6 hidden rounded-xl border border-dashed border-line px-6 py-14 text-center text-sm text-muted" data-empty>
-          No assets match <span class="font-mono text-text" data-empty-query></span>. <button type="button" class="text-accent underline-offset-4 hover:underline pointer-coarse:min-h-11" data-reset>Clear filters</button>
         </div>
       </div>
     </section>
@@ -365,7 +351,6 @@ vfx.play(<span class="text-accent">'hoa-fireball'</span>, { from: caster, to: ta
           <div class="k"><dt data-pv-l-frame>Frame</dt><dd data-pv-frame>—</dd></div>
           <div class="k"><dt data-pv-l-time>Time</dt><dd data-pv-time>—</dd></div>
           <div><dt data-pv-l-dims>Bounds</dt><dd data-pv-dims>—</dd></div>
-          <div data-pv-cast-row><dt>Cast</dt><dd data-pv-cast>—</dd></div>
           <div><dt>GPU</dt><dd data-pv-gpu>—</dd></div>
         </dl>
         <button type="button" class="hud-toggle" data-pv-hud-toggle aria-expanded="false" aria-label="Show all runtime stats">Stats</button>
@@ -385,16 +370,13 @@ vfx.play(<span class="text-accent">'hoa-fireball'</span>, { from: caster, to: ta
           <div class="pv-group"><p class="pv-label">Speed</p><div class="seg" role="group" aria-label="Playback speed" data-pv-speed>
             <button type="button" data-pv-rate="0.5" aria-pressed="false">0.5×</button><button type="button" data-pv-rate="1" aria-pressed="true">1.0×</button>
           </div></div>
-          <div class="pv-group"><p class="pv-label">Pack</p><div class="seg" role="group" aria-label="Pack tier" data-pv-packs>
-            <button type="button" data-pv-pack="desktop" aria-pressed="true" title="Desktop pack">Desktop</button><button type="button" data-pv-pack="mobile" aria-pressed="false" title="Mobile pack">Mobile</button>
+          <div class="pv-group"><p class="pv-label">Stage</p><div class="seg" role="group" aria-label="Stage" data-pv-bgs>
+            <button type="button" data-pv-bg="studio" aria-pressed="true" title="Dark Studio">Studio</button><button type="button" data-pv-bg="grid" aria-pressed="false" title="Iso Grid">Grid</button><button type="button" data-pv-bg="scorch" aria-pressed="false" title="Ground Scorch">Scorch</button>
           </div></div>
         </div>
-        <div class="pv-group"><p class="pv-label" data-pv-cast-row-label>Cast direction</p><div class="seg" role="group" aria-label="Cast direction" data-pv-aims><!--hub:aim-buttons--></div></div>
-        <div class="pv-group"><p class="pv-label">Stage</p><div class="seg" role="group" aria-label="Stage" data-pv-bgs>
-          <button type="button" data-pv-bg="studio" aria-pressed="true" title="Dark Studio">Studio</button><button type="button" data-pv-bg="grid" aria-pressed="false" title="Iso Grid">Grid</button><button type="button" data-pv-bg="scorch" aria-pressed="false" title="Ground Scorch">Scorch</button><span class="seg-sep" aria-hidden="true" data-pv-dummy-sep></span><button type="button" class="seg-toggle" data-pv-dummy aria-pressed="false" aria-keyshortcuts="A" title="Actor Dummy: a mannequin at the caster, a training post at the target (A)"><i class="seg-dot" aria-hidden="true"></i>Dummy</button>
-        </div></div>
         <div class="pv-links" data-pv-links></div>
-        <p class="pv-hint">Space play/pause · ← → step a frame · A actor dummy · Esc close</p>
+        <p class="pv-note" data-pv-note></p>
+        <p class="pv-hint">Space play/pause · ← → step a frame · Esc close</p>
       </div>
     </div>
   </dialog>

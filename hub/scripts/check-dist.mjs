@@ -35,7 +35,7 @@ const site = 'https://props.lenhon.dev';
 const direct = site + feature.route;
 if (!html.includes('id="pho-co-title"') || html.split('href="' + direct + '"').length < 3) fail.push('missing Phố Cổ featured section or its direct links');
 {
-  const props = html.match(/<div id="panel-props"[\s\S]*?<div class="mt-6 hidden/)?.[0] ?? '';
+  const props = html.match(/<div id="panel-props"[\s\S]*?<section id="pipeline"/)?.[0] ?? '';
   const feature = props.indexOf('id="pho-co"');
   if (feature < 0 || !/<section id="pho-co"[^>]*col-span-full/.test(props) || feature > props.indexOf('<article class="card')) fail.push('the Phố Cổ feature must lead the Iso Props grid');
   const hero = html.slice(html.indexOf('id="hero-title"'), html.indexOf('</section>', html.indexOf('id="hero-title"')));
@@ -61,10 +61,9 @@ for (const p of Object.values(previews)) {
   for (const src of [p.turntable?.src, p.poster, p.spin].filter(Boolean)) checkVersion(src);
 }
 
-// Cast directions: the inspector has the eight ground aims, and an effect that says it is directional lists exactly
-// its four extra bakes with download sizes (an omni effect lists none).
-const aims = [...html.matchAll(/data-pv-aim="(-?\d+)"/g)].map(m => Number(m[1])).sort((a, z) => a - z);
-if (aims.join() !== '-135,-90,-45,0,45,90,135,180') fail.push(`inspector aim buttons are ${aims.join(',') || 'missing'}`);
+// Cast directions: an effect that says it is directional lists exactly its four extra bakes with download sizes (an omni effect lists
+// none). The Hub's quick inspector plays the straight cast; picking a direction is the VFX Store's job, so the Hub has no aim buttons.
+if (/data-pv-aim=|data-pv-dummy|data-pv-packs/.test(html)) fail.push('the quick inspector must not repeat the Store controls (aims, Actor Dummy, pack switch)');
 for (const p of Object.values(previews)) {
   if (p.kind !== 'vfx') continue;
   const keys = Object.keys(p.dirs ?? {}).map(Number).sort((a, z) => a - z);
@@ -72,8 +71,8 @@ for (const p of Object.values(previews)) {
   if (p.directions > 1 ? keys.join() !== '-90,-45,45,90' || !sized : keys.length) fail.push(`${p.id}: ${p.directions} bake(s) but dirs lists ${keys.join(',') || 'none'}`);
 }
 
-// Card badges. The glance row (.card-perf) is exactly the three standard performance badges: the tier badge (which must agree with the
-// measured VRAM), 60–120 FPS and Zero-GC. The engine and format facts live in the Specs expander, which also carries the VRAM bar.
+// Card badges. A card is a glance: exactly the three standard performance badges (the tier badge, which must agree with the measured
+// VRAM, then 60–120 FPS and Zero-GC) and Test Live. Downloads live on the stores, never on a Hub card.
 const A15 = 45_000_000;
 const cards = [...html.matchAll(/<article class="card[\s\S]*?<\/article>/g)].map(m => m[0]);
 for (const card of cards) {
@@ -82,18 +81,24 @@ for (const card of cards) {
   const badges = [...perf.matchAll(/<li class="badge[^"]*"[^>]*>([^<]+)<\/li>/g)].map(m => m[1]);
   const tier = badges[0];
   if (badges.slice(1).join() !== '60–120 FPS,Zero-GC' || !['A15 Verified', 'Desktop Tier'].includes(tier)) fail.push(`${id}: non-standard glance badges ${badges.join(' | ')}`);
-  const more = card.match(/<details class="card-more[\s\S]*?<\/details>/)?.[0] ?? '';
-  if (!more || !/<dd[^>]*>PixiJS 8\.x<\/dd>/.test(more) || !/<dd[^>]*>WebP Atlas<\/dd>/.test(more) || !more.includes('<summary')) fail.push(`${id}: the Specs & downloads expander lacks the engine / format rows`);
   if (!/class="card-live[^"]*"[\s\S]*?data-live/.test(card)) fail.push(`${id}: Test Live is missing from the glance`);
+  if (/<a\b(?:[^>"]|"[^"]*")*?\sdownload(?=[\s>=])|data-export|<details/.test(card)) fail.push(`${id}: a Hub card carries downloads or an expander (those live on the stores)`);
   const p = previews[id];
   if (!p) continue;
   const vram = p.kind === 'vfx' ? p.packs.mobile.vram : p.vram;
   const expected = vram <= A15 ? 'A15 Verified' : 'Desktop Tier';
   if (tier !== expected || p.tier !== (vram <= A15 ? 'mobile' : 'heavy')) fail.push(`${id}: tier badge "${tier}" contradicts ${(vram / 1e6).toFixed(1)} MB`);
-  if (!more.includes(vram <= A15 ? 'Mobile Tier (A15 &lt;45MB)' : 'Desktop / Heavy Tier')) fail.push(`${id}: VRAM bar label missing from the expander`);
 }
 const vfx = cards.filter(c => c.includes('data-kind="vfx"')).length, props = cards.length - vfx;
 if (vfx < 1 || props < 1) fail.push(`expected cards in both tabs, found vfx=${vfx} props=${props}`);
+// A curated selection: at most 12 effects and 6 packs, each grid ending with the way to its whole collection.
+if (vfx > 12 || props > 6) fail.push(`the showcase is meant to be a selection, found vfx=${vfx} props=${props}`);
+for (const [kind, host] of [['vfx', 'vfx.lenhon.dev'], ['props', 'props.lenhon.dev']]) {
+  const tile = html.match(new RegExp(`<a class="catalog-more" href="([^"]+)" data-more="${kind}">`));
+  if (!tile || !tile[1].includes(host)) fail.push(`the ${kind} grid lacks its "Browse all" tile to ${host}`);
+}
+const hubData = json ? JSON.parse(json[1]) : {};
+if (!hubData.live || Object.keys(hubData.live).length < 1) fail.push('hub-data lacks the store links for the assets the Hub does not show');
 const heavy = cards.filter(c => c.includes('data-tier="heavy"')).map(c => c.match(/data-open-preview="([^"]+)"/)[1]);
 
 // Inspector Actor Dummy: the target training post is one vector asset, hashed by Vite into /assets, loaded only on demand and
@@ -122,11 +127,9 @@ const order = ['id="hero-title"', '<section id="assets"', '<section id="pipeline
 const positions = order.map(at);
 if (positions.some(i => i < 0) || positions.some((p, i) => i > 0 && p <= positions[i - 1])) fail.push(`sections are missing or out of narrative order: ${order.map((o, i) => `${o}@${positions[i]}`).join(' ')}`);
 if (!/<h1 id="hero-title"[^>]*>[\s\S]*2\.5D isometric VFX[\s\S]*toolchains for mobile and web/.test(html)) fail.push('the hero headline lost the value proposition');
-// One grouped sticky toolbar holds the tabs, the search and the category rail, in that order.
-const toolbar = html.match(/<div class="toolbar[^"]*" data-toolbar>([\s\S]*?)<div class="shell">/)?.[1] ?? '';
-const parts = ['role="tablist"', 'data-search', 'data-chips="vfx"'].map(k => toolbar.indexOf(k));
-if (parts.some(i => i < 0) || parts.some((p, i) => i > 0 && p <= parts[i - 1])) fail.push('the sticky toolbar must hold the tabs, the search and the category rail');
-if (html.includes('data-filters')) fail.push('the old loose filter block is back');
+// The showcase bar is the two tabs and a link to the whole collection; filtering and search belong to the stores.
+if (!/role="tablist"[\s\S]*?data-catalog-link/.test(html.match(/<section id="assets"[\s\S]*?<\/section>/)?.[0] ?? '')) fail.push('the showcase bar lacks its tabs or its catalogue link');
+if (/data-search|data-chips=|data-filters|data-toolbar/.test(html)) fail.push('search, chips or the sticky toolbar are back on the Hub');
 if (!/<table[\s\S]*?<th scope="col"[\s\S]*?<th scope="row"/.test(html.match(/<div class="matrix[\s\S]*?<\/table>/)?.[0] ?? '')) fail.push('the feature matrix table is missing');
 
 // A closed inspector must not render: `display` may be set only on [open] (a bare `.inspector{display:flex}` showed the viewer after the footer on phones).
@@ -157,9 +160,6 @@ if (!entry) fail.push('no entry script');
 if (entryJs > 20_000) fail.push(`entry JS ${entryJs} B exceeds 20 kB`);
 if (lazyJs > 900_000) fail.push(`lazy JS ${lazyJs} B exceeds 900 kB`);
 if (css > 70_000) fail.push(`CSS bundle ${css} B exceeds 70 kB`);
-// The category rail swipes and snaps chip by chip, and the toolbar is sticky.
-const allCss = assets.filter(f => f.endsWith('.css')).map(f => readFileSync(join(dist, 'assets', f), 'utf8')).join('\n');
-if (!/scroll-snap-type:\s*x mandatory/.test(allCss) || !/\.toolbar\{[^}]*position:\s*sticky/.test(allCss)) fail.push('the filter rail lost its scroll-snap, or the toolbar its sticky position');
 
 // Not a failure, but loud: the specs and media are a snapshot of one Free release; if the showcase index has moved on
 // (a new release was pointed at), the numbers on the cards no longer match what the CDN serves.
@@ -168,6 +168,7 @@ if (existsSync(indexFile)) {
   const index = JSON.parse(readFileSync(indexFile, 'utf8'));
   const drift = index.filter(e => {
     const v = previews[e.id];
+    if (!v && hubData.live?.[e.id]) return false; // not shown on the Hub, so no card or media to go stale
     return !v || v.packs.desktop.bytes !== e.desktopBytes || v.packs.mobile.bytes !== e.mobileBytes;
   }).map(e => e.id);
   if (drift.length) console.warn(`WARNING: the card specs and media are stale for ${drift.length} effect(s) (${drift.slice(0, 4).join(', ')}${drift.length > 4 ? ', …' : ''}); regenerate them (see "Keeping up with a Free release" in hub/README.md).`);

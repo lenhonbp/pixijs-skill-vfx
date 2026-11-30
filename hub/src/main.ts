@@ -1,6 +1,6 @@
 // Progressive enhancement only: every card, link and number is already in the HTML.
-// This adds tabs (VFX, Iso Props), element and A15 filters, search, hover previews,
-// the inspector modal, in-browser downloads, and keeps only the active tab's grid in the document.
+// This adds the two tabs over the curated selection, hover previews, the quick inspector, copy, and keeps only the active tab's grid
+// in the document. The full collections and every download live on the stores (vfx.lenhon.dev, props.lenhon.dev).
 import './style.css';
 
 type Kind = 'vfx' | 'props';
@@ -8,17 +8,11 @@ const $ = <T extends Element = HTMLElement>(sel: string, root: ParentNode = docu
 const $$ = <T extends Element = HTMLElement>(sel: string, root: ParentNode = document) => [...root.querySelectorAll<T>(sel)];
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
-// ───────────── Explorer: tabs, element chips, A15 filter, search ─────────────
+// ───────────── Showcase: two tabs over a curated selection ─────────────
 const tabs = $$<HTMLButtonElement>('[data-tab]');
 const panels = new Map($$('[data-panel]').map(p => [p.dataset.panel as Kind, p]));
-const chipsRow = $('[data-chips="vfx"]');
-const chipButtons = $$<HTMLButtonElement>('[data-chip]', chipsRow);
-const tierChip = $<HTMLButtonElement>('[data-tier-chip="a15"]');
-const chipSep = $('[data-chip-sep]');
-const search = $<HTMLInputElement>('[data-search]');
-const count = $('[data-count]');
-const empty = $('[data-empty]');
-const state = { tab: 'vfx' as Kind, element: 'all', a15: false, query: '' };
+const catalogLink = $<HTMLAnchorElement>('[data-catalog-link]');
+const state = { tab: 'vfx' as Kind };
 
 // ───────────── Lazy mount ─────────────
 // Only the active tab's grid stays in the document. An inactive grid is moved into a fragment, its previews are
@@ -47,34 +41,15 @@ function mount(kind: Kind) {
 
 function apply() {
   const kind = state.tab;
-  const panel = panels.get(kind)!;
-  const q = state.query.trim().toLowerCase();
-  let shown = 0, total = 0;
-  for (const card of $$('[data-card]', panel)) {
-    total++;
-    const element = kind === 'props' || state.element === 'all' || card.dataset.group === state.element;
-    const tier = !state.a15 || card.dataset.tier === 'mobile';
-    const match = element && tier && (!q || card.dataset.terms!.includes(q));
-    card.hidden = !match;
-    if (match) shown++;
-    else stopPreview(card.querySelector<HTMLElement>('[data-preview]'));
-  }
-  for (const f of $$('[data-feature]', panel)) f.hidden = !!q || state.a15; // the featured collection is for browsing, not for results
   for (const [k, p] of panels) p.hidden = k !== kind;
   for (const tab of tabs) {
     const selected = tab.dataset.tab === kind;
     tab.setAttribute('aria-selected', String(selected));
     tab.tabIndex = selected ? 0 : -1;
   }
-  for (const chip of chipButtons) {
-    chip.hidden = kind === 'props'; // element families apply to VFX only
-    chip.setAttribute('aria-pressed', String(chip.dataset.chip === state.element));
-  }
-  chipSep.hidden = kind === 'props'; // the divider between the element chips and the A15 filter
-  tierChip.setAttribute('aria-pressed', String(state.a15));
-  count.textContent = shown === total ? `${total} assets` : `${shown} of ${total} assets`;
-  empty.classList.toggle('hidden', shown > 0);
-  $('[data-empty-query]', empty).textContent = q ? `“${state.query.trim()}”` : state.a15 ? 'the A15 filter' : 'this filter';
+  // the toolbar's link follows the tab: the whole collection is on that tab's store
+  catalogLink.href = catalogLink.dataset[`${kind}Href`]!;
+  $('[data-label]', catalogLink).textContent = catalogLink.dataset[`${kind}Label`]!;
 }
 
 function selectTab(kind: Kind, options: { focus?: boolean; hash?: boolean } = {}) {
@@ -97,14 +72,6 @@ for (const tab of tabs) {
     selectTab(tabs[next].dataset.tab as Kind, { focus: true });
   });
 }
-chipsRow.addEventListener('click', e => {
-  const target = e.target as Element;
-  const chip = target.closest<HTMLElement>('[data-chip]');
-  if (chip) { state.element = chip.dataset.chip!; apply(); return; }
-  if (target.closest('[data-tier-chip]')) { state.a15 = !state.a15; apply(); }
-});
-search.addEventListener('input', () => { state.query = search.value; apply(); });
-$('[data-reset]').addEventListener('click', () => { state.element = 'all'; state.a15 = false; state.query = ''; search.value = ''; apply(); search.focus(); });
 
 // ───────────── Hover previews ─────────────
 // VFX cards swap the poster for a looping capture; props cards run an 8-facing turntable.
@@ -147,27 +114,9 @@ for (const card of $$('[data-card]')) {
   card.addEventListener('focusout', e => { if (!card.contains(e.relatedTarget as Node)) stopPreview(preview); });
 }
 
-// ───────────── Inspector, downloads, copy ─────────────
+// ───────────── Inspector, copy ─────────────
 async function inspect(id: string, from: HTMLElement | null) {
   (await loadModal()).open(id, from);
-}
-
-async function exportPack(button: HTMLButtonElement) {
-  if (button.getAttribute('aria-busy') === 'true') return;
-  const label = button.querySelector('[data-label]') ?? button;
-  const idle = label.textContent;
-  button.setAttribute('aria-busy', 'true');
-  try {
-    const { exportJsonWebp } = await import('./preview/export.ts');
-    await exportJsonWebp(button.dataset.url!, button.dataset.export!, step => { label.textContent = step; });
-    label.textContent = 'Saved';
-  } catch (error) {
-    console.warn(error);
-    label.textContent = 'Failed, retry';
-  } finally {
-    button.setAttribute('aria-busy', 'false');
-    setTimeout(() => { label.textContent = idle; }, 2200);
-  }
 }
 
 async function copy(button: HTMLButtonElement) {
@@ -193,8 +142,6 @@ document.addEventListener('click', e => {
   // Phone tiles show only a poster, a name and the VRAM tier: the whole tile is the way into the inspector.
   const tile = target.closest<HTMLElement>('[data-card]');
   if (tile && phone.matches && !target.closest('a, button')) { tile.querySelector<HTMLElement>('[data-open-preview]')?.click(); return; }
-  const exporter = target.closest<HTMLButtonElement>('button[data-export]');
-  if (exporter) { void exportPack(exporter); return; }
   const copier = target.closest<HTMLButtonElement>('button[data-copy]');
   if (copier) void copy(copier);
 });
@@ -220,7 +167,6 @@ function fromHash() {
     selectTab(h);
     $('#assets').scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth' });
   } else if (h === 'pho-co') {
-    state.query = ''; state.a15 = false; search.value = '';
     selectTab('props', { hash: false });
     $('#pho-co').scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth' });
   } else if (h.startsWith('inspect/')) {
@@ -230,6 +176,11 @@ function fromHash() {
     if (opener && kind) {
       selectTab(kind, { hash: false });
       void inspect(id, findOpener(id));
+    } else {
+      // Not in the curated selection: the hero's effect opens here; anything else opens on its store.
+      const data = JSON.parse(document.getElementById('hub-data')!.textContent!) as { previews: Record<string, unknown>; live: Record<string, string> };
+      if (data.previews[id]) void inspect(id, document.querySelector<HTMLElement>(`[data-open-preview="${CSS.escape(id)}"]`));
+      else if (data.live[id]) location.replace(data.live[id]);
     }
   }
 }
