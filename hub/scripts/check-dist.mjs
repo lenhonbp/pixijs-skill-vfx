@@ -156,13 +156,21 @@ else {
 }
 if (entry && !readFileSync(join(dist, 'assets', entry), 'utf8').includes('lenhon.intro')) fail.push('the cameo gate (session flag) is missing from the entry');
 if (!html.includes('data-replay-intro')) fail.push('the footer replay button is missing');
-// The ink wash behind the header logo: one decorative SVG inside the logo link, driven by --bloom (set by the cameo), never taking space.
+// Use new icon URLs so browsers do not reuse the former cube from their icon cache.
+for (const name of ['favicon-ln-32.png', 'favicon-ln.svg', 'apple-touch-icon-ln.png']) {
+  if (!html.includes('href="/' + name + '"') || !existsSync(join(dist, name))) fail.push('missing versioned LN icon: ' + name);
+}
+// The ink wash behind the header logo: one decorative picture inside the logo link, driven by --bloom (set by the cameo), never taking space.
 {
   const link = html.match(/<a href="\/"[^>]*aria-label="lenhon\.dev home">[\s\S]*?<\/a>/)?.[0] ?? '';
   if ((link.match(/class="logo-ink"/g) ?? []).length !== 1 || !/class="logo-ink"[^>]*aria-hidden="true"/.test(link)) fail.push('the header logo needs exactly one aria-hidden ink wash');
   const css = readdirSync(join(dist, 'assets')).filter(f => f.endsWith('.css')).map(f => readFileSync(join(dist, 'assets', f), 'utf8')).join('\n');
   const ink = css.match(/\.logo-ink\{[^}]*\}/)?.[0] ?? '';
   if (!ink.includes('position:absolute') || !ink.includes('pointer-events:none') || !ink.includes('var(--bloom')) fail.push('the ink wash lost its out-of-flow styling or its --bloom hook');
+  for (const name of ['logo-ink-v2.webp', 'logo-ink-v2-mobile.webp']) {
+    const path = join(dist, name);
+    if (!link.includes('/' + name) || !existsSync(path) || readFileSync(path).length > 20_000) fail.push('missing or oversized header ink texture: ' + name);
+  }
 }
 if (!entry) fail.push('no entry script');
 if (entryJs > 20_000) fail.push(`entry JS ${entryJs} B exceeds 20 kB`);
