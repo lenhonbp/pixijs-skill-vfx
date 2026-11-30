@@ -33,7 +33,14 @@ for (const m of html.matchAll(/\s(?:src|href|data-src|data-spin)="(\/media\/[^"#
 const feature = JSON.parse(readFileSync(new URL('../src/data/props-feature.json', import.meta.url), 'utf8'));
 const site = 'https://props.lenhon.dev';
 const direct = site + feature.route;
-if (!html.includes('id="pho-co-title"') || html.split('href="' + direct + '"').length < 4) fail.push('missing Phố Cổ featured section or direct hero link');
+if (!html.includes('id="pho-co-title"') || html.split('href="' + direct + '"').length < 3) fail.push('missing Phố Cổ featured section or its direct links');
+{
+  const props = html.match(/<div id="panel-props"[\s\S]*?<div class="mt-6 hidden/)?.[0] ?? '';
+  const feature = props.indexOf('id="pho-co"');
+  if (feature < 0 || !/<section id="pho-co"[^>]*col-span-full/.test(props) || feature > props.indexOf('<article class="card')) fail.push('the Phố Cổ feature must lead the Iso Props grid');
+  const hero = html.slice(html.indexOf('id="hero-title"'), html.indexOf('</section>', html.indexOf('id="hero-title"')));
+  if (hero.includes(direct)) fail.push('Phố Cổ is Iso Props content and must not be in the VFX hero');
+}
 for (const c of feature.categories) {
   if (!html.includes('href="' + site + c.route + '"')) fail.push('missing collection group ' + c.id);
 }
@@ -108,10 +115,10 @@ const headers = existsSync(join(dist, '_headers')) ? readFileSync(join(dist, '_h
 const cdn = Object.values(previews).find(p => p.kind === 'vfx')?.packs.desktop.url;
 if (!cdn || !headers.includes(`connect-src 'self' ${new URL(cdn).origin}`)) fail.push('_headers CSP does not allow the pack CDN');
 
-// Narrative order: hero -> live showcase -> featured collection -> technical deep-dive -> spec proof -> footer. The showcase must come
+// Narrative order: hero -> live showcase (Phố Cổ leads its Iso Props tab) -> technical deep-dive -> spec proof -> footer. The showcase must come
 // before any explanatory section, so a phone reaches it without scrolling past the philosophy.
 const at = (needle) => html.indexOf(needle);
-const order = ['id="hero-title"', '<section id="assets"', '<section id="pho-co"', '<section id="pipeline"', '<section id="proof"', '<footer id="contact"'];
+const order = ['id="hero-title"', '<section id="assets"', '<section id="pipeline"', '<section id="proof"', '<footer id="contact"'];
 const positions = order.map(at);
 if (positions.some(i => i < 0) || positions.some((p, i) => i > 0 && p <= positions[i - 1])) fail.push(`sections are missing or out of narrative order: ${order.map((o, i) => `${o}@${positions[i]}`).join(' ')}`);
 if (!/<h1 id="hero-title"[^>]*>[\s\S]*2\.5D isometric VFX[\s\S]*toolchains for mobile and web/.test(html)) fail.push('the hero headline lost the value proposition');

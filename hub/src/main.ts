@@ -59,6 +59,7 @@ function apply() {
     if (match) shown++;
     else stopPreview(card.querySelector<HTMLElement>('[data-preview]'));
   }
+  for (const f of $$('[data-feature]', panel)) f.hidden = !!q || state.a15; // the featured collection is for browsing, not for results
   for (const [k, p] of panels) p.hidden = k !== kind;
   for (const tab of tabs) {
     const selected = tab.dataset.tab === kind;
@@ -218,6 +219,10 @@ function fromHash() {
   if (h === 'vfx' || h === 'props') {
     selectTab(h);
     $('#assets').scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+  } else if (h === 'pho-co') {
+    state.query = ''; state.a15 = false; search.value = '';
+    selectTab('props', { hash: false });
+    $('#pho-co').scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth' });
   } else if (h.startsWith('inspect/')) {
     const id = h.slice(8);
     const opener = findOpener(id);
