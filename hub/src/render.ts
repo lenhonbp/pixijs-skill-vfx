@@ -1,8 +1,7 @@
 // Build-time HTML for the Asset Explorer. Vite's index.html transform calls `fill()`, so the
 // deployed page ships every card as static markup; main.ts only adds tabs, filters, previews and downloads.
-import { type Action, type Card, type ExportAction, type Release, type Spec, A15_DIRECTION_BUDGET, TARGET_FPS, VRAM_SCALE, elements, mb, propsCards, vfxCards } from './data/catalog.ts';
+import { type Card, type Release, type Spec, FEATURED, HERO_VFX, TARGET_FPS, propsCards, vfxCards } from './data/catalog.ts';
 import { site } from './site.config.ts';
-import { AIMS } from './preview/engine.ts';
 
 const esc = (s: string | number) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -35,46 +34,9 @@ function perf(c: Card): string {
   return [badge(tier), badge({ label: `${TARGET_FPS} FPS`, tone: 'accent', title: c.fps.title }, 'card-perf-x'), badge(zeroGc, 'card-perf-x')].join('');
 }
 
-/**
- * Download size of the free pack a visitor fetches: the desktop .vfxb for VFX, the ZIP for props.
- * Formatted from the measured byte count: KB below 1 MB, otherwise MB with one decimal (decimal units, as in `mb()`).
- */
-export function sizeLabel(bytes: number): string {
-  return bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1e3))} KB` : `${(bytes / 1e6).toFixed(1)} MB`;
-}
-
 /** "the 1 heavier one ships" / "the N heavier ones ship": the noun and verb agree with the count. */
 export function heavyPhrase(n: number): string {
   return n === 1 ? 'the 1 heavier one ships' : `the ${n} heavier ones ship`;
-}
-
-function packBytes(c: Card): number {
-  return c.preview.kind === 'vfx' ? c.preview.packs.desktop.bytes : c.preview.zipBytes;
-}
-
-/** Measured decoded size against the A15 line: emerald inside the mobile budget, amber past it. Shown in the card's Specs expander. */
-function vramBar(c: Card): string {
-  const v = c.vram, mobile = v.tier === 'mobile';
-  const fill = Math.min(v.bytes / VRAM_SCALE, 1).toFixed(4);
-  const line = (A15_DIRECTION_BUDGET / VRAM_SCALE * 100).toFixed(2);
-  return `<div class="card-vram mt-3.5" title="${esc(v.title)}">
-          <div class="flex items-baseline justify-between gap-2 font-mono text-[11px]">
-            <span class="text-muted">VRAM <span class="text-text tabular-nums">${esc(mb(v.bytes))}</span></span>
-            <span class="${mobile ? 'text-ok' : 'text-warn'} truncate">${esc(v.label)}</span>
-          </div>
-          <div class="vram-bar mt-1.5" role="meter" aria-label="Decoded VRAM against the 45 MB A15 budget" aria-valuemin="0" aria-valuemax="${(A15_DIRECTION_BUDGET / 1e6).toFixed(0)}" aria-valuenow="${(v.bytes / 1e6).toFixed(1)}" aria-valuetext="${esc(mb(v.bytes))}, ${esc(v.label)}" style="--fill:${fill};--line:${line}%">
-            <span class="vram-fill ${mobile ? 'is-mobile' : 'is-heavy'}"></span><span class="vram-line"></span>
-          </div>
-        </div>`;
-}
-
-function download(a: Action | ExportAction, wide: boolean): string {
-  const cls = `btn btn-ghost${wide ? ' col-span-2' : ''}`;
-  const detail = a.detail ? ` <span class="font-mono text-[10.5px] text-faint">${esc(a.detail)}</span>` : '';
-  if ('export' in a) {
-    return `<button type="button" class="${cls}" data-export="${esc(a.export)}" data-url="${esc(a.url)}" title="${esc(a.title ?? '')}">${icon.down} <span data-label>${esc(a.label)}</span>${detail}</button>`;
-  }
-  return `<a class="${cls}" href="${esc(a.href)}"${a.download ? ' download' : ''} title="${esc(a.title ?? '')}">${icon.down} ${esc(a.label)}${detail}</a>`;
 }
 
 function preview(card: Card, index: number): string {
@@ -100,75 +62,61 @@ function preview(card: Card, index: number): string {
     </div>`;
 }
 
-const chevron = '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="card-chevron"><path d="m4 6 4 4 4-4"/></svg>';
-
 /**
- * A card is glanceable: poster (with its element), name, the standard badges and Test Live. The secondary facts (description, engine,
- * atlas format, frame rates, exact VRAM, pack size, downloads) sit in a native <details>, so they cost nothing until asked for and stay
- * in the HTML for crawlers. A phone tile shows only the poster, the name and the tier badge: a tap opens the inspector, which has it all.
+ * A card is a glance: poster (with its element), name, the three standard badges and Test Live, which opens the asset in its store,
+ * where the downloads, every cast direction and the full collection live. The poster opens the quick inspector.
  */
 function card(c: Card, index: number): string {
-  const search = [c.id, c.title, c.native, c.groupLabel, c.tag, c.description, c.kind === 'vfx' ? elements[c.group]?.native : '', c.vram.label].join(' ').toLowerCase();
-  const wide = c.downloads.length === 1;
-  const size = sizeLabel(packBytes(c));
-  const [engine, format] = c.badges;
-  const row = (k: string, v: string, title?: string) => `<dt class="text-faint">${k}</dt><dd class="min-w-0 text-text"${title ? ` title="${esc(title)}"` : ''}>${v}</dd>`;
-  return `<article class="card group" data-card data-kind="${c.kind}" data-group="${esc(c.group)}" data-tier="${c.vram.tier}" data-terms="${esc(search)}">
+  const store = c.kind === 'vfx' ? 'VFX Store' : 'Iso Props';
+  return `<article class="card group" data-card data-kind="${c.kind}" data-group="${esc(c.group)}" data-tier="${c.vram.tier}">
     ${preview(c, index)}
     <div class="card-body flex flex-1 flex-col p-4">
       <h3 class="text-[15px] font-semibold tracking-tight text-text">${esc(c.title)}</h3>
       <p class="card-native mt-0.5 truncate text-xs text-faint">${esc(c.native)}</p>
       <ul class="card-perf mt-2.5 flex flex-wrap gap-1.5" aria-label="Performance">${perf(c)}</ul>
       <div class="card-live mt-auto pt-4">
-        <a class="btn btn-primary w-full" href="${esc(c.live.href)}" target="_blank" rel="noopener" data-live>${c.live.label} <span class="font-mono text-[11px] font-normal opacity-60">${esc(new URL(c.live.href).host)}</span> ${icon.out}</a>
+        <a class="btn btn-primary w-full" href="${esc(c.live.href)}" target="_blank" rel="noopener" data-live title="Test it live and download it on ${store}">${c.live.label} <span class="font-mono text-[11px] font-normal opacity-60">${esc(new URL(c.live.href).host)}</span> ${icon.out}</a>
       </div>
-      <details class="card-more mt-3 border-t border-line">
-        <summary class="card-more-summary"><span>Specs &amp; downloads</span>${chevron}</summary>
-        <div class="pt-2 pb-1">
-          <p class="card-desc text-[13px] leading-relaxed text-muted">${esc(c.description)}</p>
-          <dl class="card-spec mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 font-mono text-[11px] leading-5">
-            ${row('Engine', esc(engine.label), engine.title)}
-            ${row('Format', esc(format.label), format.title)}
-            ${row(c.kind === 'vfx' ? 'Category' : 'Version', esc(c.tag))}
-            ${row('Frame rate', `${esc(c.fps.bake)} <span class="text-line-strong" aria-hidden="true">→</span> <span class="text-accent">${esc(c.fps.target)}</span>`, c.fps.title)}
-            ${row('Contents', `<span class="flex flex-wrap gap-x-2.5">${c.meta.map(m => `<span class="whitespace-nowrap">${esc(m)}</span>`).join('')}</span>`)}
-            ${row('Download', `${esc(size)} <span class="text-faint">${c.kind === 'vfx' ? 'desktop .vfxb' : 'ZIP'}</span>`, `Download size of the free pack (${c.kind === 'vfx' ? 'desktop .vfxb' : 'ZIP'})`)}
-          </dl>
-          ${vramBar(c)}
-          <div class="card-actions mt-4 grid grid-cols-2 gap-2">
-            ${c.downloads.map(d => download(d, wide)).join('\n            ')}
-            ${c.gumroad ? `<a class="btn btn-ghost col-span-2" href="${esc(c.gumroad)}" target="_blank" rel="noopener" data-gumroad>Buy on Gumroad ${icon.out}</a>` : ''}
-          </div>
-        </div>
-      </details>
     </div>
   </article>`;
 }
 
-function chips(cards: Card[]): string {
-  const counts = new Map<string, number>();
-  for (const c of cards) counts.set(c.group, (counts.get(c.group) ?? 0) + 1);
-  const chip = (key: string, label: string, n: number, color?: string) =>
-    `<button type="button" class="chip" data-chip="${key}" aria-pressed="${key === 'all'}">${color ? `<i class="size-1.5 rounded-full" style="background:${color}"></i>` : ''}${esc(label)}<span class="font-mono text-[10px] text-faint">${n}</span></button>`;
-  return [chip('all', 'All', cards.length), ...Object.entries(elements).filter(([k]) => counts.has(k)).map(([k, e]) => chip(k, e.label, counts.get(k)!, e.color))].join('');
+/** The last tile of a curated grid: how much more there is, and where. */
+function more(kind: 'vfx' | 'props', shown: number, total: number): string {
+  const vfx = kind === 'vfx';
+  const href = vfx ? site.vfx : `${site.props}/packs/`;
+  const what = vfx ? 'effects' : 'prop packs';
+  const where = vfx ? 'VFX Store' : 'Iso Props';
+  return `<a class="catalog-more" href="${esc(href)}" data-more="${kind}">
+    <span class="kicker">${shown} of ${total} ${what} shown</span>
+    <span class="catalog-more-title">Browse all ${total} on ${where} ${icon.out}</span>
+    <span class="catalog-more-note">${vfx ? 'Every effect with its downloads (.vfxb, JSON + WebP), all eight cast directions and the Actor Dummy.' : 'Every pack with its eight-facing viewer, WebP atlas + JSON and PNG downloads.'}</span>
+    <span class="catalog-more-host">${esc(new URL(href).host)}</span>
+  </a>`;
 }
 
-/** The inspector's eight cast-direction buttons (same order and arrows as vfx.lenhon.dev); the arrow is turned by CSS. */
-function aimButtons(): string {
-  const arrow = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>';
-  return AIMS.map(a => `<button type="button" data-pv-aim="${a.deg}" aria-pressed="${a.deg === 0}" aria-label="Cast ${a.name}" title="Cast ${a.name} (${a.compass})">${arrow}</button>`).join('');
-}
+export interface Facts { release: Release; vfx: Card[]; props: Card[]; shown: { vfx: Card[]; props: Card[] } }
 
-export interface Facts { release: Release; vfx: Card[]; props: Card[] }
+const pick = (cards: Card[], ids: readonly string[]) => ids.map(id => {
+  const c = cards.find(x => x.id === id);
+  if (!c) throw new Error(`Featured asset ${id} is not in the collection`);
+  return c;
+});
 
 export function facts(release: Release): Facts {
-  return { release, vfx: vfxCards(release), props: propsCards() };
+  const vfx = vfxCards(release), props = propsCards();
+  return { release, vfx, props, shown: { vfx: pick(vfx, FEATURED.vfx), props: pick(props, FEATURED.props) } };
 }
 
-/** Preview data for the modal, as inert JSON (never executed; `<` escaped so it cannot close the tag). */
+/**
+ * Preview data for the modal, as inert JSON (never executed; `<` escaped so it cannot close the tag): the shown cards and the hero's
+ * effect. `live` maps every other asset to its store page, so an old `/#inspect/<id>` link still lands somewhere useful.
+ */
 function data(f: Facts): string {
-  const previews = Object.fromEntries([...f.vfx, ...f.props].map(c => [c.id, c.preview]));
-  const json = JSON.stringify({ release: f.release.release, previews }).replace(/</g, '\\u003c');
+  const shown = [...f.shown.vfx, ...f.shown.props, ...pick(f.vfx, [HERO_VFX])];
+  const previews = Object.fromEntries(shown.map(c => [c.id, c.preview]));
+  const live = Object.fromEntries([...f.vfx, ...f.props].filter(c => !(c.id in previews)).map(c => [c.id, c.live.href]));
+  const json = JSON.stringify({ release: f.release.release, previews, live }).replace(/</g, '\\u003c');
   return `<script type="application/json" id="hub-data">${json}</script>`;
 }
 
@@ -177,15 +125,15 @@ export function fill(html: string, f: Facts, extra: Record<string, string | numb
   const isoAssets = f.props.reduce((n, c) => n + Number(c.meta[0].split(' ')[0]), 0);
   const heavyTier = f.vfx.filter(c => c.vram.tier === 'heavy').length;
   const slots: Record<string, string> = {
-    'vfx-cards': f.vfx.map(card).join('\n'),
-    'props-cards': f.props.map(card).join('\n'),
-    'vfx-chips': chips(f.vfx),
-    'aim-buttons': aimButtons(),
+    'vfx-cards': [...f.shown.vfx.map(card), more('vfx', f.shown.vfx.length, f.vfx.length)].join('\n'),
+    'props-cards': [...f.shown.props.map(card), more('props', f.shown.props.length, f.props.length)].join('\n'),
     data: data(f),
   };
   const tokens: Record<string, string | number> = {
     vfxCount: f.vfx.length,
     propsCount: f.props.length,
+    vfxShown: f.shown.vfx.length,
+    propsShown: f.shown.props.length,
     mobileTier: f.vfx.filter(c => c.vram.tier === 'mobile').length,
     heavyTier,
     heavyPhrase: heavyPhrase(heavyTier),

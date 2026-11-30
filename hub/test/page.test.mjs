@@ -1,5 +1,5 @@
 // Copyright (c) 2026 lenhonbp <lenhonbp@gmail.com> — MIT
-// The page as it is built: narrative order, one sticky toolbar, glanceable cards with the standard badges and a Specs expander.
+// The page as it is built: narrative order, a curated showcase that sends visitors to the stores, glanceable cards, a quick inspector.
 // This runs the same template + fill() + Phố Cổ injection the Vite plugin runs (no browser, no network); check-dist gates the real dist.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -31,7 +31,7 @@ test('the page tells one story: hero, showcase, deep-dive, proof, footer', () =>
 });
 
 test('Phố Cổ leads the Iso Props tab and is not in the VFX hero', () => {
-  const props = html.slice(html.indexOf('id="panel-props"'), html.indexOf('data-empty'));
+  const props = html.slice(html.indexOf('id="panel-props"'), html.indexOf('<section id="pipeline"'));
   const at = props.indexOf('<section id="pho-co"');
   assert.ok(at > 0 && at < props.indexOf('<article class="card'), 'the feature must come first in the Iso Props grid');
   assert.match(props, /<section id="pho-co"[^>]*col-span-full/);
@@ -48,30 +48,32 @@ test('the hero offers the showcase and the live demo, and a live capture that op
   for (const stat of ['60–120', '≤65 B', '&lt;45']) assert.ok(hero.includes(stat), `the hero lost ${stat}`);
 });
 
-test('one sticky toolbar holds the tabs, the search and the category rail, in that order', () => {
-  const bar = html.match(/<div class="toolbar[^"]*" data-toolbar>([\s\S]*?)<div class="shell">/)[1];
-  const at = ['role="tablist"', 'data-search', 'data-chips="vfx"', 'data-tier-chip="a15"'].map(k => bar.indexOf(k));
-  assert.ok(at.every(i => i >= 0));
-  assert.deepEqual([...at].sort((a, z) => a - z), at);
-  assert.ok(!html.includes('data-filters'));
+test('the showcase is a curated selection that ends in the way to each store', () => {
+  const vfx = cards.filter(c => c.includes('data-kind="vfx"')), props = cards.filter(c => c.includes('data-kind="props"'));
+  assert.equal(vfx.length, data.shown.vfx.length);
+  assert.equal(props.length, data.shown.props.length);
+  assert.ok(vfx.length < data.vfx.length && props.length < data.props.length, 'the Hub shows a selection, not the whole collection');
+  assert.match(html, /<a class="catalog-more" href="https:\/\/vfx\.lenhon\.dev[^"]*" data-more="vfx">[\s\S]*?Browse all 28 on VFX Store/);
+  assert.match(html, /<a class="catalog-more" href="https:\/\/props\.lenhon\.dev\/packs\/" data-more="props">[\s\S]*?Browse all 13 on Iso Props/);
+  assert.match(html, /role="tablist"[\s\S]*?data-catalog-link/);
+  for (const gone of ['data-search', 'data-chips=', 'data-toolbar', 'data-pv-aim=', 'data-pv-dummy', 'data-pv-packs']) assert.ok(!html.includes(gone), `${gone} is back`);
+  const hub = JSON.parse(html.match(/id="hub-data">([\s\S]*?)<\/script>/)[1]);
+  assert.equal(Object.keys(hub.live).length + Object.keys(hub.previews).length, data.vfx.length + data.props.length, 'every asset either previews here or links to its store');
 });
 
-test('every card glances at tier, 60–120 FPS and Zero-GC, and keeps the rest in Specs & downloads', () => {
-  assert.equal(cards.length, data.vfx.length + data.props.length);
+test('every card is a glance: tier, 60–120 FPS, Zero-GC and Test Live, no downloads', () => {
   for (const card of cards) {
     const id = card.match(/data-open-preview="([^"]+)"/)[1];
     const perf = [...card.match(/<ul class="card-perf[^>]*>([\s\S]*?)<\/ul>/)[1].matchAll(/<li class="badge[^>]*>([^<]+)</g)].map(m => m[1]);
     assert.ok(['A15 Verified', 'Desktop Tier'].includes(perf[0]), `${id}: tier badge ${perf[0]}`);
     assert.deepEqual(perf.slice(1), ['60–120 FPS', 'Zero-GC'], id);
-    const more = card.match(/<details class="card-more[\s\S]*?<\/details>/)[0];
-    for (const needle of ['<summary', 'Specs &amp; downloads', '>PixiJS 8.x<', '>WebP Atlas<', 'Frame rate', 'role="meter"', 'Download']) assert.ok(more.includes(needle), `${id}: expander lacks ${needle}`);
-    assert.ok(!card.slice(0, card.indexOf('<details')).includes('PixiJS 8.x'), `${id}: engine badge is back in the glance`);
     assert.match(card, /class="card-live[^"]*"[\s\S]*?data-live/);
+    assert.ok(!/<a\b(?:[^>"]|"[^"]*")*?\sdownload(?=[\s>=])|data-export|<details/.test(card), `${id}: downloads belong to the store`);
   }
 });
 
 test('the glance tier agrees with the measured VRAM', () => {
-  for (const c of [...data.vfx, ...data.props]) {
+  for (const c of [...data.shown.vfx, ...data.shown.props]) {
     const card = cards.find(x => x.includes(`data-open-preview="${c.id}"`));
     const first = card.match(/<ul class="card-perf[^>]*>\s*<li class="badge[^>]*>([^<]+)</)[1];
     assert.equal(first, c.vram.bytes <= 45_000_000 ? 'A15 Verified' : 'Desktop Tier', c.id);
