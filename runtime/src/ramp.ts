@@ -12,7 +12,7 @@ export interface RampPreset { id: string; stops: RampStops; aliases: readonly st
 const fromPalette = (dark: number, main: number, core: number): RampStops => [[0, 0x000000], [0.3, dark], [0.65, main], [1, core]];
 /**
  * Ngu Hanh element ramps (black, shadow, hue, core from the element palettes) and the named looks Metal/Gold, Fire/Crimson and
- * Lightning/Cyan. Generated from the factory's kit/ramps.ts; the factory checks that the two agree.
+ * Lightning/Cyan.
  */
 export const RAMP_PRESETS: readonly RampPreset[] = [
   { id: 'kim', aliases: ['metal'], stops: fromPalette(0x8a6a2a, 0xffe08a, 0xffffff) },
