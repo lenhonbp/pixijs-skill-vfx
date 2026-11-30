@@ -34,7 +34,7 @@ export async function playIntro(options: { paused?: boolean } = {}): Promise<Int
   const header = document.querySelector('header'), link = header?.querySelector<HTMLElement>('a[aria-label="lenhon.dev home"]');
   if (!header || !link || !('roundRect' in CanvasRenderingContext2D.prototype)) return undefined;
   // the geometry of the header, in viewport px (it is sticky at the top, so the same at any scroll position)
-  const vw = document.documentElement.clientWidth, box = link.getBoundingClientRect();
+  const logo: HTMLElement = link, vw = document.documentElement.clientWidth, box = link.getBoundingClientRect();
   const g = layoutOf(vw, header.getBoundingClientRect().bottom, { left: box.left, top: box.top, right: box.right, bottom: box.bottom });
   if (g.door - g.stop < 40 || g.door > vw - 40) return undefined;
   try { await Promise.race([document.fonts.load('500 12.5px "JetBrains Mono Variable"'), new Promise(r => setTimeout(r, 700))]); } catch { /* the caption falls back to a system mono */ }
@@ -76,6 +76,12 @@ export async function playIntro(options: { paused?: boolean } = {}): Promise<Int
     drawMotes(ctx, g, frame, t, script.bursts);
     drawPulse(ctx, g, frame);
     drawCaption(ctx, g, frame, left, width);
+    soften(frame.blur);
+  }
+  // The logo is a real link, so it is only ever softened, never hidden: up to 2.4 px of blur and a little dimming, put back by every way out.
+  function soften(b: number) {
+    logo.style.filter = b > 0.004 ? `blur(${(b * 2.4).toFixed(2)}px)` : '';
+    logo.style.opacity = b > 0.004 ? String((1 - b * 0.42).toFixed(3)) : '';
   }
 
   let raf = 0, finish!: () => void, ending = false;
@@ -83,11 +89,13 @@ export async function playIntro(options: { paused?: boolean } = {}): Promise<Int
   const cleanup = () => {
     cancelAnimationFrame(raf);
     removeEventListener('click', stop, true); removeEventListener('keydown', onKey, true); removeEventListener('resize', onResize); document.removeEventListener('visibilitychange', onHidden);
+    soften(0); logo.style.transition = '';
     canvas.remove(); if (active === handle) active = undefined; finish();
   };
   function stop() {
     if (ending) return;
     ending = true; cancelAnimationFrame(raf);
+    logo.style.transition = 'filter .22s ease-out, opacity .22s ease-out'; soften(0); // in focus again as it fades
     canvas.style.opacity = '0'; setTimeout(cleanup, 260);
   }
   // A click or tap, or Escape, skips it; scrolling (wheel, touch, keys) does not, and neither does the address bar of a phone growing and shrinking

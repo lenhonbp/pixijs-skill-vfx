@@ -113,3 +113,24 @@ test('the same time always gives the same frame, however it was reached', () => 
   s.frameAt(4321, a); s.frameAt(100, b); s.frameAt(6500, b); s.frameAt(4321, b);
   assert.deepEqual({ ...a, face: [...a.face] }, { ...b, face: [...b.face] });
 });
+
+test('the logo softens only while Bon is on its way to it, and is sharp again by the time the highlight peaks', () => {
+  for (const { vw, g } of LAYOUTS) {
+    const s = buildScript(g), f = fr();
+    let peak = 0, from = -1, until = -1, prev = 0, pulseAt = -1;
+    for (let t = 0; t <= s.duration; t += 10) {
+      s.frameAt(t, f);
+      assert.ok(f.blur >= 0 && f.blur <= 1, `${vw}@${t}: blur ${f.blur}`);
+      assert.ok(Math.abs(f.blur - prev) < 0.08, `${vw}@${t}: blur jumps ${prev} -> ${f.blur}`);
+      prev = f.blur; peak = Math.max(peak, f.blur);
+      if (f.blur > 0.02) { if (from < 0) from = t; until = t; }
+      if (pulseAt < 0 && f.pulse >= 0) pulseAt = t;
+      if (f.pulse > 0.4) assert.ok(f.blur < 0.08, `${vw}@${t}: still soft while the highlight is on`);
+      if (t < 1100 || t > s.duration - 4000) assert.equal(f.blur, 0, `${vw}@${t}: soft with no Bon on stage`);
+    }
+    assert.ok(peak > 0.95, `${vw}: never really soft (${peak})`);
+    assert.ok(until - from < 3600, `${vw}: soft for ${until - from} ms (too long a wait)`);
+    assert.ok(until <= pulseAt + 500, `${vw}: still soft ${until - pulseAt} ms after the highlight started`);
+  }
+  { const s = buildScript(LAYOUTS[0].g), f = fr(); s.frameAt(0, f); assert.equal(f.blur, 0); s.frameAt(s.duration, f); assert.equal(f.blur, 0); }
+});
