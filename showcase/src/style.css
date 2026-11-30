@@ -64,7 +64,7 @@ h1 em { color: var(--gold); font-style: normal; font-weight: 600; }
 
 /* One framed workspace. The list scrolls independently on desktop. */
 .library { display: grid; grid-template-columns: 282px minmax(0, 1fr); grid-template-rows: auto 1fr; align-items: start; overflow: clip; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); scroll-margin-top: 16px; }
-aside { grid-row: 1 / span 2; display: flex; flex-direction: column; position: sticky; top: 16px; height: calc(100vh - 32px); height: calc(100dvh - 32px); min-height: 0; padding: 22px 16px 0; border-right: 1px solid var(--line); background: #0f131a; }
+aside { grid-row: 1 / span 2; display: flex; flex-direction: column; position: sticky; top: calc(var(--lh-eco-height) + 16px); height: calc(100vh - var(--lh-eco-height) - 32px); height: calc(100dvh - var(--lh-eco-height) - 32px); min-height: 0; padding: 22px 16px 0; border-right: 1px solid var(--line); background: #0f131a; }
 .section-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
 .section-heading h2, .section-heading h3 { margin: 0; font-size: 13px; font-weight: 550; line-height: 1.5; }
 .catalog-heading { align-items: baseline; gap: 4px 10px; }
@@ -365,9 +365,9 @@ h1 { margin-bottom: 10px; font-size: clamp(34px, 2.9vw, 44px); line-height: 1.1;
 .tip-touch { display: none; }
 @media (pointer: coarse) { .tip-mouse { display: none; } .tip-touch { display: inline; } }
 @media (max-width: 720px) {
-  html { scroll-padding-top: var(--dock-h, 0px); }
+  html { scroll-padding-top: calc(var(--lh-eco-height) + var(--dock-h, 0px)); }
   .viewer { display: contents; }
-  .dock { position: sticky; top: 0; z-index: 12; background: var(--surface); border-bottom: 1px solid var(--line-strong); box-shadow: 0 12px 22px -14px #000d; }
+  .dock { position: sticky; top: var(--lh-eco-height); z-index: 12; background: var(--surface); border-bottom: 1px solid var(--line-strong); box-shadow: 0 12px 22px -14px #000d; }
   /* Compact header: the name and badge. */
   .dock .arena-header { align-items: center; padding: 2px 12px; }
   .dock .arena-header .eyebrow, .dock #selected-vi, .dock .browse { display: none; }

@@ -32,13 +32,17 @@
   --lh-radius: 6px;
   --lh-radius-lg: 12px;
   --lh-chrome: 56px;
+  --lh-eco-height: 37px;
   --lh-frame: 1344px;
   --lh-gutter: clamp(16px, 4vw, 48px);
 }
 
+:where(html:has(.eco)) { scroll-padding-top: var(--lh-eco-height); }
+
 /* The strip shared by every lenhon.dev site: same markup, same tokens, same height. */
 .eco {
-  display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 36px;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: var(--lh-eco-height);
+  box-sizing: border-box; position: sticky; top: 0; z-index: 16;
   padding-inline: max(var(--lh-gutter), calc((100vw - var(--lh-frame)) / 2));
   border-bottom: 1px solid var(--lh-line); background: var(--lh-ink-2); color: var(--lh-faint);
   font: 12px/1.2 var(--lh-font-sans); letter-spacing: 0.2px;
@@ -56,7 +60,7 @@
 .eco [aria-current="page"] span { box-shadow: 0 1px 0 var(--lh-gold); }
 .eco-gh { font-family: var(--lh-font-mono); font-size: 11.5px; }
 @media (max-width: 520px) { .eco-links { gap: 14px; } .eco .eco-gh { display: none; } }
-@media (pointer: coarse) { .eco a { min-height: 44px; } }
+@media (pointer: coarse) { :root { --lh-eco-height: 45px; } .eco a { min-height: 44px; } }
 
 /* One footer shape: wordmark and copyright left, links right, one legal line below. */
 .lh-footer { padding-block: 24px 30px; border-top: 1px solid var(--lh-line-strong); color: var(--lh-faint); font: 12px/1.7 var(--lh-font-sans); }
