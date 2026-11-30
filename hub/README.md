@@ -21,8 +21,7 @@ npm run build     # typecheck → vite build → scripts/check-dist.mjs gate
 
 - **Narrative** (top to bottom, gated by `check-dist`): **Hero** (value proposition, *Explore the showcase* and *Live demo*
   entry points, the architecture numbers: 60–120 FPS, ≤ 65 B/frame, < 45 MB A15 VRAM, and a live capture whose *Inspect live*
-  button opens the same inspector as a card) → **Live showcase** (`#assets`) → **Featured collection** (`#pho-co`, Phố Cổ,
-  injected by `src/data/props-feature.ts` before `#pipeline`) → **Technical deep-dive and feature matrix** (`#pipeline`: the
+  button opens the same inspector as a card) → **Live showcase** (`#assets`; **Phố Cổ**, the featured Iso Props collection, is the first full-width item of the Iso Props tab, injected by `src/data/props-feature.ts`, and `/#pho-co` opens that tab on it) → **Technical deep-dive and feature matrix** (`#pipeline`: the
   pipeline log, the runtime snippet with a Copy button, VFX Skills compared with Iso Props, the docs) → **Architecture & spec
   proof** (`#proof`: Zero-GC, A15 Verified, one anchor) → footer. The showcase comes before any explanatory section, so a phone
   reaches the filter toolbar within about one screen (it used to sit 3,600 px down, below the philosophy and the featured collection).

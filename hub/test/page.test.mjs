@@ -22,12 +22,22 @@ const data = facts(release);
 const html = fill(addPropsFeature(readFileSync(src('../index.html'), 'utf8')), data, extra);
 const cards = [...html.matchAll(/<article class="card[\s\S]*?<\/article>/g)].map(m => m[0]);
 
-test('the page tells one story: hero, showcase, featured collection, deep-dive, proof, footer', () => {
-  const order = ['id="hero-title"', '<section id="assets"', '<section id="pho-co"', '<section id="pipeline"', '<section id="proof"', '<footer id="contact"'].map(k => html.indexOf(k));
+test('the page tells one story: hero, showcase, deep-dive, proof, footer', () => {
+  const order = ['id="hero-title"', '<section id="assets"', '<section id="pipeline"', '<section id="proof"', '<footer id="contact"'].map(k => html.indexOf(k));
   assert.ok(order.every(i => i >= 0), 'a section is missing');
   assert.deepEqual([...order].sort((a, z) => a - z), order, 'sections are out of order');
   assert.match(html, /<h1 id="hero-title"[\s\S]*2\.5D isometric VFX[\s\S]*toolchains for mobile and web/);
   assert.ok(!html.includes('principles-title'), 'the old philosophy section is gone');
+});
+
+test('Phố Cổ leads the Iso Props tab and is not in the VFX hero', () => {
+  const props = html.slice(html.indexOf('id="panel-props"'), html.indexOf('data-empty'));
+  const at = props.indexOf('<section id="pho-co"');
+  assert.ok(at > 0 && at < props.indexOf('<article class="card'), 'the feature must come first in the Iso Props grid');
+  assert.match(props, /<section id="pho-co"[^>]*col-span-full/);
+  const hero = html.slice(html.indexOf('id="hero-title"'), html.indexOf('</section>', html.indexOf('id="hero-title"')));
+  assert.ok(!hero.includes('props.lenhon.dev/pho-co'), 'Phố Cổ is back in the hero');
+  assert.ok(!html.slice(html.indexOf('id="panel-vfx"'), html.indexOf('id="panel-props"')).includes('pho-co'), 'Phố Cổ leaked into the VFX grid');
 });
 
 test('the hero offers the showcase and the live demo, and a live capture that opens the inspector', () => {
