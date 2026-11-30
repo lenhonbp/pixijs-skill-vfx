@@ -3,6 +3,7 @@
   "version": "3.0.0",
   "private": true,
   "description": "MIT atlas runtime and VFX showcase for PixiJS v7/v8",
+  "homepage": "https://vfx.lenhon.dev",
   "author": {
     "name": "lenhonbp",
     "email": "lenhonbp@gmail.com",

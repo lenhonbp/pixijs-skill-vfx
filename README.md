@@ -7,7 +7,7 @@
 A lightweight, zero-runtime-dependency atlas player for **PixiJS v7 and v8**,
 with a responsive, interactive showcase. Commercial use welcome.
 
-[Try the live collection →](https://vfx.lenhon.dev/) · [Runtime docs](runtime/README.md) · [Pack format](docs/pack-format.md) · [Isometric map contract](docs/iso-map-contract.md)
+[Try the live collection →](https://vfx.lenhon.dev/) · [Lenhon.dev hub](https://lenhon.dev) · [Runtime docs](runtime/README.md) · [Pack format](docs/pack-format.md) · [Isometric map contract](docs/iso-map-contract.md)
 
 ## Quick start
 
@@ -135,7 +135,8 @@ npm run dev:showcase
 # Catalog: npm run check:catalog
 ```
 
-GitHub Pages deploys the Vite showcase.
+The live showcase is deployed on Cloudflare Pages at [https://vfx.lenhon.dev/](https://vfx.lenhon.dev/),
+and the Lenhon.dev hub is at [https://lenhon.dev](https://lenhon.dev). This repository does not deploy to GitHub Pages.
 
 ## License
 
