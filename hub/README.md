@@ -54,7 +54,7 @@ npm run build     # typecheck → vite build → scripts/check-dist.mjs gate
   the stage and Bon walks out of it along the packs' isometric ground, heading down-left toward the front: it fades in standing
   in the doorway and walks out past the leaf (Bon is drawn above the frame and the light, so nothing of the door is ever laid
   across its body), the light surges as it crosses the threshold, and it walks on until it is clear. It turns to the page and
-  waves with a "Hello!" bubble, walks to the logo and points at it (a gold outline spreads out from the logo) with "Hi, I'm Bon. /
+  waves with a "Hello!" bubble, walks to the logo and points at it (a gold outline spreads out from the logo; the logo itself is softened by up to 2.4 px of blur and a little dimming from the moment Bon sets off for it, about 3 s, and snaps into focus as its hand reaches it) with "Hi, I'm Bon. /
   Welcome to lenhon.dev", then walks back the same way and goes in through the doorway heading up-right with its back to the
   page; the door swings wide to take it, shuts and sinks into the floor. The bubbles hang under the header with a tail up to Bon.
   Every step is on the ground it covers: footsteps follow the distance walked, the body only moves in the direction it faces,
@@ -65,7 +65,7 @@ npm run build     # typecheck → vite build → scripts/check-dist.mjs gate
   never loads PixiJS: the same `stick-core.ts` figure is drawn with Canvas2D, so the whole cameo is a ~12 kB lazy chunk fetched
   only when it is about to play, and `check-dist` gates its size, that it is not in the entry and that it holds no Pixi code.
   *When*: once per browser session (`sessionStorage`, set when it starts, so a reload in the same tab does not repeat it);
-  never with `prefers-reduced-motion`, Save-Data, a deep link (`#section`, `#inspect/...`), back/forward navigation or browser
+  never with `prefers-reduced-motion`, Save-Data (and then the logo is never softened), a deep link (`#section`, `#inspect/...`), back/forward navigation or browser
   automation (`navigator.webdriver`); a tab opened in the background waits until it is looked at. *Ending it*: a click or tap,
   or Escape, ends it at once with a short fade, as does a change of the window's width or switching tab; scrolling (wheel,
   touch, keys) and a phone's address bar growing and shrinking do not. *On demand*: `/#hello` or the footer's "Replay intro"

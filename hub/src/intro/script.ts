@@ -67,6 +67,8 @@ export interface Frame {
   caption: { id: number; chars1: number; chars2: number; alpha: number };
   /** Progress (0..1) of the highlight around the logo, or -1 when it is not showing. */
   pulse: number;
+  /** How out of focus the logo is (0 sharp .. 1 softest): it softens as Bon sets off for it and comes into focus as Bon touches it. */
+  blur: number;
 }
 
 export const HELLO = 'Hello!', LINE1 = "Hi, I'm Bon.", LINE2 = 'Welcome to lenhon.dev';
@@ -80,7 +82,7 @@ export interface Script {
 }
 
 export function newFrame(): Frame {
-  return { visible: false, x: 0, y: 0, facing: 135, depth: 1, alpha: 0, dist: 0, gait: 0, wave: 0, waveMs: 0, point: 0, aimX: 0, aimY: 0, face: new Float64Array(10), door: { rise: 0, open: 0, glow: 1 }, caption: { id: 0, chars1: 0, chars2: 0, alpha: 0 }, pulse: -1 };
+  return { visible: false, x: 0, y: 0, facing: 135, depth: 1, alpha: 0, dist: 0, gait: 0, wave: 0, waveMs: 0, point: 0, aimX: 0, aimY: 0, face: new Float64Array(10), door: { rise: 0, open: 0, glow: 1 }, caption: { id: 0, chars1: 0, chars2: 0, alpha: 0 }, pulse: -1, blur: 0 };
 }
 
 /** A stretch of walking in a straight line on the ground. */
@@ -187,6 +189,8 @@ export function buildScript(g: Geometry): Script {
     // the highlight around the logo while it is introduced
     const pt = t - (intro.t0 + 750);
     out.pulse = pt >= 0 && pt < 1300 ? pt / 1300 : -1;
+    // the logo softens as Bon sets off for it and comes into focus as its hand reaches it (never before Bon is on stage, never after it has left)
+    out.blur = ease(clamp01((t - turnW.t0) / 700)) * (1 - ease(clamp01((t - (pointT0 - 150)) / 800)));
   }
   return { duration, geometry: g, bursts, frameAt };
 }
