@@ -364,6 +364,6 @@ details > summary::-webkit-details-marker { display: none; }
 header a[aria-label="lenhon.dev home"] { position: relative; isolation: isolate; }
 .logo-ink {
   position: absolute; z-index: -1; left: -30px; top: 50%; width: 232px; height: 54px; margin-top: -27px; overflow: visible; pointer-events: none;
-  filter: blur(2.6px); transform-origin: 18% 50%; will-change: transform, opacity;
-  opacity: calc(var(--ink-rest, 0.2) + 0.12 * var(--bloom, 0)); transform: scale(calc(1 + 0.16 * var(--bloom, 0)));
+  filter: blur(0.7px); transform-origin: 12% 55%; will-change: transform, opacity;
+  opacity: calc(var(--ink-rest, 0.22) + 0.12 * var(--bloom, 0)); transform: scale(calc(1 + 0.16 * var(--bloom, 0)));
 }
