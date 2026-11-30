@@ -4,6 +4,19 @@ import assert from 'node:assert/strict';
 const product = (page, id) => page.locator(`#list [data-product-id="${id}"]`);
 const access = (page, tier) => page.locator(`#catalog-access [data-access="${tier}"]`);
 const ready = page => page.waitForFunction(() => window.__showcase);
+// The stage is the canvas and nothing else: no control, hint or status is drawn over it, and the hint and status sit in the bar under it.
+const stageIsClean = page => page.evaluate(() => {
+  const stage = document.getElementById('stage'), box = stage.getBoundingClientRect(), covers = [];
+  for (const node of document.querySelectorAll('body *')) {
+    if (stage.contains(node) || node.contains(stage)) continue;
+    const r = node.getBoundingClientRect(), cs = getComputedStyle(node);
+    if (!r.width || !r.height || cs.visibility === 'hidden' || cs.display === 'none') continue;
+    if (!['fixed', 'absolute', 'sticky'].includes(cs.position)) continue;
+    if (r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top) covers.push(node.id || node.className || node.tagName);
+  }
+  const bar = document.querySelector('.stage-bar').getBoundingClientRect();
+  return { children: [...stage.children].map(node => node.tagName), covers, barBelow: bar.top >= box.bottom - 1, tip: !!document.querySelector('.stage-bar .arena-tip'), status: !!document.querySelector('.stage-bar #status') };
+});
 const playing = (page, id = null) => page.waitForFunction(expected =>
   document.getElementById('status').textContent.startsWith('Playing') &&
   (!expected || window.__showcase.current?.manifest.id === expected), id);
@@ -116,6 +129,7 @@ export async function catalogSmoke({ browser, url, collection }) {
     assert.equal(await page.locator('#stage').getAttribute('data-bg'), 'light');
     assert.equal(await page.getByRole('button', { name: 'Cast down-right', exact: true }).getAttribute('aria-pressed'), 'true');
     for (const selector of ['.stage-wrap', '.controls', '.actions', '#integration']) assert.equal(await page.locator(selector).isVisible(), true);
+    assert.deepEqual(await stageIsClean(page), { children: ['CANVAS'], covers: [], barBelow: true, tip: true, status: true }, 'desktop stage is canvas-only');
     assert.equal(await page.evaluate(() => window.__showcase.vfx.stats().active), 1);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
 
@@ -159,6 +173,8 @@ export async function catalogSmoke({ browser, url, collection }) {
     await expectPreviewInViewport(mobile);
     assert.ok(Math.abs(await mobile.evaluate(() => scrollY) - scrolledTo) < 40, 'choosing an entry does not move the page');
     assert.equal(await mobile.evaluate(() => getComputedStyle(document.querySelector('.dock')).position), 'sticky');
+    assert.deepEqual(await stageIsClean(mobile), { children: ['CANVAS'], covers: [], barBelow: true, tip: true, status: true }, 'phone stage is canvas-only (the backdrop swatches are in the header row)');
+    assert.equal(await mobile.evaluate(() => document.querySelector('.arena-header .background-group') !== null), true);
     assert.equal(await mobile.locator('#selected-name').textContent(), collection.find(pack => pack.id === 'curse-weaken').name.en);
 
     // Two-column cards and the compact preview toolbar must also work on a narrow phone.

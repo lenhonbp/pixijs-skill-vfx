@@ -104,7 +104,7 @@ input[type="search"]:focus-visible { outline-offset: 2px; }
 
 /* The live effect is the focal point; the surrounding controls stay quiet. */
 .viewer, .details { grid-column: 2; min-width: 0; }
-.viewer { --viewer-chrome: 316px; scroll-margin-top: 16px; }
+.viewer { --viewer-chrome: 346px; scroll-margin-top: 16px; }
 .arena-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; padding: 18px 24px 16px; }
 .effect-heading { min-width: 0; }
 .arena-header .eyebrow { margin-bottom: 6px; color: var(--muted); font-size: 11px; letter-spacing: 1.25px; line-height: 1.6; }
@@ -120,10 +120,11 @@ input[type="search"]:focus-visible { outline-offset: 2px; }
 #stage[data-bg="stage"], #stage[data-bg="dark"] { background: #0e1118; }
 #stage[data-bg="light"] { background: #eef0f4; }
 #stage[data-bg="checker"] { background: repeating-conic-gradient(#d6d9e0 0 25%, #fff 0 50%) 0 0 / 20px 20px; }
-.arena-tip { position: absolute; bottom: 12px; width: 100%; text-align: center; color: #a0a9b8; font-size: 11px; line-height: 1.6; pointer-events: none; }
+/* The stage is the canvas and nothing else: the hint and the status live in a slim bar under it. */
+.stage-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px 16px; min-height: 30px; padding: 5px 20px; border-top: 1px solid var(--line); background: var(--surface); }
+.arena-tip { min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--quiet); font-size: 11px; line-height: 1.6; }
 .arena-tip > span { margin-inline: 5px; color: #657083; }
-.arena-tip kbd { font: inherit; font-size: 11px; letter-spacing: 0.5px; }
-#stage[data-bg="light"] .arena-tip, #stage[data-bg="checker"] .arena-tip { color: #475262; }
+.arena-tip kbd { font: inherit; font-size: 11px; letter-spacing: 0.5px; color: var(--muted); }
 .stage-tools { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 10px 20px; border-top: 1px solid var(--line); background: var(--surface); }
 .tool-group { display: flex; align-items: center; gap: 10px; }
 .tool-label { color: var(--quiet); font-size: 11px; line-height: 1.4; }
@@ -134,11 +135,12 @@ input[type="search"]:focus-visible { outline-offset: 2px; }
 .aim-toolbar button[aria-pressed="true"], .stage-toolbar button[aria-pressed="true"] { color: var(--gold); background: #d6b4771c; }
 .aim-toolbar button:focus-visible, .stage-toolbar button:focus-visible { outline-offset: 1px; }
 .controls { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 18px; padding: 9px 24px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.stage-tools > .controls { padding: 0; border: 0; gap: 4px 14px; }
 #replay { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 8px 12px; border: 1px solid var(--line-strong); border-radius: 4px; color: var(--text); background: transparent; font-size: 11px; font-weight: 500; }
 #replay:hover { border-color: #d6b47760; color: var(--gold); }
 .controls label { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; color: var(--muted); font-size: 11px; cursor: pointer; }
 .controls input { width: 13px; height: 13px; margin: 0; accent-color: var(--gold); }
-#status { display: inline-flex; align-items: center; justify-content: flex-end; gap: 7px; margin-left: auto; min-width: 0; color: var(--quiet); font-size: 11px; line-height: 1.5; }
+#status { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: flex-end; gap: 7px; margin-left: auto; min-width: 0; color: var(--quiet); font-size: 11px; line-height: 1.5; }
 #status.is-loading::before { content: ""; flex-shrink: 0; width: 10px; height: 10px; border: 1.5px solid #d6b47730; border-top-color: var(--gold); border-radius: 50%; animation: loading 0.7s linear infinite; }
 @keyframes loading { to { transform: rotate(360deg); } }
 .actions { display: flex; align-items: center; gap: 8px; padding: 12px 24px 14px; border-bottom: 1px solid var(--line); }
@@ -204,7 +206,7 @@ input[type="search"]:focus-visible { outline-offset: 2px; }
 @media (max-width: 1100px) {
   .brand small { display: none; }
   .library { grid-template-columns: 260px minmax(0, 1fr); }
-  .viewer { --viewer-chrome: 366px; }
+  .viewer { --viewer-chrome: 396px; }
   .intro-note { flex-basis: 240px; margin-right: 0; padding-left: 28px; }
   .arena-header { padding-inline: 20px; }
   .arena-header h2 { font-size: 26px; }
@@ -228,11 +230,10 @@ input[type="search"]:focus-visible { outline-offset: 2px; }
   .skill strong, .product-entry strong { font-size: 11px; }
   .skill small, .product-entry small { font-size: 11px; }
   .arrow { display: none; }
-  #status { width: 100%; }
   .actions { flex-wrap: wrap; }
   .actions .kit { flex-basis: 100%; margin-right: 0; }
   .actions button:not(.kit) { flex: 1; }
-  .viewer { --viewer-chrome: 436px; }
+  .viewer { --viewer-chrome: 466px; }
 }
 @media (max-width: 720px) {
   .site-header { gap: 16px; }
@@ -261,8 +262,10 @@ input[type="search"]:focus-visible { outline-offset: 2px; }
   #catalog-count { font-size: 11px; }
   .search-field { margin-top: 14px; }
   input[type="search"] { min-height: 44px; font-size: 13px; }
-  #filters { gap: 5px; padding-block: 11px 14px; }
-  #filters button { min-height: 32px; padding-inline: 9px; font-size: 11px; }
+  /* The element filters are one swipeable line that snaps chip by chip (it was two wrapped rows), so the list starts higher under the pinned stage. */
+  #filters { flex-wrap: nowrap; gap: 5px; margin-inline: -14px; padding: 11px 14px 14px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: 14px; scrollbar-width: none; }
+  #filters::-webkit-scrollbar { display: none; }
+  #filters button { flex-shrink: 0; min-height: 32px; padding-inline: 9px; font-size: 11px; scroll-snap-align: start; }
   .skill-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; flex: none; gap: 5px; min-height: 170px; max-height: min(48svh, 380px); padding-bottom: 10px; }
   .group { grid-column: 1 / -1; margin: 15px 6px 2px; }
   .skill, .product-entry { gap: 7px; min-height: 74px; padding: 9px 6px; }
@@ -281,8 +284,7 @@ input[type="search"]:focus-visible { outline-offset: 2px; }
   .browse { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; margin-top: 4px; padding: 8px 9px; border: 1px solid var(--line-strong); border-radius: 4px; color: var(--gold); background: transparent; font-size: 11px; }
   .browse:hover { border-color: #d6b47750; }
   #stage { width: 100%; }
-  .arena-tip { bottom: 8px; font-size: 11px; }
-  .arena-tip kbd { font-size: 11px; }
+  .stage-bar { padding: 3px 10px; min-height: 26px; }
   .stage-tools { align-items: stretch; gap: 8px; padding: 10px 12px; }
   .tool-group { width: 100%; justify-content: space-between; gap: 8px; }
   .tool-label { font-size: 11px; }
@@ -294,7 +296,6 @@ input[type="search"]:focus-visible { outline-offset: 2px; }
   #replay { min-height: 36px; padding: 8px 10px; }
   .controls label { min-height: 36px; font-size: 11px; gap: 5px; }
   .controls input { width: 13px; height: 13px; }
-  #status { width: 100%; font-size: 11px; }
   .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; padding: 11px 14px 13px; }
   .actions .kit { grid-column: 1 / -1; margin-right: 0; min-height: 43px; font-size: 12px; }
   .actions .kit span { font-size: 11px; }
@@ -371,9 +372,9 @@ h1 { margin-bottom: 10px; font-size: clamp(34px, 2.9vw, 44px); line-height: 1.1;
   .dock .arena-header { align-items: center; padding: 2px 12px; }
   .dock .arena-header .eyebrow, .dock #selected-vi, .dock .browse { display: none; }
   .dock .arena-header h2 { font-size: 19px; line-height: 1.2; }
-  /* The backdrop choice: a small labelled pill with four swatches, floating over the top-left corner of the stage. */
-  .dock .stage-wrap > .background-group { position: absolute; top: 6px; left: 8px; z-index: 3; width: auto; gap: 2px; padding: 0 2px 0 11px; border-radius: 999px; background: #0b0f16bf; }
-  .dock .background-group .tool-label { font-size: 11px; color: #cfd3da; }
+  /* The backdrop choice: four swatches at the right of the header row, never over the canvas. */
+  .dock .arena-header > .background-group { width: auto; gap: 0; padding: 0; }
+  .dock .background-group .tool-label { display: none; }
   .dock .background-group .stage-toolbar { padding: 0; gap: 0; border: 0; background: transparent; }
   .dock .background-group .stage-toolbar button { position: relative; width: 38px; min-width: 0; height: 40px; min-height: 40px; padding: 0; font-size: 0; color: transparent; background: transparent; }
   .dock .background-group .stage-toolbar button::before { content: ""; position: absolute; inset: 11px; border-radius: 50%; border: 1.5px solid #e6edf344; background: var(--swatch); box-shadow: 0 0 0 0 #d6b477; }
@@ -387,11 +388,10 @@ h1 { margin-bottom: 10px; font-size: clamp(34px, 2.9vw, 44px); line-height: 1.1;
   .dock .direction-group .tool-label { display: none; }
   .dock .aim-toolbar { flex: 1; }
   .dock .aim-toolbar button { flex: 1; width: auto; }
-  /* Playback controls on one line; the loading state floats over the corner of the stage. */
+  /* Playback controls on one line; the status is in the bar under the stage. */
   .dock .controls { position: static; flex-wrap: nowrap; gap: 2px 8px; padding: 2px 10px; }
   .dock #replay { min-height: 40px; }
   .dock .controls label { min-height: 40px; }
-  .dock #status { position: absolute; right: 8px; top: 52px; width: auto; max-width: 62%; padding: 2px 8px; border-radius: 999px; background: #0e1118cc; font-size: 11px; line-height: 1.5; pointer-events: none; z-index: 2; }
   .dock .stage-wrap { position: relative; }
   /* The list flows with the page under the pinned preview, in one scroll instead of two. */
   aside { order: 1; }
@@ -400,7 +400,7 @@ h1 { margin-bottom: 10px; font-size: clamp(34px, 2.9vw, 44px); line-height: 1.1;
   .premium-preview, .premium-actions { order: 2; }
   .details { order: 3; }
 }
-@media (max-width: 720px) and (max-height: 700px) { .dock .arena-header { display: none; } .dock #status { top: 8px; } }
+@media (max-width: 720px) and (max-height: 700px) { .dock .effect-heading { display: none; } .dock .arena-header { justify-content: end; padding-block: 0; } }
 .arena-tip .tip-mouse, .arena-tip .tip-touch { margin: 0; color: inherit; }
 
 /* Touch: every control is 44px tall, so a thumb never has to aim (widths already clear 40px). */
@@ -414,3 +414,6 @@ h1 { margin-bottom: 10px; font-size: clamp(34px, 2.9vw, 44px); line-height: 1.1;
   .kit, .catalog-reset { min-height: 44px; }
   .integration .section-heading a, .product-license a { display: inline-block; padding-block: 12px; }
 }
+
+/* From 1280px the backdrop choice and the playback controls share one tools row, so the stage gets the height of a whole row. */
+@media (min-width: 1280px) { .viewer { --viewer-chrome: 298px; } }
