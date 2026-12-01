@@ -54,7 +54,9 @@ test('the showcase is a curated selection that ends in the way to each store', (
   assert.equal(props.length, data.shown.props.length);
   assert.ok(vfx.length < data.vfx.length && props.length < data.props.length, 'the Hub shows a selection, not the whole collection');
   assert.match(html, /<a class="catalog-more" href="https:\/\/vfx\.lenhon\.dev[^"]*" data-more="vfx">[\s\S]*?Browse all 28 on VFX Store/);
-  assert.match(html, /<a class="catalog-more" href="https:\/\/props\.lenhon\.dev\/packs\/" data-more="props">[\s\S]*?Browse all 13 on Iso Props/);
+  assert.match(html, /<a class="catalog-more" href="https:\/\/props\.lenhon\.dev\/packs\/" data-more="props">[\s\S]*?Browse the full Iso Props library/);
+  assert.ok(html.includes('https://props.lenhon.dev/giang-ho-thuy-mach/') && html.includes('31 isometric assets'));
+  assert.ok(html.includes('https://props.lenhon.dev/bo-suu-tap/') && html.includes('100 game props'));
   assert.match(html, /role="tablist"[\s\S]*?data-catalog-link/);
   for (const gone of ['data-search', 'data-chips=', 'data-toolbar', 'data-pv-aim=', 'data-pv-dummy', 'data-pv-packs']) assert.ok(!html.includes(gone), `${gone} is back`);
   const hub = JSON.parse(html.match(/id="hub-data">([\s\S]*?)<\/script>/)[1]);

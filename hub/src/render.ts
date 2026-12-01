@@ -85,12 +85,12 @@ function card(c: Card, index: number): string {
 function more(kind: 'vfx' | 'props', shown: number, total: number): string {
   const vfx = kind === 'vfx';
   const href = vfx ? site.vfx : `${site.props}/packs/`;
-  const what = vfx ? 'effects' : 'prop packs';
-  const where = vfx ? 'VFX Store' : 'Iso Props';
+  const kicker = vfx ? `${shown} of ${total} effects shown` : `${shown} classic packs shown`;
+  const title = vfx ? `Browse all ${total} on VFX Store` : 'Browse the full Iso Props library';
   return `<a class="catalog-more" href="${esc(href)}" data-more="${kind}">
-    <span class="kicker">${shown} of ${total} ${what} shown</span>
-    <span class="catalog-more-title">Browse all ${total} on ${where} ${icon.out}</span>
-    <span class="catalog-more-note">${vfx ? 'Every effect with its downloads (.vfxb, JSON + WebP), all eight cast directions and the Actor Dummy.' : 'Every pack with its eight-facing viewer, WebP atlas + JSON and PNG downloads.'}</span>
+    <span class="kicker">${kicker}</span>
+    <span class="catalog-more-title">${title} ${icon.out}</span>
+    <span class="catalog-more-note">${vfx ? 'Every effect with its downloads (.vfxb, JSON + WebP), all eight cast directions and the Actor Dummy.' : 'Classic packs and new collections, with eight-facing previews and each pack’s available downloads.'}</span>
     <span class="catalog-more-host">${esc(new URL(href).host)}</span>
   </a>`;
 }
