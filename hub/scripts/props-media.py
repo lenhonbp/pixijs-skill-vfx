@@ -16,7 +16,10 @@ catalog = json.load(open(os.path.join(dist, 'packs', 'catalog.json')))['packs']
 ORDER = ['se', 's', 'sw', 'w', 'nw', 'n', 'ne', 'e']  # clockwise turntable
 FRAME = 200  # px per spin frame
 # Largest prop by default; steps and tiles read poorly in a turntable, so these packs pick a landmark.
-HERO = {'ben-song': 'river-skiff', 'son-mon': 'pass-travel-shrine'}
+HERO = {
+    'ben-song': 'river-skiff', 'son-mon': 'pass-travel-shrine',
+    'lang-co': 'bonsai-pine', 'ngu-hanh': 'bamboo-grove',
+}
 
 def atlas_dir(pid):
     return os.path.join(iso, 'demo', 'public', ('ruins' if pid == 'phe-tich' else pid) + '-atlas')

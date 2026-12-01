@@ -71,53 +71,53 @@
   "id": "ngu-hanh",
   "title": "Ngũ Hành",
   "en": "Five Elements Shrine",
-  "version": "1.0.0",
-  "zip": "ngu-hanh-v1.0.0.zip",
-  "bytes": 1541046,
+  "version": "1.1.0",
+  "zip": "ngu-hanh-v1.1.0.zip",
+  "bytes": 1598828,
   "assets": 5,
   "directions": 8,
   "passes": 4,
   "pngSprites": 160,
   "atlasPages": 4,
-  "sha256": "970b1bf71adf322ac5910e9a1b0d84ea13bc98ee06da097799f45323d2c9345a",
+  "sha256": "f3a909329e9c477942f78672b9cd85525f7c0cd6ee4536300851c5b082a7d363",
   "turntable": {
-   "w": 378,
-   "h": 294,
+   "w": 431,
+   "h": 351,
    "scale": 2
   },
-  "hero": "co-phong-lantern",
+  "hero": "bamboo-grove",
   "heroDims": [
    [
-    82,
-    102
+    69,
+    110
    ],
    [
-    60,
-    92
+    58,
+    121
    ],
    [
-    82,
-    102
+    69,
+    124
    ],
    [
-    60,
-    92
+    58,
+    118
    ],
    [
-    82,
-    102
+    68,
+    111
    ],
    [
-    60,
-    92
+    58,
+    106
    ],
    [
-    82,
-    102
+    69,
+    104
    ],
    [
-    60,
-    92
+    58,
+    105
    ]
   ],
   "facings": [
@@ -139,53 +139,53 @@
   "id": "lang-co",
   "title": "Làng cổ",
   "en": "Old Village Courtyard",
-  "version": "1.0.0",
-  "zip": "lang-co-v1.0.0.zip",
-  "bytes": 951050,
+  "version": "1.1.0",
+  "zip": "lang-co-v1.1.0.zip",
+  "bytes": 961121,
   "assets": 5,
   "directions": 8,
   "passes": 4,
   "pngSprites": 160,
   "atlasPages": 4,
-  "sha256": "a2a67eb9b1617c2017357a74178aab3a9b5664b243d44f90a36ecb531e97d378",
+  "sha256": "f870c51bee356d3f81802e060ab19b2a4cf21f925798042ad7ee159c61c83237",
   "turntable": {
-   "w": 336,
-   "h": 279,
+   "w": 170,
+   "h": 147,
    "scale": 2
   },
-  "hero": "village-well",
+  "hero": "bonsai-pine",
   "heroDims": [
    [
-    72,
-    94
+    36,
+    52
    ],
    [
-    56,
-    84
+    42,
+    47
    ],
    [
-    73,
-    94
+    36,
+    51
    ],
    [
-    51,
-    98
+    25,
+    52
    ],
    [
-    72,
-    94
+    37,
+    51
    ],
    [
-    56,
-    84
+    43,
+    48
    ],
    [
-    73,
-    94
+    36,
+    48
    ],
    [
-    51,
-    98
+    25,
+    51
    ]
   ],
   "facings": [
@@ -207,53 +207,53 @@
   "id": "phe-tich",
   "title": "Phế Tích",
   "en": "Forgotten Ruins",
-  "version": "1.1.0",
-  "zip": "phe-tich-v1.1.0.zip",
-  "bytes": 1989719,
-  "assets": 6,
+  "version": "2.0.0",
+  "zip": "phe-tich-v2.0.0.zip",
+  "bytes": 2457671,
+  "assets": 7,
   "directions": 8,
   "passes": 4,
-  "pngSprites": 192,
+  "pngSprites": 224,
   "atlasPages": 4,
-  "sha256": "9778b8e1eca09c9d82e07202d8a78316c4ca838d138a93b3701de7400d9be8c6",
+  "sha256": "3c5e8bed68b16915f34bb2e21c45478b98b6e998d9f6e6033f45e37580c85981",
   "turntable": {
-   "w": 404,
-   "h": 330,
+   "w": 532,
+   "h": 438,
    "scale": 2
   },
   "hero": "ruin-arch",
   "heroDims": [
    [
-    114,
-    134
+    142,
+    177
    ],
    [
-    120,
-    114
+    156,
+    150
    ],
    [
-    114,
-    135
+    142,
+    177
    ],
    [
-    45,
-    135
+    49,
+    180
    ],
    [
-    114,
-    134
+    142,
+    176
    ],
    [
-    120,
-    114
+    156,
+    149
    ],
    [
-    114,
-    135
+    142,
+    177
    ],
    [
-    45,
-    135
+    49,
+    180
    ]
   ],
   "facings": [
@@ -268,8 +268,8 @@
   ],
   "compression": 0.57735,
   "tile": 96,
-  "vram": 4194304,
-  "vramAll": 8388608
+  "vram": 6291456,
+  "vramAll": 14680064
  },
  {
   "id": "mon-phai",
