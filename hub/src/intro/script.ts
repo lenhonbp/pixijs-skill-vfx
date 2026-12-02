@@ -63,17 +63,21 @@ export interface Frame {
   face: Float64Array;
   /** The door: how far it has risen into place (0..1), how far its leaf is swung open (0 shut .. 1 wide open) and how brightly its light glows. */
   door: { rise: number; open: number; glow: number };
-  /** The speech bubble: which one (0 none, 1 hello, 2 introduction), characters typed on each line, opacity. */
+  /** The speech bubble: whether it is up (0 none, 1 the introduction), characters typed on each of its two lines, opacity. */
   caption: { id: number; chars1: number; chars2: number; alpha: number };
   /** Progress (0..1) of the highlight around the logo, or -1 when it is not showing. */
   pulse: number;
   /** How far the ink wash behind the logo has bloomed (0 at rest, up to 1 while Bon's hand is on the logo). */
   bloom: number;
-  /** How out of focus the logo is (0 sharp .. 1 softest): it softens as Bon sets off for it and comes into focus as Bon touches it. */
+  /** How out of focus the logo is (0 sharp .. 1 softest): it softens as Bon sets off for it and snaps into focus the instant Bon touches it. */
   blur: number;
+  /** The flash at that touch (1 at the instant, 0 after a fifth of a second), drawn over the logo as it snaps sharp. */
+  flash: number;
 }
 
-export const HELLO = 'Hello!', LINE1 = "Hi, I'm Bon.", LINE2 = 'Welcome to lenhon.dev';
+export const LINE1 = "Hi, I'm Nhơn.", LINE2 = 'Welcome to lenhon.dev';
+/** How long the first line takes to type (ms): fixed, so the second line starts at the same moment however long the name is. */
+const LINE1_MS = 660;
 
 export interface Script {
   duration: number;
@@ -84,7 +88,7 @@ export interface Script {
 }
 
 export function newFrame(): Frame {
-  return { visible: false, x: 0, y: 0, facing: 135, depth: 1, alpha: 0, dist: 0, gait: 0, wave: 0, waveMs: 0, point: 0, aimX: 0, aimY: 0, face: new Float64Array(10), door: { rise: 0, open: 0, glow: 1 }, caption: { id: 0, chars1: 0, chars2: 0, alpha: 0 }, pulse: -1, blur: 0, bloom: 0 };
+  return { visible: false, x: 0, y: 0, facing: 135, depth: 1, alpha: 0, dist: 0, gait: 0, wave: 0, waveMs: 0, point: 0, aimX: 0, aimY: 0, face: new Float64Array(10), door: { rise: 0, open: 0, glow: 1 }, caption: { id: 0, chars1: 0, chars2: 0, alpha: 0 }, pulse: -1, blur: 0, flash: 0, bloom: 0 };
 }
 
 /** A stretch of walking in a straight line on the ground. */
@@ -140,6 +144,7 @@ export function buildScript(g: Geometry): Script {
   const logoX = (g.logo.left + g.logo.right) / 2, logoY = (g.logo.top + g.logo.bottom) / 2;
   const waveT0 = hello.t0 + 120;
   const pointT0 = intro.t0 + 450, pointT1 = intro.t0 + 2100;
+  const tTouch = intro.t0 + 750;                                                    // the instant Bon's hand reaches the logo: the gold frame starts and the logo snaps into focus
 
   function frameAt(t: number, out: Frame) {
     // where along the path
@@ -181,11 +186,10 @@ export function buildScript(g: Geometry): Script {
     // speech bubbles
     const cp = out.caption;
     cp.id = 0; cp.chars1 = 0; cp.chars2 = 0; cp.alpha = 0;
-    const helloAt = hello.t0 + 400, helloEnd = turnW.t1 + 300;
-    const l1At = intro.t0 + 500, l1End = l1At + LINE1.length * 55, l2At = l1End + 150, introEnd = turnE.t1 + 200;
-    if (t >= helloAt && t < helloEnd + 300) { cp.id = 1; cp.chars1 = Math.min(HELLO.length, Math.floor((t - helloAt) / 90)); cp.alpha = clamp01((t - helloAt) / 200) * clamp01((helloEnd + 300 - t) / 300); }
-    else if (t >= l1At && t < introEnd + 300) {
-      cp.id = 2; cp.chars1 = Math.min(LINE1.length, Math.floor((t - l1At) / 55)); cp.chars2 = t >= l2At ? Math.min(LINE2.length, Math.floor((t - l2At) / 45)) : 0;
+    // one bubble only: the introduction. Bon waves without a word first.
+    const l1At = intro.t0 + 500, l1End = l1At + LINE1_MS, l2At = l1End + 150, introEnd = turnE.t1 + 200;
+    if (t >= l1At && t < introEnd + 300) {
+      cp.id = 1; cp.chars1 = Math.min(LINE1.length, Math.floor((t - l1At) / (LINE1_MS / LINE1.length))); cp.chars2 = t >= l2At ? Math.min(LINE2.length, Math.floor((t - l2At) / 45)) : 0;
       cp.alpha = clamp01((t - l1At) / 200) * clamp01((introEnd + 300 - t) / 300);
     }
     // the highlight around the logo while it is introduced
@@ -194,8 +198,10 @@ export function buildScript(g: Geometry): Script {
     // the ink wash behind the logo blooms with the highlight and settles back to rest
     const bp = (t - (intro.t0 + 650)) / 1700;
     out.bloom = bp > 0 && bp < 1 ? Math.sin(Math.PI * bp) : 0;
-    // the logo softens as Bon sets off for it and comes into focus as its hand reaches it (never before Bon is on stage, never after it has left)
-    out.blur = ease(clamp01((t - turnW.t0) / 700)) * (1 - ease(clamp01((t - (pointT0 - 150)) / 800)));
+    // the logo goes out of focus like a television losing its picture as Bon sets off for it, stays that way, and snaps sharp the instant its hand touches it,
+    // with a flash (never before Bon is on stage, never after it has left)
+    out.blur = t < tTouch ? ease(clamp01((t - turnW.t0) / 700)) : 0;
+    out.flash = t >= tTouch && t < tTouch + 220 ? Math.pow(1 - (t - tTouch) / 220, 2) : 0;
   }
   return { duration, geometry: g, bursts, frameAt };
 }
