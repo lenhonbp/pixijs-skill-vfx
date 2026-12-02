@@ -1,7 +1,7 @@
 // The door and the other flourishes of the first-load cameo, drawn with Canvas2D from a script frame: a small door in the header (frame, lit
 // doorway, a leaf hinged on its right that swings toward the viewer, light spilling onto the floor, dust in the light), the speech bubbles,
 // and the highlight around the logo. Everything is a function of the frame and the time, nothing is kept.
-import { FLOOR_DEPTH, LINE1, LINE2, HELLO, SQUASH, type Frame, type Geometry } from './script.ts';
+import { FLOOR_DEPTH, LINE1, LINE2, SQUASH, type Frame, type Geometry } from './script.ts';
 
 const noise = (seed: number, n: number) => { const out = new Float64Array(n); let a = seed; for (let i = 0; i < n; i++) { a = (a * 1664525 + 1013904223) >>> 0; out[i] = a / 4294967296; } return out; };
 const MOTES = 8, PUFFS = 14, MA = noise(5, MOTES), MB = noise(9, MOTES), MC = noise(15, MOTES), MD = noise(19, MOTES);
@@ -118,10 +118,10 @@ export function drawMotes(ctx: CanvasRenderingContext2D, g: Geometry, f: Frame, 
 }
 
 const font = (compact: boolean) => `500 ${compact ? 11.5 : 12.5}px "JetBrains Mono Variable", ui-monospace, "SFMono-Regular", Menlo, monospace`;
-const widths = new Map<boolean, { hello: number; box: number }>();
+const widths = new Map<boolean, number>();
 function measure(ctx: CanvasRenderingContext2D, compact: boolean) {
   let w = widths.get(compact);
-  if (!w) { ctx.font = font(compact); w = { hello: ctx.measureText(HELLO).width, box: Math.max(ctx.measureText(LINE1).width, ctx.measureText(LINE2).width) }; widths.set(compact, w); }
+  if (w === undefined) { ctx.font = font(compact); w = Math.max(ctx.measureText(LINE1).width, ctx.measureText(LINE2).width); widths.set(compact, w); }
   return w;
 }
 
@@ -129,8 +129,8 @@ function measure(ctx: CanvasRenderingContext2D, compact: boolean) {
 export function drawCaption(ctx: CanvasRenderingContext2D, g: Geometry, f: Frame, canvasLeft: number, canvasWidth: number) {
   const c = f.caption;
   if (c.id === 0 || c.alpha <= 0.01) return;
-  const m = measure(ctx, g.compact), two = c.id === 2, textW = two ? m.box : m.hello;
-  const padX = g.compact ? 9 : 11, boxW = textW + padX * 2, lineH = g.compact ? 14 : 17, padY = g.compact ? 5 : 7, boxH = (two ? lineH * 2 : lineH) + padY * 2;
+  const textW = measure(ctx, g.compact);
+  const padX = g.compact ? 9 : 11, boxW = textW + padX * 2, lineH = g.compact ? 14 : 17, padY = g.compact ? 5 : 7, boxH = lineH * 2 + padY * 2;
   const top = g.headerBottom + (g.compact ? 7 : 9);
   const left = Math.min(Math.max(f.x - 22, canvasLeft + 4), canvasLeft + canvasWidth - boxW - 4);
   const tx = Math.min(Math.max(f.x, left + 14), left + boxW - 14);
@@ -143,10 +143,59 @@ export function drawCaption(ctx: CanvasRenderingContext2D, g: Geometry, f: Frame
   ctx.fillStyle = 'rgba(13,17,23,.95)'; ctx.fill(); ctx.strokeStyle = '#30363d'; ctx.stroke();
   ctx.beginPath(); ctx.moveTo(tx - 4, top + 0.5); ctx.lineTo(tx + 4, top + 0.5); ctx.strokeStyle = 'rgba(13,17,23,.95)'; ctx.lineWidth = 2; ctx.stroke();
   ctx.font = font(g.compact); ctx.textBaseline = 'middle'; ctx.fillStyle = '#e6edf3';
-  if (two) {
-    ctx.fillText(LINE1.slice(0, c.chars1), left + padX, top + padY + lineH / 2);
-    ctx.fillStyle = '#d6b477'; ctx.fillText(LINE2.slice(0, c.chars2), left + padX, top + padY + lineH * 1.5);
-  } else ctx.fillText(HELLO.slice(0, c.chars1), left + padX, top + padY + lineH / 2);
+  ctx.fillText(LINE1.slice(0, c.chars1), left + padX, top + padY + lineH / 2);
+  ctx.fillStyle = '#d6b477'; ctx.fillText(LINE2.slice(0, c.chars2), left + padX, top + padY + lineH * 1.5);
+  ctx.restore();
+}
+
+/** A cheap deterministic hash of a number to 0..1, so the noise is the same for the same moment however it is reached. */
+const hash = (n: number) => { let x = Math.imul(n | 0, 0x9e3779b1) ^ 0x85ebca6b; x = Math.imul(x ^ (x >>> 15), 0x2c1b3c6d); x = Math.imul(x ^ (x >>> 12), 0x297a2d39); return ((x ^ (x >>> 15)) >>> 0) / 4294967296; };
+
+/** The flicker of a picture losing its signal: how much to dim the soft logo at this moment (0 steady .. 1 a deep drop), changing about 16 times a second. */
+export function staticDip(t: number): number {
+  const step = Math.floor(t / 60), h = hash(step * 7 + 3);
+  return h > 0.82 ? 0.35 + 0.65 * hash(step * 13 + 5) : h > 0.55 ? 0.12 : 0;
+}
+
+/**
+ * The logo while it is out of focus: television snow, scan lines and a slow bright roll over it, so it reads as a picture that is deliberately
+ * losing its signal and not as a page that has not finished loading. The soft logo underneath is the real link; this is only paint over it.
+ * `b` is the blur (0..1) and drives how much there is; it is neutral grey and white, so the gold of the logo and of the frame is untouched.
+ */
+export function drawStatic(ctx: CanvasRenderingContext2D, g: Geometry, b: number, t: number) {
+  if (b < 0.03) return;
+  const { left, top, right, bottom } = g.logo, pad = 4, x0 = left - pad, y0 = top - pad, w = right - left + pad * 2, h = bottom - top + pad * 2;
+  ctx.save();
+  ctx.beginPath(); ctx.roundRect(x0, y0, w, h, 6); ctx.clip();
+  // scan lines: a dark line every third pixel, drifting down slowly
+  const drift = (t / 40) % 3;
+  ctx.fillStyle = `rgba(0,0,0,${0.26 * b})`;
+  for (let y = y0 - 3 + drift; y < y0 + h; y += 3) ctx.fillRect(x0, y, w, 1);
+  // snow: single pixels and short horizontal streaks, a new scatter about 22 times a second
+  const frame = Math.floor(t / 45), count = Math.round(w * h * 0.04 * b);
+  for (let i = 0; i < count; i++) {
+    const r = hash(frame * 4099 + i * 3 + 1), px = x0 + hash(frame * 811 + i * 5 + 2) * w, py = y0 + hash(frame * 977 + i * 7 + 4) * h, tone = hash(frame * 31 + i * 11 + 6);
+    ctx.fillStyle = tone > 0.5 ? `rgba(235,238,242,${(0.3 + 0.5 * r) * b})` : tone > 0.2 ? `rgba(150,158,168,${(0.3 + 0.4 * r) * b})` : `rgba(0,0,0,${(0.4 + 0.4 * r) * b})`;
+    ctx.fillRect(Math.floor(px), Math.floor(py), r > 0.8 ? 3 + Math.floor(r * 4) : 1, 1);
+  }
+  // a slow bright band rolling down through it, and now and then a thin tear
+  const roll = ((t / 1100) % 1) * (h + 18) - 9;
+  const band = ctx.createLinearGradient(0, y0 + roll - 7, 0, y0 + roll + 7);
+  band.addColorStop(0, 'rgba(255,255,255,0)'); band.addColorStop(0.5, `rgba(255,255,255,${0.16 * b})`); band.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = band; ctx.fillRect(x0, y0 + roll - 7, w, 14);
+  const tear = hash(Math.floor(t / 130) * 17 + 9);
+  if (tear > 0.86) { ctx.fillStyle = `rgba(255,255,255,${0.35 * b})`; ctx.fillRect(x0, y0 + Math.floor(hash(Math.floor(t / 130) * 5 + 1) * h), w, 1); }
+  ctx.restore();
+}
+
+/** The flash as the logo snaps into focus: a warm white wash over it that is gone in a fifth of a second. */
+export function drawFlash(ctx: CanvasRenderingContext2D, g: Geometry, f: Frame) {
+  if (f.flash <= 0.01) return;
+  const { left, top, right, bottom } = g.logo;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.beginPath(); ctx.roundRect(left - 5, top - 5, right - left + 10, bottom - top + 10, 8);
+  ctx.fillStyle = `rgba(255,248,232,${0.5 * f.flash})`; ctx.fill();
   ctx.restore();
 }
 

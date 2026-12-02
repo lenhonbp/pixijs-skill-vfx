@@ -5,8 +5,8 @@
 // A click or tap, or Escape, ends it; scrolling does not.
 import { HR, LF, PH, STRIDE, TW, createFigure, walk, wave } from '../../../showcase/src/stick-core.ts';
 import { drawFigure } from '../../../showcase/src/stick-canvas.ts';
-import { SQUASH, buildScript, layoutOf, newFrame, type Frame, type Script } from './script.ts';
-import { drawCaption, drawDoorBack, drawDoorLeaf, drawMotes, drawPulse } from './door.ts';
+import { LINE1, LINE2, SQUASH, buildScript, layoutOf, newFrame, type Frame, type Script } from './script.ts';
+import { drawCaption, drawDoorBack, drawDoorLeaf, drawFlash, drawMotes, drawPulse, drawStatic, staticDip } from './door.ts';
 
 const TAU = Math.PI * 2;
 const POINTING = [22, 6, 96]; // the right hand's pose while it points at the logo; the pointing target pulls it the rest of the way
@@ -37,7 +37,8 @@ export async function playIntro(options: { paused?: boolean } = {}): Promise<Int
   const logo: HTMLElement = link, vw = document.documentElement.clientWidth, box = link.getBoundingClientRect();
   const g = layoutOf(vw, header.getBoundingClientRect().bottom, { left: box.left, top: box.top, right: box.right, bottom: box.bottom });
   if (g.door - g.stop < 40 || g.door > vw - 40) return undefined;
-  try { await Promise.race([document.fonts.load('500 12.5px "JetBrains Mono Variable"'), new Promise(r => setTimeout(r, 700))]); } catch { /* the caption falls back to a system mono */ }
+  // the caption's own characters, so the Vietnamese letters of the name load with the face too
+  try { await Promise.race([document.fonts.load('500 12.5px "JetBrains Mono Variable"', LINE1 + LINE2), new Promise(r => setTimeout(r, 700))]); } catch { /* the caption falls back to a system mono */ }
 
   const s = g.scale, left = Math.max(0, Math.floor(g.logo.left - 20)), right = Math.min(vw, Math.ceil(Math.max(g.door + 50, g.stop + 230)));
   const width = right - left, height = Math.ceil(g.headerBottom + 72), dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -76,12 +77,13 @@ export async function playIntro(options: { paused?: boolean } = {}): Promise<Int
     drawMotes(ctx, g, frame, t, script.bursts);
     drawPulse(ctx, g, frame);
     drawCaption(ctx, g, frame, left, width);
-    soften(frame.blur); bloom(frame.bloom);
+    drawStatic(ctx, g, frame.blur, t); drawFlash(ctx, g, frame);
+    soften(frame.blur, t); bloom(frame.bloom);
   }
   // The logo is a real link, so it is only ever softened, never hidden: up to 2.4 px of blur and a little dimming, put back by every way out.
-  function soften(b: number) {
+  function soften(b: number, t = 0) {
     logo.style.filter = b > 0.004 ? `blur(${(b * 2.4).toFixed(2)}px)` : '';
-    logo.style.opacity = b > 0.004 ? String((1 - b * 0.42).toFixed(3)) : '';
+    logo.style.opacity = b > 0.004 ? String(((1 - b * 0.42) * (1 - 0.3 * b * staticDip(t))).toFixed(3)) : ''; // dimmed, and flickering like a weak signal
   }
   function bloom(k: number) { if (k > 0.002) logo.style.setProperty('--bloom', k.toFixed(3)); else logo.style.removeProperty('--bloom'); }
 
