@@ -5,12 +5,13 @@ const product = (page, id) => page.locator(`#list [data-product-id="${id}"]`);
 const access = (page, tier) => page.locator(`#catalog-access [data-access="${tier}"]`);
 const ready = page => page.waitForFunction(() => window.__showcase);
 // The stage is the canvas and nothing else: no control, hint or status is drawn over it, and the hint and status sit in the bar under it.
+// Only rendered nodes count: checkVisibility() also skips content that is laid out but not painted, such as a closed <details> menu.
 const stageIsClean = page => page.evaluate(() => {
   const stage = document.getElementById('stage'), box = stage.getBoundingClientRect(), covers = [];
   for (const node of document.querySelectorAll('body *')) {
     if (stage.contains(node) || node.contains(stage)) continue;
     const r = node.getBoundingClientRect(), cs = getComputedStyle(node);
-    if (!r.width || !r.height || cs.visibility === 'hidden' || cs.display === 'none') continue;
+    if (!r.width || !r.height || !node.checkVisibility({ visibilityProperty: true })) continue;
     if (!['fixed', 'absolute', 'sticky'].includes(cs.position)) continue;
     if (r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top) covers.push(node.id || node.className || node.tagName);
   }
@@ -129,6 +130,10 @@ export async function catalogSmoke({ browser, url, collection }) {
     assert.equal(await page.locator('#stage').getAttribute('data-bg'), 'light');
     assert.equal(await page.getByRole('button', { name: 'Cast down-right', exact: true }).getAttribute('aria-pressed'), 'true');
     for (const selector of ['.stage-wrap', '.controls', '.actions', '#integration']) assert.equal(await page.locator(selector).isVisible(), true);
+    // The site strip stays pinned over whatever scrolls under it, and the clicks above centred the aim row, which leaves the stage top
+    // above the viewport. Look at the preview the way the page scrolls to it (block start, below the strip); then nothing, the strip
+    // included, may cover the stage.
+    await page.locator('.viewer').evaluate(node => node.scrollIntoView({ block: 'start', behavior: 'instant' }));
     assert.deepEqual(await stageIsClean(page), { children: ['CANVAS'], covers: [], barBelow: true, tip: true, status: true }, 'desktop stage is canvas-only');
     assert.equal(await page.evaluate(() => window.__showcase.vfx.stats().active), 1);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
