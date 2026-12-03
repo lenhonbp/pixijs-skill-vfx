@@ -6,6 +6,13 @@ export async function showcaseSmoke({ page, browser, url, collection }) {
   const meta = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('meta[property], meta[name]')].map(m => [m.getAttribute('property') ?? m.name, m.content])));
   for (const key of ['description', 'og:title', 'og:description', 'og:image', 'twitter:card', 'twitter:title', 'twitter:description', 'twitter:image']) assert.ok(meta[key], key);
   assert.equal(meta['twitter:card'], 'summary_large_image');
+  // The build fills in the collection size, so link previews never carry a stale count.
+  for (const key of ['description', 'og:description', 'twitter:description']) assert.ok(meta[key].startsWith(`${collection.length} `), `${key}: ${meta[key]}`);
+  // Crawlers get a real robots.txt and sitemap; the not-found page exists, so Pages answers unknown paths with a 404, not the home page.
+  for (const [file, start] of [['robots.txt', 'User-agent: *'], ['sitemap.xml', '<?xml'], ['404.html', '<!doctype html>']]) {
+    const res = await page.request.get(new URL(file, page.url()).href);
+    assert.equal(res.status(), 200, file); assert.ok((await res.text()).startsWith(start), file);
+  }
   const assets = await page.evaluate(() => ['link[rel=icon]', 'link[rel=apple-touch-icon]'].map(s => document.querySelector(s).href));
   for (const asset of [...assets, new URL('og-preview.jpg', page.url()).href]) {
     const res = await page.request.get(asset);

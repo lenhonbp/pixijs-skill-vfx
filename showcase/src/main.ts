@@ -100,6 +100,15 @@ function arrowIcon(degrees: number, size = 16) {
 }
 // The headline number is the catalog's own count, never a typed-in figure.
 const freeCount = productDefinitions.filter(product => product.tier === 'free').length;
+const colors: Record<string, string> = { kim: '#d6b477', moc: '#9cbe85', thuy: '#83bfd6', hoa: '#ed9674', tho: '#c6a783', phong: '#91c9b8', loi: '#b6a2e0', neutral: '#b1afbf' };
+const labels: Record<string, string> = { all: 'All', kim: 'Metal', moc: 'Wood', thuy: 'Water', hoa: 'Fire', tho: 'Earth', phong: 'Wind', loi: 'Thunder', neutral: 'Utility' };
+const native: Record<string, string> = { kim: 'Kim', moc: 'Mộc', thuy: 'Thủy', hoa: 'Hỏa', tho: 'Thổ', phong: 'Phong', loi: 'Lôi', neutral: 'Tiện ích' };
+const icons: Record<string, string> = { kim: '✧', moc: '❋', thuy: '❄', hoa: '♨', tho: '◈', phong: '≋', loi: 'ϟ', neutral: '⌘' };
+const aims: [number, string][] = [[-135, 'up-left'], [-90, 'up'], [-45, 'up-right'], [180, 'left'], [0, 'right'], [135, 'down-left'], [90, 'down'], [45, 'down-right']];
+// The direction buttons and element filters are in the first paint at their final size (the renderer, the collection index and the
+// first pack take seconds on a phone); the code that wires them up later replaces them with identical buttons, so nothing moves.
+const staticAims = aims.map(([deg, name]) => `<button type="button" title="Cast ${name}" aria-label="Cast ${name}" aria-pressed="${deg === 0}">${arrowIcon(deg)}</button>`).join('');
+const staticFilters = Object.entries(labels).map(([key, label]) => `<button type="button" data-element="${key}"${key === 'all' ? ' class="active"' : ''} aria-pressed="${key === 'all'}">${label}</button>`).join('');
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
 <a class="skip-link" href="#library">Skip to the effect library</a>
 ${eco('vfx', { compact: { actionHref: '#library', actionLabel: 'Browse', menuLabel: 'Open site menu' } })}
@@ -121,17 +130,17 @@ ${eco('vfx', { compact: { actionHref: '#library', actionLabel: 'Browse', menuLab
       <div id="catalog-access" role="group" aria-label="Product access" hidden></div>
       <label class="sr-only" for="collection-filter" hidden>Collection</label><select id="collection-filter" aria-label="Collection" hidden></select>
       <div class="search-field"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><label class="sr-only" for="search">Search effects and collections</label><input id="search" placeholder="Find an effect…" type="search" autocomplete="off"></div>
-      <div id="filters" role="group" aria-label="Element filters"></div>
+      <div id="filters" role="group" aria-label="Element filters">${staticFilters}</div>
       <div id="list" class="skill-list" aria-label="Effects"></div>
       <p class="catalog-footnote">Every effect in this collection is free.</p>
     </aside>
     <div class="viewer">
       <div class="dock">
-      <div class="arena-header"><div class="effect-heading"><p class="eyebrow" id="category">LIVE PREVIEW</p><h2><span id="selected-name">Loading collection…</span><span id="product-badge" class="product-badge"></span></h2><p id="selected-vi"></p></div><button id="browse" class="browse" type="button">Browse <span aria-hidden="true">${arrowIcon(90, 12)}</span></button></div>
+      <div class="arena-header"><div class="effect-heading"><p class="eyebrow" id="category">LIVE PREVIEW</p><h2><span id="selected-name">Loading collection…</span><span id="product-badge" class="product-badge"></span></h2><p id="selected-vi">&nbsp;</p></div><button id="browse" class="browse" type="button">Browse <span aria-hidden="true">${arrowIcon(90, 12)}</span></button></div>
       <div class="stage-wrap">
         <div id="stage" data-bg="stage" tabindex="0" role="group" aria-label="Effect preview arena"></div>
         <div class="stage-bar"><p class="arena-tip"><span class="tip-mouse">Click</span><span class="tip-touch">Tap</span> the floor to aim and cast<span class="tip-keys"> <span aria-hidden="true">·</span> <kbd>SPACE</kbd> to replay <span aria-hidden="true">·</span> <kbd>ARROWS</kbd> to aim</span></p><span id="status" role="status" aria-live="polite">Loading…</span></div>
-        <div class="stage-tools"><div class="tool-group direction-group"><span class="tool-label" aria-hidden="true">Direction</span><div class="aim-toolbar" id="aim" role="group" aria-label="Cast direction"></div></div><div class="tool-group background-group"><span class="tool-label" aria-hidden="true">Backdrop</span><div class="stage-toolbar" role="group" aria-label="Preview background"><button type="button" data-bg="stage" title="Painted stage">Stage</button><button type="button" data-bg="dark" title="Dark #0e1118">Dark</button><button type="button" data-bg="light" title="Light">Light</button><button type="button" data-bg="checker" title="Transparent checkerboard: inspect additive glow and alpha">Alpha</button></div></div></div>
+        <div class="stage-tools"><div class="tool-group direction-group"><span class="tool-label" aria-hidden="true">Direction</span><div class="aim-toolbar" id="aim" role="group" aria-label="Cast direction">${staticAims}</div></div><div class="tool-group background-group"><span class="tool-label" aria-hidden="true">Backdrop</span><div class="stage-toolbar" role="group" aria-label="Preview background"><button type="button" data-bg="stage" title="Painted stage">Stage</button><button type="button" data-bg="dark" title="Dark #0e1118">Dark</button><button type="button" data-bg="light" title="Light">Light</button><button type="button" data-bg="checker" title="Transparent checkerboard: inspect additive glow and alpha">Alpha</button></div></div></div>
       </div>
       <div class="controls"><button id="replay" type="button"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1.6 7.8M4 4v6h6"/></svg>Replay</button><label><input id="loop" type="checkbox"> Loop</label><label><input id="sound" type="checkbox"> Sound</label><label><input id="shake" type="checkbox" checked> Shake</label></div>
       </div>
@@ -161,6 +170,20 @@ ${eco('vfx', { compact: { actionHref: '#library', actionLabel: 'Browse', menuLab
   })}
 </main>`;
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+// On phones the preview dock is pinned to the top of the screen: the backdrop choice sits at the right of its header row (never over the
+// canvas), and the page keeps the dock's height so anchors and keyboard focus never end up underneath it. On a desktop the backdrop choice
+// and the playback controls share the tools row under the stage. Placed before the first paint, so the rows never jump once loading ends.
+const phone = matchMedia('(max-width:720px)');
+const backdropGroup = document.querySelector<HTMLElement>('.background-group')!;
+const controlsRow = document.querySelector<HTMLElement>('.controls')!;
+function placePreviewControls() {
+  if (phone.matches) { document.querySelector('.arena-header')!.append(backdropGroup); document.querySelector('.stage-wrap')!.after(controlsRow); }
+  else { const tools = document.querySelector('.stage-tools')!; tools.append(backdropGroup, controlsRow); }
+}
+placePreviewControls(); phone.addEventListener('change', placePreviewControls);
+const dock = document.querySelector<HTMLElement>('.dock')!;
+const updateDockHeight = () => document.documentElement.style.setProperty('--dock-h', phone.matches ? dock.getBoundingClientRect().height + 'px' : '0px');
+new ResizeObserver(updateDockHeight).observe(dock); phone.addEventListener('change', updateDockHeight);
 // Start the network work that does not need the renderer now, so it overlaps with renderer start-up
 // instead of queueing behind it: the collection index, the caster sheet and the first pack.
 const indexRequest = fetch(`${packsBase}index.json`).then(response => {
@@ -181,6 +204,9 @@ void indexRequest.then(list => {
 }).catch(() => {});
 const app = new Application();
 await app.init({ width: 1000, height: 580, backgroundColor: 0x0e1118, antialias: true, resolution: Math.min(devicePixelRatio, 2) * el('stage').clientWidth / 1000, autoDensity: true });
+// autoDensity sizes the canvas at 1000×580 CSS px; fit it to the stage before it is inserted, not a frame later in the resize
+// observer, or for that frame it pushes everything under the stage down the page (the main layout shift on phones).
+app.canvas.style.width = app.canvas.style.height = '100%';
 el('stage').prepend(app.canvas);
 const resize = new ResizeObserver(() => {
   const width = el('stage').clientWidth;
@@ -279,12 +305,8 @@ async function loadDirection(id: string, token: number) {
 let audio: AudioContext | undefined, swordAudio: GainNode | undefined;
 function stopSwordAudio() { swordAudio?.disconnect(); swordAudio = undefined; }
 async function enableAudio() { audio ??= new AudioContext(); await audio.resume(); }
-const colors: Record<string, string> = { kim: '#d6b477', moc: '#9cbe85', thuy: '#83bfd6', hoa: '#ed9674', tho: '#c6a783', phong: '#91c9b8', loi: '#b6a2e0', neutral: '#b1afbf' };
 const mobileAsset = () => matchMedia('(max-width:720px)').matches || (devicePixelRatio > 1.5 && innerWidth < 900);
 const packUrl = (id: string, direction = 0) => `${packsBase}${fileOf(id, direction, mobileAsset())}`;
-const labels: Record<string, string> = { all: 'All', kim: 'Metal', moc: 'Wood', thuy: 'Water', hoa: 'Fire', tho: 'Earth', phong: 'Wind', loi: 'Thunder', neutral: 'Utility' };
-const native: Record<string, string> = { kim: 'Kim', moc: 'Mộc', thuy: 'Thủy', hoa: 'Hỏa', tho: 'Thổ', phong: 'Phong', loi: 'Lôi', neutral: 'Tiện ích' };
-const icons: Record<string, string> = { kim: '✧', moc: '❋', thuy: '❄', hoa: '♨', tho: '◈', phong: '≋', loi: 'ϟ', neutral: '⌘' };
 const catalogView = createCatalogView(products, { colors, labels, native, icons }, product => showProduct(product));
 function renderList() { catalogView.renderList(activeProduct); }
 function showProduct(product: CatalogProduct, play = true) {
@@ -382,7 +404,6 @@ el('stage').onclick = event => {
   const step = Math.round(Math.atan2(dy, dx) * 180 / Math.PI / 45) * 45;
   aimAt(step === -180 ? 180 : step || 0);
 };
-const aims: [number, string][] = [[-135, 'up-left'], [-90, 'up'], [-45, 'up-right'], [180, 'left'], [0, 'right'], [135, 'down-left'], [90, 'down'], [45, 'down-right']];
 function aimAt(deg: number) {
   if (aim === deg) return void cast();
   aim = deg; placeActors(); scene.layout(); renderAim(); renderSelection(); void cast();
@@ -522,20 +543,6 @@ if (activeProduct.tier === 'free') {
   if (!product) throw new Error('Unknown catalog product: ' + id);
   showProduct(product, false);
 } };
-// On phones the preview dock is pinned to the top of the screen: the backdrop choice sits at the right of its header row (never over the
-// canvas), and the page keeps the dock's height so anchors and keyboard focus never end up underneath it. On a desktop the backdrop choice
-// and the playback controls share the tools row under the stage.
-const phone = matchMedia('(max-width:720px)');
-const backdropGroup = document.querySelector<HTMLElement>('.background-group')!;
-const controlsRow = document.querySelector<HTMLElement>('.controls')!;
-function placePreviewControls() {
-  if (phone.matches) { document.querySelector('.arena-header')!.append(backdropGroup); document.querySelector('.stage-wrap')!.after(controlsRow); }
-  else { const tools = document.querySelector('.stage-tools')!; tools.append(backdropGroup, controlsRow); }
-}
-placePreviewControls(); phone.addEventListener('change', placePreviewControls);
-const dock = document.querySelector<HTMLElement>('.dock')!;
-const updateDockHeight = () => document.documentElement.style.setProperty('--dock-h', phone.matches ? dock.getBoundingClientRect().height + 'px' : '0px');
-new ResizeObserver(updateDockHeight).observe(dock); phone.addEventListener('change', updateDockHeight);
 window.addEventListener('pagehide', event => {
   if (event.persisted) return;
   resize.disconnect(); vfx.destroy(); stopSwordAudio(); void audio?.close(); app.destroy(true, { children: true });

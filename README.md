@@ -133,6 +133,9 @@ npm run dev:showcase
 # Browser smoke (build first): npm run check:runtime
 # Types: npm run typecheck
 # Catalog: npm run check:catalog
+# Link-preview card (showcase/public/og-preview.jpg), from a served build:
+#   npx vite preview --config showcase/vite.config.ts --port 4173
+#   node showcase/scripts/og-card.mjs http://localhost:4173
 ```
 
 The live showcase is deployed on Cloudflare Pages at [https://vfx.lenhon.dev/](https://vfx.lenhon.dev/),
