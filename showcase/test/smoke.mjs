@@ -296,5 +296,23 @@ export async function showcaseSmoke({ page, browser, url, collection }) {
     await fallback.waitForFunction(() => document.getElementById('status').textContent.startsWith('Playing'));
     assert.equal(await fallback.evaluate(() => window.__showcase.vfx.stats().packs), 1);
   } finally { await fallback.close(); }
-  console.log('Showcase links: PASS (selected-only mobile load, metadata/snippet/downloads/hash/history, legacy tier links, one resident pack, size indicator, load failure/retry, character sheet failure fallback)');
+
+  // A visitor sees the selected effect play once on its own as soon as its pack is ready; with reduced motion the stage waits for them.
+  // (Automation is told apart by navigator.webdriver, which is why every check above starts its casts itself.)
+  for (const reducedMotion of ['no-preference', 'reduce']) {
+    const context = await browser.newContext({ reducedMotion });
+    try {
+      const visit = await context.newPage();
+      await visit.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }));
+      await visit.goto(url + '/collection/#thuy-frost-nova');
+      await visit.waitForFunction(() => window.__showcase);
+      if (reducedMotion === 'reduce') {
+        assert.match(await visit.locator('#status').textContent(), /^Ready · /, 'no first cast with reduced motion');
+        assert.equal(await visit.evaluate(() => window.__showcase.current), undefined);
+      } else {
+        await visit.waitForFunction(() => window.__showcase.current?.manifest.id === 'thuy-frost-nova' && document.getElementById('status').textContent.startsWith('Playing'));
+      }
+    } finally { await context.close(); }
+  }
+  console.log('Showcase links: PASS (selected-only mobile load, metadata/snippet/downloads/hash/history, legacy tier links, one resident pack, size indicator, load failure/retry, character sheet failure fallback, first cast on its own but not with reduced motion)');
 }

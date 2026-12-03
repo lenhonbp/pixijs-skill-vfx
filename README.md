@@ -80,10 +80,12 @@ node skills/lenhon-vfx/scripts/fetch-packs.mjs hoa-fireball --out public/vfx
 Only baked assets are distributed: no procedural authoring factory or baker
 implementation is included. The runtime and showcase remain MIT.
 
-The showcase pairs a searchable effect library with a live stage. Preview all
+The showcase pairs a searchable effect library with a live stage. The selected
+effect plays once as soon as it has loaded (not with reduced motion). Preview all
 eight cast directions against Stage, Dark, Light or Alpha backgrounds, then
 download the complete effect kit or copy its integration code. The mobile layout
-keeps browsing and playback together, with technical details below the library.
+keeps browsing and playback together, with the download right under the preview
+and technical details below the library.
 
 ## Collection size and loading
 

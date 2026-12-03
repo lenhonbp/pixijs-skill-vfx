@@ -121,8 +121,8 @@ ${eco('vfx', { compact: { actionHref: '#library', actionLabel: 'Browse', menuLab
 </header>
 <main>
   <section class="intro" aria-labelledby="intro-title">
-    <div class="intro-copy"><p class="eyebrow">THE FREE COLLECTION <span aria-hidden="true">/</span> PIXIJS 7 + 8</p><h1 id="intro-title">A little magic.<br><em>A lot of impact.</em></h1><p class="lede">Game-ready 2.5D effects, made for your next world.<br>Preview every angle. Find your effect. Make it yours.</p></div>
-    <div class="intro-note"><p class="eyebrow">CRAFTED TO BE SHARED</p><div class="collection-stat"><strong>${freeCount}</strong><span>effects.<br>All free.</span></div><p>MIT-licensed packs &amp; runtime.<br>Ready to use in your own game.</p><a href="#library">Explore the collection <span aria-hidden="true">${arrowIcon(90, 12)}</span></a></div>
+    <div class="intro-copy"><p class="eyebrow">${freeCount} FREE EFFECTS <span aria-hidden="true">/</span> PIXIJS 7 + 8 <span aria-hidden="true">/</span> MIT LICENSED</p><h1 id="intro-title">A little magic. <em>A lot of impact.</em></h1></div>
+    <p class="lede">Game-ready 2.5D effects, made for your next world.<br>Preview every angle. Find your effect. Make it yours.</p>
   </section>
   <section id="library" class="library" aria-label="Interactive effect library">
     <aside aria-labelledby="catalog-heading">
@@ -136,15 +136,15 @@ ${eco('vfx', { compact: { actionHref: '#library', actionLabel: 'Browse', menuLab
     </aside>
     <div class="viewer">
       <div class="dock">
-      <div class="arena-header"><div class="effect-heading"><p class="eyebrow" id="category">LIVE PREVIEW</p><h2><span id="selected-name">Loading collection…</span><span id="product-badge" class="product-badge"></span></h2><p id="selected-vi">&nbsp;</p></div><button id="browse" class="browse" type="button">Browse <span aria-hidden="true">${arrowIcon(90, 12)}</span></button></div>
+      <div class="arena-header"><div class="effect-heading"><p class="eyebrow" id="category">LIVE PREVIEW</p><h2><span id="selected-name">Loading…</span><span id="product-badge" class="product-badge"></span></h2><p id="selected-vi">&nbsp;</p></div><button id="browse" class="browse" type="button">Browse <span aria-hidden="true">${arrowIcon(90, 12)}</span></button></div>
       <div class="stage-wrap">
-        <div id="stage" data-bg="stage" tabindex="0" role="group" aria-label="Effect preview arena"></div>
+        <div class="stage-frame" data-bg="stage"><div id="stage" data-bg="stage" tabindex="0" role="group" aria-label="Effect preview arena"></div></div>
         <div class="stage-bar"><p class="arena-tip"><span class="tip-mouse">Click</span><span class="tip-touch">Tap</span> the floor to aim and cast<span class="tip-keys"> <span aria-hidden="true">·</span> <kbd>SPACE</kbd> to replay <span aria-hidden="true">·</span> <kbd>ARROWS</kbd> to aim</span></p><span id="status" role="status" aria-live="polite">Loading…</span></div>
         <div class="stage-tools"><div class="tool-group direction-group"><span class="tool-label" aria-hidden="true">Direction</span><div class="aim-toolbar" id="aim" role="group" aria-label="Cast direction">${staticAims}</div></div><div class="tool-group background-group"><span class="tool-label" aria-hidden="true">Backdrop</span><div class="stage-toolbar" role="group" aria-label="Preview background"><button type="button" data-bg="stage" title="Painted stage">Stage</button><button type="button" data-bg="dark" title="Dark #0e1118">Dark</button><button type="button" data-bg="light" title="Light">Light</button><button type="button" data-bg="checker" title="Transparent checkerboard: inspect additive glow and alpha">Alpha</button></div></div></div>
       </div>
       <div class="controls"><button id="replay" type="button"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1.6 7.8M4 4v6h6"/></svg>Replay</button><label><input id="loop" type="checkbox"> Loop</label><label><input id="sound" type="checkbox"> Sound</label><label><input id="shake" type="checkbox" checked> Shake</label></div>
       </div>
-      <div class="actions"><button id="download-kit" class="kit" type="button">Download kit (.zip) <span></span></button><button id="copy-url" type="button">Copy asset URL</button><button id="copy" type="button">Copy code</button></div>
+      <div class="actions"><button id="download-kit" class="kit" type="button">Download kit<span class="wide-label"> (.zip)</span> <small></small></button><button id="copy-url" type="button">Copy <span class="wide-label">asset </span>URL</button><button id="copy" type="button">Copy code</button></div>
       <div id="premium-preview" class="premium-preview" hidden></div>
       <div id="premium-actions" class="premium-actions" hidden>
         <p id="coming-soon"><strong>Coming soon</strong><span id="coming-soon-note">Pack contents, pricing and purchase links will be announced at launch.</span></p>
@@ -172,16 +172,20 @@ ${eco('vfx', { compact: { actionHref: '#library', actionLabel: 'Browse', menuLab
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 // On phones the preview dock is pinned to the top of the screen: the backdrop choice sits at the right of its header row (never over the
 // canvas), and the page keeps the dock's height so anchors and keyboard focus never end up underneath it. On a desktop the backdrop choice
-// and the playback controls share the tools row under the stage. Placed before the first paint, so the rows never jump once loading ends.
-const phone = matchMedia('(max-width:720px)');
+// and the playback controls share the tools row under the stage. From 1280px the download and copy buttons sit at the right of the effect's
+// name, above the stage, so the first screen holds the effect and its download; narrower, they are the row right under the preview.
+// Placed before the first paint, so the rows never jump once loading ends.
+const phone = matchMedia('(max-width:720px)'), wide = matchMedia('(min-width:1280px)');
+const dock = document.querySelector<HTMLElement>('.dock')!;
 const backdropGroup = document.querySelector<HTMLElement>('.background-group')!;
 const controlsRow = document.querySelector<HTMLElement>('.controls')!;
+const actionsRow = document.querySelector<HTMLElement>('.actions')!;
 function placePreviewControls() {
   if (phone.matches) { document.querySelector('.arena-header')!.append(backdropGroup); document.querySelector('.stage-wrap')!.after(controlsRow); }
   else { const tools = document.querySelector('.stage-tools')!; tools.append(backdropGroup, controlsRow); }
+  if (wide.matches) document.querySelector('.arena-header')!.append(actionsRow); else dock.after(actionsRow);
 }
-placePreviewControls(); phone.addEventListener('change', placePreviewControls);
-const dock = document.querySelector<HTMLElement>('.dock')!;
+placePreviewControls(); phone.addEventListener('change', placePreviewControls); wide.addEventListener('change', placePreviewControls);
 const updateDockHeight = () => document.documentElement.style.setProperty('--dock-h', phone.matches ? dock.getBoundingClientRect().height + 'px' : '0px');
 new ResizeObserver(updateDockHeight).observe(dock); phone.addEventListener('change', updateDockHeight);
 // Start the network work that does not need the renderer now, so it overlaps with renderer start-up
@@ -348,7 +352,7 @@ function renderSelection() {
   }
   const kit = el('download-kit');
   const kitBytes = bakedDirections(selected).reduce((n, d) => { const v = variantOf(selected, d); return n + (v.desktopBytes ?? v.bytes) + (v.mobileBytes ?? 0); }, 0);
-  kit.dataset.label = `Download kit (.zip) <span>· ${formatBytes(kitBytes)}</span>`;
+  kit.dataset.label = `Download kit<span class="wide-label"> (.zip)</span> <small>· ${formatBytes(kitBytes)}</small>`;
   if (!kit.dataset.timer) kit.innerHTML = kit.dataset.label;
   renderList();
 }
@@ -499,7 +503,7 @@ function backdrop(mode: string) {
 const backgrounds = ['stage', 'dark', 'light', 'checker'];
 function setBackground(mode: string) {
   if (!backgrounds.includes(mode)) mode = 'stage';
-  el('stage').dataset.bg = mode; scene.backdrop.visible = mode === 'stage'; scene.compass.visible = mode === 'stage' || mode === 'dark';
+  el('stage').dataset.bg = el('stage').parentElement!.dataset.bg = mode; scene.backdrop.visible = mode === 'stage'; scene.compass.visible = mode === 'stage' || mode === 'dark';
   for (const key of Object.keys(paints)) if (key === mode || backdrops[key]) backdrop(key).visible = key === mode;
   document.querySelectorAll<HTMLButtonElement>('.stage-toolbar button').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.bg === mode)));
   try { localStorage.setItem('lenhon-vfx-bg', mode); } catch {}
@@ -528,12 +532,25 @@ window.addEventListener('keydown', event => {
 window.addEventListener('keyup', event => heldArrows.delete(event.code));
 window.addEventListener('blur', () => heldArrows.clear());
 window.addEventListener('keydown', event => { if (event.code === 'Space' && !['INPUT', 'BUTTON', 'TEXTAREA', 'A', 'SELECT', 'VIDEO'].includes((event.target as HTMLElement).tagName)) { event.preventDefault(); void cast(); } });
+// The first effect plays once by itself as soon as its pack is ready, so the stage opens on the effect rather than on two figures
+// waiting (the pack is already downloaded; the sound stays off). Not with reduced motion, nor under browser automation, whose tests
+// start every cast themselves. A tab opened in the background waits until it is looked at, and anything the visitor did in the
+// meantime (a click on the stage, an arrow key, another effect) wins.
+function autoplay(token: number) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.webdriver) return;
+  const play = () => {
+    if (document.hidden) return;
+    document.removeEventListener('visibilitychange', play);
+    if (token === request) void cast();
+  };
+  if (document.hidden) document.addEventListener('visibilitychange', play); else play();
+}
 renderSelection();
 if (activeProduct.tier === 'free') {
   loading(true);
   const initialId = selectedId(), initialToken = ++request;
   try {
-    if (await loadSelected(initialId, initialToken) && initialToken === request) { loading(false); el('status').textContent = 'Ready · ' + sizeLabel(); }
+    if (await loadSelected(initialId, initialToken) && initialToken === request) { loading(false); el('status').textContent = 'Ready · ' + sizeLabel(); autoplay(initialToken); }
   } catch {
     if (initialToken === request) { loading(false); el('status').textContent = 'Pack download failed. Tap Replay to retry.'; }
   }

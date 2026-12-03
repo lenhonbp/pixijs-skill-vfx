@@ -47,20 +47,13 @@ svg { flex-shrink: 0; vertical-align: middle; }
 .site-header nav a { padding-block: 12px; }
 .site-header nav a:hover { color: var(--text); }
 .site-header nav a:last-child { color: var(--gold); }
-.intro { display: flex; justify-content: space-between; align-items: center; gap: 40px; padding-block: 30px 34px; }
+/* One short editorial band: the collection in a line, the headline, and the promise beside it, so the stage starts high on the page. */
+.intro { display: flex; justify-content: space-between; align-items: flex-end; align-items: last baseline; gap: 12px 56px; padding-block: 30px 34px; }
 .eyebrow { margin: 0 0 12px; font-size: 11px; line-height: 1.6; letter-spacing: 1.6px; color: var(--gold); font-weight: 600; }
 .intro-copy .eyebrow > span { color: var(--quiet); margin-inline: 8px; }
 h1 { margin: 0 0 14px; font-size: clamp(38px, 4vw, 52px); line-height: 1.08; letter-spacing: -0.03em; font-weight: 600; text-wrap: balance; }
-h1 em { color: var(--gold); font-style: normal; font-weight: 600; }
+h1 em { color: var(--gold); font-style: normal; font-weight: 600; white-space: nowrap; }
 .lede { margin: 0; max-width: 52ch; font-size: 13px; line-height: 1.75; color: var(--muted); }
-.intro-note { flex: 0 0 260px; margin-right: 12px; padding-left: 36px; border-left: 1px solid var(--line-strong); }
-.intro-note .eyebrow { margin-bottom: 14px; font-size: 11px; letter-spacing: 1.8px; color: var(--quiet); }
-.collection-stat { display: flex; align-items: center; gap: 18px; }
-.collection-stat strong { font-family: var(--lh-font-mono); font-size: 64px; line-height: 0.95; letter-spacing: -0.06em; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); }
-.collection-stat > span { font-size: 17px; font-weight: 500; line-height: 1.25; color: var(--gold); }
-.intro-note > p:not(.eyebrow) { margin: 14px 0 12px; color: var(--muted); font-size: 11px; line-height: 1.8; }
-.intro-note > a { display: inline-flex; align-items: center; gap: 22px; color: var(--gold); font-size: 11px; line-height: 1.8; }
-.intro-note > a:hover { color: var(--text); }
 
 /* One framed workspace. The list scrolls independently on desktop. */
 .library { display: grid; grid-template-columns: 282px minmax(0, 1fr); grid-template-rows: auto 1fr; align-items: start; overflow: clip; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); scroll-margin-top: 16px; }
@@ -104,7 +97,7 @@ input[type="search"]:focus-visible { outline-offset: 2px; }
 
 /* The live effect is the focal point; the surrounding controls stay quiet. */
 .viewer, .details { grid-column: 2; min-width: 0; }
-.viewer { --viewer-chrome: 346px; scroll-margin-top: 16px; }
+.viewer { --viewer-chrome: 317px; scroll-margin-top: 16px; }
 .arena-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; padding: 18px 24px 16px; }
 .effect-heading { min-width: 0; }
 .arena-header .eyebrow { margin-bottom: 6px; color: var(--muted); font-size: 11px; letter-spacing: 1.25px; line-height: 1.6; }
@@ -114,10 +107,16 @@ input[type="search"]:focus-visible { outline-offset: 2px; }
 .product-badge { display: inline-block; vertical-align: middle; margin-left: 12px; padding: 4px 6px; border: 1px solid #adc8993b; border-radius: 4px; color: #b1c69d; background: #adc89908; font: 550 11px/1.2 ui-sans-serif, system-ui, sans-serif; letter-spacing: 1px; text-transform: uppercase; }
 .product-badge:empty { display: none; }
 .browse { display: none; }
-.stage-wrap { background: #0e1118; border-top: 1px solid var(--line); }
-#stage { position: relative; width: min(100%, max(320px, calc((100dvh - var(--viewer-chrome)) * 1000 / 580))); aspect-ratio: 1000 / 580; margin-inline: auto; overflow: hidden; cursor: crosshair; touch-action: manipulation; }
+.stage-wrap { border-top: 1px solid var(--line); }
+#stage { position: relative; width: min(100%, max(var(--stage-min, 320px), calc((100dvh - var(--viewer-chrome)) * 1000 / 580))); aspect-ratio: 1000 / 580; margin-inline: auto; overflow: hidden; cursor: crosshair; touch-action: manipulation; }
 #stage canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
-#stage[data-bg="stage"], #stage[data-bg="dark"] { background: #0e1118; }
+/* When the stage is narrower than its column, the frame beside it continues the backdrop's own edge (the painted stage's vignette,
+   sampled top to bottom, or the flat inspection colour), so the canvas has no visible seam. */
+.stage-frame { background: linear-gradient(#070b12, #090d15 20%, #0b1018 35%, #0e131b 50%, #0c1118 62%, #0a0f16 80%, #080c13); }
+.stage-frame[data-bg="dark"] { background: #0e1118; }
+.stage-frame[data-bg="light"] { background: #eef0f4; }
+.stage-frame[data-bg="checker"] { background: #f4f5f7; }
+#stage[data-bg="dark"] { background: #0e1118; }
 #stage[data-bg="light"] { background: #eef0f4; }
 #stage[data-bg="checker"] { background: repeating-conic-gradient(#d6d9e0 0 25%, #fff 0 50%) 0 0 / 20px 20px; }
 /* The stage is the canvas and nothing else: the hint and the status live in a slim bar under it. */
@@ -148,7 +147,7 @@ input[type="search"]:focus-visible { outline-offset: 2px; }
 .actions button:hover { color: var(--text); border-color: #e6edf350; }
 .actions .kit { flex: 1 1 auto; margin-right: 4px; color: #0d1117; border-color: var(--gold); background: var(--gold); font-weight: 600; }
 .actions .kit:hover { color: #0d1117; border-color: #e2c48a; background: #e2c48a; }
-.actions .kit span { margin-left: 4px; font-size: 11px; font-weight: 400; color: #30363d; }
+.actions .kit small { margin-left: 4px; font-size: 11px; font-weight: 400; color: #30363d; }
 .actions button[aria-busy="true"] { opacity: 0.65; cursor: progress; }
 
 /* Useful handoff information follows the preview, with a lighter visual rhythm. */
@@ -206,14 +205,14 @@ input[type="search"]:focus-visible { outline-offset: 2px; }
 @media (max-width: 1100px) {
   .brand small { display: none; }
   .library { grid-template-columns: 260px minmax(0, 1fr); }
-  .viewer { --viewer-chrome: 396px; }
-  .intro-note { flex-basis: 240px; margin-right: 0; padding-left: 28px; }
+  .viewer { --viewer-chrome: 367px; }
+  .intro { display: block; }
   .arena-header { padding-inline: 20px; }
   .arena-header h2 { font-size: 26px; }
   .controls { gap: 8px 12px; padding-inline: 20px; }
   .actions { padding-inline: 20px; }
   .actions button { padding-inline: 10px; font-size: 11px; }
-  .actions .kit span { font-size: 11px; }
+  .actions .kit small { font-size: 11px; }
   .details { padding: 22px 20px; }
 }
 @media (min-width: 721px) and (max-width: 900px) {
@@ -221,7 +220,6 @@ input[type="search"]:focus-visible { outline-offset: 2px; }
   .library { grid-template-columns: 238px minmax(0, 1fr); }
   aside { padding-inline: 12px; }
   .catalog-heading { flex-direction: column; }
-  .intro-note { flex-basis: 215px; padding-left: 24px; }
   .intro-copy .eyebrow { font-size: 11px; letter-spacing: 1.2px; }
   .intro-copy .eyebrow > span { margin-inline: 5px; }
   .lede { font-size: 12px; }
@@ -233,7 +231,7 @@ input[type="search"]:focus-visible { outline-offset: 2px; }
   .actions { flex-wrap: wrap; }
   .actions .kit { flex-basis: 100%; margin-right: 0; }
   .actions button:not(.kit) { flex: 1; }
-  .viewer { --viewer-chrome: 466px; }
+  .viewer { --viewer-chrome: 437px; }
 }
 @media (max-width: 720px) {
   .site-header { gap: 16px; }
@@ -247,15 +245,9 @@ input[type="search"]:focus-visible { outline-offset: 2px; }
   .intro-copy .eyebrow > span { margin-inline: 5px; }
   h1 { margin-bottom: 12px; font-size: clamp(38px, 9.6vw, 52px); letter-spacing: -1.3px; line-height: 1.06; }
   .lede { font-size: 12px; line-height: 1.75; }
-  .intro-note { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 20px 0 0; padding: 15px 0 0; border-left: 0; border-top: 1px solid var(--line); }
-  .intro-note .eyebrow, .intro-note > a { display: none; }
-  .collection-stat { gap: 12px; }
-  .collection-stat strong { font-size: 38px; letter-spacing: -1.7px; }
-  .collection-stat > span { font-size: 12px; line-height: 1.45; }
-  .intro-note > p:not(.eyebrow) { margin: 0; font-size: 11px; line-height: 1.75; text-align: right; }
-  .library { display: flex; flex-direction: column; border-radius: 7px; }
+  .library { display: flex; flex-direction: column; align-items: stretch; border-radius: 7px; }
   .viewer { position: static; order: 0; width: 100%; scroll-margin-top: 12px; }
-  aside { position: static; order: 1; width: 100%; height: auto; min-height: 0; padding: 20px 14px 0; border-right: 0; border-top: 1px solid var(--line-strong); scroll-margin-top: 12px; }
+  aside { position: static; order: 1; width: 100%; height: auto; min-height: 0; padding: 16px 14px 0; border-right: 0; border-top: 1px solid var(--line-strong); scroll-margin-top: 12px; }
   .details { order: 2; width: 100%; padding: 22px 16px; border-top: 1px solid var(--line); }
   .catalog-heading { flex-direction: row; }
   .catalog-heading h2 { font-size: 14px; }
@@ -296,10 +288,12 @@ input[type="search"]:focus-visible { outline-offset: 2px; }
   #replay { min-height: 36px; padding: 8px 10px; }
   .controls label { min-height: 36px; font-size: 11px; gap: 5px; }
   .controls input { width: 13px; height: 13px; }
-  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; padding: 11px 14px 13px; }
-  .actions .kit { grid-column: 1 / -1; margin-right: 0; min-height: 43px; font-size: 12px; }
-  .actions .kit span { font-size: 11px; }
-  .actions button:not(.kit) { min-height: 36px; padding: 8px 10px; font-size: 11px; }
+  /* One line under the preview (the kit, then the two copy buttons with shorter labels), so the library still starts on the first screen. */
+  .actions { gap: 6px; padding: 10px 14px; }
+  .actions .kit { flex: 1 1 auto; margin-right: 0; min-height: 43px; padding-inline: 10px; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+  .actions .kit small { font-size: 11px; }
+  .actions button:not(.kit) { flex: none; min-height: 36px; padding: 8px 10px; font-size: 11px; }
+  .actions .wide-label { display: none; }
   .effect-description { font-size: 12px; }
   .product-info { margin-top: 18px; }
   .product-specs { grid-template-columns: 1fr; gap: 16px; padding-top: 16px; }
@@ -324,6 +318,7 @@ input[type="search"]:focus-visible { outline-offset: 2px; }
   .skill, .product-entry { gap: 5px; padding-inline: 5px; }
   .skill-icon { flex-basis: 22px; }
   .skill strong, .product-entry strong { font-size: 11px; }
+  .actions .kit small { display: none; } /* the kit's size would not fit beside the copy buttons */
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
@@ -331,20 +326,20 @@ input[type="search"]:focus-visible { outline-offset: 2px; }
 }
 
 /* ---- Refinement: a first screen that shows the effect, readable type, comfortable touch targets ---- */
-h1 br { display: none; }
-h1 br + em::before { content: " "; white-space: pre; }
 .intro { padding-block: 22px 26px; }
 h1 { margin-bottom: 10px; font-size: clamp(34px, 2.9vw, 44px); line-height: 1.1; letter-spacing: -0.03em; }
 .lede { font-size: 14px; line-height: 1.65; max-width: 60ch; }
-.collection-stat strong { font-size: 52px; letter-spacing: -2.2px; }
-.collection-stat > span { font-size: 19px; }
-.intro-note { flex-basis: 250px; }
+/* Wide screens: headline on the left, the promise on the right, sharing the headline's baseline. */
+@media (min-width: 1101px) {
+  .intro { padding-block: 20px 24px; }
+  .intro h1 { margin-bottom: 0; }
+  .lede { flex: 0 1 auto; padding-left: 28px; border-left: 1px solid var(--line-strong); }
+}
 @media (max-width: 720px) {
   .intro { padding-block: 16px 18px; }
-  /* Inter runs wider than the old serif, so the headline takes two lines here: a smaller size keeps the library in the first screen. */
+  /* Inter runs wider than the old serif, so the headline takes two lines here, one phrase each (the second never breaks): a smaller size keeps the library in the first screen. */
   h1 { margin-bottom: 8px; font-size: clamp(26px, 7vw, 32px); line-height: 1.1; letter-spacing: -0.03em; }
   .lede { font-size: 13px; line-height: 1.5; }
-  .intro-note { display: none; }
 }
 /* Short landscape screens (phones turned sideways): the stage is the page, the intro stays available to assistive tech. */
 @media (orientation: landscape) and (max-height: 520px) {
@@ -394,10 +389,11 @@ h1 { margin-bottom: 10px; font-size: clamp(34px, 2.9vw, 44px); line-height: 1.1;
   .dock #replay { min-height: 40px; }
   .dock .controls label { min-height: 40px; }
   .dock .stage-wrap { position: relative; }
-  /* The list flows with the page under the pinned preview, in one scroll instead of two. */
+  /* The list flows with the page under the pinned preview, in one scroll instead of two. The download and copy buttons come first,
+     right under the preview, instead of after the whole list. */
   aside { order: 1; }
   .skill-list { max-height: none; overflow: visible; }
-  .actions { order: 2; }
+  .actions { order: 0; }
   .premium-preview, .premium-actions { order: 2; }
   .details { order: 3; }
 }
@@ -416,5 +412,25 @@ h1 { margin-bottom: 10px; font-size: clamp(34px, 2.9vw, 44px); line-height: 1.1;
   .integration .section-heading a, .product-license a { display: inline-block; padding-block: 12px; }
 }
 
-/* From 1280px the backdrop choice and the playback controls share one tools row, so the stage gets the height of a whole row. */
-@media (min-width: 1280px) { .viewer { --viewer-chrome: 298px; } }
+/* Desktop and tablet: the Vietnamese name sits on the same line as the English one, which keeps the header above the stage short. */
+@media (min-width: 721px) {
+  .arena-header { padding-block: 15px 14px; }
+  .effect-heading { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 14px; }
+  .effect-heading .eyebrow { flex-basis: 100%; margin-bottom: 4px; }
+  #selected-vi { margin: 0; font-size: 12px; }
+}
+/* Touch tablets: the element filters are one swipeable line, as on phones, instead of three wrapped rows of 44px chips. */
+@media (pointer: coarse) and (min-width: 721px) {
+  #filters { flex-wrap: nowrap; margin-inline: -16px; padding-inline: 16px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: 16px; scrollbar-width: none; }
+  #filters::-webkit-scrollbar { display: none; }
+  #filters button { flex-shrink: 0; scroll-snap-align: start; }
+}
+@media (pointer: coarse) and (min-width: 721px) and (max-width: 900px) { #filters { margin-inline: -12px; padding-inline: 12px; scroll-padding-inline: 12px; } }
+/* From 1280px the backdrop choice and the playback controls share one tools row, and the download and copy buttons sit in the header
+   (main.ts moves them there). The stage is sized so that, with the page at the top, everything from the headline to the hint bar under
+   the stage fits the window; it never drops below 640px wide, and when the page is scrolled to the library the tools row fits too. */
+@media (min-width: 1280px) {
+  .viewer { --viewer-chrome: 340px; --stage-min: 640px; }
+  .arena-header > .actions { padding: 0; border: 0; gap: 6px; }
+  .arena-header > .actions .kit { flex: none; margin-right: 2px; }
+}
