@@ -187,8 +187,9 @@ export function packDirection(from: Point, to: Point, groundSquash = ISO_GROUND_
 /** The direction of packDirection() without its result object, for play(). */
 function nearestDirection(from: Point, to: Point, groundSquash: number, available: readonly number[]): number {
   const dx = to.x - from.x, dy = (to.y - from.y) / groundSquash;
-  if (Math.sqrt(dx * dx + dy * dy) < 1e-6) { for (let i = 0; i < available.length; i++) if (available[i] === 0) return 0; return available[0]; }
-  const angle = Math.atan2(dy, Math.abs(dx)) * 180 / Math.PI;
+  if (dx * dx + dy * dy < 1e-12) { for (let i = 0; i < available.length; i++) if (available[i] === 0) return 0; return available[0]; }
+  // atan2(dy, |dx|) without atan2 or sqrt: a caller's mid-tier code that inlines this boxes floats for those calls.
+  const angle = Math.atan(dy / Math.abs(dx)) * 180 / Math.PI;
   let best = available[0];
   for (let i = 1; i < available.length; i++) if (Math.abs(available[i] - angle) < Math.abs(best - angle)) best = available[i];
   return best;
