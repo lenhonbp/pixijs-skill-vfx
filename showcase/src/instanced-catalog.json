@@ -168,6 +168,56 @@
           "file": "cu-kiem@315.vfx.json",
           "bytes": 13790,
           "sha256": "3e7281a554b3921c68633e714c199e5de6da0bbf54372099b5db414ffa81e056"
+        },
+        {
+          "file": "van-kiem-quy-tong-cu-kiem-measured-v4-vignette.webp",
+          "bytes": 6844,
+          "sha256": "621622c670866045b25115190066f489cd63a389ff40a659566e7deb15ad6180"
+        },
+        {
+          "file": "van-kiem-quy-tong-cu-kiem-measured-v4-world.webp",
+          "bytes": 255674,
+          "sha256": "11c7afa3e416972d4466eeef0e6c3d85d575950e23c2551932718d40db58ce5a"
+        },
+        {
+          "file": "van-kiem-quy-tong-cu-kiem-measured-v4.track.bin",
+          "bytes": 500192,
+          "sha256": "9f90b0545245601438b1f25bb0e5ef97ab7fa7e3ecfd1a8f77c06d9dc38d5282"
+        },
+        {
+          "file": "van-kiem-quy-tong-cu-kiem-measured-v4@135.track.bin",
+          "bytes": 500144,
+          "sha256": "83b33becfa5f2b53a1affd04b4c26d086caa71430ee275207bba9671758d77e9"
+        },
+        {
+          "file": "van-kiem-quy-tong-cu-kiem-measured-v4@180.track.bin",
+          "bytes": 500144,
+          "sha256": "90b6f2a9d3b017e285e4a4b630bc0d2a3b3f531d1c7274499d2454924097d85e"
+        },
+        {
+          "file": "van-kiem-quy-tong-cu-kiem-measured-v4@225.track.bin",
+          "bytes": 500144,
+          "sha256": "95cdb6a701ef3dbaed338fa6533a3eeeeb944baab5d2eaa8dc13c337cbfc5dc3"
+        },
+        {
+          "file": "van-kiem-quy-tong-cu-kiem-measured-v4@270.track.bin",
+          "bytes": 500192,
+          "sha256": "d5f9aa96540fad321a80f9a0cb92dfaf54de6d54d84f4815d878f7d486dbddfb"
+        },
+        {
+          "file": "van-kiem-quy-tong-cu-kiem-measured-v4@315.track.bin",
+          "bytes": 500192,
+          "sha256": "ead178855555a8a8a1e1d8a914a4e8b22c5954dfb577a33866033c6a40b3eb26"
+        },
+        {
+          "file": "van-kiem-quy-tong-cu-kiem-measured-v4@45.track.bin",
+          "bytes": 500192,
+          "sha256": "d7edfc130cb4b5cfc8f3fd531d8056a8cb13953ca82919d84c1ba6e5edddd0bb"
+        },
+        {
+          "file": "van-kiem-quy-tong-cu-kiem-measured-v4@90.track.bin",
+          "bytes": 500144,
+          "sha256": "04d0dfc3e142e1fa8d04977475d024270ff2222931e0862eb5bd151fbca0c193"
         }
       ],
       "source": {
