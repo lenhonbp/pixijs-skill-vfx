@@ -88,6 +88,28 @@ handles rectangle textures, blend constants and ticker differences internally.
 - `handle.elapsedMs` is the read-only playback clock: it honors speed and hitstop,
   wraps on loops, and returns zero after stop or completion.
 
+## Instanced packs
+
+Instanced packs (`format: "lenhon-vfx-instanced"`, see `docs/pack-format.md`) bake one container per ground direction
+and play as pooled sprites driven by a binary quad track. Nothing is allocated per frame.
+
+```ts
+import { InstancedPack, InstancedPlayback } from '@lenhonbp/pixijs-vfx-runtime';
+
+const pack = await InstancedPack.load(`cu-kiem${direction ? '@' + direction : ''}.vfxb`); // direction: 0, 45, … 315
+const fx = new InstancedPlayback(pack, {
+  caster, target,              // feet positions in the parent space
+  under: world, over: overlay, // rows before / after the actors
+  viewport: { x: 500, y: 290 }, // screen centre for viewport-anchored rows
+  hitStopMs: 120,              // runtime hit-stop at contact, 0–250 ms
+});
+const start = performance.now(); // start the pack's audio stem at the same moment
+app.ticker.add(() => { if (!fx.update(performance.now() - start)) fx.destroy(); });
+```
+
+`scale` defaults to `'fit'`: local rows scale so the baked caster–target distance matches yours. `fx.place()` moves the
+anchors without restarting, `fx.shake = 0` disables the baked camera shake, and `pack.destroy()` frees its textures.
+
 ## Cues, shake and hit-stop
 
 ```ts

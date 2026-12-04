@@ -1129,3 +1129,5 @@ export class VfxPlayer {
     this.listeners = []; this.tierListeners = [];
   }
 }
+export { FLAG_AFTER_ACTORS, FLAG_FLASH, INSTANCED_ANCHORS, INSTANCED_FORMAT, InstancedPack, InstancedPlayback, MAX_HIT_STOP_MS, VIEWPORT_ANCHOR, contactFrameOf, decodeTrack, frameAtOrBefore, hitStopFrameAt, isInstancedManifest, readInstancedContainer, validateInstanced } from './instanced.js';
+export type { InstancedCell, InstancedImpact, InstancedManifest, InstancedPart, InstancedPlayOptions, InstancedPoint, InstancedTexture, InstancedTrack } from './instanced.js';

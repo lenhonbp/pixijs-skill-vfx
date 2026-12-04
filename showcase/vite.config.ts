@@ -17,15 +17,18 @@ function packsUrl(): string | undefined {
   return `${pointer.base.replace(/\/+$/, '')}/${pointer.release}`;
 }
 const packs = packsUrl();
+// Instanced packs (showcase/src/instanced-catalog.json) name their own immutable release on the same kind of CDN.
+const instancedOrigins = (JSON.parse(readFileSync(fileURLToPath(new URL('./src/instanced-catalog.json', import.meta.url)), 'utf8')).packs as { base: string }[])
+  .map(p => new URL(p.base).origin);
 
-// Response headers for Cloudflare Pages, in step with lenhon.dev. The CSP allows exactly one outside origin: the R2 CDN
-// the Free packs load from (taken from the same release pointer, so it follows a factory release). Pixi runs from the
+// Response headers for Cloudflare Pages, in step with lenhon.dev. The CSP allows only the R2 CDN origins
+// the Free and instanced packs load from (taken from the same release pointer, so it follows a factory release). Pixi runs from the
 // `pixi.js/unsafe-eval` build, which is what lets script-src stay at 'self'. Everything under /assets is content-hashed.
 function headers(): Plugin {
   return {
     name: 'vfx-store-headers',
     generateBundle() {
-      const cdn = packs && /^https:\/\//.test(packs) ? [new URL(packs).origin] : [];
+      const cdn = [...new Set([...(packs && /^https:\/\//.test(packs) ? [new URL(packs).origin] : []), ...instancedOrigins])];
       const csp = [
         "default-src 'self'", "script-src 'self'", "style-src 'self'", "style-src-attr 'unsafe-inline'",
         "img-src 'self' data: blob:", "media-src 'self' blob:", "font-src 'self'", `connect-src ${["'self'", ...cdn].join(' ')}`,

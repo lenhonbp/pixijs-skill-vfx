@@ -1,5 +1,6 @@
 // Copyright (c) 2026 lenhonbp <lenhonbp@gmail.com> — MIT
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 export async function showcaseSmoke({ page, browser, url, collection }) {
   assert.equal(await page.title(), 'VFX Store • Game-Ready PixiJS Skill Effects');
@@ -249,7 +250,7 @@ export async function showcaseSmoke({ page, browser, url, collection }) {
     assert.equal(await linkPage.locator('#selected-vi').textContent(), collection.find(p => p.id === 'phong-tailwind').name.vi);
     assert.match(await linkPage.locator('#description').textContent(), /.+/);
     assert.equal(await linkPage.locator('[data-tier]').count(), 0);
-    assert.equal(await linkPage.locator('.skill').count(), 28);
+    assert.equal(await linkPage.locator('.skill').count(), 28 + JSON.parse(readFileSync(new URL('../src/instanced-catalog.json', import.meta.url), 'utf8')).packs.length);
     await linkPage.locator('.skill').filter({ hasText: 'Golden Edge' }).click();
     await linkPage.waitForFunction(() => location.hash === '#kim-golden-edge' && document.getElementById('status').textContent.startsWith('Playing'));
     assert.equal(await linkPage.evaluate(() => window.__showcase.vfx.stats().packs), 1);

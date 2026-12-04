@@ -19,6 +19,7 @@ jobs:
       - run: npm install --no-save --package-lock=false pixi.js@8.23.0 typescript esbuild
       - run: npm run check:docs
       - run: npm run check:catalog
+      - run: npm run check:instanced
       - run: npm run check:stick
       - run: npm run check:hub
       - run: npm run check:fetch

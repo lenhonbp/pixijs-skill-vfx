@@ -1,0 +1,239 @@
+{
+  "version": 1,
+  "packs": [
+    {
+      "id": "cu-kiem",
+      "name": {
+        "en": "Giant Sword",
+        "vi": "Cự Kiếm"
+      },
+      "element": "kim",
+      "category": "aoe",
+      "format": "lenhon-vfx-instanced",
+      "assetId": "van-kiem-quy-tong-cu-kiem-measured-v4",
+      "base": "https://pub-7fe121e57ee84d0085a3e618f4424634.r2.dev/free",
+      "release": "2026-12-04-cu-kiem-43e34a69",
+      "frameCount": 180,
+      "durationMs": 6000,
+      "contactMs": 4000,
+      "hitStopMs": 120,
+      "cues": [
+        {
+          "t": 0,
+          "type": "sound",
+          "id": "windup"
+        },
+        {
+          "t": 1500,
+          "type": "sound",
+          "id": "release"
+        },
+        {
+          "t": 4000,
+          "type": "hit"
+        }
+      ],
+      "file": "cu-kiem.vfxb",
+      "bytes": 776600,
+      "sha256": "80e0614a284e0b82d55004a1a0a0d930cc9276916820eacfdcf9b41c05c203ba",
+      "directions": {
+        "45": {
+          "file": "cu-kiem@45.vfxb",
+          "bytes": 776679,
+          "sha256": "ffd7ce3b7453d13fca65cd3b7171b0df6585b9224a05ad1ea0dbdecb31f57370"
+        },
+        "90": {
+          "file": "cu-kiem@90.vfxb",
+          "bytes": 776592,
+          "sha256": "ac8ba83ef6364c3ec6b6436cfe9f396e62a4bef531f90020c792d50a156bb2bf"
+        },
+        "135": {
+          "file": "cu-kiem@135.vfxb",
+          "bytes": 776634,
+          "sha256": "c8d32b147195c8391463becb1501b02855f0a99332b36d9300a69d907740ed38"
+        },
+        "180": {
+          "file": "cu-kiem@180.vfxb",
+          "bytes": 776597,
+          "sha256": "2761953eaf9bff5bdcb957afe426f7e559ba0518575c54d806b20596f40d1b32"
+        },
+        "225": {
+          "file": "cu-kiem@225.vfxb",
+          "bytes": 776634,
+          "sha256": "23efb3893b65c5ee107ee2ba408756bc0c8ffe2c1e25b58369a721de376a6e33"
+        },
+        "270": {
+          "file": "cu-kiem@270.vfxb",
+          "bytes": 776642,
+          "sha256": "a92df78aaa1c2e07192f81b9398149bc8d3595d7faf8834926d978a44acb4e81"
+        },
+        "315": {
+          "file": "cu-kiem@315.vfxb",
+          "bytes": 776684,
+          "sha256": "e14a6342e026894bdec9e1dc75f34bab7b8ad53ff3c739a176b74eb3b72aea1b"
+        }
+      },
+      "audio": {
+        "metadata": "audio/sword-domain-audio.json",
+        "stems": [
+          {
+            "file": "audio/sword-domain.webm",
+            "mime": "audio/webm; codecs=opus",
+            "bytes": 75973,
+            "sha256": "b494f6784bda950efcceec191f7ba197408306a607453a581a951583c490aaca"
+          },
+          {
+            "file": "audio/sword-domain.opus",
+            "mime": "audio/ogg; codecs=opus",
+            "bytes": 72307,
+            "sha256": "0e3c15873daec02cba30712dfd0c2ac414e76f092f7b556b55119911697df562"
+          },
+          {
+            "file": "audio/sword-domain.mp3",
+            "mime": "audio/mpeg",
+            "bytes": 71900,
+            "sha256": "38921c220319dc67813a7ebfd6431142949f9b4f8bc93b515bb80dbb3cdcdf5f"
+          },
+          {
+            "file": "audio/sword-domain.wav",
+            "mime": "audio/wav",
+            "bytes": 624044,
+            "sha256": "35ee4f223da56373f2fdd1bfae763d21c7634bffe5fc1b41ad2a55f6e2aa8ef1"
+          }
+        ],
+        "foley": {
+          "file": "audio/sword-descent-foley.wav",
+          "mime": "audio/wav",
+          "bytes": 240044,
+          "sha256": "3aadf4da1a112a061312579172dc82f22095deba2d5f660ca0cf05f052af0bd5"
+        }
+      },
+      "extras": [
+        {
+          "file": "pack.json",
+          "bytes": 7715,
+          "sha256": "050bdc3b885846a17a167ba83b213407c67f6f9d1acf7078a5b97aa6952b8a50"
+        },
+        {
+          "file": "index.json",
+          "bytes": 2905,
+          "sha256": "6b818746e80a9e41e3822b8e8c42a90b8bbd78d1d9f401d7820621fc4de1627b"
+        },
+        {
+          "file": "SHA256SUMS",
+          "bytes": 3233,
+          "sha256": "efe7d5dce8abd84505725470eeba02ce654f9ae98e67dd2839d62203431f60a3"
+        },
+        {
+          "file": "bake-provenance.json",
+          "bytes": 528,
+          "sha256": "c05e9dd5b34a4e1af564e314ec579d01899c9accfe443e098bafee33ec73f11c"
+        },
+        {
+          "file": "cu-kiem.vfx.json",
+          "bytes": 13710,
+          "sha256": "6e1aa67097b644cb8b8b6d3440328baf65e647da62b9b923f2406520f3a31397"
+        },
+        {
+          "file": "cu-kiem@45.vfx.json",
+          "bytes": 13786,
+          "sha256": "9656a83ae454485ece572f3088402acbf8868c4cdd32dfd68e6d12cd95fb5567"
+        },
+        {
+          "file": "cu-kiem@90.vfx.json",
+          "bytes": 13747,
+          "sha256": "b1d9e3a828e92380a141e981a7da091ed23edc34df3bf51ac600aa14df549e57"
+        },
+        {
+          "file": "cu-kiem@135.vfx.json",
+          "bytes": 13788,
+          "sha256": "ec25a87655be49d8deac8590af3fa5d3c0e0acef9f6f3db2bc07b736514f6f9f"
+        },
+        {
+          "file": "cu-kiem@180.vfx.json",
+          "bytes": 13751,
+          "sha256": "3ca94c0b8322dc75af035d2ba28ec8c092a201a69a07476606e996f4bc518729"
+        },
+        {
+          "file": "cu-kiem@225.vfx.json",
+          "bytes": 13788,
+          "sha256": "5ee757ae99bbfe8688b515ae63a627c6e71f9f363daf5eefe68b96b5325c4fa3"
+        },
+        {
+          "file": "cu-kiem@270.vfx.json",
+          "bytes": 13748,
+          "sha256": "ad6d3bc04ce151207e02efad61f12b3e09128405e30d3adc707c430535d8e4c2"
+        },
+        {
+          "file": "cu-kiem@315.vfx.json",
+          "bytes": 13790,
+          "sha256": "3e7281a554b3921c68633e714c199e5de6da0bbf54372099b5db414ffa81e056"
+        },
+        {
+          "file": "van-kiem-quy-tong-cu-kiem-measured-v4-vignette.webp",
+          "bytes": 6844,
+          "sha256": "621622c670866045b25115190066f489cd63a389ff40a659566e7deb15ad6180"
+        },
+        {
+          "file": "van-kiem-quy-tong-cu-kiem-measured-v4-world.webp",
+          "bytes": 255674,
+          "sha256": "11c7afa3e416972d4466eeef0e6c3d85d575950e23c2551932718d40db58ce5a"
+        },
+        {
+          "file": "van-kiem-quy-tong-cu-kiem-measured-v4.track.bin",
+          "bytes": 500192,
+          "sha256": "9f90b0545245601438b1f25bb0e5ef97ab7fa7e3ecfd1a8f77c06d9dc38d5282"
+        },
+        {
+          "file": "van-kiem-quy-tong-cu-kiem-measured-v4@135.track.bin",
+          "bytes": 500144,
+          "sha256": "83b33becfa5f2b53a1affd04b4c26d086caa71430ee275207bba9671758d77e9"
+        },
+        {
+          "file": "van-kiem-quy-tong-cu-kiem-measured-v4@180.track.bin",
+          "bytes": 500144,
+          "sha256": "90b6f2a9d3b017e285e4a4b630bc0d2a3b3f531d1c7274499d2454924097d85e"
+        },
+        {
+          "file": "van-kiem-quy-tong-cu-kiem-measured-v4@225.track.bin",
+          "bytes": 500144,
+          "sha256": "95cdb6a701ef3dbaed338fa6533a3eeeeb944baab5d2eaa8dc13c337cbfc5dc3"
+        },
+        {
+          "file": "van-kiem-quy-tong-cu-kiem-measured-v4@270.track.bin",
+          "bytes": 500192,
+          "sha256": "d5f9aa96540fad321a80f9a0cb92dfaf54de6d54d84f4815d878f7d486dbddfb"
+        },
+        {
+          "file": "van-kiem-quy-tong-cu-kiem-measured-v4@315.track.bin",
+          "bytes": 500192,
+          "sha256": "ead178855555a8a8a1e1d8a914a4e8b22c5954dfb577a33866033c6a40b3eb26"
+        },
+        {
+          "file": "van-kiem-quy-tong-cu-kiem-measured-v4@45.track.bin",
+          "bytes": 500192,
+          "sha256": "d7edfc130cb4b5cfc8f3fd531d8056a8cb13953ca82919d84c1ba6e5edddd0bb"
+        },
+        {
+          "file": "van-kiem-quy-tong-cu-kiem-measured-v4@90.track.bin",
+          "bytes": 500144,
+          "sha256": "04d0dfc3e142e1fa8d04977475d024270ff2222931e0862eb5bd151fbca0c193"
+        }
+      ],
+      "source": {
+        "factoryCommit": "1e4da6e93565b8aa70f72987553bd8777e55cef5",
+        "packageSha256": "43e34a69d5b706218ce67a208efb82e95ce0b8abdf715294cbdf619e31a26bce"
+      }
+    }
+  ],
+  "products": [
+    {
+      "id": "cu-kiem",
+      "packId": "cu-kiem",
+      "collectionId": "free-collection",
+      "tier": "free",
+      "status": "available",
+      "description": "Ten thousand swords answer one call: a sword domain gathers over the caster, forges a single colossal blade and drives it down onto the target. Ground contact cracks the earth with a shockwave, sword fragments and smouldering embers."
+    }
+  ]
+}

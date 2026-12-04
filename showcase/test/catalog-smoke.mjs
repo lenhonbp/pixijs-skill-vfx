@@ -1,5 +1,10 @@
 // Copyright (c) 2026 lenhonbp <lenhonbp@gmail.com> — MIT
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+// Instanced packs come from their own catalog file, not the Free collection index.
+const instancedIds = JSON.parse(readFileSync(new URL('../src/instanced-catalog.json', import.meta.url), 'utf8')).packs.map(p => p.id);
+const total = collection => collection.length + instancedIds.length;
 
 const product = (page, id) => page.locator(`#list [data-product-id="${id}"]`);
 const access = (page, tier) => page.locator(`#catalog-access [data-access="${tier}"]`);
@@ -9,6 +14,7 @@ const stageIsClean = page => page.evaluate(() => {
   const stage = document.getElementById('stage'), box = stage.getBoundingClientRect(), covers = [];
   for (const node of document.querySelectorAll('body *')) {
     if (stage.contains(node) || node.contains(stage)) continue;
+    if (node.closest('.eco')) continue; // the pinned network header scrolls over the whole page, not an overlay of the stage
     const r = node.getBoundingClientRect(), cs = getComputedStyle(node);
     if (!r.width || !r.height || cs.visibility === 'hidden' || cs.display === 'none') continue;
     if (!['fixed', 'absolute', 'sticky'].includes(cs.position)) continue;
@@ -39,13 +45,13 @@ function observePublicRequests(page) {
 
 async function expectFreeCatalog(page, collection) {
   assert.equal(collection.length, 28);
-  assert.deepEqual(await page.locator('#list .skill').evaluateAll(nodes => nodes.map(node => node.dataset.productId).sort()), collection.map(pack => pack.id).sort());
+  assert.deepEqual(await page.locator('#list .skill').evaluateAll(nodes => nodes.map(node => node.dataset.productId).sort()), [...collection.map(pack => pack.id), ...instancedIds].sort());
   assert.equal(await page.locator('#list .product-entry, #premium-grid > *, #purchase-links a, video').count(), 0);
   assert.equal(await page.locator('a[href*="itch.io/"], a[href*="gumroad.com/"]').count(), 0);
   for (const selector of ['#catalog-access', '#collection-filter', 'label[for="collection-filter"]', '#premium-preview', '#premium-actions']) {
     assert.equal(await page.locator(selector).isVisible(), false, `${selector} is unnecessary for the Free library`);
   }
-  assert.equal(await page.locator('#catalog-count').textContent(), '28 effects · All free');
+  assert.equal(await page.locator('#catalog-count').textContent(), `${total(collection)} effects · All free`);
   assert.match(await page.locator('#product-badge').textContent(), /Free/i);
   assert.match(await page.locator('#product-status').textContent(), /Available/i);
   assert.match(await page.locator('#product-includes').textContent(), /\.vfxb/);
@@ -83,7 +89,7 @@ export async function catalogSmoke({ browser, url, collection }) {
     const fire = collection.filter(pack => pack.element === 'hoa');
     await page.locator('#filters [data-element="hoa"]').click();
     assert.deepEqual(await page.locator('#list .skill').evaluateAll(nodes => nodes.map(node => node.dataset.productId).sort()), fire.map(pack => pack.id).sort());
-    assert.equal(await page.locator('#catalog-count').textContent(), `${fire.length} of 28 effects`);
+    assert.equal(await page.locator('#catalog-count').textContent(), `${fire.length} of ${total(collection)} effects`);
     assert.equal(await page.locator('#filters [data-element="hoa"]').getAttribute('aria-pressed'), 'true');
     for (const query of ['Fireball', 'Hỏa Cầu Thuật', 'hoa cau thuat']) {
       await page.locator('#search').fill(query);
@@ -93,7 +99,7 @@ export async function catalogSmoke({ browser, url, collection }) {
     await page.locator('#search').fill('zz-no-such-vfx');
     assert.equal(await page.locator('#list [data-product-id]').count(), 0);
     assert.match(await page.locator('#list').textContent(), /No effects found/);
-    assert.equal(await page.locator('#catalog-count').textContent(), '0 of 28 effects');
+    assert.equal(await page.locator('#catalog-count').textContent(), `0 of ${total(collection)} effects`);
     await page.getByRole('button', { name: 'Reset filters', exact: true }).click();
     assert.equal(await page.locator('#search').inputValue(), '');
     assert.equal(await page.locator('#filters [data-element="all"]').getAttribute('aria-pressed'), 'true');
