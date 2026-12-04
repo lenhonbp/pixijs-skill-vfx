@@ -251,7 +251,7 @@ function attachTiers(tiers: TierPlan[], count: number, z: ZLayer, options: PlayO
   }
 }
 /** One impact tier of a playing pack: its own root, so it can sit in a different depth slot than the rest. */
-interface TierPlan { tier: ImpactTier; index: number; root: Container; enabled: boolean; startMs: number }
+interface TierPlan { tier: ImpactTier; index: number; root: Container; enabled: boolean }
 /** See Pack.tierNormals. */
 function tierNormals(m: Manifest): (number | undefined)[] {
   const tiers = m.impact?.tiers ?? [], out = tagged(2 * tiers.length);
@@ -370,8 +370,9 @@ export class VfxPlayer {
   /** Live records in list[0, listCount): the array never shrinks, since V8 drops its backing store at length 0. */
   private list: Active[] = [];
   private listCount = 0;
-  private actives: Pool<Active> | null = null;
-  private plans = new Pool<TierPlan>(() => ({ tier: null as unknown as ImpactTier, index: 0, root: null as unknown as Container, enabled: true, startMs: 0.5 }));
+  // Built here, not lazily in play: a closure there would make every play allocate its context.
+  private actives = new Pool<Active>(() => this.makeActive());
+  private plans = new Pool<TierPlan>(() => ({ tier: null as unknown as ImpactTier, index: 0, root: null as unknown as Container, enabled: true }));
   private quadRefs = new Pool<QuadRef>(() => ({ batch: null as unknown as QuadBatch, slot: 0 }));
   private spent: Active[] = [];
   private spentCount = 0;
@@ -534,7 +535,7 @@ export class VfxPlayer {
     const pack = this.aimPack, legacy = this.aimLegacy;
     pack.lastUsed = ++this.useClock;
     const manifest = pack.manifest, base = options.zIndex ?? 0, parent = options.parent ?? this.app.stage;
-    const a = (this.actives ??= new Pool<Active>(() => this.makeActive())).acquire();
+    const a = this.actives.acquire();
     a.gen++;
     const root = this.roots.acquire();
     root.zIndex = base;
@@ -545,7 +546,7 @@ export class VfxPlayer {
       const tier = impactTiers[i], tierRoot = this.roots.acquire();
       tierRoot.zIndex = base + Z_BIAS[tier.default_z_layer];
       const plan = this.plans.acquire();
-      plan.tier = tier; plan.index = i; plan.root = tierRoot; plan.enabled = options.tiers?.[tier.id] !== false; plan.startMs = pack.tierStartMs[i]!;
+      plan.tier = tier; plan.index = i; plan.root = tierRoot; plan.enabled = options.tiers?.[tier.id] !== false;
       put(tiers, tc++, plan);
     }
     a.tierCount = tc;
@@ -941,14 +942,14 @@ export class VfxPlayer {
     out.x = fx + s * (at.x - m.target.x); out.y = fy + (at.y - m.target.y);
   }
   private emitTiers(a: Active): boolean {
-    while (a.tierCursor < a.tierCount && a.tierOrder[a.tierCursor].startMs <= a.time) {
+    while (a.tierCursor < a.tierCount && a.pack.tierStartMs[a.tierOrder[a.tierCursor].index]! <= a.time) {
       const plan = a.tierOrder[a.tierCursor++], ls = this.tierListeners;
       if (!plan.enabled || !ls.length) continue;
       const mx = this.scratch, t = plan.tier, s = (this.matrix(a, mx), Math.sign(mx[0]) || 1);
       const ev = this.options.reuseEvents ? this.tierEvent : { point: { x: 0, y: 0 } } as TierEvent;
       this.tierPoint(a, plan, mx, ev.point);
       ev.tier = t.id; ev.tierNumber = t.tier; ev.packId = a.pack.manifest.id; ev.handle = a.handle; ev.anchorType = t.anchor_type;
-      ev.zLayer = t.default_z_layer; ev.blend = t.recommended_blend_mode; ev.startMs = plan.startMs;
+      ev.zLayer = t.default_z_layer; ev.blend = t.recommended_blend_mode; ev.startMs = a.pack.tierStartMs[plan.index]!;
       ev.normalDeg = a.pack.tierNormals[2 * plan.index + (s < 0 ? 1 : 0)];
       for (let i = 0; i < ls.length; i++) ls[i](ev);
       if (this.dead || a.done) return false;
@@ -1098,7 +1099,7 @@ export class VfxPlayer {
       for (let i = 0; i < a.tierCount; i++) this.plans.release(a.tiers[i]);
       a.tierCount = 0;
       (a as any).options = null; (a as any).pack = null; (a as any).root = null; a.under = null; a.actorBack = null;
-      this.actives!.release(a);
+      this.actives.release(a);
     }
     this.spentCount = 0;
   }
