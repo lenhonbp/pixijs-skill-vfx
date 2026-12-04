@@ -191,6 +191,24 @@ function nearestDirection(from: Point, to: Point, groundSquash: number, availabl
   for (let i = 1; i < available.length; i++) if (Math.abs(available[i] - angle) < Math.abs(best - angle)) best = available[i];
   return best;
 }
+/**
+ * Per-cast helpers run once per play, too rarely for V8 to optimize them on its own, and unoptimized code boxes every
+ * float it computes (heap garbage on each cast). Calling them a few thousand times up front, once per page, gets them
+ * optimized before the first real cast.
+ */
+const WARM_CALLS = 3000;
+let castMathWarm = false, dissolveWarm = false;
+function warmCastMath(): void {
+  castMathWarm = true;
+  const from = { x: 0, y: 0 }, to = { x: 0, y: 0 }, dirs = [0, 45, 90, -45, -90];
+  for (let i = 0; i < WARM_CALLS; i++) { to.x = Math.cos(i) * 300; to.y = Math.sin(i) * 170; nearestDirection(from, to, ISO_GROUND_SQUASH, dirs); }
+}
+/** Same for a dissolve filter's per-cast setters, on the first filter created; its state is restored. */
+function warmDissolveFilter(filter: DissolveFilter): void {
+  const edge = filter.edgeColor;
+  for (let i = 0; i < WARM_CALLS; i++) { filter.seed(i + 1); if (typeof edge === 'number') filter.edgeColor = (i * 2654435761) >>> 8; }
+  if (typeof edge === 'number') filter.edgeColor = edge;
+}
 /** Shortens an array in place. `length = 0` would let V8 drop the backing store, so the next push allocates a new one; pop() keeps it. */
 /** Shrinks an array to `length` (at least 1: V8 frees the backing store of an array emptied to length 0). */
 function truncate(list: unknown[], length: number): void { while (list.length > length) list.pop(); }
@@ -384,6 +402,7 @@ export class VfxPlayer {
           const filter = new Filter(look);
           // The filter's own rim colour, restored after a pack with its own colour lets the filter go.
           if (d.edgeColor === undefined && typeof filter.edgeColor === 'number') d.edgeColor = filter.edgeColor;
+          if (!dissolveWarm) { dissolveWarm = true; warmDissolveFilter(filter); }
           return filter;
         }), lists: new Map(), seed: 0, edgeColor: undefined as number | undefined };
       }
@@ -681,6 +700,7 @@ export class VfxPlayer {
     const squash = o.groundSquash ?? base.manifest.groundSquash ?? ISO_GROUND_SQUASH;
     let dirs = this.dirs.get(id);
     if (!dirs) this.dirs.set(id, dirs = list.map(p => p.manifest.direction ?? 0));
+    if (!castMathWarm) warmCastMath();
     const direction = nearestDirection(o.from, to, squash, dirs);
     for (let i = 0; i < list.length; i++) if ((list[i].manifest.direction ?? 0) === direction) { this.aimPack = list[i]; break; }
     this.aimLegacy = false;
@@ -774,23 +794,28 @@ export class VfxPlayer {
     if (m.fit_body_contact) this.bodyMatrix(a, mx, body);
     // Placement and frames are only rewritten when they change: at 120 FPS a 30 FPS pack holds each frame for 4 updates.
     const moved = p[0] !== mx[0] || p[1] !== mx[1] || p[2] !== mx[2] || p[3] !== mx[3] || p[4] !== o.from.x || p[5] !== o.from.y || p[6] !== to.x || p[7] !== to.y || p[8] !== body[0] || p[9] !== body[1] || p[10] !== body[2] || p[11] !== body[3];
+    // The placement math runs every frame, not only on a move: code that runs once per cast stays in V8's interpreter,
+    // which boxes every float it computes (~2 KB per cast). Hot, it is optimized and allocation-free. Pixi is still
+    // only touched on a move.
+    const g = this.groundScratch, s = Math.sign(mx[0]) || 1;
+    if (a.under) this.groundMatrix(a, g);
     if (moved) {
       p[0] = mx[0]; p[1] = mx[1]; p[2] = mx[2]; p[3] = mx[3]; p[4] = o.from.x; p[5] = o.from.y; p[6] = to.x; p[7] = to.y;
       p[8] = body[0]; p[9] = body[1]; p[10] = body[2]; p[11] = body[3];
       setMatrix(a.root, body[0], body[1], body[2], body[3], anchor.x, anchor.y);
       if (a.actorBack) setMatrix(a.actorBack, body[0], body[1], body[2], body[3], anchor.x, anchor.y);
-      if (a.under) { const g = this.groundScratch; this.groundMatrix(a, g); setMatrix(a.under, g[0], g[1], g[2], g[3], anchor.x, anchor.y); }
-      const s = Math.sign(mx[0]) || 1;
-      for (let i = 0; i < a.tierCount; i++) {
-        const plan = a.tiers[i];
-        if (m.fit_body_contact && plan.tier.id === 'hit_point') {
-          const at = plan.tier.anchor_point;
-          setMatrix(plan.root, body[0], body[1], body[2], body[3],
-            anchor.x + body[0] * at.x + body[2] * at.y, anchor.y + body[1] * at.x + body[3] * at.y);
-        } else {
-          this.tierPoint(a, plan, mx, this.point);
-          setMatrix(plan.root, s, 0, 0, 1, this.point.x, this.point.y);
-        }
+      if (a.under) setMatrix(a.under, g[0], g[1], g[2], g[3], anchor.x, anchor.y);
+    }
+    for (let i = 0; i < a.tierCount; i++) {
+      const plan = a.tiers[i];
+      if (m.fit_body_contact && plan.tier.id === 'hit_point') {
+        if (!moved) continue;
+        const at = plan.tier.anchor_point;
+        setMatrix(plan.root, body[0], body[1], body[2], body[3],
+          anchor.x + body[0] * at.x + body[2] * at.y, anchor.y + body[1] * at.x + body[3] * at.y);
+      } else {
+        this.tierPoint(a, plan, mx, this.point);
+        if (moved) setMatrix(plan.root, s, 0, 0, 1, this.point.x, this.point.y);
       }
     }
     const index = Math.min(m.frameCount - 1, Math.floor(a.time * m.fps / 1000)), layers = m.layers, ground = a.pack.ground, shown = a.shown;
