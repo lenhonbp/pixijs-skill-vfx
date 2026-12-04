@@ -1,0 +1,329 @@
+// Copyright (c) 2026 lenhonbp <lenhonbp@gmail.com> — https://github.com/lenhonbp/pixijs-skill-vfx
+// SPDX-License-Identifier: MIT
+// Instanced LVFX packs (`format: "lenhon-vfx-instanced"`): one LVFX container per bake direction holding a JSON manifest,
+// the texture sheets and an LVQT v2 track. Every keyframe lists affine quads (x, y, a, b, c, d, u0, v0, u1, v1, alpha)
+// anchored to the caster's feet, the target's feet or the viewport centre. Playback only writes sprite transforms.
+import { Container, Sprite, Texture } from 'pixi.js';
+import { frameTexture, setMatrix } from './compat.js';
+import { readLvfx } from './format.js';
+
+export const INSTANCED_FORMAT = 'lenhon-vfx-instanced';
+export const QUAD_FLOATS = 11, QUAD_BYTES = 4;
+export const INSTANCED_ANCHORS = ['caster_feet', 'target_feet', 'viewport_center'] as const;
+export const VIEWPORT_ANCHOR = 2;
+/** Row flag bits: 1 = flash row (ignores camera shake), 2 = drawn after (over) the actors. */
+export const FLAG_FLASH = 1, FLAG_AFTER_ACTORS = 2;
+export const MAX_HIT_STOP_MS = 250;
+
+export interface InstancedTexture { sheet: string; width: number; height: number; sha256?: string }
+export interface InstancedCell { id: string; rect: [number, number, number, number]; texture: number }
+export interface InstancedImpact { contactMs: number; releaseMs?: number; hitStopMs?: number; impactFrame?: number; contactFrame?: number; runtimeHitStopMs?: [number, number]; [key: string]: unknown }
+export interface InstancedManifest {
+  format: typeof INSTANCED_FORMAT;
+  version: number;
+  id: string;
+  direction: number;
+  fps?: number;
+  frameCount: number;
+  durationMs: number;
+  textures: InstancedTexture[];
+  cells: InstancedCell[];
+  track: { sheet: string; sha256?: string };
+  target: { x: number; y: number };
+  anchors: { reference: [number, number][]; rangePx?: number; [key: string]: unknown };
+  layers?: string[];
+  local: { peakQuads: number; [key: string]: unknown };
+  viewport: { peakQuads: number; [key: string]: unknown };
+  impact?: InstancedImpact;
+  audio?: { metadata?: string; [key: string]: unknown };
+  [key: string]: unknown;
+}
+export interface InstancedPart { offsets: Uint32Array; floats: Float32Array; bytes: Uint8Array; rows: number }
+export interface InstancedTrack { frameCount: number; tMs: Float64Array; local: InstancedPart; viewport: InstancedPart; shake: Float32Array }
+
+const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const fail = (what: string): never => { throw Error(`Invalid instanced LVFX manifest: ${what}`); };
+const point = (v: any) => !!v && finite(v.x) && finite(v.y);
+
+export function isInstancedManifest(value: unknown): boolean {
+  return !!value && typeof value === 'object' && (value as { format?: unknown }).format === INSTANCED_FORMAT;
+}
+export function validateInstanced(value: unknown): InstancedManifest {
+  const m = value as InstancedManifest;
+  if (!isInstancedManifest(m)) fail('format');
+  if (!Number.isInteger(m.version) || m.version < 1) fail('version');
+  if (typeof m.id !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(m.id)) fail('id');
+  if (!finite(m.direction)) fail('direction');
+  if (!Number.isInteger(m.frameCount) || m.frameCount < 1 || !finite(m.durationMs) || m.durationMs <= 0) fail('timeline');
+  if (!Array.isArray(m.textures) || !m.textures.length || m.textures.length > 255) fail('textures');
+  for (const t of m.textures) if (!t || typeof t.sheet !== 'string' || !(t.width > 0) || !(t.height > 0)) fail('texture');
+  if (!Array.isArray(m.cells) || !m.cells.length || m.cells.length > 256) fail('cells');
+  for (const c of m.cells) if (!c || !Number.isInteger(c.texture) || !m.textures[c.texture]) fail('cell texture');
+  if (!m.track || typeof m.track.sheet !== 'string') fail('track');
+  if (!point(m.target)) fail('target');
+  const ref = m.anchors?.reference;
+  if (!Array.isArray(ref) || ref.length < INSTANCED_ANCHORS.length || ref.some(p => !Array.isArray(p) || !finite(p[0]) || !finite(p[1]))) fail('anchors');
+  if (!Number.isInteger(m.local?.peakQuads) || !Number.isInteger(m.viewport?.peakQuads)) fail('peakQuads');
+  if (m.impact !== undefined && (!finite(m.impact.contactMs) || m.impact.contactMs < 0 || m.impact.contactMs > m.durationMs)) fail('impact');
+  return m;
+}
+/** Reads one direction of an instanced pack from an LVFX container (same envelope as `readContainer`). */
+export function readInstancedContainer(buffer: ArrayBuffer, key = 'lenhon-vfx'): { manifest: InstancedManifest; sheets: Map<string, Uint8Array> } {
+  const { manifest, sheets } = readLvfx(buffer, key);
+  return { manifest: validateInstanced(manifest), sheets };
+}
+/** Decodes an LVQT v2 track: frame times, local and viewport quad rows, and the per-frame camera shake. */
+export function decodeTrack(bytes: Uint8Array): InstancedTrack {
+  const buffer = new ArrayBuffer(bytes.length); new Uint8Array(buffer).set(bytes);
+  const v = new DataView(buffer);
+  if (bytes.length < 24 || String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]) !== 'LVQT' || v.getUint32(4, true) !== 2) throw Error('Not an LVQT v2 track');
+  const frames = v.getUint32(8, true), counts = [v.getUint32(12, true), v.getUint32(16, true)];
+  let at = 24;
+  function take<T extends Float64Array | Float32Array | Uint32Array | Uint8Array>(Type: { new(b: ArrayBuffer, o: number, n: number): T; BYTES_PER_ELEMENT: number }, n: number): T {
+    if (at + n * Type.BYTES_PER_ELEMENT > buffer.byteLength) throw Error('Track is truncated');
+    const out = new Type(buffer, at, n); at += n * Type.BYTES_PER_ELEMENT; return out;
+  }
+  const tMs = take(Float64Array, frames);
+  const parts = counts.map(rows => ({ offsets: take(Uint32Array, frames + 1), floats: take(Float32Array, rows * QUAD_FLOATS), bytes: take(Uint8Array, rows * QUAD_BYTES), rows }));
+  const shake = take(Float32Array, frames * 2);
+  if (at !== buffer.byteLength) throw Error('Track has trailing or missing bytes');
+  for (const p of parts) {
+    if (p.offsets[0] !== 0 || p.offsets[frames] !== p.rows) throw Error('Track offsets do not cover its rows');
+    for (let f = 0; f < frames; f++) if (p.offsets[f + 1] < p.offsets[f]) throw Error('Track offsets decrease');
+  }
+  for (let f = 1; f < frames; f++) if (!(tMs[f] > tMs[f - 1])) throw Error('Track keyframes are not increasing');
+  return { frameCount: frames, tMs, local: parts[0], viewport: parts[1], shake };
+}
+/** Last keyframe at or before `tMs`; `frameCount` once the cast is over. */
+export function frameAtOrBefore(track: InstancedTrack, tMs: number, durationMs: number): number {
+  if (tMs >= durationMs) return track.frameCount;
+  const times = track.tMs;
+  let lo = 0, hi = times.length - 1;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (times[mid] <= tMs) lo = mid; else hi = mid - 1; }
+  return lo;
+}
+/** First keyframe at or after `contactMs`: the impact frame. */
+export function contactFrameOf(track: InstancedTrack, contactMs: number, durationMs: number): number {
+  const f = frameAtOrBefore(track, contactMs, durationMs);
+  return f < track.frameCount && track.tMs[f] < contactMs ? f + 1 : f;
+}
+/** Frame at cast time `tMs` with a runtime hit-stop: the contact frame holds for `hitStopMs`, then the timeline resumes late. */
+export function hitStopFrameAt(track: InstancedTrack, tMs: number, contactMs: number, hitStopMs: number, durationMs: number): number {
+  if (tMs < contactMs) return frameAtOrBefore(track, tMs, durationMs);
+  const c = contactFrameOf(track, contactMs, durationMs);
+  if (tMs < contactMs + hitStopMs) return c;
+  const f = frameAtOrBefore(track, tMs - hitStopMs, durationMs);
+  return f < c ? c : f;
+}
+
+const MIME: Record<string, string> = { webp: 'image/webp', png: 'image/png', avif: 'image/avif' };
+async function sha256Hex(bytes: Uint8Array): Promise<string | null> {
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) return null;
+  const hash = new Uint8Array(await subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>));
+  return Array.from(hash, b => b.toString(16).padStart(2, '0')).join('');
+}
+async function decodeSheet(name: string, bytes: Uint8Array): Promise<Texture> {
+  const type = MIME[name.split('.').pop()!.toLowerCase()];
+  if (!type) throw Error(`Unsupported texture sheet: ${name}`);
+  const src = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type }));
+  try {
+    const image = new Image(); image.src = src; await image.decode();
+    return Texture.from(image);
+  } finally { URL.revokeObjectURL(src); }
+}
+
+/** One decoded direction of an instanced pack, resident on the GPU. Share it between any number of playbacks. */
+export class InstancedPack {
+  private constructor(
+    readonly manifest: InstancedManifest,
+    readonly track: InstancedTrack,
+    readonly sheets: Texture[],
+    /** Sub-rect textures, one per distinct (texture, uv) rect of the track. */
+    readonly frames: Texture[],
+    /** Index into `frames` for every local / viewport row. */
+    readonly rowFrames: [Uint16Array, Uint16Array],
+    readonly byteLength: number,
+  ) {}
+  static async load(url: string, key = 'lenhon-vfx'): Promise<InstancedPack> {
+    const response = await fetch(url);
+    if (!response.ok) throw Error(`VFX load failed (${response.status}): ${url}`);
+    return InstancedPack.fromBuffer(await response.arrayBuffer(), key);
+  }
+  static async fromBuffer(buffer: ArrayBuffer, key = 'lenhon-vfx'): Promise<InstancedPack> {
+    const { manifest, sheets } = readInstancedContainer(buffer, key);
+    const trackBytes = sheets.get(manifest.track.sheet);
+    if (!trackBytes) throw Error(`Missing track sheet: ${manifest.track.sheet}`);
+    const checks: [string, Uint8Array, string | undefined][] = [[manifest.track.sheet, trackBytes, manifest.track.sha256]];
+    for (const t of manifest.textures) {
+      const bytes = sheets.get(t.sheet);
+      if (!bytes) throw Error(`Missing texture sheet: ${t.sheet}`);
+      checks.push([t.sheet, bytes, t.sha256]);
+    }
+    for (const [name, bytes, expected] of checks) {
+      if (!expected) continue;
+      const actual = await sha256Hex(bytes);
+      if (actual && actual !== expected.toLowerCase()) throw Error(`Checksum mismatch: ${name}`);
+    }
+    const track = decodeTrack(trackBytes);
+    if (track.frameCount !== manifest.frameCount) throw Error('Track frame count does not match the manifest');
+    const parts = [track.local, track.viewport];
+    for (const p of parts) for (let r = 0; r < p.rows; r++) {
+      const b = r * QUAD_BYTES;
+      if (p.bytes[b] >= INSTANCED_ANCHORS.length) throw Error('Track row has an unknown anchor');
+      if (p.bytes[b + 3] >= manifest.cells.length) throw Error('Track row has an unknown sprite cell');
+    }
+    for (let f = 0; f < track.frameCount; f++) {
+      if (track.local.offsets[f + 1] - track.local.offsets[f] > manifest.local.peakQuads ||
+        track.viewport.offsets[f + 1] - track.viewport.offsets[f] > manifest.viewport.peakQuads) throw Error('Track frame exceeds its declared peakQuads');
+    }
+    const textures: Texture[] = [], frames: Texture[] = [];
+    try {
+      for (const t of manifest.textures) {
+        const texture = await decodeSheet(t.sheet, sheets.get(t.sheet)!);
+        textures.push(texture);
+        if (texture.width !== t.width || texture.height !== t.height) throw Error(`Texture ${t.sheet} decoded at the wrong size`);
+      }
+      const seen = new Map<string, number>();
+      const rowFrames = parts.map(p => {
+        const out = new Uint16Array(p.rows);
+        for (let r = 0; r < p.rows; r++) {
+          const q = r * QUAD_FLOATS, f = p.floats, ti = manifest.cells[p.bytes[r * QUAD_BYTES + 3]].texture, t = manifest.textures[ti];
+          const x0 = Math.min(f[q + 6], f[q + 8]) * t.width, x1 = Math.max(f[q + 6], f[q + 8]) * t.width;
+          const y0 = Math.min(f[q + 7], f[q + 9]) * t.height, y1 = Math.max(f[q + 7], f[q + 9]) * t.height;
+          if (x0 < -0.5 || y0 < -0.5 || x1 > t.width + 0.5 || y1 > t.height + 0.5 || !(x1 > x0) || !(y1 > y0)) throw Error('Track row UV outside its texture');
+          const id = `${ti}:${x0.toFixed(2)}:${y0.toFixed(2)}:${x1.toFixed(2)}:${y1.toFixed(2)}`;
+          let index = seen.get(id);
+          if (index === undefined) {
+            const cx0 = Math.max(0, x0), cy0 = Math.max(0, y0);
+            index = frames.push(frameTexture(textures[ti], cx0, cy0, Math.min(t.width, x1) - cx0, Math.min(t.height, y1) - cy0)) - 1;
+            if (index > 0xffff) throw Error('Too many distinct track UV rects');
+            seen.set(id, index);
+          }
+          out[r] = index;
+        }
+        return out;
+      }) as [Uint16Array, Uint16Array];
+      const bytes = manifest.textures.reduce((n, t) => n + t.width * t.height * 4, 0);
+      return new InstancedPack(manifest, track, textures, frames, rowFrames, bytes);
+    } catch (error) { frames.forEach(t => t.destroy()); textures.forEach(t => t.destroy(true)); throw error; }
+  }
+  /** Distance in screen pixels between the baked caster and target anchors. */
+  get bakedRange(): number { return Math.hypot(this.manifest.target.x, this.manifest.target.y); }
+  /** Cast length including a runtime hit-stop of `hitStopMs`. */
+  castMs(hitStopMs = 0): number { return this.manifest.durationMs + hitStopMs; }
+  destroy(): void { this.frames.forEach(t => t.destroy()); this.sheets.forEach(t => t.destroy(true)); this.frames.length = 0; this.sheets.length = 0; }
+}
+
+export interface InstancedPoint { x: number; y: number }
+export interface InstancedPlayOptions {
+  /** Caster feet in the parent containers' space. */
+  caster: InstancedPoint;
+  /** Target feet in the parent containers' space. */
+  target: InstancedPoint;
+  /** Rows drawn before the actors (flag bit 2 clear). */
+  under: Container;
+  /** Rows drawn after the actors (flag bit 2 set); defaults to `under`. */
+  over?: Container;
+  /** Scale of local rows: a number, or 'fit' (default) to match the caster–target distance to the baked one. */
+  scale?: number | 'fit';
+  /** Viewport-anchored rows: the screen centre in parent space and their scale (defaults: midpoint of the anchors, `scale`). */
+  viewport?: { x: number; y: number; scale?: number };
+  /** Runtime hit-stop on contact, 0–250 ms (default 0). */
+  hitStopMs?: number;
+  /** Multiplier for the baked camera shake (default 1, 0 disables). */
+  shake?: number;
+}
+
+/** Plays one InstancedPack: call `update(castMs)` every frame with the cast clock (e.g. AudioContext time since start). */
+export class InstancedPlayback {
+  readonly hitStopMs: number;
+  readonly contactMs: number;
+  readonly contactFrame: number;
+  private readonly underSprites: Sprite[] = [];
+  private readonly overSprites: Sprite[] = [];
+  private readonly anchors = new Float64Array(INSTANCED_ANCHORS.length * 2);
+  private scale = 1;
+  private viewportScale = 1;
+  private shakeScale = 1;
+  private under: Container;
+  private over: Container;
+  private dead = false;
+  frame = -1;
+  constructor(readonly pack: InstancedPack, options: InstancedPlayOptions) {
+    const hitStop = options.hitStopMs ?? 0;
+    if (!(hitStop >= 0 && hitStop <= MAX_HIT_STOP_MS)) throw RangeError(`Runtime hit-stop must be within 0-${MAX_HIT_STOP_MS} ms`);
+    this.hitStopMs = hitStop;
+    const m = pack.manifest;
+    this.contactMs = m.impact?.contactMs ?? m.durationMs;
+    this.contactFrame = contactFrameOf(pack.track, this.contactMs, m.durationMs);
+    this.under = options.under; this.over = options.over ?? options.under;
+    const capacity = m.local.peakQuads + m.viewport.peakQuads;
+    for (const [list, parent] of [[this.underSprites, this.under], [this.overSprites, this.over]] as const) {
+      if (list === this.overSprites && this.over === this.under) break;
+      for (let i = 0; i < capacity; i++) { const s = new Sprite(pack.frames[0]); s.visible = false; list.push(s); parent.addChild(s); }
+    }
+    this.place(options);
+  }
+  /** Moves the anchors (and rescales) without restarting; allocation-free. */
+  place(options: Pick<InstancedPlayOptions, 'caster' | 'target' | 'scale' | 'viewport' | 'shake'>): void {
+    const { caster, target } = options;
+    const range = Math.hypot(target.x - caster.x, target.y - caster.y), baked = this.pack.bakedRange;
+    this.scale = typeof options.scale === 'number' ? options.scale : baked > 0 && range > 0 ? range / baked : 1;
+    this.viewportScale = options.viewport?.scale ?? this.scale;
+    this.shakeScale = options.shake ?? this.shakeScale;
+    const a = this.anchors;
+    a[0] = caster.x; a[1] = caster.y; a[2] = target.x; a[3] = target.y;
+    a[4] = options.viewport?.x ?? (caster.x + target.x) / 2; a[5] = options.viewport?.y ?? (caster.y + target.y) / 2;
+  }
+  set shake(value: number) { this.shakeScale = value; }
+  get castMs(): number { return this.pack.castMs(this.hitStopMs); }
+  /** Frame index shown at cast time `tMs` (`frameCount` once the cast is over). */
+  frameAt(tMs: number): number {
+    const m = this.pack.manifest;
+    return hitStopFrameAt(this.pack.track, tMs, this.contactMs, this.hitStopMs, m.durationMs);
+  }
+  /** Draws cast time `tMs`; returns false once the cast has finished. */
+  update(tMs: number): boolean {
+    if (this.dead) return false;
+    const frame = this.frame = this.frameAt(Math.max(0, tMs));
+    let u = 0, o = 0;
+    if (frame < this.pack.track.frameCount) {
+      // Source painter order: the viewport track first, then the local track.
+      [u, o] = this.draw(1, frame, u, o);
+      [u, o] = this.draw(0, frame, u, o);
+    }
+    for (let i = u; i < this.underSprites.length; i++) this.underSprites[i].visible = false;
+    if (this.over !== this.under) for (let i = o; i < this.overSprites.length; i++) this.overSprites[i].visible = false;
+    return frame < this.pack.track.frameCount;
+  }
+  private draw(partIndex: 0 | 1, frame: number, u: number, o: number): [number, number] {
+    const track = this.pack.track, part = partIndex ? track.viewport : track.local, rowFrames = this.pack.rowFrames[partIndex];
+    const q = part.floats, m = part.bytes, a = this.anchors, frames = this.pack.frames, split = this.over !== this.under;
+    const k = partIndex ? this.viewportScale : this.scale;
+    const sx = track.shake[frame * 2] * this.shakeScale, sy = track.shake[frame * 2 + 1] * this.shakeScale;
+    for (let r = part.offsets[frame], end = part.offsets[frame + 1]; r < end; r++) {
+      const b = r * QUAD_BYTES, i = r * QUAD_FLOATS, flags = m[b + 2], anchor = m[b] * 2, flash = flags & FLAG_FLASH;
+      const after = split && (flags & FLAG_AFTER_ACTORS);
+      const sprite = after ? this.overSprites[o++] : this.underSprites[u++];
+      const texture = frames[rowFrames[r]];
+      if (sprite.texture !== texture) sprite.texture = texture;
+      const w = texture.frame.width, h = texture.frame.height;
+      let ax = q[i + 2], ay = q[i + 3], bx = q[i + 4], by = q[i + 5];
+      let x = q[i] + (flash ? 0 : sx), y = q[i + 1] + (flash ? 0 : sy);
+      if (q[i + 6] > q[i + 8]) { x += ax; y += ay; ax = -ax; ay = -ay; }
+      if (q[i + 7] > q[i + 9]) { x += bx; y += by; bx = -bx; by = -by; }
+      setMatrix(sprite, k * ax / w, k * ay / w, k * bx / h, k * by / h, a[anchor] + k * x, a[anchor + 1] + k * y);
+      sprite.alpha = q[i + 10];
+      sprite.visible = true;
+    }
+    return [u, o];
+  }
+  destroy(): void {
+    if (this.dead) return;
+    this.dead = true;
+    for (const s of this.underSprites) s.destroy();
+    for (const s of this.overSprites) s.destroy();
+    this.underSprites.length = this.overSprites.length = 0;
+  }
+}

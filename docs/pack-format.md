@@ -230,6 +230,37 @@ The default key is **`lenhon-vfx`**. A custom bake key must be supplied as
 is **anti-scrape deterrence, not DRM, cryptographic encryption or access control**.
 A client necessarily holds enough information to decode it.
 
+## Instanced LVFX packs
+
+Some skills ship as **instanced** packs instead of layered frame sheets. They use the same LVFX container (header,
+optional scramble, JSON manifest, named sheets), but the manifest has `"format": "lenhon-vfx-instanced"` and the
+container carries one LVQT v2 track besides its texture sheets. There is one container per ground direction:
+`<id>.vfxb` for 0 degrees and `<id>@<direction>.vfxb` for 45, 90, … 315 (0 = right, 90 = toward the camera; these
+packs never mirror). The runtime reads them with `readInstancedContainer` / `InstancedPack` and plays them with
+`InstancedPlayback`.
+
+Manifest fields the runtime uses: `id`, `direction`, `frameCount`, `durationMs`, `textures[]` (`sheet`, `width`,
+`height`, `sha256`), `cells[]` (`texture` index), `track` (`sheet`, `sha256`), `target` (target feet minus caster feet
+in baked screen pixels), `anchors.reference` (caster feet, target feet and viewport centre in the baked surface),
+`local.peakQuads`, `viewport.peakQuads` and `impact.contactMs`. Checksums are verified on load when Web Crypto is
+available.
+
+The LVQT v2 track is little-endian: `"LVQT"`, `u32 version = 2`, `u32 frames`, `u32 localRows`, `u32 viewportRows`,
+`u32 reserved`; then `f64 tMs[frames]`; then for the local part and then the viewport part `u32 offsets[frames + 1]`,
+`f32 rows × 11` (`x, y, a, b, c, d, u0, v0, u1, v1, alpha`) and `u8 rows × 4` (`anchor, layer, flags, spriteIndex`);
+then `f32 shake[frames × 2]`. A row is the quad `p = (x, y) + (a, b)·s + (c, d)·t` for `s, t` in 0..1, sampling
+`mix((u0, v0), (u1, v1), (s, t))` of its cell's texture, offset by its anchor (0 caster feet, 1 target feet, 2 viewport
+centre) and by the frame's shake unless flag bit 0 (flash) is set. Flag bit 1 draws the row after the actors. Each
+frame draws the viewport rows first, then the local rows, in row order, with premultiplied normal blending.
+
+Impact: the frame at or after `impact.contactMs` is the contact frame. A runtime hit-stop (0–250 ms) holds it and
+delays the rest of the timeline by the same amount; an audio stem mastered for that hold (`clock.holdMs` in its audio
+manifest) is started once with the cast and is not combined with per-beat cue sounds.
+
+The showcase lists instanced packs in `showcase/src/instanced-catalog.json`: each entry names its immutable CDN release
+(`base` + `release`), every file with its byte size and SHA-256, the audio stems and the cast cues the stage animates
+on. `npm run check:instanced` verifies the published release against that file.
+
 ## Collection index
 
 `index.json` is an array of entries with `id`, `name: {en, vi}`, `element`,

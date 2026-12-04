@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 import 'pixi.js/unsafe-eval'; // lets the page's CSP keep script-src 'self' (see vite.config.ts)
 import { Application, Container, Sprite, Texture } from 'pixi.js';
-import { GroundDissolveFilter, ISO_GROUND_SQUASH, VfxPlayer, packDirection } from '../../runtime/src/index';
+import { GroundDissolveFilter, ISO_GROUND_SQUASH, InstancedPack, InstancedPlayback, VfxPlayer, packDirection } from '../../runtime/src/index';
 import type { Playback, CueEvent } from '../../runtime/src/index';
 import '../../brand/fonts.css'; // latin + vietnamese only: the full @fontsource sets would add ~85 KB to the first load (budget in runtime/test/smoke.mjs)
 import '../../brand/tokens.css';
@@ -12,7 +12,8 @@ import { createStage } from './stage';
 import { playSwordSound } from './sword-sound';
 import { timelineOf } from './stick';
 import { productDefinitions, resolveCatalog } from './catalog';
-import type { CatalogProduct } from './catalog';
+import type { CatalogProduct, ProductDefinition } from './catalog';
+import instancedCatalog from './instanced-catalog.json';
 import { createCatalogView } from './catalog-view';
 import { zip } from './zip';
 function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
@@ -90,8 +91,17 @@ function dummyTexture() {
   return Texture.from(c);
 }
 
-interface Variant { bytes: number; desktopBytes?: number; mobileBytes?: number }
-interface Entry extends Variant { id: string; name: { en: string; vi: string }; element: string; category: string; directions?: Record<string, Variant> }
+interface Variant { bytes: number; desktopBytes?: number; mobileBytes?: number; file?: string; sha256?: string }
+interface HostedFile { file: string; bytes: number; sha256: string; mime?: string }
+interface Entry extends Variant {
+  id: string; name: { en: string; vi: string }; element: string; category: string; directions?: Record<string, Variant>;
+  // Instanced packs (showcase/src/instanced-catalog.json): one container per ground direction in an immutable CDN release.
+  format?: string; base?: string; release?: string; hitStopMs?: number; cues?: { t: number; type: string; id?: string }[];
+  audio?: { metadata: string; stems: HostedFile[]; foley?: HostedFile }; extras?: HostedFile[];
+}
+const instancedPacks = instancedCatalog.packs as Entry[];
+const isInstanced = (p: Entry) => p.format === 'lenhon-vfx-instanced';
+const instancedUrl = (p: Entry, file: string) => `${p.base!.replace(/\/+$/, '')}/${p.release}/${file}`;
 const base = import.meta.env.BASE_URL;
 // Free packs are same-origin by default. Set VITE_PACKS_URL (e.g. a CDN/R2 public URL) at build time to serve them elsewhere; the host must send CORS headers for this origin.
 const packsBase = ((import.meta.env.VITE_PACKS_URL as string | undefined)?.trim() || `${base}packs/free`).replace(/\/+$/, '') + '/';
@@ -99,7 +109,7 @@ function arrowIcon(degrees: number, size = 16) {
   return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14m-6-6 6 6-6 6" transform="rotate(${degrees} 12 12)"/></svg>`;
 }
 // The headline number is the catalog's own count, never a typed-in figure.
-const freeCount = productDefinitions.filter(product => product.tier === 'free').length;
+const freeCount = productDefinitions.filter(product => product.tier === 'free').length + instancedCatalog.products.length;
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
 <a class="skip-link" href="#library">Skip to the effect library</a>
 ${eco('vfx', { compact: { actionHref: '#library', actionLabel: 'Browse', menuLabel: 'Open site menu' } })}
@@ -169,7 +179,7 @@ const indexRequest = fetch(`${packsBase}index.json`).then(response => {
 });
 indexRequest.catch(() => {}); // the failure is raised where the index is awaited below
 void indexRequest.then(list => {
-  if (location.hash.startsWith('#product/')) return;
+  if (location.hash.startsWith('#product/') || instancedPacks.some(p => p.id === location.hash.slice(1).split('/')[0])) return;
   const entry = list.find(p => p.id === location.hash.slice(1).split('/')[0]) ?? list.find(p => p.id === 'hoa-fireball');
   if (!entry) return;
   // Same file the first cast loads (direction 0, desktop or mobile tier); the browser reuses the preloaded response.
@@ -220,8 +230,8 @@ const vfx = await VfxPlayer.create(app, {
   shake: { target: world }, hitstop: true, maxResidentDirections: 1,
   groundDissolve: GroundDissolveFilter.supported(app) ? { filter: GroundDissolveFilter } : undefined
 });
-const packs = await indexRequest;
-const products = resolveCatalog(packs);
+const packs = [...await indexRequest, ...instancedPacks];
+const products = resolveCatalog(packs, [...productDefinitions, ...instancedCatalog.products as ProductDefinition[]]);
 let selected = packs.find(p => p.id === 'hoa-fireball')!, current: Playback | undefined, request = 0;
 let activeProduct = products.find(p => p.tier === 'free' && p.packId === selected.id)!;
 function readHash() {
@@ -247,8 +257,12 @@ function unloadOthers(id: string) {
   for (const other of resident) if (other !== id) { vfx.unload(other); resident.delete(other); }
 }
 const bakedDirections = (p: Entry) => [0, ...Object.keys(p.directions ?? {}).map(Number)];
-const castDirection = () => packDirection(from, to, SQUASH, bakedDirections(selected)).direction;
-const fileOf = (id: string, direction: number, mobile: boolean) => `${id}${direction ? '@' + direction : ''}${mobile ? '.m' : ''}.vfxb`;
+// Instanced packs bake all eight ground directions (0 = right, 90 = toward the camera) and never mirror.
+const castDirection = () => isInstanced(selected) ? ((aim % 360) + 360) % 360 : packDirection(from, to, SQUASH, bakedDirections(selected)).direction;
+const fileOf = (id: string, direction: number, mobile: boolean) => {
+  const p = packs.find(e => e.id === id);
+  return p && isInstanced(p) ? variantOf(p, direction).file! : `${id}${direction ? '@' + direction : ''}${mobile ? '.m' : ''}.vfxb`;
+};
 const variantOf = (p: Entry, direction: number): Variant => (direction ? p.directions?.[direction] : undefined) ?? p;
 // A skill's direction loads run one at a time: with one resident direction, a load landing after a newer cast's would evict
 // what it shows. Another skill's load does not wait; leaving a skill cancels its pending loads.
@@ -289,14 +303,14 @@ const catalogView = createCatalogView(products, { colors, labels, native, icons 
 function renderList() { catalogView.renderList(activeProduct); }
 function showProduct(product: CatalogProduct, play = true) {
   ++request;
-  current?.stop(); current = undefined; stopSwordAudio(); scene.reset(); loading(false);
+  current?.stop(); current = undefined; stopInstanced(); stopSwordAudio(); scene.reset(); loading(false);
   activeProduct = product;
   if (product.tier === 'free') {
     selected = packs.find(p => p.id === product.packId)!;
     renderSelection();
     if (play) { app.start(); void cast(); }
   } else {
-    unloadOthers(''); app.stop(); renderSelection();
+    unloadOthers(''); releaseInstanced(); app.stop(); renderSelection();
   }
 }
 function renderSelection() {
@@ -313,19 +327,21 @@ function renderSelection() {
     for (const tier of ['desktop', 'mobile']) el('download-' + tier).removeAttribute('href');
     renderList(); return;
   }
-  const id = selectedId();
+  const id = selectedId(), direction = castDirection(), variant = variantOf(selected, direction);
   el('category').textContent = `LIVE PREVIEW / ${labels[selected.element].toUpperCase()} · ${native[selected.element].toUpperCase()} / ${selected.category.toUpperCase()}`;
-  el('snippet').textContent = selected.directions
+  el('snippet').textContent = isInstanced(selected)
+    ? `import { InstancedPack, InstancedPlayback } from '@lenhonbp/pixijs-vfx-runtime';\n// One container per ground direction: 0, 45, … 315 (0 = right, 90 = toward the camera)\nconst pack = await InstancedPack.load(\`${id}\${direction ? '@' + direction : ''}.vfxb\`);\nconst fx = new InstancedPlayback(pack, { caster, target, under: world, hitStopMs: ${selected.hitStopMs ?? 0} });\napp.ticker.add(() => fx.update(performance.now() - castStart));`
+    : selected.directions
     ? `// Load the bake nearest the cast's ground direction (0, ±45, ±90; left casts mirror)\nconst { direction } = packDirection(caster, target, groundSquash);\nawait vfx.load(\`packs/free/${id}\${direction ? '@' + direction : ''}.vfxb\`);\nvfx.play('${id}', { from: caster, to: target, groundSquash });`
     : `const vfx = await VfxPlayer.create(app, { packs: ['packs/free/${id}.vfxb'] });\nvfx.play('${id}', { from: caster, to: target });`;
-  const direction = castDirection(), variant = variantOf(selected, direction);
   for (const [tier, mobile, bytes] of [['desktop', false, variant.desktopBytes ?? variant.bytes], ['mobile', true, variant.mobileBytes]] as const) {
     const link = el<HTMLAnchorElement>('download-' + tier), file = fileOf(id, direction, mobile);
-    link.href = `${packsBase}${file}`; link.download = file;
+    link.href = assetUrl(file); link.download = file.split('/').pop()!; link.hidden = mobile && isInstanced(selected);
     link.title = `Download ${file}`; link.querySelector('span')!.textContent = bytes ? '· ' + formatBytes(bytes) : '';
   }
   const kit = el('download-kit');
-  const kitBytes = bakedDirections(selected).reduce((n, d) => { const v = variantOf(selected, d); return n + (v.desktopBytes ?? v.bytes) + (v.mobileBytes ?? 0); }, 0);
+  const kitBytes = bakedDirections(selected).reduce((n, d) => { const v = variantOf(selected, d); return n + (v.desktopBytes ?? v.bytes) + (v.mobileBytes ?? 0); }, 0)
+    + instancedExtras(selected).reduce((n, f) => n + f.bytes, 0);
   kit.dataset.label = `Download kit (.zip) <span>· ${formatBytes(kitBytes)}</span>`;
   if (!kit.dataset.timer) kit.innerHTML = kit.dataset.label;
   renderList();
@@ -333,7 +349,9 @@ function renderSelection() {
 async function cast() {
   if (activeProduct.tier !== 'free') return;
   const token = ++request, id = selectedId();
-  current?.stop(); current = undefined; stopSwordAudio(); scene.reset(); loading(true); unloadOthers(id);
+  current?.stop(); current = undefined; stopInstanced(); stopSwordAudio(); scene.reset(); loading(true); unloadOthers(id);
+  if (isInstanced(selected)) return castInstanced(token);
+  releaseInstanced();
   try {
     if (el<HTMLInputElement>('sound').checked) await enableAudio();
     if (token !== request) return;
@@ -368,8 +386,114 @@ vfx.on('cue', (cue: CueEvent) => {
   oscillator.frequency.exponentialRampToValueAtTime(55, now + 0.18); gain.gain.setValueAtTime(0.04, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
   oscillator.connect(gain).connect(audio.destination); oscillator.start(); oscillator.stop(now + 0.23); oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
 });
+// Instanced packs: rows draw in two slots around the actors (flag bit 2 of each row); the stem is one mastered file started on the cast clock.
+const fxUnder = new Container(), fxOver = new Container();
+{ const actors = [scene.caster, scene.dummy].map(a => world.children.indexOf(a as Container)).filter(i => i >= 0); world.addChildAt(fxUnder, actors.length ? Math.min(...actors) : world.children.length); world.addChild(fxOver); }
+const VIEWPORT = { x: 500, y: 290, scale: Math.max(1000 / 960, 580 / 540) };
+let instancedPack: { url: string; pack: InstancedPack } | undefined, instancedLoad: { url: string; task: Promise<InstancedPack> } | undefined;
+let instancedRun: { playback: InstancedPlayback; t0: number; ms: number; token: number; cues: { t: number; event: CueEvent; fired: boolean }[]; source?: AudioBufferSourceNode } | undefined;
+const stems = new Map<string, Promise<AudioBuffer>>();
+const instancedExtras = (p: Entry): HostedFile[] => isInstanced(p) ? [...(p.extras ?? []), ...(p.audio ? [{ file: p.audio.metadata, bytes: 0, sha256: '' }, ...p.audio.stems, ...(p.audio.foley ? [p.audio.foley] : [])] : [])].filter(f => f.bytes || f.file.endsWith('.json')) : [];
+async function fetchVerified(url: string, expected: { bytes: number; sha256?: string }): Promise<ArrayBuffer> {
+  const response = await fetch(url);
+  if (!response.ok) throw Error(`${url}: HTTP ${response.status}`);
+  const buffer = await response.arrayBuffer();
+  if (buffer.byteLength !== expected.bytes) throw Error(`Size mismatch: ${url}`);
+  if (expected.sha256 && crypto.subtle) {
+    const hex = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', buffer)), b => b.toString(16).padStart(2, '0')).join('');
+    if (hex !== expected.sha256) throw Error(`Checksum mismatch: ${url}`);
+  }
+  return buffer;
+}
+// One direction stays resident (its atlas is ~17 MB of VRAM); a newer direction replaces it once decoded.
+function loadInstanced(p: Entry, direction: number): Promise<InstancedPack> {
+  const variant = variantOf(p, direction), url = instancedUrl(p, variant.file!);
+  if (instancedPack?.url === url) return Promise.resolve(instancedPack.pack);
+  if (instancedLoad?.url === url) return instancedLoad.task;
+  const task = fetchVerified(url, variant).then(buffer => InstancedPack.fromBuffer(buffer)).then(pack => {
+    if (instancedLoad?.url !== url) { pack.destroy(); throw Error(`VFX load cancelled: ${p.id}`); }
+    if (instancedRun) stopInstanced();
+    instancedPack?.pack.destroy(); instancedPack = { url, pack }; instancedLoad = undefined;
+    return pack;
+  });
+  instancedLoad = { url, task }; task.catch(() => { if (instancedLoad?.task === task) instancedLoad = undefined; });
+  return task;
+}
+function loadStem(p: Entry, context: AudioContext): Promise<AudioBuffer> | undefined {
+  const probe = document.createElement('audio'), stem = p.audio?.stems.find(s => probe.canPlayType(s.mime!) !== '');
+  if (!stem) return undefined;
+  const url = instancedUrl(p, stem.file);
+  let task = stems.get(url);
+  if (!task) { task = fetchVerified(url, stem).then(buffer => context.decodeAudioData(buffer)); stems.set(url, task); task.catch(() => stems.delete(url)); }
+  return task;
+}
+function stopInstanced() {
+  if (!instancedRun) return;
+  try { instancedRun.source?.stop(); } catch {}
+  instancedRun.source?.disconnect(); instancedRun.playback.destroy(); instancedRun = undefined;
+}
+function releaseInstanced() {
+  stopInstanced(); instancedLoad = undefined;
+  instancedPack?.pack.destroy(); instancedPack = undefined;
+}
+async function castInstanced(token: number) {
+  const p = selected, direction = castDirection();
+  try {
+    const context = el<HTMLInputElement>('sound').checked ? audio : undefined;
+    const [pack, stem] = await Promise.all([loadInstanced(p, direction), context ? loadStem(p, context)?.catch(error => { console.warn(error); return undefined; }) : undefined]);
+    if (token !== request) return;
+    loading(false); stopInstanced();
+    const cues = (p.cues ?? []).map(cue => ({ t: cue.t, fired: false, event: { ...cue, packId: p.id } as unknown as CueEvent }));
+    scene.prepare(timelineOf(cues.map(c => c.event), p.category, p.id).timeline);
+    const playback = new InstancedPlayback(pack, { caster: from, target: to, under: fxUnder, over: fxOver, viewport: VIEWPORT, hitStopMs: p.hitStopMs ?? 0, shake: el<HTMLInputElement>('shake').checked ? 1 : 0 });
+    let source: AudioBufferSourceNode | undefined, lead = 0;
+    if (stem && context && el<HTMLInputElement>('sound').checked) {
+      if (!swordAudio) { swordAudio = context.createGain(); swordAudio.connect(context.destination); }
+      source = context.createBufferSource(); source.buffer = stem; source.connect(swordAudio);
+      // The picture follows the audio clock: both start one short scheduling lead from now, the picture offset by the output latency.
+      lead = 0.04; source.start(context.currentTime + lead); lead += context.outputLatency || context.baseLatency || 0;
+    }
+    instancedRun = { playback, t0: performance.now() + lead * 1000, ms: 0, token, cues, source };
+    playback.update(0);
+    el('status').textContent = 'Playing · ' + sizeLabel();
+  } catch (error) {
+    if (token === request) { loading(false); scene.reset(); el('status').textContent = 'Could not play. Replay to retry.'; console.warn(error); }
+  }
+}
+function tickInstanced(): number | undefined {
+  const run = instancedRun;
+  if (!run) return undefined;
+  const ms = run.ms = Math.max(0, performance.now() - run.t0);
+  const tint = Number.parseInt((colors[selected.element] ?? colors.neutral).slice(1), 16);
+  for (const cue of run.cues) if (!cue.fired && cue.t <= ms) { cue.fired = true; scene.cue(cue.event, tint); }
+  if (run.playback.update(ms)) return ms;
+  stopInstanced();
+  if (run.token !== request) return undefined;
+  if (el<HTMLInputElement>('loop').checked) void cast();
+  else { stopSwordAudio(); scene.reset(); el('status').textContent = 'Ready · ' + sizeLabel(); }
+  return undefined;
+}
+function instancedReadme(p: Entry): string {
+  const dirs = bakedDirections(p);
+  return [
+    `# ${p.name.en} (${p.name.vi})`, '', `Instanced LVFX pack from the VFX Store. Live preview: ${location.origin}${location.pathname}#${p.id}`, '',
+    `- \`${fileOf(p.id, 0, false)}\` … \`${fileOf(p.id, dirs[dirs.length - 1], false)}\`: one LVFX container (format \`lenhon-vfx-instanced\`) per ground direction ${dirs.join(', ')} degrees (0 = right, 90 = toward the camera); each holds its manifest, texture sheets and LVQT v2 track`,
+    '- `*.vfx.json`: the same manifests, readable', `- \`${p.audio?.metadata}\`: audio clock and cues; the stem is one mastered file: start it once with the cast, do not also play per-beat cues`,
+    ...(p.audio?.stems ?? []).map(s => `- \`${s.file}\`: ${s.mime}`), ...(p.audio?.foley ? [`- \`${p.audio.foley.file}\`: the descent foley source used in the mix (not played separately)`] : []),
+    '- `SHA256SUMS`, `pack.json`, `bake-provenance.json`: integrity and provenance', '',
+    '```ts', "import { InstancedPack, InstancedPlayback } from '@lenhonbp/pixijs-vfx-runtime';", '',
+    `const pack = await InstancedPack.load(\`./${p.id}/${p.id}\${direction ? '@' + direction : ''}.vfxb\`);`,
+    `const fx = new InstancedPlayback(pack, { caster, target, under: world, hitStopMs: ${p.hitStopMs ?? 0} });`,
+    'const start = performance.now(); // start the audio stem at the same moment',
+    'app.ticker.add(() => fx.update(performance.now() - start));', '```', '',
+    'Docs: https://github.com/lenhonbp/pixijs-skill-vfx/blob/main/docs/pack-format.md', 'Support: lenhon.vfx@gmail.com', '',
+  ].join('\n');
+}
 const handAnchor = { x: 0, y: 0 }; // the pack's hand_r anchor, reused every frame: the caster's right hand goes there at the release
-app.ticker.add((ticker: any) => scene.animate(ticker.deltaMS, current?.pose('caster'), current?.pose('target'), current?.elapsedMs, current?.anchor('hand_r', 'caster', handAnchor)));
+app.ticker.add((ticker: any) => {
+  const instancedMs = tickInstanced();
+  scene.animate(ticker.deltaMS, current?.pose('caster'), current?.pose('target'), current?.elapsedMs ?? instancedMs, current?.anchor('hand_r', 'caster', handAnchor));
+});
 window.addEventListener('hashchange', () => { if (readHash()) showProduct(activeProduct); });
 el('replay').onclick = () => void cast();
 el('stage').onclick = event => {
@@ -398,7 +522,7 @@ function renderAim() {
 renderAim();
 el('loop').onchange = () => void cast();
 el('sound').onchange = () => { if (el<HTMLInputElement>('sound').checked) void enableAudio().catch(() => {}); else stopSwordAudio(); };
-el('shake').onchange = () => { vfx.shakeEnabled = el<HTMLInputElement>('shake').checked; };
+el('shake').onchange = () => { vfx.shakeEnabled = el<HTMLInputElement>('shake').checked; if (instancedRun) instancedRun.playback.shake = vfx.shakeEnabled ? 1 : 0; };
 el('search').oninput = renderList;
 el('browse').onclick = () => {
   el('library').querySelector('aside')!.scrollIntoView({
@@ -414,7 +538,7 @@ function flash(id: string, text: string) {
 async function copy(id: string, text: string) {
   try { await navigator.clipboard.writeText(text); flash(id, 'Copied ✓'); } catch { flash(id, 'Copy failed'); }
 }
-const assetUrl = (file: string) => new URL(`${packsBase}${file}`, location.href).href;
+const assetUrl = (file: string) => isInstanced(selected) ? instancedUrl(selected, file) : new URL(`${packsBase}${file}`, location.href).href;
 el('copy').onclick = () => { if (activeProduct.tier === 'free') void copy('copy', el('snippet').textContent!); };
 el('copy-url').onclick = () => { if (activeProduct.tier === 'free') void copy('copy-url', assetUrl(fileOf(selectedId(), castDirection(), false))); };
 el('download-kit').onclick = async () => {
@@ -423,12 +547,13 @@ el('download-kit').onclick = async () => {
   if (button.getAttribute('aria-busy') === 'true') return;
   button.setAttribute('aria-busy', 'true');
   try {
-    const names = bakedDirections(pack).flatMap(d => [fileOf(id, d, false), fileOf(id, d, true)]);
+    const names = isInstanced(pack) ? [...bakedDirections(pack).map(d => fileOf(id, d, false)), ...instancedExtras(pack).map(f => f.file)]
+      : bakedDirections(pack).flatMap(d => [fileOf(id, d, false), fileOf(id, d, true)]);
     const files = await Promise.all(names.map(async name => {
       const res = await fetch(assetUrl(name)); if (!res.ok) throw Error(`${name}: HTTP ${res.status}`);
       return { name: `${id}/${name}`, data: new Uint8Array(await res.arrayBuffer()) };
     }));
-    const readme = [
+    const readme = isInstanced(pack) ? instancedReadme(pack) : [
       `# ${pack.name.en} (${pack.name.vi})`, '', `Free VFX Store pack (MIT). Live preview: ${location.origin}${location.pathname}#${id}`, '',
       `- \`${id}.vfxb\`: desktop`, `- \`${id}.m.vfxb\`: phones and small screens`,
       ...(pack.directions ? [`- \`${id}@<direction>.vfxb\` / \`.m.vfxb\`: the same skill baked toward ${Object.keys(pack.directions).join(', ')} degrees on the ground (0 = right, 90 = toward the camera); left-facing casts mirror these`] : []), '',
@@ -508,7 +633,12 @@ window.addEventListener('keyup', event => heldArrows.delete(event.code));
 window.addEventListener('blur', () => heldArrows.clear());
 window.addEventListener('keydown', event => { if (event.code === 'Space' && !['INPUT', 'BUTTON', 'TEXTAREA', 'A', 'SELECT', 'VIDEO'].includes((event.target as HTMLElement).tagName)) { event.preventDefault(); void cast(); } });
 renderSelection();
-if (activeProduct.tier === 'free') {
+if (activeProduct.tier === 'free' && isInstanced(selected)) {
+  loading(true);
+  const token = request;
+  loadInstanced(selected, castDirection()).then(() => { if (token === request) { loading(false); el('status').textContent = 'Ready · ' + sizeLabel(); } },
+    () => { if (token === request) { loading(false); el('status').textContent = 'Pack download failed. Tap Replay to retry.'; } });
+} else if (activeProduct.tier === 'free') {
   loading(true);
   const initialId = selectedId(), initialToken = ++request;
   try {
@@ -517,7 +647,7 @@ if (activeProduct.tier === 'free') {
     if (initialToken === request) { loading(false); el('status').textContent = 'Pack download failed. Tap Replay to retry.'; }
   }
 } else app.stop();
-(window as any).__showcase = { vfx, app, packs, products, from, to, world, scene, animate: scene.animate, cast, setBackground, get current() { return current; }, audioState: () => audio?.state, select(id: string) {
+(window as any).__showcase = { vfx, app, packs, products, from, to, world, scene, animate: scene.animate, cast, setBackground, get current() { return current; }, instanced: () => instancedRun && { id: instancedRun.playback.pack.manifest.id, direction: instancedRun.playback.pack.manifest.direction, frame: instancedRun.playback.frame, ms: instancedRun.ms, sprites: [...fxUnder.children, ...fxOver.children].filter(c => c.visible).length, audio: !!instancedRun.source }, audioState: () => audio?.state, select(id: string) {
   const product = products.find(p => p.id === id);
   if (!product) throw new Error('Unknown catalog product: ' + id);
   showProduct(product, false);
@@ -538,5 +668,5 @@ const updateDockHeight = () => document.documentElement.style.setProperty('--doc
 new ResizeObserver(updateDockHeight).observe(dock); phone.addEventListener('change', updateDockHeight);
 window.addEventListener('pagehide', event => {
   if (event.persisted) return;
-  resize.disconnect(); vfx.destroy(); stopSwordAudio(); void audio?.close(); app.destroy(true, { children: true });
+  releaseInstanced(); resize.disconnect(); vfx.destroy(); stopSwordAudio(); void audio?.close(); app.destroy(true, { children: true });
 }, { once: true });

@@ -220,6 +220,11 @@ export function validate(value: unknown): Manifest {
   return m;
 }
 export function readContainer(buffer: ArrayBuffer, key = 'lenhon-vfx'): { manifest: Manifest; sheets: Map<string, Uint8Array> } {
+  const { manifest, sheets } = readLvfx(buffer, key);
+  return { manifest: validate(manifest), sheets };
+}
+/** Decodes the LVFX v1 envelope (header, optional scramble, JSON manifest, named sheets) without validating the manifest schema. */
+export function readLvfx(buffer: ArrayBuffer, key = 'lenhon-vfx'): { manifest: unknown; sheets: Map<string, Uint8Array> } {
   const file = new Uint8Array(buffer), header = new DataView(buffer);
   const text = new TextDecoder('utf-8', { fatal: true });
   if (file.length < 8 || text.decode(file.subarray(0, 4)) !== 'LVFX' || file[4] !== 1 || file[5] > 1 || header.getUint16(6, true)) throw Error('Invalid LVFX header');
@@ -237,7 +242,7 @@ export function readContainer(buffer: ArrayBuffer, key = 'lenhon-vfx'): { manife
   let cursor = 0;
   const take = (n: number) => { if (cursor + n > data.length) throw Error('Truncated LVFX or incorrect key'); const b = data.subarray(cursor, cursor + n); cursor += n; return b; };
   const u32 = () => { const b = take(4); return new DataView(b.buffer, b.byteOffset, 4).getUint32(0, true); };
-  const manifest = validate(JSON.parse(text.decode(take(u32()))));
+  const manifest: unknown = JSON.parse(text.decode(take(u32())));
   const sheets = new Map<string, Uint8Array>();
   for (let count = u32(); count > 0; count--) {
     const len = take(2), name = text.decode(take(len[0] | len[1] << 8));
