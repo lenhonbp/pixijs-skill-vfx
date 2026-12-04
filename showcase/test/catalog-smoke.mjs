@@ -45,9 +45,9 @@ async function expectFreeCatalog(page, collection) {
   for (const selector of ['#catalog-access', '#collection-filter', 'label[for="collection-filter"]', '#premium-preview', '#premium-actions']) {
     assert.equal(await page.locator(selector).isVisible(), false, `${selector} is unnecessary for the Free library`);
   }
-  assert.equal(await page.locator('#catalog-count').textContent(), '28 effects · All free');
+  assert.equal(await page.locator('#catalog-count').textContent(), '28 effects');
   assert.match(await page.locator('#product-badge').textContent(), /Free/i);
-  assert.match(await page.locator('#product-status').textContent(), /Available/i);
+  assert.equal(await page.locator('#product-status').textContent(), '', 'Free effects are all available, so no status is shown');
   assert.match(await page.locator('#product-includes').textContent(), /\.vfxb/);
   assert.match(await page.locator('#product-compatibility').textContent(), /PixiJS/);
 }

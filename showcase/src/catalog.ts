@@ -192,7 +192,7 @@ export function resolveCatalog(packs: PackMetadata[], definitions: ProductDefini
       return {
         ...product, collection, name: pack.name, element: pack.element, category: pack.category,
         includes: ['Desktop .vfxb pack', 'Mobile .vfxb pack', 'All available baked directions', 'README with integration instructions'],
-        compatibility: ['PixiJS 7 / 8', 'Free runtime installed separately via npm'],
+        compatibility: ['PixiJS 7 / 8', 'Runtime installed separately via npm'],
       };
     }
     return { ...product, collection, element: 'neutral', category: 'collection' };

@@ -132,7 +132,6 @@ ${eco('vfx', { compact: { actionHref: '#library', actionLabel: 'Browse', menuLab
       <div class="search-field"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><label class="sr-only" for="search">Search effects and collections</label><input id="search" placeholder="Find an effect…" type="search" autocomplete="off"></div>
       <div id="filters" role="group" aria-label="Element filters">${staticFilters}</div>
       <div id="list" class="skill-list" aria-label="Effects"></div>
-      <p class="catalog-footnote">Every effect in this collection is free.</p>
     </aside>
     <div class="viewer">
       <div class="dock">
@@ -162,7 +161,6 @@ ${eco('vfx', { compact: { actionHref: '#library', actionLabel: 'Browse', menuLab
     </div>
   </section>
   <section id="premium" hidden aria-label="Future collections"><div id="premium-grid" class="premium-grid"></div></section>
-  <p class="collection-note">Premium collections are planned for later. <span>This entire collection is free.</span></p>
   ${footer({
     brand: 'VFX', brandAccent: 'Store', copyright: '© 2026 lenhonbp',
     links: [['MIT license', 'https://opensource.org/license/mit'], ['GitHub', 'https://github.com/lenhonbp/pixijs-skill-vfx'], ['Report an issue', 'https://github.com/lenhonbp/pixijs-skill-vfx/issues'], ['Get in touch', 'mailto:lenhon.vfx@gmail.com']],
@@ -342,8 +340,8 @@ function renderSelection() {
   const id = selectedId();
   el('category').textContent = `LIVE PREVIEW / ${labels[selected.element].toUpperCase()} · ${native[selected.element].toUpperCase()} / ${selected.category.toUpperCase()}`;
   el('snippet').textContent = selected.directions
-    ? `// Load the bake nearest the cast's ground direction (0, ±45, ±90; left casts mirror)\nconst { direction } = packDirection(caster, target, groundSquash);\nawait vfx.load(\`packs/free/${id}\${direction ? '@' + direction : ''}.vfxb\`);\nvfx.play('${id}', { from: caster, to: target, groundSquash });`
-    : `const vfx = await VfxPlayer.create(app, { packs: ['packs/free/${id}.vfxb'] });\nvfx.play('${id}', { from: caster, to: target });`;
+    ? `import { VfxPlayer, packDirection } from '@lenhonbp/pixijs-vfx-runtime';\n\nconst vfx = await VfxPlayer.create(app);\n// Load the bake nearest the cast's ground direction (0, ±45, ±90; left casts mirror)\nconst { direction } = packDirection(caster, target, groundSquash);\nawait vfx.load(\`packs/free/${id}\${direction ? '@' + direction : ''}.vfxb\`);\nvfx.play('${id}', { from: caster, to: target, groundSquash });`
+    : `import { VfxPlayer } from '@lenhonbp/pixijs-vfx-runtime';\n\nconst vfx = await VfxPlayer.create(app, { packs: ['packs/free/${id}.vfxb'] });\nvfx.play('${id}', { from: caster, to: target });`;
   const direction = castDirection(), variant = variantOf(selected, direction);
   for (const [tier, mobile, bytes] of [['desktop', false, variant.desktopBytes ?? variant.bytes], ['mobile', true, variant.mobileBytes]] as const) {
     const link = el<HTMLAnchorElement>('download-' + tier), file = fileOf(id, direction, mobile);
@@ -353,7 +351,7 @@ function renderSelection() {
   const kit = el('download-kit');
   const kitBytes = bakedDirections(selected).reduce((n, d) => { const v = variantOf(selected, d); return n + (v.desktopBytes ?? v.bytes) + (v.mobileBytes ?? 0); }, 0);
   kit.dataset.label = `Download kit<span class="wide-label"> (.zip)</span> <small>· ${formatBytes(kitBytes)}</small>`;
-  if (!kit.dataset.timer) kit.innerHTML = kit.dataset.label;
+  if (!kit.dataset.timer && kit.getAttribute('aria-busy') !== 'true') kit.innerHTML = kit.dataset.label;
   renderList();
 }
 async function cast() {
@@ -449,9 +447,13 @@ el('download-kit').onclick = async () => {
   button.setAttribute('aria-busy', 'true');
   try {
     const names = bakedDirections(pack).flatMap(d => [fileOf(id, d, false), fileOf(id, d, true)]);
+    let done = 0;
+    const progress = () => { button.textContent = done < names.length ? `Preparing ${done}/${names.length}…` : 'Zipping…'; };
+    progress();
     const files = await Promise.all(names.map(async name => {
       const res = await fetch(assetUrl(name)); if (!res.ok) throw Error(`${name}: HTTP ${res.status}`);
-      return { name: `${id}/${name}`, data: new Uint8Array(await res.arrayBuffer()) };
+      const data = new Uint8Array(await res.arrayBuffer()); done++; progress();
+      return { name: `${id}/${name}`, data };
     }));
     const readme = [
       `# ${pack.name.en} (${pack.name.vi})`, '', `Free VFX Store pack (MIT). Live preview: ${location.origin}${location.pathname}#${id}`, '',

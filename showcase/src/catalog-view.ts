@@ -113,7 +113,7 @@ export function createCatalogView(products: CatalogProduct[], theme: Theme, sele
       el('list').append(empty);
     }
     el('catalog-count').textContent = hasPremium ? `${free.length} FREE · ${premium.length} PREMIUM`
-      : visible.length === products.length ? `${visible.length} effects · All free` : `${visible.length} of ${products.length} effects`;
+      : visible.length === products.length ? `${visible.length} effects` : `${visible.length} of ${products.length} effects`;
   }
 
   function renderProduct(product: CatalogProduct) {
@@ -126,12 +126,13 @@ export function createCatalogView(products: CatalogProduct[], theme: Theme, sele
     el('premium-actions').hidden = free;
     el('product-badge').textContent = free ? 'Free' : 'Premium';
     el('product-badge').dataset.access = product.tier;
-    el('product-status').textContent = product.status === 'available' ? 'Available' : 'Coming soon';
+    // Every Free effect is available; the status only says something for a collection that is not out yet.
+    el('product-status').textContent = free ? '' : product.status === 'available' ? 'Available' : 'Coming soon';
     el('product-collection').textContent = product.collection.name;
     el('product-includes-title').textContent = free ? 'In the download kit' : 'Collection contents';
     el('product-includes').replaceChildren(...(product.includes.length ? product.includes : ['The full contents will be announced at launch.']).map(value => text('li', value)));
     el('product-compatibility').replaceChildren(...(product.compatibility.length ? product.compatibility : ['Compatibility details will be confirmed at launch.']).map(value => text('li', value)));
-    el('product-license').textContent = free ? 'Free packs and runtime: MIT. Character artwork is separate and is not included in the kit.'
+    el('product-license').textContent = free ? '' // the license and the artwork exclusion are stated once, in the footer
       : product.status === 'available' ? 'See the store listing for the license and terms included with this collection.'
         : 'License details will be published with this collection at launch.';
     el('coming-soon').hidden = action.kind !== 'coming-soon';
