@@ -240,8 +240,17 @@ function resize<T>(list: T[], length: number, value: T): void {
  * representation that takes both; a field that starts undefined takes only objects and deoptimizes on every small integer.
  */
 function untag<T extends object>(o: T, ...keys: (keyof T)[]): T { for (const k of keys) (o as any)[k] = undefined; return o; }
-/** An array of tagged elements: a fractional number stored in it stays a heap number instead of turning the array into raw doubles. */
-function tagged(length: number): (number | undefined)[] { return new Array(length).fill(undefined); }
+/**
+ * An array of tagged elements: a fractional number stored in it stays a heap number instead of turning the array into raw
+ * doubles, which unoptimized code boxes again on every read. An object element moves it to tagged elements for good;
+ * `new Array(n).fill(undefined)` does not.
+ */
+function tagged(length: number): (number | undefined)[] {
+  const out: unknown[] = [null];
+  out.length = 0;
+  for (let i = 0; i < length; i++) out.push(undefined);
+  return out as (number | undefined)[];
+}
 const NO_FLASH_OPTIONS: { color?: number; frames?: number; decayMs?: number } = Object.freeze({});
 /** Adds the enabled tiers of one depth slot to the container the play's options give that slot. */
 function attachTiers(tiers: TierPlan[], count: number, z: ZLayer, options: PlayOptions, parent: Container): void {
