@@ -1,0 +1,9 @@
+# Showcase migration: retain the current releases until each replacement passes
+
+The public showcase is a preview and download catalog, not the Factory and not an A15 performance harness. Preserve each legacy ID, deep link and current downloadable release until the replacement passes.
+
+- Cự Kiếm: eight native Instanced LVFX directions. The preview actors are not part of the download. Keep authored f90/3000 ms body contact separate from f120/4000 ms impact, and freeze f120 for 120 ms without deferring the mastered impact cue. Place artwork at the native 221 px ground range so the sword contact is not rescaled relative to the preview rig.
+- Legacy release: 28 skills, 256 direction/tier files. Of these, 25 use five authored directional bakes (displayed in eight aim directions with mirroring), and three use one bake. Do not claim eight native art directions for the legacy catalog.
+- Upgrade order: finish Kim Quang Trảm, then Kiếm Vũ and Kim Chung; then migrate projectile/channel and heavy area attacks; then controls, buffs, debuffs and remaining variants. Keep unrelated releases untouched.
+- For each replacement: review its own choreography and contact anchors, confirm the eight views on desktop and mobile layouts, and test in a fresh app with the exact published SDK or clearly label its source-only format. Verify lossless anchor metadata, downloaded container hashes and budgets, and separately report physical A15 data if measured. Confirm target camera shake and audio are not duplicated by both the pack and the demo.
+- The Instanced LVFX v3 showcase is not proof of compatibility with the npm 2.2.0 reader. Do not advertise a package-manager example until an exact published version can import both instanced symbols and play the download. A browser-generated ZIP adds a README to the release payload and is not byte-identical to the Factory upload ZIP. Keep the commercial multi-engine package separate from both.

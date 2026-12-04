@@ -9,6 +9,7 @@ import '../../brand/tokens.css';
 import './style.css';
 import { eco, footer } from '../../brand/chrome.mjs';
 import { createStage } from './stage';
+import { sampleSwordStage, swordStageOf, swordStagePose, type SwordStage } from './sword-stage';
 import { playSwordSound } from './sword-sound';
 import { timelineOf } from './stick';
 import { productDefinitions, resolveCatalog } from './catalog';
@@ -100,6 +101,7 @@ interface Entry extends Variant {
   audio?: { metadata: string; stems: HostedFile[]; foley?: HostedFile }; extras?: HostedFile[];
   // How far the effect rises above the target's feet over the cast ([ms, px] keyframes, measured on the eight bakes), how far it reaches
   // below them, and how far it rises above the caster's feet at any time.
+  stageRange?: number;
   camera?: { above: number[][]; below: number; casterAbove: number };
 }
 const instancedPacks = instancedCatalog.packs as Entry[];
@@ -212,10 +214,12 @@ const world = new Container(); app.stage.addChild(world);
 const SQUASH = ISO_GROUND_SQUASH, RANGE = 360, CENTRE = { x: 480, y: 350 };
 const from = { x: 0, y: 0 }, to = { x: 0, y: 0 };
 let aim = 0;
+const ground = { centre: CENTRE, range: RANGE, squash: SQUASH };
 function placeActors() {
-  const a = aim * Math.PI / 180, vx = Math.cos(a) * RANGE, vy = Math.sin(a) * RANGE * SQUASH;
-  Object.assign(from, { x: Math.round(CENTRE.x - vx / 2), y: Math.round(CENTRE.y - vy / 2) });
-  Object.assign(to, { x: Math.round(CENTRE.x + vx / 2), y: Math.round(CENTRE.y + vy / 2) });
+  const a = aim * Math.PI / 180, vx = Math.cos(a) * ground.range, vy = Math.sin(a) * ground.range * SQUASH;
+  const quantize = ground.range === RANGE ? Math.round : (x: number) => x;
+  from.x = quantize(CENTRE.x - vx / 2); from.y = quantize(CENTRE.y - vy / 2);
+  to.x = quantize(CENTRE.x + vx / 2); to.y = quantize(CENTRE.y + vy / 2);
 }
 placeActors();
 // Camera: the 1000 × 580 world (phones: 1.22× in on the arena). A skill whose effect climbs higher than that (a catalog `camera` entry)
@@ -250,7 +254,7 @@ function moveCamera(deltaMs: number, ms: number | undefined) {
   // Screen-anchored layers of an instanced pack (full-frame dims and glows) cover what the camera shows, not the home frame.
   instancedRun?.playback.place({ caster: from, target: to, viewport: { x: camera.x, y, scale: VIEWPORT.scale / zoom } });
 }
-const scene = createStage(world, from, to, { dummy: dummyTexture() }, { centre: CENTRE, range: RANGE, squash: SQUASH });
+const scene = createStage(world, from, to, { dummy: dummyTexture() }, ground);
 // Impact tiers (packs baked with an `impact` block): ground feedback draws under both actors' shadows, body
 // residual right over the dummy, the hit point above everything. Packs without tiers ignore these slots.
 const fxGround = new Container(), fxBody = new Container();
@@ -277,7 +281,9 @@ function readHash() {
   if (product.tier === 'free') selected = packs.find(p => p.id === product.packId)!;
   return true;
 }
+function layoutSelection() { scene.setSwordStand(undefined); ground.range = selected.stageRange ?? RANGE; placeActors(); scene.layout(); }
 if (!readHash() && location.hash.startsWith('#product/')) history.replaceState(null, '', '#' + selected.id);
+layoutSelection();
 const selectedId = () => selected.id;
 const formatBytes = (bytes: number) => bytes >= 1000000 ? (bytes / 1000000).toFixed(2) + ' MB' : Math.round(bytes / 1000) + ' KB';
 const sizeLabel = () => { const v = variantOf(selected, castDirection()); return formatBytes((mobileAsset() ? v.mobileBytes : v.desktopBytes) ?? v.bytes); };
@@ -340,7 +346,7 @@ function showProduct(product: CatalogProduct, play = true) {
   activeProduct = product;
   if (product.tier === 'free') {
     selected = packs.find(p => p.id === product.packId)!;
-    renderSelection();
+    layoutSelection(); renderSelection();
     if (play) { app.start(); void cast(); }
   } else {
     unloadOthers(''); releaseInstanced(); app.stop(); renderSelection();
@@ -362,8 +368,9 @@ function renderSelection() {
   }
   const id = selectedId(), direction = castDirection(), variant = variantOf(selected, direction);
   el('category').textContent = `LIVE PREVIEW / ${labels[selected.element].toUpperCase()} · ${native[selected.element].toUpperCase()} / ${selected.category.toUpperCase()}`;
+  el('integration').querySelector('.section-heading span')!.textContent = isInstanced(selected) ? 'Factory Instanced LVFX · v3' : 'npm i @lenhonbp/pixijs-vfx-runtime';
   el('snippet').textContent = isInstanced(selected)
-    ? `import { InstancedPack, InstancedPlayback } from '@lenhonbp/pixijs-vfx-runtime';\n// One container per ground direction: 0, 45, … 315 (0 = right, 90 = toward the camera)\nconst pack = await InstancedPack.load(\`${id}\${direction ? '@' + direction : ''}.vfxb\`);\nconst fx = new InstancedPlayback(pack, { caster, target, under: world, hitStopMs: ${selected.hitStopMs ?? 0} });\napp.ticker.add(() => fx.update(performance.now() - castStart));`
+    ? 'Factory Instanced LVFX (v3). The current npm release does not load this format. Use the linked source runtime.'
     : selected.directions
     ? `// Load the bake nearest the cast's ground direction (0, ±45, ±90; left casts mirror)\nconst { direction } = packDirection(caster, target, groundSquash);\nawait vfx.load(\`packs/free/${id}\${direction ? '@' + direction : ''}.vfxb\`);\nvfx.play('${id}', { from: caster, to: target, groundSquash });`
     : `const vfx = await VfxPlayer.create(app, { packs: ['packs/free/${id}.vfxb'] });\nvfx.play('${id}', { from: caster, to: target });`;
@@ -383,7 +390,11 @@ async function cast() {
   if (activeProduct.tier !== 'free') return;
   const token = ++request, id = selectedId();
   current?.stop(); current = undefined; stopInstanced(); stopSwordAudio(); scene.reset(); loading(true); unloadOthers(id);
-  if (isInstanced(selected)) return castInstanced(token);
+  if (isInstanced(selected)) {
+    if (el<HTMLInputElement>('sound').checked) await enableAudio().catch(() => {});
+    if (token === request) return castInstanced(token);
+    return;
+  }
   releaseInstanced();
   try {
     if (el<HTMLInputElement>('sound').checked) await enableAudio();
@@ -424,7 +435,7 @@ const fxUnder = new Container(), fxOver = new Container();
 { const actors = [scene.caster, scene.dummy].map(a => world.children.indexOf(a as Container)).filter(i => i >= 0); world.addChildAt(fxUnder, actors.length ? Math.min(...actors) : world.children.length); world.addChild(fxOver); }
 const VIEWPORT = { x: 500, y: 290, scale: Math.max(1000 / 960, 580 / 540) };
 let instancedPack: { url: string; pack: InstancedPack } | undefined, instancedLoad: { url: string; task: Promise<InstancedPack> } | undefined;
-let instancedRun: { playback: InstancedPlayback; t0: number; ms: number; token: number; cues: { t: number; event: CueEvent; fired: boolean }[]; source?: AudioBufferSourceNode } | undefined;
+let instancedRun: { playback: InstancedPlayback; t0: number; ms: number; token: number; cues: { t: number; event: CueEvent; fired: boolean }[]; source?: AudioBufferSourceNode; rig?: SwordStage } | undefined;
 const stems = new Map<string, Promise<AudioBuffer>>();
 const instancedExtras = (p: Entry): HostedFile[] => isInstanced(p) ? [...(p.extras ?? []), ...(p.audio ? [{ file: p.audio.metadata, bytes: 0, sha256: '' }, ...p.audio.stems, ...(p.audio.foley ? [p.audio.foley] : [])] : [])].filter(f => f.bytes || f.file.endsWith('.json')) : [];
 async function fetchVerified(url: string, expected: { bytes: number; sha256?: string }): Promise<ArrayBuffer> {
@@ -477,7 +488,15 @@ async function castInstanced(token: number) {
     if (token !== request) return;
     loading(false); stopInstanced();
     const cues = (p.cues ?? []).map(cue => ({ t: cue.t, fired: false, event: { ...cue, packId: p.id } as unknown as CueEvent }));
-    scene.prepare(timelineOf(cues.map(c => c.event), p.category, p.id).timeline);
+    const { timeline } = timelineOf(cues.map(c => c.event), p.category, p.id);
+    const rig = p.id === 'cu-kiem' ? swordStageOf(pack) : undefined;
+    if (rig) {
+      timeline.move = 'sword-domain';
+      const stand = swordStagePose();
+      sampleSwordStage(stand, rig, 0, 0, false);
+      scene.setSwordStand(stand);
+    }
+    scene.prepare(timeline);
     const playback = new InstancedPlayback(pack, { caster: from, target: to, under: fxUnder, over: fxOver, viewport: VIEWPORT, hitStopMs: p.hitStopMs ?? 0, shake: el<HTMLInputElement>('shake').checked ? 1 : 0 });
     let source: AudioBufferSourceNode | undefined, lead = 0;
     if (stem && context && el<HTMLInputElement>('sound').checked) {
@@ -486,7 +505,7 @@ async function castInstanced(token: number) {
       // The picture follows the audio clock: both start one short scheduling lead from now, the picture offset by the output latency.
       lead = 0.04; source.start(context.currentTime + lead); lead += context.outputLatency || context.baseLatency || 0;
     }
-    instancedRun = { playback, t0: performance.now() + lead * 1000, ms: 0, token, cues, source };
+    instancedRun = { playback, t0: performance.now() + lead * 1000, ms: 0, token, cues, source, rig };
     playback.update(0);
     el('status').textContent = 'Playing · ' + sizeLabel();
   } catch (error) {
@@ -514,19 +533,24 @@ function instancedReadme(p: Entry): string {
     '- `*.vfx.json`: the same manifests, readable', `- \`${p.audio?.metadata}\`: audio clock and cues; the stem is one mastered file: start it once with the cast, do not also play per-beat cues`,
     ...(p.audio?.stems ?? []).map(s => `- \`${s.file}\`: ${s.mime}`), ...(p.audio?.foley ? [`- \`${p.audio.foley.file}\`: the descent foley source used in the mix (not played separately)`] : []),
     '- `SHA256SUMS`, `pack.json`, `bake-provenance.json`: integrity and provenance', '',
-    '```ts', "import { InstancedPack, InstancedPlayback } from '@lenhonbp/pixijs-vfx-runtime';", '',
-    `const pack = await InstancedPack.load(\`./${p.id}/${p.id}\${direction ? '@' + direction : ''}.vfxb\`);`,
-    `const fx = new InstancedPlayback(pack, { caster, target, under: world, hitStopMs: ${p.hitStopMs ?? 0} });`,
-    'const start = performance.now(); // start the audio stem at the same moment',
-    'app.ticker.add(() => fx.update(performance.now() - start));', '```', '',
+    'Compatibility: Factory Instanced LVFX (v3). The current npm release does not load this format. The showcase uses the source runtime:',
+    'https://github.com/lenhonbp/pixijs-skill-vfx/tree/main/runtime', '',
     'Docs: https://github.com/lenhonbp/pixijs-skill-vfx/blob/main/docs/pack-format.md', 'Support: lenhon.vfx@gmail.com', '',
   ].join('\n');
 }
+const swordPose = swordStagePose();
 const handAnchor = { x: 0, y: 0 }; // the pack's hand_r anchor, reused every frame: the caster's right hand goes there at the release
 app.ticker.add((ticker: any) => {
   moveCamera(ticker.deltaMS, instancedRun && Math.max(0, performance.now() - instancedRun.t0));
   const instancedMs = tickInstanced();
-  scene.animate(ticker.deltaMS, current?.pose('caster'), current?.pose('target'), current?.elapsedMs ?? instancedMs, current?.anchor('hand_r', 'caster', handAnchor));
+  const run = instancedRun;
+  let authored = instancedMs;
+  if (run?.rig && authored !== undefined) {
+    const { contactMs, hitStopMs, frame } = run.playback;
+    authored -= Math.min(hitStopMs, Math.max(0, authored - contactMs));
+    sampleSwordStage(swordPose, run.rig, frame, authored, el<HTMLInputElement>('shake').checked);
+  }
+  scene.animate(ticker.deltaMS, current?.pose('caster'), current?.pose('target'), current?.elapsedMs ?? authored, current?.anchor('hand_r', 'caster', handAnchor), run?.rig ? swordPose : undefined);
 });
 window.addEventListener('hashchange', () => { if (readHash()) showProduct(activeProduct); });
 el('replay').onclick = () => void cast();
@@ -543,7 +567,7 @@ el('stage').onclick = event => {
 const aims: [number, string][] = [[-135, 'up-left'], [-90, 'up'], [-45, 'up-right'], [180, 'left'], [0, 'right'], [135, 'down-left'], [90, 'down'], [45, 'down-right']];
 function aimAt(deg: number) {
   if (aim === deg) return void cast();
-  aim = deg; placeActors(); scene.layout(); renderAim(); renderSelection(); void cast();
+  aim = deg; layoutSelection(); renderAim(); renderSelection(); void cast();
 }
 function renderAim() {
   el('aim').replaceChildren(...aims.map(([deg, name]) => {
@@ -669,7 +693,14 @@ renderSelection();
 if (activeProduct.tier === 'free' && isInstanced(selected)) {
   loading(true);
   const token = request;
-  loadInstanced(selected, castDirection()).then(() => { if (token === request) { loading(false); el('status').textContent = 'Ready · ' + sizeLabel(); } },
+  loadInstanced(selected, castDirection()).then(pack => {
+    if (token !== request) return;
+    if (selected.id === 'cu-kiem') {
+      const rig = swordStageOf(pack);
+      if (rig) { const stand = swordStagePose(); sampleSwordStage(stand, rig, 0, 0, false); scene.setSwordStand(stand); }
+    }
+    loading(false); el('status').textContent = 'Ready · ' + sizeLabel();
+  },
     () => { if (token === request) { loading(false); el('status').textContent = 'Pack download failed. Tap Replay to retry.'; } });
 } else if (activeProduct.tier === 'free') {
   loading(true);

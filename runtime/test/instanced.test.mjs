@@ -16,6 +16,8 @@ const compiled = await build({
   } }],
 });
 const rt = await import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].contents).toString('base64')}`);
+const stageModule = await build({entryPoints: ['showcase/src/sword-stage.ts'], bundle: true, write: false, format: 'esm', platform: 'node'});
+const stage = await import(`data:text/javascript;base64,${Buffer.from(stageModule.outputFiles[0].contents).toString('base64')}`);
 const catalog = JSON.parse(readFileSync('showcase/src/instanced-catalog.json', 'utf8'));
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 async function fetchFile(entry, file) {
@@ -80,6 +82,26 @@ for (const entry of catalog.packs) {
       assert.ok(used.has('fullscreenVignette') && used.has('caster') && used.has('shockwaveImpact') && used.has('fragments'), [...used].join());
       // Runtime hit-stop: the contact frame holds for the audio clock's hold, then the timeline resumes late.
       const contact = rt.contactFrameOf(track, m.impact.contactMs, m.durationMs), hold = entry.hitStopMs;
+      if (entry.id === 'cu-kiem') {
+        const rig = stage.swordStageOf({ manifest: m, track });
+        assert.ok(rig, 'each native direction has a complete crown tip track');
+        assert.ok(Math.abs(Math.hypot(m.target.x, m.target.y / Math.sqrt(1 / 3)) - entry.stageRange) < 1e-6);
+        const pose = stage.swordStagePose();
+        stage.sampleSwordStage(pose, rig, 27, 900, false);
+        assert.equal(pose.lift, 18);
+        stage.sampleSwordStage(pose, rig, 90, 3000, false);
+        assert.equal(pose.targetScale, 1);
+        assert.ok(Math.abs(pose.targetX) < 11);
+        assert.equal(pose.flash, .45);
+        stage.sampleSwordStage(pose, rig, contact, m.impact.contactMs, true);
+        assert.ok(pose.targetScale < .21);
+        assert.equal(pose.flash, .9);
+        assert.equal(pose.shakeX, track.shake[contact * 2]);
+        stage.sampleSwordStage(pose, rig, 160, 5350, false);
+        assert.equal(pose.targetScale, 1);
+        assert.equal(pose.lift, 0);
+        assert.equal(pose.flash, 0);
+      }
       assert.equal(contact, m.impact.contactFrame ?? contact);
       assert.equal(rt.hitStopFrameAt(track, m.impact.contactMs - 1, m.impact.contactMs, hold, m.durationMs), contact - 1);
       assert.equal(rt.hitStopFrameAt(track, m.impact.contactMs + hold - 1, m.impact.contactMs, hold, m.durationMs), contact);

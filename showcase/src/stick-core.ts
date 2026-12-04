@@ -6,7 +6,7 @@
 // allocates nothing.
 
 /** How the caster moves a skill: chosen from the effect's category (a dash effect lunges). */
-export type Move = 'thrust' | 'slam' | 'open' | 'point' | 'lunge' | 'dao';
+export type Move = 'thrust' | 'slam' | 'open' | 'point' | 'lunge' | 'dao' | 'sword-domain';
 const LUNGES = new Set(['kim-golden-edge', 'phong-whirlwind', 'phong-tailwind']);
 export function moveFor(category: string, id: string): Move {
   if (LUNGES.has(id)) return 'lunge';
@@ -16,7 +16,7 @@ export function moveFor(category: string, id: string): Move {
 /** How the caster feels about a skill, shown on its face: fierce attack, steady channel, roaring area blast, joyful buff, smug control, sneering curse. */
 export type Mood = 'fierce' | 'focus' | 'roar' | 'joy' | 'smirk' | 'sneer';
 const MOODS_BY_CATEGORY = new Map<string, Mood>([['attack', 'fierce'], ['channel', 'focus'], ['aoe', 'roar'], ['buff', 'joy'], ['control', 'smirk'], ['debuff', 'sneer']]);
-const MOOD_OF_MOVE: Record<Move, Mood> = { thrust: 'fierce', slam: 'roar', open: 'joy', point: 'smirk', lunge: 'fierce', dao: 'fierce' };
+const MOOD_OF_MOVE: Record<Move, Mood> = { thrust: 'fierce', slam: 'roar', open: 'joy', point: 'smirk', lunge: 'fierce', dao: 'fierce', 'sword-domain': 'focus' };
 export function moodFor(category: string, id: string): Mood {
   return LUNGES.has(id) ? 'fierce' : MOODS_BY_CATEGORY.get(category) ?? 'smirk';
 }
@@ -62,7 +62,11 @@ const DAO_READY = pose(0,0,49,3,0,2,.15,16,9,80,20,-8,76,-7,11,0,8,-11,0);
 const DAO_RAISE = pose(-2,0,48,-3,0,-1,-.15,17,7,112,11,-6,108,-7,11,0,8,-11,0);
 const DAO_FIRST = pose(5,0,46,7,0,2,.16,36,5,82,29,-5,79,-7,11,0,8,-11,0);
 const DAO_FINISH = pose(7,0,42,13,0,4,.22,38,5,57,30,-5,53,-7,11,0,8,-11,0);
+const DOMAIN_SEAL = pose(0,0,49,1,0,0,0,21,4,89,21,-4,89,-7,10,0,8,-10,0);
+const DOMAIN_SEND = pose(3,0,48,4,0,4,-.25,30,7,109,12,-9,88,-7,10,0,8,-10,0);
+const DOMAIN_PRESS = pose(3,0,47,6,0,0,-.18,33,5,77,20,-6,82,-7,10,0,8,-10,0);
 const KEYS: Record<Move, { wind: Float64Array; rel: Float64Array }> = {
+  'sword-domain': { wind: DOMAIN_SEAL, rel: DOMAIN_SEND },
   dao: { wind: DAO_RAISE, rel: DAO_FINISH },
   // right arm cocked back, left hand aiming; then a lunge with the right hand thrown forward
   thrust: {
@@ -274,6 +278,16 @@ export function createFigure(squash: number): Figure {
 
   function cast(ms: number, breath: number, reachX = Number.NaN, reachY = Number.NaN) {
     const { windup, release, dao } = timeline;
+    if (timeline.move === 'sword-domain' && ms >= 0) {
+      if (ms < release) blend(cur, IDLE, DOMAIN_SEAL, ease(clamp01(ms / 570)));
+      else if (ms < release + 360) blend(cur, DOMAIN_SEAL, DOMAIN_SEND, ease(clamp01((ms - release) / 360)));
+      else if (ms < 2880) blend(cur, DOMAIN_SEND, DOMAIN_PRESS, ease(clamp01((ms - release - 360) / (2880 - release - 360))));
+      else blend(cur, DOMAIN_PRESS, IDLE, ease(clamp01((ms - 4080) / 1050)));
+      blend(ex, looks.wind, CALM, ease(clamp01((ms - 4080) / 840)));
+      fig.clock = ms; fig.bounce = 0; fig.bounceAmp = 0;
+      solve(Number.NaN, Number.NaN, 0);
+      return;
+    }
     if (dao) {
       const secondWind = dao.second - Math.min(115, (dao.second - dao.first) * 0.45);
       if (ms < release) blend(cur, DAO_READY, DAO_RAISE, ease(clamp01((ms - windup) / Math.max(1,(release - windup) * .75))));

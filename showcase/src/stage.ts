@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 import { Container, Graphics, Sprite, Texture } from 'pixi.js';
 import type { ActorPose, CueEvent } from '../../runtime/src/index';
+import type { SwordStagePose } from './sword-stage';
 import { type Timeline, createStick, facingOf } from './stick';
 
 function painted(width: number, height: number, draw: (ctx: CanvasRenderingContext2D) => void, density = 2) {
@@ -154,24 +155,36 @@ export function createStage(world: Container, from: { x: number; y: number }, to
     shadow.alpha = node.alpha * 0.85 / (1 + lift / 100);
     return lift;
   }
-  function animate(ms: number, casterPose?: ActorPose | null, targetPose?: ActorPose | null, elapsedMs?: number, handAnchor?: { x: number; y: number } | null) {
+  let swordStand: SwordStagePose | undefined;
+  const swordNodes = [caster, dummy, casterShadow, dummyShadow];
+  function animate(ms: number, casterPose?: ActorPose | null, targetPose?: ActorPose | null, elapsedMs?: number, handAnchor?: { x: number; y: number } | null, sword?: SwordStagePose) {
+    sword ??= swordStand;
     const dt = Math.min(ms, 50); clock += dt; castAge += dt; releaseAge += dt; hitAge += dt;
     const dao = timeline.dao, finalDao = dao && lastDaoHit === dao.second;
     if (dao && elapsedMs !== undefined) hitAge = elapsedMs >= lastDaoHit ? elapsedMs - lastDaoHit : Infinity;
     const hit = hitWeight * Math.exp(-hitAge / (swordContact ? 100 : 210));
     const spring = Number.isFinite(hitAge) ? Math.sin(hitAge / (swordContact ? 40 : 67)) * hit : 0;
     // caster: faces the target along the aim (exactly one of the eight ground directions), a pack's turn-around bit faces it away
-    const cx = from.x + (dao ? 0 : casterPose?.x ?? 0), cy = from.y + (dao ? 0 : casterPose?.y ?? 0), cLift = dao ? 0 : Math.max(0, casterPose?.lift ?? 0);
+    const cx = from.x + (dao ? 0 : casterPose?.x ?? 0), cy = from.y + (dao ? 0 : casterPose?.y ?? 0), cLift = sword?.lift ?? (dao ? 0 : Math.max(0, casterPose?.lift ?? 0));
     casterMs = elapsedMs ?? (Number.isFinite(castAge) ? castAge : -1); // the playback clock, or the cast started by a windup cue
     rig.setFacing(facingOf(Math.round(Math.atan2((to.y - from.y) / ground.squash, to.x - from.x) * 180 / Math.PI), casterPose?.facing, from.x, to.x, casterMs));
     rig.update(cx, cy, cLift, casterMs, clock, handAnchor ? handAnchor.x - cx : Number.NaN, handAnchor ? handAnchor.y - (cy - cLift) : Number.NaN);
     casterLift = grounded(caster, casterShadow, cx, cy, cLift, casterPose?.visible !== false, dt);
     // target: the training dummy
-    const tx = to.x + (targetPose?.x ?? 0), ty = to.y + (targetPose?.y ?? 0), tLift = Math.max(0, targetPose?.lift ?? 0);
+    const tx = to.x + (sword?.targetX ?? targetPose?.x ?? 0), ty = to.y + (targetPose?.y ?? 0), tLift = Math.max(0, targetPose?.lift ?? 0);
     dummy.position.set(tx, ty - tLift); dummy.scale.x = targetPose?.facing ?? sideFacing;
     targetLift = grounded(dummy, dummyShadow, tx, ty, tLift, targetPose?.visible !== false, dt);
     const t = clock / 1000;
-    if (dao) {
+    backdrop.position.set(sword?.shakeX ?? 0, sword?.shakeY ?? 0);
+    compass.position.copyFrom(backdrop.position);
+    dummyArt.height = dummyFlash.height = sword?.targetHeight ?? (dao ? 96 : 120);
+    if (sword) {
+      dummy.rotation = 0;
+      dummy.scale.y = sword.targetScale;
+      dummyFlash.tint = 0xffffff;
+      dummyFlash.alpha = sword.flash;
+      for (const node of swordNodes) { node.x += sword.shakeX; node.y += sword.shakeY; }
+    } else if (dao) {
       const strength = finalDao ? 9 : 2, dx = (to.x - from.x) / ground.range;
       dummy.x += dx * spring * strength;
       dummy.y += (to.y - from.y) / ground.range * spring * strength;
@@ -186,7 +199,7 @@ export function createStage(world: Container, from: { x: number; y: number }, to
     dummyFlash.tint = hitAge < 65 ? 0xffffff : color; dummyFlash.alpha = Math.exp(-hitAge / (swordContact ? 48 : 85)) * 0.85 * hitWeight;
     }
     floorFlash.position.set(to.x + (targetPose?.x ?? 0), to.y + (targetPose?.y ?? 0));
-    floorFlash.tint = color; floorFlash.alpha = swordContact || dao ? 0 : Math.exp(-hitAge / 160) * 0.5;
+    floorFlash.tint = color; floorFlash.alpha = sword || swordContact || dao ? 0 : Math.exp(-hitAge / 160) * 0.5;
     motes.forEach((s, i) => { s.x = 90 + (i * 59 + Math.sin(t * 0.2 + i) * 15) % 830; s.y = 180 + (i * 31 - t * (3 + i % 4) + 10000) % 210; s.alpha = 0.06 + (Math.sin(t + i) + 1) * 0.06; });
   }
   function cue(event: CueEvent, tint: number) {
@@ -212,6 +225,6 @@ export function createStage(world: Container, from: { x: number; y: number }, to
     world.setChildIndex(front, Math.max(world.getChildIndex(caster), world.getChildIndex(dummy)));
     reset();
   }
-  return { animate, cue, reset, layout, backdrop, backdropEdge: edge, compass, prepare(next: Timeline) { timeline = next; rig.setTimeline(next); dummyArt.height = dummyFlash.height = next.dao ? 96 : 120; }, caster, dummy, casterShadow, dummyShadow, floorFlash, rig,
+  return { animate, cue, reset, layout, setSwordStand(pose: SwordStagePose | undefined) { swordStand = pose; }, backdrop, backdropEdge: edge, compass, prepare(next: Timeline) { timeline = next; rig.setTimeline(next); dummyArt.height = dummyFlash.height = next.dao ? 96 : 120; }, caster, dummy, casterShadow, dummyShadow, floorFlash, rig,
     get state() { return { clock, castAge, releaseAge, hitAge, casterLift, targetLift, casterMs, move: timeline.move, mood: timeline.mood, windup: timeline.windup, release: timeline.release }; } };
 }

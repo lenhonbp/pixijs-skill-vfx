@@ -13,6 +13,7 @@
       "assetId": "van-kiem-quy-tong-cu-kiem-measured-v4",
       "base": "https://pub-7fe121e57ee84d0085a3e618f4424634.r2.dev/free",
       "release": "2026-12-04-cu-kiem-43e34a69",
+      "stageRange": 221,
       "frameCount": 180,
       "durationMs": 6000,
       "contactMs": 4000,
