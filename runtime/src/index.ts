@@ -835,7 +835,8 @@ export class VfxPlayer {
         shown[li] = fi;
         sprite.texture = t;
         if (plan) sprite.position.set(f[5] - plan.tier.anchor_point.x, f[6] - plan.tier.anchor_point.y); else sprite.position.set(f[5], f[6]);
-        const k = 1 / (layers[li].scale ?? m.scale); sprite.scale.set(k, k);
+        // Only on a change: passing a fractional argument to a call V8 does not inline boxes it.
+        const k = 1 / (layers[li].scale ?? m.scale); if (sprite.scale.x !== k || sprite.scale.y !== k) sprite.scale.set(k, k);
       }
       if (ground && ground.slot[li] >= 0) this.drawDissolve(a, ground, li, sprite, index);
     }
