@@ -246,10 +246,9 @@ function untag<T extends object>(o: T, ...keys: (keyof T)[]): T { for (const k o
  * `new Array(n).fill(undefined)` does not.
  */
 function tagged(length: number): (number | undefined)[] {
-  const out: unknown[] = [null];
-  out.length = 0;
-  for (let i = 0; i < length; i++) out.push(undefined);
-  return out as (number | undefined)[];
+  const out = [null as unknown as undefined];
+  for (let i = 0; i < length; i++) out[i] = undefined;
+  return out.slice(0, length);
 }
 const NO_FLASH_OPTIONS: { color?: number; frames?: number; decayMs?: number } = Object.freeze({});
 /** Adds the enabled tiers of one depth slot to the container the play's options give that slot. */
@@ -857,12 +856,9 @@ export class VfxPlayer {
       } else {
         // tierPoint() inlined, and kept on the plan for its layers' quads: a small helper that only optimized code calls
         // looks unused to V8, which flushes its bytecode and recompiles it (allocating) on the next cast.
-        const tm = a.pack.manifest, tat = plan.tier.anchor_point, tsg = Math.sign(mx[0]) || 1;
-        if (tm.anchor === 'target') { plan.x = a.dest.x + tsg * (tat.x - tm.target.x); plan.y = a.dest.y + (tat.y - tm.target.y); }
-        else {
-          plan.x = a.options.from.x + mx[0] * tm.target.x + mx[2] * tm.target.y + tsg * (tat.x - tm.target.x);
-          plan.y = a.options.from.y + mx[1] * tm.target.x + mx[3] * tm.target.y + (tat.y - tm.target.y);
-        }
+        const at = plan.tier.anchor_point, tx = m.target.x, ty = m.target.y;
+        if (m.anchor === 'target') { plan.x = to.x + s * (at.x - tx); plan.y = to.y + (at.y - ty); }
+        else { plan.x = o.from.x + mx[0] * tx + mx[2] * ty + s * (at.x - tx); plan.y = o.from.y + mx[1] * tx + mx[3] * ty + (at.y - ty); }
         if (moved) { sm.a = ss.x = s; sm.b = 0; sm.c = 0; sm.d = ss.y = 1; sm.tx = sp.x = plan.x; sm.ty = sp.y = plan.y; applyMatrix(plan.root, false); }
       }
     }
