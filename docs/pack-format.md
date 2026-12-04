@@ -233,7 +233,7 @@ A client necessarily holds enough information to decode it.
 ## Instanced LVFX packs
 
 Some skills ship as **instanced** packs instead of layered frame sheets. They use the same LVFX container (header,
-optional scramble, JSON manifest, named sheets), but the manifest has `"format": "lenhon-vfx-instanced"` and the
+optional scramble, JSON manifest, named sheets), but the manifest has `"format": "lenhon-vfx-instanced"` and `"version": 3`, and the
 container carries one LVQT v2 track besides its texture sheets. There is one container per ground direction:
 `<id>.vfxb` for 0 degrees and `<id>@<direction>.vfxb` for 45, 90, … 315 (0 = right, 90 = toward the camera; these
 packs never mirror). The runtime reads them with `readInstancedContainer` / `InstancedPack` and plays them with
@@ -254,7 +254,9 @@ centre) and by the frame's shake unless flag bit 0 (flash) is set. Flag bit 1 dr
 frame draws the viewport rows first, then the local rows, in row order, with premultiplied normal blending.
 
 Impact: the frame at or after `impact.contactMs` is the contact frame. A runtime hit-stop (0–250 ms) holds it and
-delays the rest of the timeline by the same amount; an audio stem mastered for that hold (`clock.holdMs` in its audio
+delays the rest of the timeline by the same amount. An already-baked hold cannot be added again. A requested runtime
+hold must be within the pack's declared `impact.runtimeHitStopMs`, if present. The published npm 2.2.0 runtime does
+not include this reader. An audio stem mastered for that hold (`clock.holdMs` in its audio
 manifest) is started once with the cast and is not combined with per-beat cue sounds.
 
 The showcase lists instanced packs in `showcase/src/instanced-catalog.json`: each entry names its immutable CDN release
@@ -276,25 +278,21 @@ not two downloads required by the runtime.
 
 ### Current free collection and download sizes
 
-Snapshot verified on 2026-11-23: **25 skills**, with desktop and mobile assets
-across their baked directions, for **226 containers** (113 desktop and 113
-mobile). All containers are referenced by the 25-entry index; there are no
-orphan or missing containers.
+Snapshot verified on 2026-12-04: **28 legacy skills**, with **256 containers**
+(128 desktop and 128 mobile). Cự Kiếm adds one separate Instanced LVFX release
+with eight native directions, bringing the live catalog to **29 skills**.
 
-| Assets | Bytes |
+| Legacy assets | Bytes |
 |---|---:|
-| Desktop containers | 272,854,709 |
-| Mobile containers | 97,535,753 |
-| All containers | 370,390,462 |
-| `index.json` | 46,961 |
-| Pack directory including index | 370,437,423 |
-| Largest desktop: Dragon Breath, 90° | 3,947,129 |
-| Largest mobile: Dragon Breath, −45° | 1,443,772 |
+| Desktop containers | 295,472,878 |
+| Mobile containers | 102,582,650 |
+| All containers | 398,055,528 |
+| `index.json` | 58,190 |
 
-Bytes are decimal file sizes, not decoded texture memory or complete page loads.
-Every container fits the collection's 4,000,000-byte desktop / 1,500,000-byte mobile
-pack limits. The showcase downloads its selected skill and direction on demand,
-not this total. Use each loaded manifest's frame rate for playback.
+Largest desktop: `phong-whirlwind@90.vfxb` (3,992,033 B). Largest mobile: `thuy-glacier-path@-45.m.vfxb` (1,495,545 B).
+These are decimal transport bytes, not GPU memory. For new instanced releases, the
+mobile gate is at most 1,500,000 B per container and strictly under 45,000,000 B of
+decoded RGBA8 textures per direction. Decoded texture size is not a physical GPU residency measurement.
 
 The following historical cold first loads were measured on 2026-11-22 over a local
 uncompressed HTTP server, include code, character artwork, index, selected pack

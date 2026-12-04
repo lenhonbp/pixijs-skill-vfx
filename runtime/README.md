@@ -91,7 +91,10 @@ handles rectangle textures, blend constants and ticker differences internally.
 ## Instanced packs
 
 Instanced packs (`format: "lenhon-vfx-instanced"`, see `docs/pack-format.md`) bake one container per ground direction
-and play as pooled sprites driven by a binary quad track. Nothing is allocated per frame.
+and play as pooled sprites driven by a binary quad track. **This example is for the repository build.**
+The published npm 2.2.0 package supports layered LVFX manifest v1, not Instanced LVFX manifest v3.
+For a local source build, build and pack this directory, then install that tarball in your game.
+Do not infer a physical A15 allocation or frame-pacing result from the Pixi showcase.
 
 ```ts
 import { InstancedPack, InstancedPlayback } from '@lenhonbp/pixijs-vfx-runtime';
@@ -101,14 +104,21 @@ const fx = new InstancedPlayback(pack, {
   caster, target,              // feet positions in the parent space
   under: world, over: overlay, // rows before / after the actors
   viewport: { x: 500, y: 290 }, // screen centre for viewport-anchored rows
-  hitStopMs: 120,              // runtime hit-stop at contact, 0–250 ms
+  hitStopMs: 120,              // Cự Kiếm public release: hold f120 once; do not use on an already-baked freeze
 });
 const start = performance.now(); // start the pack's audio stem at the same moment
-app.ticker.add(() => { if (!fx.update(performance.now() - start)) fx.destroy(); });
+function step() {
+  if (fx.update(performance.now() - start)) return;
+  app.ticker.remove(step);
+  fx.destroy();
+}
+app.ticker.add(step);
 ```
 
 `scale` defaults to `'fit'`: local rows scale so the baked caster–target distance matches yours. `fx.place()` moves the
-anchors without restarting, `fx.shake = 0` disables the baked camera shake, and `pack.destroy()` frees its textures.
+anchors without restarting, `fx.shake = 0` disables shake offsets in the baked rows, and `pack.destroy()` frees its textures after the last playback.
+The 3000 ms Cự Kiếm visual contact is not a damage event. Start its mastered stem once, and dispatch
+gameplay from the game's own validated contact event, not from audio.
 
 ## Cues, shake and hit-stop
 

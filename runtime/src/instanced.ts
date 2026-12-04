@@ -8,6 +8,7 @@ import { frameTexture, setMatrix } from './compat.js';
 import { readLvfx } from './format.js';
 
 export const INSTANCED_FORMAT = 'lenhon-vfx-instanced';
+export const INSTANCED_VERSION = 3;
 export const QUAD_FLOATS = 11, QUAD_BYTES = 4;
 export const INSTANCED_ANCHORS = ['caster_feet', 'target_feet', 'viewport_center'] as const;
 export const VIEWPORT_ANCHOR = 2;
@@ -17,7 +18,7 @@ export const MAX_HIT_STOP_MS = 250;
 
 export interface InstancedTexture { sheet: string; width: number; height: number; sha256?: string }
 export interface InstancedCell { id: string; rect: [number, number, number, number]; texture: number }
-export interface InstancedImpact { contactMs: number; releaseMs?: number; hitStopMs?: number; impactFrame?: number; contactFrame?: number; runtimeHitStopMs?: [number, number]; [key: string]: unknown }
+export interface InstancedImpact { contactMs: number; releaseMs?: number; hitStopMs?: number; impactFrame?: number; contactFrame?: number; runtimeHitStopMs?: [number, number]; hitStopBaked?: boolean; [key: string]: unknown }
 export interface InstancedManifest {
   format: typeof INSTANCED_FORMAT;
   version: number;
@@ -51,20 +52,27 @@ export function isInstancedManifest(value: unknown): boolean {
 export function validateInstanced(value: unknown): InstancedManifest {
   const m = value as InstancedManifest;
   if (!isInstancedManifest(m)) fail('format');
-  if (!Number.isInteger(m.version) || m.version < 1) fail('version');
+  if (m.version !== INSTANCED_VERSION) fail(`unsupported version ${m.version}; expected ${INSTANCED_VERSION}`);
   if (typeof m.id !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(m.id)) fail('id');
   if (!finite(m.direction)) fail('direction');
   if (!Number.isInteger(m.frameCount) || m.frameCount < 1 || !finite(m.durationMs) || m.durationMs <= 0) fail('timeline');
   if (!Array.isArray(m.textures) || !m.textures.length || m.textures.length > 255) fail('textures');
-  for (const t of m.textures) if (!t || typeof t.sheet !== 'string' || !(t.width > 0) || !(t.height > 0)) fail('texture');
+  for (const t of m.textures) if (!t || typeof t.sheet !== 'string' || !Number.isSafeInteger(t.width) || !Number.isSafeInteger(t.height) || t.width < 1 || t.height < 1) fail('texture');
   if (!Array.isArray(m.cells) || !m.cells.length || m.cells.length > 256) fail('cells');
   for (const c of m.cells) if (!c || !Number.isInteger(c.texture) || !m.textures[c.texture]) fail('cell texture');
   if (!m.track || typeof m.track.sheet !== 'string') fail('track');
   if (!point(m.target)) fail('target');
   const ref = m.anchors?.reference;
   if (!Array.isArray(ref) || ref.length < INSTANCED_ANCHORS.length || ref.some(p => !Array.isArray(p) || !finite(p[0]) || !finite(p[1]))) fail('anchors');
-  if (!Number.isInteger(m.local?.peakQuads) || !Number.isInteger(m.viewport?.peakQuads)) fail('peakQuads');
-  if (m.impact !== undefined && (!finite(m.impact.contactMs) || m.impact.contactMs < 0 || m.impact.contactMs > m.durationMs)) fail('impact');
+  if (!Number.isSafeInteger(m.local?.peakQuads) || m.local.peakQuads < 0 || !Number.isSafeInteger(m.viewport?.peakQuads) || m.viewport.peakQuads < 0) fail('peakQuads');
+  if (m.impact !== undefined) {
+    const hit = m.impact;
+    if (!hit || !finite(hit.contactMs) || hit.contactMs < 0 || hit.contactMs >= m.durationMs) fail('impact');
+    const span = hit.runtimeHitStopMs;
+    if (span !== undefined && (!Array.isArray(span) || span.length !== 2 || !finite(span[0]) || !finite(span[1]) ||
+        span[0] < 0 || span[1] < span[0] || span[1] > MAX_HIT_STOP_MS)) fail('impact runtimeHitStopMs');
+    if (hit.hitStopMs !== undefined && (!finite(hit.hitStopMs) || hit.hitStopMs < 0 || hit.hitStopMs > MAX_HIT_STOP_MS)) fail('impact hitStopMs');
+  }
   return m;
 }
 /** Reads one direction of an instanced pack from an LVFX container (same envelope as `readContainer`). */
@@ -74,10 +82,12 @@ export function readInstancedContainer(buffer: ArrayBuffer, key = 'lenhon-vfx'):
 }
 /** Decodes an LVQT v2 track: frame times, local and viewport quad rows, and the per-frame camera shake. */
 export function decodeTrack(bytes: Uint8Array): InstancedTrack {
-  const buffer = new ArrayBuffer(bytes.length); new Uint8Array(buffer).set(bytes);
-  const v = new DataView(buffer);
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (bytes.length < 24 || String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]) !== 'LVQT' || v.getUint32(4, true) !== 2) throw Error('Not an LVQT v2 track');
   const frames = v.getUint32(8, true), counts = [v.getUint32(12, true), v.getUint32(16, true)];
+  const expected = 24 + frames * 16 + (frames + 1) * 8 + (counts[0] + counts[1]) * (QUAD_FLOATS * 4 + QUAD_BYTES);
+  if (!frames || v.getUint32(20, true) !== 0 || expected !== bytes.byteLength) throw Error('Track is truncated or has an invalid header/size');
+  const buffer = new ArrayBuffer(bytes.length); new Uint8Array(buffer).set(bytes);
   let at = 24;
   function take<T extends Float64Array | Float32Array | Uint32Array | Uint8Array>(Type: { new(b: ArrayBuffer, o: number, n: number): T; BYTES_PER_ELEMENT: number }, n: number): T {
     if (at + n * Type.BYTES_PER_ELEMENT > buffer.byteLength) throw Error('Track is truncated');
@@ -91,7 +101,9 @@ export function decodeTrack(bytes: Uint8Array): InstancedTrack {
     if (p.offsets[0] !== 0 || p.offsets[frames] !== p.rows) throw Error('Track offsets do not cover its rows');
     for (let f = 0; f < frames; f++) if (p.offsets[f + 1] < p.offsets[f]) throw Error('Track offsets decrease');
   }
-  for (let f = 1; f < frames; f++) if (!(tMs[f] > tMs[f - 1])) throw Error('Track keyframes are not increasing');
+  if (tMs[0] !== 0) throw Error('Track must start at zero');
+  for (let f = 1; f < frames; f++) if (!Number.isFinite(tMs[f]) || !(tMs[f] > tMs[f - 1])) throw Error('Track keyframes are not finite and increasing');
+  for (let i = 0; i < shake.length; i++) if (!Number.isFinite(shake[i])) throw Error('Track shake is not finite');
   return { frameCount: frames, tMs, local: parts[0], viewport: parts[1], shake };
 }
 /** Last keyframe at or before `tMs`; `frameCount` once the cast is over. */
@@ -114,6 +126,24 @@ export function hitStopFrameAt(track: InstancedTrack, tMs: number, contactMs: nu
   if (tMs < contactMs + hitStopMs) return c;
   const f = frameAtOrBefore(track, tMs - hitStopMs, durationMs);
   return f < c ? c : f;
+}
+
+/** Extra presentation hold, never a second hold on footage already frozen by the baker. */
+export function resolveInstancedHitStop(manifest: Pick<InstancedManifest, 'impact'>, requested = 0): number {
+  if (!Number.isFinite(requested) || requested < 0 || requested > MAX_HIT_STOP_MS) throw RangeError(`Runtime hit-stop must be within 0-${MAX_HIT_STOP_MS} ms`);
+  if (!requested) return 0;
+  const hit = manifest.impact;
+  if (!hit) throw RangeError('Runtime hit-stop requires an impact marker');
+  if (hit.hitStopBaked || (hit.hitStopMs ?? 0) > 0) throw RangeError('This pack already contains baked hit-stop');
+  const range = hit.runtimeHitStopMs;
+  if (range && (requested < range[0] || requested > range[1])) throw RangeError(`This pack allows runtime hit-stop within ${range[0]}-${range[1]} ms`);
+  return requested;
+}
+
+export function instancedDecodedTextureBytes(manifest: Pick<InstancedManifest, 'textures'>): number {
+  const bytes = manifest.textures.reduce((n, t) => n + t.width * t.height * 4, 0);
+  if (!Number.isSafeInteger(bytes)) fail('decoded texture size');
+  return bytes;
 }
 
 const MIME: Record<string, string> = { webp: 'image/webp', png: 'image/png', avif: 'image/avif' };
@@ -166,12 +196,20 @@ export class InstancedPack {
       if (actual && actual !== expected.toLowerCase()) throw Error(`Checksum mismatch: ${name}`);
     }
     const track = decodeTrack(trackBytes);
-    if (track.frameCount !== manifest.frameCount) throw Error('Track frame count does not match the manifest');
+    if (track.frameCount !== manifest.frameCount || track.tMs[track.frameCount - 1] > manifest.durationMs) throw Error('Track timing does not match the manifest');
+    const bytes = instancedDecodedTextureBytes(manifest);
     const parts = [track.local, track.viewport];
-    for (const p of parts) for (let r = 0; r < p.rows; r++) {
-      const b = r * QUAD_BYTES;
-      if (p.bytes[b] >= INSTANCED_ANCHORS.length) throw Error('Track row has an unknown anchor');
-      if (p.bytes[b + 3] >= manifest.cells.length) throw Error('Track row has an unknown sprite cell');
+    for (let partIndex = 0; partIndex < parts.length; partIndex++) {
+      const p = parts[partIndex];
+      for (let r = 0; r < p.rows; r++) {
+        const b = r * QUAD_BYTES;
+        if (partIndex ? p.bytes[b] !== VIEWPORT_ANCHOR : p.bytes[b] >= VIEWPORT_ANCHOR) throw Error('Track row has an invalid anchor for its part');
+        if (p.bytes[b + 3] >= manifest.cells.length) throw Error('Track row has an unknown sprite cell');
+        const flags = p.bytes[b + 2], i = r * QUAD_FLOATS;
+        if (flags & ~(FLAG_FLASH | FLAG_AFTER_ACTORS)) throw Error('Track row has unsupported flags');
+        for (let j = 0; j < QUAD_FLOATS; j++) if (!Number.isFinite(p.floats[i + j])) throw Error('Track row has non-finite data');
+        if (p.floats[i + 10] < 0 || p.floats[i + 10] > 1) throw Error('Track row alpha is outside 0–1');
+      }
     }
     for (let f = 0; f < track.frameCount; f++) {
       if (track.local.offsets[f + 1] - track.local.offsets[f] > manifest.local.peakQuads ||
@@ -204,7 +242,6 @@ export class InstancedPack {
         }
         return out;
       }) as [Uint16Array, Uint16Array];
-      const bytes = manifest.textures.reduce((n, t) => n + t.width * t.height * 4, 0);
       return new InstancedPack(manifest, track, textures, frames, rowFrames, bytes);
     } catch (error) { frames.forEach(t => t.destroy()); textures.forEach(t => t.destroy(true)); throw error; }
   }
@@ -249,11 +286,11 @@ export class InstancedPlayback {
   private under: Container;
   private over: Container;
   private dead = false;
+  private underCount = 0;
+  private overCount = 0;
   frame = -1;
   constructor(readonly pack: InstancedPack, options: InstancedPlayOptions) {
-    const hitStop = options.hitStopMs ?? 0;
-    if (!(hitStop >= 0 && hitStop <= MAX_HIT_STOP_MS)) throw RangeError(`Runtime hit-stop must be within 0-${MAX_HIT_STOP_MS} ms`);
-    this.hitStopMs = hitStop;
+    this.hitStopMs = resolveInstancedHitStop(pack.manifest, options.hitStopMs);
     const m = pack.manifest;
     this.contactMs = m.impact?.contactMs ?? m.durationMs;
     this.contactFrame = contactFrameOf(pack.track, this.contactMs, m.durationMs);
@@ -287,17 +324,17 @@ export class InstancedPlayback {
   update(tMs: number): boolean {
     if (this.dead) return false;
     const frame = this.frame = this.frameAt(Math.max(0, tMs));
-    let u = 0, o = 0;
+    this.underCount = this.overCount = 0;
     if (frame < this.pack.track.frameCount) {
       // Source painter order: the viewport track first, then the local track.
-      [u, o] = this.draw(1, frame, u, o);
-      [u, o] = this.draw(0, frame, u, o);
+      this.draw(1, frame);
+      this.draw(0, frame);
     }
-    for (let i = u; i < this.underSprites.length; i++) this.underSprites[i].visible = false;
-    if (this.over !== this.under) for (let i = o; i < this.overSprites.length; i++) this.overSprites[i].visible = false;
+    for (let i = this.underCount; i < this.underSprites.length; i++) this.underSprites[i].visible = false;
+    if (this.over !== this.under) for (let i = this.overCount; i < this.overSprites.length; i++) this.overSprites[i].visible = false;
     return frame < this.pack.track.frameCount;
   }
-  private draw(partIndex: 0 | 1, frame: number, u: number, o: number): [number, number] {
+  private draw(partIndex: 0 | 1, frame: number): void {
     const track = this.pack.track, part = partIndex ? track.viewport : track.local, rowFrames = this.pack.rowFrames[partIndex];
     const q = part.floats, m = part.bytes, a = this.anchors, frames = this.pack.frames, split = this.over !== this.under;
     const k = partIndex ? this.viewportScale : this.scale;
@@ -305,7 +342,7 @@ export class InstancedPlayback {
     for (let r = part.offsets[frame], end = part.offsets[frame + 1]; r < end; r++) {
       const b = r * QUAD_BYTES, i = r * QUAD_FLOATS, flags = m[b + 2], anchor = m[b] * 2, flash = flags & FLAG_FLASH;
       const after = split && (flags & FLAG_AFTER_ACTORS);
-      const sprite = after ? this.overSprites[o++] : this.underSprites[u++];
+      const sprite = after ? this.overSprites[this.overCount++] : this.underSprites[this.underCount++];
       const texture = frames[rowFrames[r]];
       if (sprite.texture !== texture) sprite.texture = texture;
       const w = texture.frame.width, h = texture.frame.height;
@@ -317,7 +354,6 @@ export class InstancedPlayback {
       sprite.alpha = q[i + 10];
       sprite.visible = true;
     }
-    return [u, o];
   }
   destroy(): void {
     if (this.dead) return;

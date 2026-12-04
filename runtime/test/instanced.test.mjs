@@ -28,6 +28,35 @@ async function fetchFile(entry, file) {
 }
 const buffer = bytes => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
 
+// Compare the release receipt against the actual transform rows. This is local accent area, not total overdraw.
+function measuredAccent(m, track) {
+  const receipt = m.overdraw.localAccent;
+  const byCell = Array.isArray(receipt.accentCells);
+  assert.ok(byCell || Array.isArray(receipt.includedLayers), 'release is missing an auditable accent classification');
+  const allowed = new Set(byCell ? receipt.accentCells : receipt.includedLayers);
+  const layers = new Set(byCell ? Object.keys(receipt.accentLayerPeakPx2) : receipt.includedLayers);
+  let peak = 0;
+  for (let f = 0; f < track.frameCount; f++) {
+    let sum = 0;
+    for (const p of [track.local, track.viewport]) {
+      for (let r = p.offsets[f]; r < p.offsets[f + 1]; r++) {
+        const i = r * rt.QUAD_FLOATS, b = r * rt.QUAD_BYTES;
+        const layer = m.layers[p.bytes[b + 1]];
+        assert.ok(layer !== undefined);
+        if (byCell && allowed.has(m.cells[p.bytes[b + 3]].id)) {
+          assert.equal(p, track.local, 'accent cell on the viewport track');
+          assert.ok(layers.has(layer), 'accent cell bypasses the local accent measurement');
+        } else if (byCell) continue;
+        if (p !== track.local || !layers.has(layer)) continue;
+        const q = p.floats;
+        sum += Math.abs(q[i + 2] * q[i + 5] - q[i + 3] * q[i + 4]);
+      }
+    }
+    peak = Math.max(peak, sum);
+  }
+  return Math.ceil(peak);
+}
+
 test('every catalog product names an instanced pack and the reverse', () => {
   assert.deepEqual(catalog.products.map(p => p.packId).sort(), catalog.packs.map(p => p.id).sort());
   for (const p of catalog.packs) {
@@ -51,6 +80,12 @@ for (const entry of catalog.packs) {
       assert.equal(m.direction, d);
       head ??= m;
       assert.equal(m.id, entry.assetId);
+      assert.equal(m.version, rt.INSTANCED_VERSION);
+      assert.ok(v.bytes <= 1_500_000, 'mobile container exceeds 1.5 MB');
+      assert.ok(rt.instancedDecodedTextureBytes(m) < 45_000_000, 'mobile decoded RGBA8 must be under 45 MB/direction');
+      assert.equal(m.overdraw.localAccentWithinCap, true);
+      assert.ok(m.overdraw.localAccentPeakPx2 < m.overdraw.capPx2 && m.overdraw.capPx2 <= 8358);
+      assert.equal(m.overdraw.localAccent.excluded.accentRows, 0);
       assert.equal(m.frameCount, entry.frameCount);
       assert.equal(m.durationMs, entry.durationMs);
       assert.deepEqual(m.textures, head.textures, 'directions share one atlas');
@@ -61,6 +96,9 @@ for (const entry of catalog.packs) {
       assert.equal(sha(trackBytes), m.track.sha256);
       const track = rt.decodeTrack(trackBytes);
       assert.equal(track.frameCount, m.frameCount);
+      const accentArea = measuredAccent(m, track);
+      assert.equal(accentArea, m.overdraw.localAccentPeakPx2);
+      assert.ok(accentArea < 8358);
       assert.ok(Math.abs(track.tMs[0]) < 1e-6 && track.tMs[track.frameCount - 1] < m.durationMs);
       // Anchors: caster and target feet are the manifest's target offset apart; the viewport centre is the bake surface centre.
       const [caster, target] = m.anchors.reference;
@@ -81,7 +119,12 @@ for (const entry of catalog.packs) {
       assert.ok(track.viewport.rows > 0 && [...track.viewport.bytes].filter((_, i) => i % 4 === 0).every(a => a === rt.VIEWPORT_ANCHOR), 'viewport rows use the viewport anchor');
       assert.ok(used.has('fullscreenVignette') && used.has('caster') && used.has('shockwaveImpact') && used.has('fragments'), [...used].join());
       // Runtime hit-stop: the contact frame holds for the audio clock's hold, then the timeline resumes late.
-      const contact = rt.contactFrameOf(track, m.impact.contactMs, m.durationMs), hold = entry.hitStopMs;
+      const contact = rt.contactFrameOf(track, m.impact.contactMs, m.durationMs), hold = rt.resolveInstancedHitStop(m, entry.hitStopMs);
+      assert.equal(hold, entry.hitStopMs);
+      assert.equal(m.impact.damageTick.frame, contact);
+      assert.equal(m.impact.flash.frame, m.impact.shake.frame);
+      assert.equal(m.impact.events.filter(e => e.event === 'damage').length, 1);
+      assert.equal(m.audio.clock.runtimeMs, m.durationMs + hold);
       if (entry.id === 'cu-kiem') {
         const rig = stage.swordStageOf({ manifest: m, track });
         assert.ok(rig, 'each native direction has a complete crown tip track');
@@ -133,4 +176,29 @@ test('decoder rejects damaged containers and tracks', () => {
   assert.throws(() => rt.decodeTrack(track), /LVQT v2/);
   track[4] = 2; new DataView(track.buffer).setUint32(8, 1, true);
   assert.throws(() => rt.decodeTrack(track), /truncated/);
+});
+
+test('exact manifest version, no double freeze, and declared runtime hold range', () => {
+  assert.throws(() => rt.validateInstanced({ format: rt.INSTANCED_FORMAT, version: 4 }), /unsupported version 4/);
+  const baked = { impact: { contactMs: 4000, hitStopMs: 120, hitStopBaked: true } };
+  const live = { impact: { contactMs: 4000, hitStopBaked: false, runtimeHitStopMs: [120, 250] } };
+  assert.equal(rt.resolveInstancedHitStop(baked), 0);
+  assert.throws(() => rt.resolveInstancedHitStop(baked, 120), /already contains/);
+  assert.throws(() => rt.resolveInstancedHitStop(live, 119), /120-250/);
+  assert.throws(() => rt.resolveInstancedHitStop({}, 120), /impact marker/);
+  assert.equal(rt.resolveInstancedHitStop(live, 120), 120);
+});
+
+test('LVQT header sizing and first keyframe checks reject broken tracks', () => {
+  const b = new Uint8Array(56); b.set([76, 86, 81, 84, 2]);
+  const v = new DataView(b.buffer); v.setUint32(8, 1, true);
+  assert.equal(rt.decodeTrack(b).frameCount, 1);
+  v.setUint32(20, 1, true);
+  assert.throws(() => rt.decodeTrack(b), /header\/size/);
+  v.setUint32(20, 0, true);
+  v.setFloat64(24, NaN, true);
+  assert.throws(() => rt.decodeTrack(b), /start at zero/);
+  v.setFloat64(24, 0, true);
+  v.setFloat32(48, Infinity, true);
+  assert.throws(() => rt.decodeTrack(b), /shake is not finite/);
 });
