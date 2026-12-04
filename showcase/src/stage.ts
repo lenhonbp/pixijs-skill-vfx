@@ -81,7 +81,16 @@ function atmosphere(ground: Ground) {
 /** The ground the actors stand on: both always stand on opposite stations of a ring of diameter `range`, squashed by `squash`. */
 export interface Ground { centre: { x: number; y: number }; range: number; squash: number }
 export function createStage(world: Container, from: { x: number; y: number }, to: { x: number; y: number }, art: { dummy: Texture }, ground: Ground) {
-  const backdrop = atmosphere(ground); world.addChild(backdrop);
+  // The painted room is 1000 × 580; when the camera pulls back for a tall effect it continues in the colour its vignetted edges fade to.
+  // Its edges fade into that colour as the camera pulls back (`edge.alpha`), so the home framing looks exactly as painted.
+  const backdrop = new Container(), edge = painted(1000, 580, ctx => {
+    for (const [x0, y0, x1, y1] of [[0, 0, 0, 90], [0, 580, 0, 490], [0, 0, 140, 0], [1000, 0, 860, 0]]) {
+      const fade = ctx.createLinearGradient(x0, y0, x1, y1);
+      fade.addColorStop(0, '#04070bff'); fade.addColorStop(1, '#04070b00'); ctx.fillStyle = fade; ctx.fillRect(0, 0, 1000, 580);
+    }
+  }, 1);
+  edge.alpha = 0;
+  backdrop.addChild(new Graphics().rect(-1500, -1500, 4000, 3580).fill(0x04070b), atmosphere(ground), edge); world.addChild(backdrop);
   // Eight-way compass painted on the floor in the same projection as the actors and the baked effects.
   const compass = new Graphics(); world.addChild(compass);
   let sideFacing = 1; // the training dummy's art is drawn from one side: a pure up or down cast keeps the side it last faced
@@ -203,6 +212,6 @@ export function createStage(world: Container, from: { x: number; y: number }, to
     world.setChildIndex(front, Math.max(world.getChildIndex(caster), world.getChildIndex(dummy)));
     reset();
   }
-  return { animate, cue, reset, layout, backdrop, compass, prepare(next: Timeline) { timeline = next; rig.setTimeline(next); dummyArt.height = dummyFlash.height = next.dao ? 96 : 120; }, caster, dummy, casterShadow, dummyShadow, floorFlash, rig,
+  return { animate, cue, reset, layout, backdrop, backdropEdge: edge, compass, prepare(next: Timeline) { timeline = next; rig.setTimeline(next); dummyArt.height = dummyFlash.height = next.dao ? 96 : 120; }, caster, dummy, casterShadow, dummyShadow, floorFlash, rig,
     get state() { return { clock, castAge, releaseAge, hitAge, casterLift, targetLift, casterMs, move: timeline.move, mood: timeline.mood, windup: timeline.windup, release: timeline.release }; } };
 }

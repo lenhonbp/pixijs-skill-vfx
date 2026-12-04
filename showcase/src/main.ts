@@ -1,7 +1,7 @@
 // Copyright (c) 2026 lenhonbp <lenhonbp@gmail.com> — https://github.com/lenhonbp/pixijs-skill-vfx
 // SPDX-License-Identifier: MIT
 import 'pixi.js/unsafe-eval'; // lets the page's CSP keep script-src 'self' (see vite.config.ts)
-import { Application, Container, Sprite, Texture } from 'pixi.js';
+import { Application, Container, Texture, TilingSprite } from 'pixi.js';
 import { GroundDissolveFilter, ISO_GROUND_SQUASH, InstancedPack, InstancedPlayback, VfxPlayer, packDirection } from '../../runtime/src/index';
 import type { Playback, CueEvent } from '../../runtime/src/index';
 import '../../brand/fonts.css'; // latin + vietnamese only: the full @fontsource sets would add ~85 KB to the first load (budget in runtime/test/smoke.mjs)
@@ -98,6 +98,9 @@ interface Entry extends Variant {
   // Instanced packs (showcase/src/instanced-catalog.json): one container per ground direction in an immutable CDN release.
   format?: string; base?: string; release?: string; hitStopMs?: number; cues?: { t: number; type: string; id?: string }[];
   audio?: { metadata: string; stems: HostedFile[]; foley?: HostedFile }; extras?: HostedFile[];
+  // How far the effect rises above the target's feet over the cast ([ms, px] keyframes, measured on the eight bakes), how far it reaches
+  // below them, and how far it rises above the caster's feet at any time.
+  camera?: { above: number[][]; below: number; casterAbove: number };
 }
 const instancedPacks = instancedCatalog.packs as Entry[];
 const isInstanced = (p: Entry) => p.format === 'lenhon-vfx-instanced';
@@ -198,12 +201,10 @@ const resize = new ResizeObserver(() => {
   app.renderer.resolution = Math.min(devicePixelRatio, 2) * width / 1000;
   app.renderer.resize(1000, 580);
   app.canvas.style.width = app.canvas.style.height = '100%';
-  // On a phone-sized stage the camera moves in a little so the units and effects are larger; clicks use the same transform.
-  const zoom = width < 640 ? 1.22 : 1;
-  app.stage.scale.set(zoom);
-  app.stage.pivot.set(zoom === 1 ? 0 : CENTRE.x, zoom === 1 ? 0 : CENTRE.y - 5);
-  app.stage.position.set(zoom === 1 ? 0 : 500, zoom === 1 ? 0 : 300);
+  // On a phone-sized stage the camera moves in a little so the units and effects are larger (applied by the camera, every frame).
+  compactStage = width < 640;
 });
+let compactStage = false;
 resize.observe(el('stage'));
 const world = new Container(); app.stage.addChild(world);
 // Caster and target sit on a 360 px ground ring around the stage centre. The camera squashes ground depth by exactly the ratio the
@@ -217,6 +218,38 @@ function placeActors() {
   Object.assign(to, { x: Math.round(CENTRE.x + vx / 2), y: Math.round(CENTRE.y + vy / 2) });
 }
 placeActors();
+// Camera: the 1000 × 580 world (phones: 1.22× in on the arena). A skill whose effect climbs higher than that (a catalog `camera` entry)
+// pulls the camera back while it plays, just far enough to keep the whole effect and the arena in shot, then eases back in. The camera
+// is a pair of edges, eased together, so the frame never crops what the target shot holds. Clicks map through the same transform.
+const ARENA_BOTTOM = CENTRE.y + (RANGE / 2 + 62) * SQUASH + 13;
+const shotOf = (zoom: number, x: number, y: number) => ({ x, top: y - 290 / zoom, bottom: y + 290 / zoom });
+const homeShot = () => compactStage ? shotOf(1.22, CENTRE.x, CENTRE.y - 5 - 10 / 1.22) : shotOf(1, 500, 290);
+const camera = homeShot();
+function reachAbove(keys: number[][], ms: number) {
+  let i = 0;
+  while (i < keys.length - 1 && keys[i + 1][0] <= ms) i++;
+  const [t0, v0] = keys[i], [t1, v1] = keys[Math.min(i + 1, keys.length - 1)];
+  return t1 > t0 && ms > t0 ? v0 + (v1 - v0) * Math.min(1, (ms - t0) / (t1 - t0)) : v0;
+}
+function targetShot(ms: number | undefined) {
+  const home = homeShot(), frame = selected && isInstanced(selected) ? selected.camera : undefined;
+  if (!frame || ms === undefined) return home;
+  // Look a little ahead so the camera is already back when a burst of swords leaves the ground, and a little behind so it holds while
+  // the last of it comes down.
+  let above = 0;
+  for (let t = Math.max(0, ms - 300); t <= ms + 400; t += 50) above = Math.max(above, reachAbove(frame.above, t));
+  const top = Math.min(home.top, to.y - above, from.y - frame.casterAbove), bottom = Math.max(ARENA_BOTTOM + 12, to.y + frame.below, from.y + 24);
+  return bottom - top <= home.bottom - home.top ? home : { x: home.x, top, bottom };
+}
+function moveCamera(deltaMs: number, ms: number | undefined) {
+  const shot = targetShot(ms), k = 1 - Math.exp(-deltaMs / 160);
+  for (const key of ['x', 'top', 'bottom'] as const) camera[key] += Math.abs(shot[key] - camera[key]) < 0.05 ? shot[key] - camera[key] : (shot[key] - camera[key]) * k;
+  const zoom = 580 / (camera.bottom - camera.top), y = (camera.top + camera.bottom) / 2;
+  app.stage.scale.set(zoom); app.stage.pivot.set(camera.x, y); app.stage.position.set(500, 290);
+  const home = homeShot(); scene.backdropEdge.alpha = Math.min(1, Math.max(0, ((camera.bottom - camera.top) / (home.bottom - home.top) - 1) * 5));
+  // Screen-anchored layers of an instanced pack (full-frame dims and glows) cover what the camera shows, not the home frame.
+  instancedRun?.playback.place({ caster: from, target: to, viewport: { x: camera.x, y, scale: VIEWPORT.scale / zoom } });
+}
 const scene = createStage(world, from, to, { dummy: dummyTexture() }, { centre: CENTRE, range: RANGE, squash: SQUASH });
 // Impact tiers (packs baked with an `impact` block): ground feedback draws under both actors' shadows, body
 // residual right over the dummy, the hit point above everything. Packs without tiers ignore these slots.
@@ -491,6 +524,7 @@ function instancedReadme(p: Entry): string {
 }
 const handAnchor = { x: 0, y: 0 }; // the pack's hand_r anchor, reused every frame: the caster's right hand goes there at the release
 app.ticker.add((ticker: any) => {
+  moveCamera(ticker.deltaMS, instancedRun && Math.max(0, performance.now() - instancedRun.t0));
   const instancedMs = tickInstanced();
   scene.animate(ticker.deltaMS, current?.pose('caster'), current?.pose('target'), current?.elapsedMs ?? instancedMs, current?.anchor('hand_r', 'caster', handAnchor));
 });
@@ -584,19 +618,18 @@ el('download-kit').onclick = async () => {
   finally { button.removeAttribute('aria-busy'); }
 };
 // Inspection backdrops are drawn inside the canvas so additive layers composite onto them as they would in a game.
+// Each is a 40 px tile repeated well past the world, so a camera pulled back for a tall effect never runs off its edge.
 const paints: Record<string, (ctx: CanvasRenderingContext2D) => void> = {
-  dark: ctx => { ctx.fillStyle = '#0e1118'; ctx.fillRect(0, 0, 1240, 820); },
-  light: ctx => { ctx.fillStyle = '#eef0f4'; ctx.fillRect(0, 0, 1240, 820); },
-  checker: ctx => {
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 1240, 820); ctx.fillStyle = '#d6d9e0';
-    for (let y = 0; y < 820; y += 20) for (let x = (y / 20) % 2 * 20; x < 1240; x += 40) ctx.fillRect(x, y, 20, 20);
-  }
+  dark: ctx => { ctx.fillStyle = '#0e1118'; ctx.fillRect(0, 0, 40, 40); },
+  light: ctx => { ctx.fillStyle = '#eef0f4'; ctx.fillRect(0, 0, 40, 40); },
+  checker: ctx => { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 40, 40); ctx.fillStyle = '#d6d9e0'; ctx.fillRect(0, 0, 20, 20); ctx.fillRect(20, 20, 20, 20); }
 };
-const backdrops: Record<string, Sprite> = {};
+const backdrops: Record<string, TilingSprite> = {};
 function backdrop(mode: string) {
   if (!backdrops[mode]) {
-    const canvas = document.createElement('canvas'); canvas.width = 1240; canvas.height = 820; paints[mode](canvas.getContext('2d')!);
-    const sprite = backdrops[mode] = new Sprite(Texture.from(canvas)); sprite.position.set(-120, -120); world.addChildAt(sprite, 0);
+    const canvas = document.createElement('canvas'); canvas.width = canvas.height = 40; paints[mode](canvas.getContext('2d')!);
+    const sprite = backdrops[mode] = new TilingSprite({ texture: Texture.from(canvas), width: 4000, height: 3600 });
+    sprite.position.set(-1500, -1500); world.addChildAt(sprite, 0);
   }
   return backdrops[mode];
 }
