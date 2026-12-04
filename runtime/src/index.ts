@@ -261,7 +261,8 @@ function attachTiers(tiers: TierPlan[], count: number, z: ZLayer, options: PlayO
   }
 }
 /** One impact tier of a playing pack: its own root, so it can sit in a different depth slot than the rest. */
-interface TierPlan { tier: ImpactTier; index: number; root: Container; enabled: boolean }
+/** `x`/`y`: the tier's anchor this frame (see draw), for its layers' quads. */
+interface TierPlan { tier: ImpactTier; index: number; root: Container; enabled: boolean; x: number; y: number }
 /** See Pack.tierNormals. */
 function tierNormals(m: Manifest): (number | undefined)[] {
   const tiers = m.impact?.tiers ?? [], out = tagged(2 * tiers.length);
@@ -382,7 +383,7 @@ export class VfxPlayer {
   private listCount = 0;
   // Built here, not lazily in play: a closure there would make every play allocate its context.
   private actives = new Pool<Active>(() => this.makeActive());
-  private plans = new Pool<TierPlan>(() => ({ tier: null as unknown as ImpactTier, index: 0, root: null as unknown as Container, enabled: true }));
+  private plans = new Pool<TierPlan>(() => ({ tier: null as unknown as ImpactTier, index: 0, root: null as unknown as Container, enabled: true, x: 0, y: 0 }));
   private quadRefs = new Pool<QuadRef>(() => ({ batch: null as unknown as QuadBatch, slot: 0 }));
   private spent: Active[] = [];
   private spentCount = 0;
@@ -854,8 +855,15 @@ export class VfxPlayer {
         sm.tx = sp.x = anchor.x + body[0] * at.x + body[2] * at.y; sm.ty = sp.y = anchor.y + body[1] * at.x + body[3] * at.y;
         applyMatrix(plan.root, body[1] !== 0 || body[2] !== 0);
       } else {
-        this.tierPoint(a, plan, mx, this.point);
-        if (moved) { sm.a = ss.x = s; sm.b = 0; sm.c = 0; sm.d = ss.y = 1; sm.tx = sp.x = this.point.x; sm.ty = sp.y = this.point.y; applyMatrix(plan.root, false); }
+        // tierPoint() inlined, and kept on the plan for its layers' quads: a small helper that only optimized code calls
+        // looks unused to V8, which flushes its bytecode and recompiles it (allocating) on the next cast.
+        const tm = a.pack.manifest, tat = plan.tier.anchor_point, tsg = Math.sign(mx[0]) || 1;
+        if (tm.anchor === 'target') { plan.x = a.dest.x + tsg * (tat.x - tm.target.x); plan.y = a.dest.y + (tat.y - tm.target.y); }
+        else {
+          plan.x = a.options.from.x + mx[0] * tm.target.x + mx[2] * tm.target.y + tsg * (tat.x - tm.target.x);
+          plan.y = a.options.from.y + mx[1] * tm.target.x + mx[3] * tm.target.y + (tat.y - tm.target.y);
+        }
+        if (moved) { sm.a = ss.x = s; sm.b = 0; sm.c = 0; sm.d = ss.y = 1; sm.tx = sp.x = plan.x; sm.ty = sp.y = plan.y; applyMatrix(plan.root, false); }
       }
     }
     const index = Math.min(m.frameCount - 1, Math.floor(a.time * m.fps / 1000)), layers = m.layers, ground = a.pack.ground, shown = a.shown;
@@ -918,7 +926,8 @@ export class VfxPlayer {
     let ox: number, oy: number, ax: number, ay: number, s = 1;
     const attached = plan && !(m.fit_body_contact && plan.tier.id === 'hit_point');
     if (m.fit_body_contact && (!plan || !attached) && !(m.layers[li].default_z_layer === 'background' && !isActorBack(m.layers[li]))) mx = a.body;
-    if (attached) { this.tierPoint(a, plan, mx, this.point); ax = this.point.x; ay = this.point.y; s = Math.sign(mx[0]) || 1; ox = f[5] - plan.tier.anchor_point.x; oy = f[6] - plan.tier.anchor_point.y; }
+    if (attached) {
+      ax = plan.x; ay = plan.y; s = Math.sign(mx[0]) || 1; ox = f[5] - plan.tier.anchor_point.x; oy = f[6] - plan.tier.anchor_point.y; }
     else { ax = anchor.x; ay = anchor.y; ox = f[5]; oy = f[6]; }
     const x1 = ox + w, y1 = oy + h;
     for (let si = 0; si < refs.length; si++) {
