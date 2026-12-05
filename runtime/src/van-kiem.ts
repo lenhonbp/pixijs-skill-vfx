@@ -121,6 +121,19 @@ const apexMistTexture = () => canvasTexture('apex-storm-mass', 192, 112, c => {
   c.putImageData(image, 0, 0);
 });
 
+const stormVeilTexture = () => canvasTexture('apex-storm-veil', 128, 64, c => {
+  c.save(); c.scale(1, .48);
+  for (let i = 0; i < 3; i++) {
+    const x = 36 + 27 * i, y = 61 + 6 * (i & 1), r = 30 + (i === 1 ? 8 : 0);
+    const grad = c.createRadialGradient(x, y, 0, x, y, r);
+    grad.addColorStop(0, 'rgba(110,127,150,.52)');
+    grad.addColorStop(.46, 'rgba(98,114,138,.22)');
+    grad.addColorStop(1, 'rgba(77,94,125,0)');
+    c.fillStyle = grad; c.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  c.restore();
+});
+
 /** Three variations of a short stepped channel; alpha falls off at the cloud-side
  * end. Sprites reveal inward toward the weld, not outward from the weapon. */
 const stormArcTexture = (variant: number) => canvasTexture('apex-storm-arc:' + variant, 147, 53, c => {
@@ -222,6 +235,7 @@ export class VanKiemTramMa {
   private readonly orbitBlade = new Float64Array(VK_BLADES * 7);
   private readonly orbitWeld = new Float64Array(3);
   private readonly apexMist: PIXI.Sprite[] = [];
+  private readonly mistVeil: PIXI.Sprite | null;
   private readonly apex = new Float64Array(2);
   private readonly tipContact: PIXI.Sprite | null;
   private readonly stormArcs: PIXI.Sprite[] = [];
@@ -305,6 +319,8 @@ export class VanKiemTramMa {
     this.roots.push(below, above, rear, air);
     this.coilBack = sprite(rear, this.sheet[0], false);
     this.coilFront = sprite(air, this.sheet[4], false);
+    this.mistVeil = polish ? sprite(rear, stormVeilTexture(), false) : null;
+    if (this.mistVeil) this.mistVeil.label = 'tram-ma-storm-veil';
     if (polish) {
       const mist = apexMistTexture();
       for (let i = 0; i < 3; i++) {
@@ -478,6 +494,7 @@ export class VanKiemTramMa {
     for (let i = 0; i < 3; i++) this.mergeLights[i].alpha = 0;
     this.coilBack.alpha = this.coilFront.alpha = 0;
     for (let i = 0; i < this.apexMist.length; i++) this.apexMist[i].alpha = 0;
+    if (this.mistVeil) this.mistVeil.alpha = 0;
     if (this.tipContact) this.tipContact.alpha = 0;
     for (let i = 0; i < this.stormArcs.length; i++) this.stormArcs[i].alpha = 0;
     for (let i = 0; i < SOLO; i++) { const s = this.solo[i]; if (s) s.alpha = 0; }
@@ -750,6 +767,16 @@ export class VanKiemTramMa {
         const body = this.climax.airborneWeaponAlpha;
         const charge = this.stormArcs.length ? smoothUnit((body - .39) / .31) : .46 + .54 * body;
         travel = (y - this.apex[1]) / k;
+        if (this.mistVeil && frame >= h.descentFrame && frame < h.impactFrame) {
+          // The artwork is sampled at 30 Hz, but the opening matte is continuous
+          // across frames. Interpolate the authored displacement only for the cloud.
+          const f = t / h.frameMs - (frame - 1);
+          for (let next = h.offsets[frame], end = h.offsets[frame + 1]; next < end; next++) {
+            if (h.layer[next] !== 0) continue;
+            travel += (h.y[next] - h.y[r]) * Math.min(1, Math.max(0, f));
+            break;
+          }
+        }
         this.coilPose(this.coilBack, pose, x, y, 0.72 * a * charge);
         this.coilPose(this.coilFront, pose + 4, x, y, a * charge);
         break;
@@ -792,20 +819,31 @@ export class VanKiemTramMa {
   /** Start the opening only after the real drawn sword pose crosses the lip.
    * Motion is in two pockets, not a non-uniform stretch of the whole bank. */
   private drawApexMistForTravel(travel: number): void {
-    const t = this.t[0], k = this.k, start = this.orbitWeld[0] - 421;
+    const t = this.t[0], k = this.k, start = this.orbitWeld[0] - 515;
     const fromCross = t - this.mistBreakMs;
-    const tear = fromCross < 0 ? 0 : smoothUnit((travel - 7) / 43);
-    const drift = 11 * smoothUnit((t - start) / 1360);
-    const dissolve = smoothUnit((fromCross - 23) / 369);
+    const tear = smoothUnit((travel - 7) / 49);
+    const drift = 14 * smoothUnit((t - start) / 1480);
+    const veil = this.mistVeil;
+    if (veil) {
+      const mistIn = smoothUnit((t - start + 132) / 455);
+      const mistOut = smoothUnit((fromCross - 85) / 439);
+      const alpha = .58 * mistIn * (1 - mistOut) ** 2;
+      veil.position.set(this.apex[0] + (-39 + drift + tear * 8) * k, this.apex[1] - 32 * k);
+      veil.scale.set((2.21 + .22 * tear) * k, (1.53 + .18 * tear) * k);
+      show(veil, alpha);
+    }
     for (let i = 0; i < this.apexMist.length; i++) {
-      const s = this.apexMist[i];
-      const alpha = smoothUnit((t - start - i * 65) / 319) * (1 - dissolve);
-      if (alpha <= .005) { show(s, 0); continue; }
+      const s = this.apexMist[i], swell = smoothUnit((t - start - i * 95) / (452 + 32 * i));
+      // Main mass thins first. Torn fragments keep moving and fade separately.
+      const dissolve = smoothUnit((fromCross - (i === 0 ? 5 : 65 + 24 * i)) / (335 + 34 * i));
+      const alpha = swell * (1 - dissolve) ** 2;
+      if (alpha <= .004) { show(s, 0); continue; }
       const x = i === 0 ? -94 - 9 * tear : i === 1 ? -46 - 44 * tear : 52 + 60 * tear;
       const y = i === 0 ? -32 : i === 1 ? -16 + 32 * tear : -29 + 26 * tear;
       s.position.set(this.apex[0] + (x + drift) * k, this.apex[1] + y * k);
       s.rotation = i === 0 ? .06 : i === 1 ? .18 - .35 * tear : -.12 + .30 * tear;
-      s.scale.set((i === 0 ? 1.21 : i === 1 ? .76 : .70) * k, (i === 0 ? .99 : i === 1 ? .71 : .62) * k);
+      const puff = .87 + .13 * swell + .08 * dissolve;
+      s.scale.set((i === 0 ? 1.21 : i === 1 ? .76 : .70) * k * puff, (i === 0 ? .99 : i === 1 ? .71 : .62) * k * puff);
       show(s, alpha * (i === 0 ? .92 : i === 1 ? .75 : .64));
     }
   }

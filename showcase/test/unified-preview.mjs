@@ -145,7 +145,7 @@ try {
           const sides = [0, 1].map(i => world.getChildByLabel('tram-ma-side-body-' + i, true).filters?.some(f => f.enabled) ?? false);
           const receiver = world.getChildByLabel('tram-ma-main-receiver', true);
           const pose = receiver.getLocalBounds();
-          return { mist: mist.map(s => s.alpha), cloudY: mist.map(s => s.y), arcs: arcs.map(s => s.alpha), core: core.alpha, main, sides, pose: [pose.minY, pose.maxY],
+          return { veil: world.getChildByLabel('tram-ma-storm-veil', true).alpha, mist: mist.map(s => s.alpha), cloudY: mist.map(s => s.y), arcs: arcs.map(s => s.alpha), core: core.alpha, main, sides, pose: [pose.minY, pose.maxY],
             clipped: mist.filter(s => s.alpha > .01).some(s => {
               const b = s.getBounds(); return b.minX < -1 || b.minY < -1 || b.maxX > app.screen.width + 1 || b.maxY > app.screen.height + 1;
             }) };
@@ -153,8 +153,9 @@ try {
         // Replay before sampling earlier beats; the climax player only advances.
         await page.locator('#replay').click();
         await page.waitForFunction(() => document.querySelector('#status').textContent.startsWith('Playing'));
-        await sample(2180);
-        assert.ok((await effects()).mist.every(a => a === 0));
+        await sample(2120);
+        const haze = await effects();
+        assert.ok(haze.veil > .04 && haze.mist.every(a => a === 0), 'diffuse haze arrives before the cloud core');
         const early = await sample(2430);
         assert.ok((await effects()).arcs.slice(0, 2).every(a => a > .48) && early.front === 0 && early.rear === 0,
           'both storm lips feed a local arc before the coil can attach');
@@ -170,8 +171,12 @@ try {
         assert.ok(torn.mist.some(a => a > .2), 'the cloud opens and remains visible during descent');
         assert.equal(torn.cloudY[0], forming.cloudY[0], 'the anchored bank does not follow the sword');
         assert.ok(torn.cloudY[1] > forming.cloudY[1] + 24, 'visible blade motion opens the lower rim');
-        await sample(3820);
-        assert.ok((await effects()).mist.every(a => a === 0));
+        await sample(3750);
+        const tail = await effects();
+        assert.ok(tail.mist[0] === 0 && tail.veil > 0, 'the core dissolves before the residual haze');
+        await sample(3920);
+        const clear = await effects();
+        assert.ok(clear.mist.every(a => a === 0) && clear.veil === 0, 'cloud clears before the impact');
         await sample(3932);
         const pre = await effects();
         assert.ok(!pre.main && pre.core === 0 && pre.sides.every(a => !a), JSON.stringify(pre));
