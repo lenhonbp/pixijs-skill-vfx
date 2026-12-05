@@ -96,3 +96,12 @@ test('every heading: beat timeline, events in order, 150 ms freeze, pools and vi
     assert.deepEqual(sfx, { buildup: 0, telegraph: tl[1], impact: tl[2], hold: tl[2], embers: tl[3] });
   }
 });
+
+test('an event handler may destroy the cast: the update returns false instead of drawing freed pools', () => {
+  for (const when of ['beat:0', 'beat:2', 'impact:2', 'release:3', 'end:4']) {
+    let fx; fx = make(0, e => { if (`${e.type}:${e.beat}` === when) fx.destroy(); });
+    let t = 0, alive = true;
+    assert.doesNotThrow(() => { while ((alive = fx.update(t)) && t < 20000) t += 1000 / 60; }, when);
+    assert.equal(alive, false, when); assert.equal(fx.update(t + 16), false, `${when} after destroy`);
+  }
+});
