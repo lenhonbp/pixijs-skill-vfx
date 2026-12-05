@@ -145,7 +145,7 @@ try {
           const sides = [0, 1].map(i => world.getChildByLabel('tram-ma-side-body-' + i, true).filters?.some(f => f.enabled) ?? false);
           const receiver = world.getChildByLabel('tram-ma-main-receiver', true);
           const pose = receiver.getLocalBounds();
-          return { mist: mist.map(s => s.alpha), spark: spark.alpha, core: core.alpha, main, sides, pose: [pose.minY, pose.maxY],
+          return { mist: mist.map(s => s.alpha), cloudY: mist.map(s => s.y), spark: spark.alpha, core: core.alpha, main, sides, pose: [pose.minY, pose.maxY],
             clipped: mist.filter(s => s.alpha > .01).some(s => {
               const b = s.getBounds(); return b.minX < -1 || b.minY < -1 || b.maxX > app.screen.width + 1 || b.maxY > app.screen.height + 1;
             }) };
@@ -161,8 +161,11 @@ try {
         const forming = await effects();
         assert.ok(forming.mist[0] > .5 && forming.mist[0] > forming.mist[2] * 1.6, JSON.stringify(forming));
         assert.equal(forming.clipped, false);
-        await sample(3300);
-        assert.ok((await effects()).mist.some(a => a > .2), 'the cloud parts on descent, not before it');
+        await sample(3330);
+        const torn = await effects();
+        assert.ok(torn.mist.some(a => a > .2), 'the cloud parts on descent, not before it');
+        assert.equal(torn.cloudY[0], forming.cloudY[0], 'the anchored bank does not follow the sword');
+        assert.ok(torn.cloudY[1] > forming.cloudY[1] + 38, 'the lower rim is pulled down');
         await sample(3560);
         assert.ok((await effects()).mist.every(a => a === 0));
         await sample(3932);
@@ -220,8 +223,16 @@ try {
       assert.ok(release.dust > 0 && release.rear === 0 && release.front === 0, JSON.stringify(release));
       await sample(4420);
       await fit('expanding shockwave');
-      if (i === 1) assert.equal(await page.evaluate(() =>
-        !!window.__showcase.world.getChildByLabel('tram-ma-fissure', true)), false, 'use baked crater only; no standalone strokes');
+      if (i === 1) {
+        const front = await page.evaluate(() => {
+          const { world } = window.__showcase;
+          const pockets = Array.from({ length: 18 }, (_, i) => world.getChildByLabel('tram-ma-wave-front-' + i, true));
+          return { ring: world.getChildByLabel('tram-ma-wave', true).alpha,
+            pockets: pockets.filter(p => p.alpha > .05).length,
+            ratio: pockets[0].parent.scale.y, fissure: !!world.getChildByLabel('tram-ma-fissure', true) };
+        });
+        assert.ok(front.ring === 0 && front.pockets === 18 && Math.abs(front.ratio - .57735) < 1e-6 && !front.fissure, JSON.stringify(front));
+      }
       if (process.env.PREVIEW_IMPACT_AUDIT === '1' && phone) {
         await page.locator('#replay').click();
         await page.waitForFunction(() => document.querySelector('#status').textContent.startsWith('Playing'));

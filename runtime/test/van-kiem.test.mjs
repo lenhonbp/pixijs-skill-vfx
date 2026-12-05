@@ -206,6 +206,19 @@ test('45° orbit: upright during charge, no doubled blade or trails, three welds
   assert.equal(fx.climax.airborneWeaponAlpha, 1);
   fx.update(fx.impactMs + 60);
   assert.ok(fx.frozen); assert.equal(visible(), 0);
+  const release = fx.timeline[3], pockets = fx.wavePockets;
+  assert.equal(pockets.length, 18);
+  assert.ok(pockets.every(s => s.alpha === 0));
+  for (const r of [92, 164]) {
+    fx.update(release + rt.tramMaWaveArrival(r, 0));
+    assert.equal(fx.ring.alpha, 0, 'no full gold ring in polish');
+    assert.ok(pockets.every(s => s.alpha > .25));
+    assert.ok(pockets.every(s => Math.abs(Math.hypot(s.position.x, s.position.y) - r) < .001),
+      'dust centre follows the exact target cue radius');
+    assert.ok(pockets.every(s => s.parent.scale.y === rt.VK_GROUND_Y), 'all pockets stay on the iso plane');
+  }
+  fx.update(release + rt.VK_WAVE_MS);
+  assert.ok(pockets.every(s => s.alpha === 0));
   fx.restart(); assert.equal(visible(), 0);
   fx.update(1220); assert.equal(visible(), 16);
   fx.destroy(); assert.ok(rearSlot.children.every(root => root.destroyed));

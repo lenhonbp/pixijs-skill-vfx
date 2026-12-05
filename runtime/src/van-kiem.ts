@@ -20,7 +20,7 @@ export const VK_BLADES = 16;
 export const VK_TRAIL_POINTS = 6, VK_TRAIL_WIDTH = 2.5, VK_TRAIL_ALPHA = 0.45, VK_TRAIL_AGE_MS = 90;
 export const VK_MOTES = 36;
 export const VK_EMBERS = 26;
-const VK_SMOKE = 5, VK_FISSURES = 5;
+const VK_SMOKE = 5, VK_FISSURES = 5, VK_WAVE_POCKETS = 18;
 /** One ground wave, measured in the unsquashed plane, and the inverse used for side cues. */
 export const VK_WAVE_RADIUS = 220, VK_WAVE_ORIGIN = 28, VK_WAVE_MS = 465;
 export function tramMaWaveArrival(dx: number, dy: number, squash = VK_GROUND_Y, scale = 1): number {
@@ -91,31 +91,66 @@ const columnTexture = () => canvasTexture('column', 32, 128, c => {
   const up = c.createLinearGradient(0, 0, 0, 128); up.addColorStop(0, 'rgba(0,0,0,0)'); up.addColorStop(0.3, 'rgba(0,0,0,1)'); up.addColorStop(1, 'rgba(0,0,0,1)');
   c.fillStyle = up; c.fillRect(0, 0, 32, 128);
 });
-/** One neutral cloud ribbon shared by all puffs. Soft lobes are shaded offline
- * during setup; the cast only moves six sprites using primitive transforms. */
-const apexMistTexture = () => canvasTexture('apex-mist', 192, 88, c => {
-  const w = 192, h = 88;
-  const image = c.createImageData(w, h), data = image.data;
+/** Set-up only: shade a compact cluster of soft, scalloped cloud volumes.
+ * Directional rim and a charcoal underside give it a readable silhouette. */
+const apexMistTexture = () => canvasTexture('apex-cloud-mass', 192, 112, c => {
+  const w = 192, h = 112, image = c.createImageData(w, h), pixels = image.data;
+  const blobs = [[-.59,.08,.37,.42],[-.31,-.13,.38,.58],[.00,-.18,.45,.59],[.38,.02,.44,.48],[.63,.14,.27,.38]];
   for (let y = 0; y < h; y++) {
     const v = (y + .5) / h * 2 - 1;
     for (let x = 0; x < w; x++) {
       const u = (x + .5) / w * 2 - 1;
-      const bend = .23 * Math.sin(u * 4.9) + .10 * Math.sin(u * 11 + v * 4);
-      const vv = v - bend;
-      const a = Math.max(0, 1 - ((u + .39) / .57) ** 2 - ((vv + .12) / .57) ** 2);
-      const b = Math.max(0, 1 - ((u - .05) / .61) ** 2 - ((vv - .08) / .76) ** 2);
-      const d = Math.max(0, 1 - ((u - .51) / .44) ** 2 - ((vv + .17) / .48) ** 2);
-      const density = 1 - (1 - a) * (1 - b) * (1 - d);
-      const shade = Math.min(1, Math.max(0, .52 - vv * .47 + .12 * Math.sin(u * 9.3 + vv * 8)));
-      const underside = Math.max(0, Math.min(1, (vv + .15) * 1.7));
-      const gray = 110 + 99 * shade - 34 * underside;
+      const ux = u + .021 * Math.sin(16 * v + u * 13);
+      const vy = v + .028 * Math.sin(19 * u - v * 4) + .014 * Math.cos(34 * u + v * 12);
+      let shell = 0, rim = 0;
+      for (let j = 0; j < blobs.length; j++) {
+        const c = blobs[j], dx = (ux - c[0]) / c[2], dy = (vy - c[1]) / c[3];
+        const f = Math.max(0, 1 - dx * dx - dy * dy);
+        shell = 1 - (1 - shell) * (1 - f);
+        const edge = Math.max(0, -dy - .24 * dx);
+        rim = Math.max(rim, smoothUnit((edge - .19) / .66) * smoothUnit(f * 13));
+      }
+      const body = smoothUnit(shell * 1.28), a = Math.round(241 * smoothUnit(shell * 4.3));
+      const turbulent = .5 + .34 * Math.sin(u * 13.6 + 2.2 * Math.sin(vy * 7)) * Math.cos(vy * 9.7 - u * 5);
+      const lit = 55 + 104 * rim + 43 * body + 17 * turbulent - 23 * smoothUnit((v + .10) * 1.6);
       const i = (y * w + x) * 4;
-      data[i] = gray; data[i + 1] = gray + 2; data[i + 2] = gray + 6;
-      const alpha = Math.round(235 * Math.min(1, density ** 1.18));
-      data[i + 3] = alpha < 5 ? 0 : alpha;
+      pixels[i] = lit; pixels[i + 1] = lit + 3; pixels[i + 2] = lit + 8;
+      pixels[i + 3] = a < 6 ? 0 : a;
     }
   }
   c.putImageData(image, 0, 0);
+});
+
+/** Ground-width cel. Bottom-facing edge is the actual pressure front; the
+ * lower dark area leads into a taller dust bank behind it. No opaque disk. */
+const wavePocketTexture = (accent: boolean) => canvasTexture(accent ? 'wave-dust-rim' : 'wave-dust-matte', 104, 43, c => {
+  const grad = c.createLinearGradient(0, 6, 0, 39);
+  grad.addColorStop(0, 'rgba(174,157,132,0)');
+  grad.addColorStop(.37, 'rgba(159,148,130,.58)');
+  grad.addColorStop(.68, 'rgba(117,106,93,.82)');
+  grad.addColorStop(.93, 'rgba(56,48,41,.84)');
+  grad.addColorStop(1, 'rgba(48,41,35,0)');
+  c.fillStyle = grad;
+  c.beginPath(); c.moveTo(0, 34);
+  c.bezierCurveTo(5, 29, 13, 23, 21, 24);
+  c.bezierCurveTo(21, 11, 39, 10, 43, 20);
+  c.bezierCurveTo(47, 7, 64, 3, 68, 19);
+  c.bezierCurveTo(80, 11, 89, 22, 87, 27);
+  c.bezierCurveTo(96, 25, 99, 32, 104, 34);
+  c.bezierCurveTo(87, 41, 20, 40, 0, 34); c.closePath(); c.fill();
+  const inner = c.createLinearGradient(0, 17, 0, 37);
+  inner.addColorStop(0, 'rgba(202,179,146,0)');
+  inner.addColorStop(.62, 'rgba(202,179,146,.36)');
+  inner.addColorStop(1, 'rgba(202,179,146,0)');
+  c.fillStyle = inner; c.beginPath(); c.moveTo(7, 34);
+  c.quadraticCurveTo(39, 18, 49, 26); c.quadraticCurveTo(76, 16, 96, 35);
+  c.quadraticCurveTo(56, 40, 7, 34); c.fill();
+  if (accent) {
+    c.strokeStyle = 'rgba(255,220,151,.86)'; c.lineWidth = 1.7; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(25, 35); c.quadraticCurveTo(44, 38, 63, 36.3); c.stroke();
+    c.strokeStyle = 'rgba(236,204,149,.48)'; c.lineWidth = 1.15;
+    c.beginPath(); c.moveTo(72, 35.8); c.quadraticCurveTo(78, 35, 85, 34); c.stroke();
+  }
 });
 /** Small angular variations painted once: dark tapered cores, with short offset
  * amber edges. Each static cel is revealed along its own axis on the ground plane. */
@@ -175,6 +210,9 @@ export class VanKiemTramMa {
   private readonly mergeLights: PIXI.Sprite[] = [];
   private readonly waveCue = new Float64Array(2);
   private readonly waveTextureRadius: number;
+  private readonly wavePockets: PIXI.Sprite[] = [];
+  /** Ground-plane direction and roughness per pocket. */
+  private readonly wavePocketPose = new Float32Array(VK_WAVE_POCKETS * 4);
   private readonly groundY: number;
   private readonly coilBack: PIXI.Sprite;
   private readonly coilFront: PIXI.Sprite;
@@ -280,6 +318,17 @@ export class VanKiemTramMa {
     this.waveTextureRadius = (wave.frame?.width ?? wave.width) * .48;
     this.ring = sprite(impactPlane, wave, false, wave.defaultAnchor?.x, wave.defaultAnchor?.y);
     this.ring.label = 'tram-ma-wave';
+    if (polish) {
+      for (let i = 0; i < VK_WAVE_POCKETS; i++) {
+        const j = i * 4, a = dir + (i + .34 * (hash(i + 365) - .5)) * TAU / VK_WAVE_POCKETS;
+        const edge = sprite(impactPlane, wavePocketTexture(i % 5 === 1 || i === 13), false, .50, .83);
+        edge.label = 'tram-ma-wave-front-' + i; edge.rotation = a - Math.PI / 2;
+        this.wavePocketPose[j] = Math.cos(a); this.wavePocketPose[j + 1] = Math.sin(a);
+        this.wavePocketPose[j + 2] = .72 + .54 * hash(i + 350);
+        this.wavePocketPose[j + 3] = .66 + .32 * hash(i + 380);
+        this.wavePockets.push(edge);
+      }
+    }
     for (let i = 0; i < 2; i++) {
       const p = peripheral?.[i], tex = options.textures['D-white-underfoot-' + i];
       if (!p || !tex) continue;
@@ -392,6 +441,7 @@ export class VanKiemTramMa {
     for (let i = 0; i < VK_EMBERS; i++) this.embers[i].alpha = 0;
     for (let i = 0; i < VK_SMOKE; i++) this.smoke[i].alpha = 0;
     for (let i = 0; i < this.fissures.length; i++) this.fissures[i].alpha = 0;
+    for (let i = 0; i < this.wavePockets.length; i++) this.wavePockets[i].alpha = 0;
     for (let i = 0; i < 2; i++) if (this.pulses[i]) this.pulses[i].alpha = 0;
     for (let i = 0; i < 3; i++) this.mergeLights[i].alpha = 0;
     this.coilBack.alpha = this.coilFront.alpha = 0;
@@ -603,7 +653,8 @@ export class VanKiemTramMa {
     const w = Math.min(1, Math.max(0, q / VK_WAVE_MS)), s = 1 - w;
     const radius = VK_WAVE_ORIGIN + (VK_WAVE_RADIUS - VK_WAVE_ORIGIN) * (1 - s * s * s);
     const sc = radius / this.waveTextureRadius;
-    this.put(RING, sc, sc, 0, q >= 0 ? .96 * s * Math.sqrt(s) : 0);
+    this.put(RING, sc, sc, 0, !this.wavePockets.length && q >= 0 ? .96 * s * Math.sqrt(s) : 0);
+    if (this.wavePockets.length) this.drawPressureFront();
     const tail = Math.min(1, Math.max(0, (end - (q + this.timeline[3])) / 340));
     for (let i = 0; i < this.fissures.length; i++) {
       const edge = this.fissures[i], a = q - (15 + 19 * i);
@@ -632,6 +683,21 @@ export class VanKiemTramMa {
     }
     const a = q >= 0 && q < 320 ? 5 * k * (1 - q / 320) * (1 - q / 320) : 0;
     this.shake[0] = a * Math.sin(q * 0.11); this.shake[1] = a * 0.6 * Math.cos(q * 0.137);
+  }
+
+  private drawPressureFront(): void {
+    const q = this.t[1], phase = Math.min(1, Math.max(0, q / VK_WAVE_MS)), v = 1 - phase;
+    const radius = VK_WAVE_ORIGIN + (VK_WAVE_RADIUS - VK_WAVE_ORIGIN) * (1 - v * v * v);
+    const envelope = q <= 0 ? 0 : smoothUnit(q / 43) * v * Math.sqrt(v);
+    const table = this.wavePocketPose;
+    for (let i = 0; i < this.wavePockets.length; i++) {
+      const s = this.wavePockets[i], j = i * 4;
+      if (envelope <= .005) { show(s, 0); continue; }
+      s.position.set(radius * table[j], radius * table[j + 1]);
+      // Tangential coverage follows arc length. Radial band stays low and narrow.
+      s.scale.set((.14 + radius / 410) * table[j + 2], (.61 + .19 * phase + (i % 4 === 2 ? .22 : 0)) * table[j + 3]);
+      show(s, Math.min(1, envelope * (1.02 + .49 * table[j + 3])));
+    }
   }
 
   /** Sheet 4: use the exact authored blade row for the 3D front/rear coil.
@@ -673,25 +739,25 @@ export class VanKiemTramMa {
     }
   }
 
-  /** One unbalanced sky bank, not an orbit: two strips on the upwind side,
-   * one thin tail downwind. The sword tugs the inner rim down at descent. */
+  /** Volumetric bank remains at the apex. Only the two inner rims are
+   * dragged apart/downward by the falling blade, opening negative space. */
   private drawApexMist(): void {
     const t = this.t[0], k = this.k;
-    const start = this.orbitWeld[0] - 380;
-    const fall = this.orbitWeld[2] + 130;
-    const tear = smoothUnit((t - fall) / 160);
-    const drift = 18 * smoothUnit((t - start) / 1100);
-    const dissolve = smoothUnit((t - fall - 72) / 300);
+    const start = this.orbitWeld[0] - 380, fall = this.orbitWeld[2] + 130;
+    const tear = smoothUnit((t - fall) / 177);
+    const drift = 12 * smoothUnit((t - start) / 1250);
+    const dissolve = smoothUnit((t - fall - 74) / 306);
     for (let i = 0; i < this.apexMist.length; i++) {
       const s = this.apexMist[i];
-      const alpha = smoothUnit((t - start - i * 72) / 310) * (1 - dissolve);
+      const alpha = smoothUnit((t - start - i * 73) / 315) * (1 - dissolve);
       if (alpha <= .005) { show(s, 0); continue; }
-      const x = i === 0 ? -105 - 26 * tear : i === 1 ? -53 - 28 * tear : 47 + 49 * tear;
-      const y = i === 0 ? -41 : i === 1 ? -23 + 12 * tear : -34 + 31 * tear;
+      const x = i === 0 ? -97 : i === 1 ? -46 - 43 * tear : 47 + 29 * tear;
+      const y = i === 0 ? -30 : i === 1 ? -15 + 53 * tear : -33 + 36 * tear;
       s.position.set(this.apex[0] + (x + drift) * k, this.apex[1] + y * k);
-      s.rotation = i === 0 ? .08 : i === 1 ? .14 - .20 * tear : .15 + .24 * tear;
-      s.scale.set((i === 0 ? 1.18 : i === 1 ? .86 : .73) * k, (i === 0 ? .93 : i === 1 ? .70 : .54) * k);
-      show(s, alpha * (i === 0 ? .80 : i === 1 ? .48 : .39));
+      s.rotation = i === 0 ? .06 : i === 1 ? .20 - .54 * tear : -.14 + .59 * tear;
+      s.scale.set((i === 0 ? 1.18 : i === 1 ? .71 - .18 * tear : .62) * k,
+        (i === 0 ? .97 : i === 1 ? .68 + .17 * tear : .58) * k);
+      show(s, alpha * (i === 0 ? .86 : i === 1 ? .66 : .44));
     }
   }
 
