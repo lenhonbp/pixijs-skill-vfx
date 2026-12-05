@@ -105,3 +105,11 @@ test('an event handler may destroy the cast: the update returns false instead of
     assert.equal(alive, false, when); assert.equal(fx.update(t + 16), false, `${when} after destroy`);
   }
 });
+
+test('beat handlers see the freeze state of their beat: frozen at the impact beat, released at the hit beat', () => {
+  for (const d of HEADINGS) {
+    const seen = {}; let fx; fx = make(d, e => { if (e.type === 'beat') seen[e.beat] = fx.frozen; });
+    for (let t = 0; fx.update(t); t += 1000 / 60);
+    assert.deepEqual(seen, { 0: false, 1: false, 2: true, 3: false, 4: false }, `${d}`);
+  }
+});
