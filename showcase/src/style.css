@@ -421,3 +421,12 @@ h1 { margin-bottom: 10px; font-size: clamp(34px, 2.9vw, 44px); line-height: 1.1;
 
 /* From 1280px the backdrop choice and the playback controls share one tools row, so the stage gets the height of a whole row. */
 @media (min-width: 1280px) { .viewer { --viewer-chrome: 298px; } }
+
+.preview-controls{display:flex;align-items:center;flex-wrap:wrap;gap:.35rem .6rem;padding:.45rem .65rem;color:inherit;font-size:.78rem}
+.preview-controls label{font-weight:600}
+.preview-controls select{max-width:100%;color:inherit;background:#171b25;border:1px solid #55545a;border-radius:.4rem;padding:.3rem .45rem;font:inherit}
+.preview-telemetry{display:flex;flex-wrap:wrap;gap:.25rem .7rem;margin-inline-start:auto;font-variant-numeric:tabular-nums;color:#b6b8c4}
+.preview-telemetry output{white-space:nowrap}
+@media(max-width:720px){.preview-telemetry{margin-inline-start:0}}
+
+.actions[hidden], .product-info[hidden], .controls label[hidden]{display:none}

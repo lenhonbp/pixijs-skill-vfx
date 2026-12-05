@@ -1,7 +1,7 @@
 // Copyright (c) 2026 lenhonbp <lenhonbp@gmail.com> — https://github.com/lenhonbp/pixijs-skill-vfx
 // SPDX-License-Identifier: MIT
 import 'pixi.js/unsafe-eval'; // lets the page's CSP keep script-src 'self' (see vite.config.ts)
-import { Application, Container, Texture, TilingSprite } from 'pixi.js';
+import { Application, Container, Texture, TilingSprite, type Ticker } from 'pixi.js';
 import { GroundDissolveFilter, ISO_GROUND_SQUASH, InstancedPack, InstancedPlayback, VfxPlayer, packDirection } from '../../runtime/src/index';
 import type { Playback, CueEvent } from '../../runtime/src/index';
 import '../../brand/fonts.css'; // latin + vietnamese only: the full @fontsource sets would add ~85 KB to the first load (budget in runtime/test/smoke.mjs)
@@ -17,6 +17,8 @@ import type { CatalogProduct, ProductDefinition } from './catalog';
 import instancedCatalog from './instanced-catalog.json';
 import { createCatalogView } from './catalog-view';
 import { zip } from './zip';
+import type { PreviewSkill } from './preview-skill';
+import type { TramMaPreview } from './tram-ma-preview';
 function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement('canvas');
   c.width = w * 3;
@@ -123,11 +125,11 @@ ${eco('vfx', { compact: { actionHref: '#library', actionLabel: 'Browse', menuLab
     <svg class="brand-mark" viewBox="0 0 32 32" width="32" height="32" fill="none" aria-hidden="true"><path d="M16 4.7 27.89 13.34 23.35 27.31H8.65L4.11 13.34Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M16 4.7 23.35 27.31 4.11 13.34H27.89L8.65 27.31Z" stroke="currentColor" stroke-width="0.9" stroke-linejoin="round" opacity=".4"/><circle cx="16" cy="4.7" r="2" fill="#ed9674"/><circle cx="27.89" cy="13.34" r="2" fill="#c6a783"/><circle cx="23.35" cy="27.31" r="2" fill="#d6b477"/><circle cx="8.65" cy="27.31" r="2" fill="#83bfd6"/><circle cx="4.11" cy="13.34" r="2" fill="#9cbe85"/></svg>
     <span>VFX <b>Store</b></span><small>Effect library</small>
   </a>
-  <nav aria-label="Main navigation"><a href="#library">Browse effects</a><a href="van-kiem.html">Vạn Kiếm demo</a><a href="https://github.com/lenhonbp/pixijs-skill-vfx/tree/main/runtime">Runtime docs</a><a href="https://github.com/lenhonbp/pixijs-skill-vfx">GitHub <span aria-hidden="true">${arrowIcon(-45, 12)}</span></a></nav>
+  <nav aria-label="Main navigation"><a href="#library">Browse effects</a><a href="#van-kiem-tram-ma">Vạn Kiếm demo</a><a href="https://github.com/lenhonbp/pixijs-skill-vfx/tree/main/runtime">Runtime docs</a><a href="https://github.com/lenhonbp/pixijs-skill-vfx">GitHub <span aria-hidden="true">${arrowIcon(-45, 12)}</span></a></nav>
 </header>
 <main>
   <section class="intro" aria-labelledby="intro-title">
-    <div class="intro-copy"><p class="eyebrow">THE FREE COLLECTION <span aria-hidden="true">/</span> PIXIJS 7 + 8</p><h1 id="intro-title">A little magic.<br><em>A lot of impact.</em></h1><p class="lede">Game-ready 2.5D effects, made for your next world.<br>Preview every angle. Find your effect. Make it yours.</p><a class="demo-link" href="van-kiem.html"><span class="demo-dot" aria-hidden="true"></span>Play the Vạn Kiếm Trảm Ma climax live <span aria-hidden="true">${arrowIcon(0, 12)}</span></a></div>
+    <div class="intro-copy"><p class="eyebrow">THE FREE COLLECTION <span aria-hidden="true">/</span> PIXIJS 7 + 8</p><h1 id="intro-title">A little magic.<br><em>A lot of impact.</em></h1><p class="lede">Game-ready 2.5D effects, made for your next world.<br>Preview every angle. Find your effect. Make it yours.</p><a class="demo-link" href="#van-kiem-tram-ma"><span class="demo-dot" aria-hidden="true"></span>Play the Vạn Kiếm Trảm Ma climax live <span aria-hidden="true">${arrowIcon(0, 12)}</span></a></div>
     <div class="intro-note"><p class="eyebrow">CRAFTED TO BE SHARED</p><div class="collection-stat"><strong>${freeCount}</strong><span>effects.<br>All free.</span></div><p>MIT-licensed packs &amp; runtime.<br>Ready to use in your own game.</p><a href="#library">Explore the collection <span aria-hidden="true">${arrowIcon(90, 12)}</span></a></div>
   </section>
   <section id="library" class="library" aria-label="Interactive effect library">
@@ -176,6 +178,11 @@ ${eco('vfx', { compact: { actionHref: '#library', actionLabel: 'Browse', menuLab
   })}
 </main>`;
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+document.querySelector('.stage-wrap')!.prepend(el<HTMLTemplateElement>('preview-controls').content.cloneNode(true));
+const skillSelect = el<HTMLSelectElement>('skill-selector');
+const stageEl = el('stage'), loopControl = el<HTMLInputElement>('loop'), shakeControl = el<HTMLInputElement>('shake');
+const tramMaId = 'van-kiem-tram-ma', swordId = 'cu-kiem';
+const initialTramMa = location.hash === '#' + tramMaId;
 // Start the network work that does not need the renderer now, so it overlaps with renderer start-up
 // instead of queueing behind it: the collection index, the caster sheet and the first pack.
 const indexRequest = fetch(`${packsBase}index.json`).then(response => {
@@ -184,7 +191,7 @@ const indexRequest = fetch(`${packsBase}index.json`).then(response => {
 });
 indexRequest.catch(() => {}); // the failure is raised where the index is awaited below
 void indexRequest.then(list => {
-  if (location.hash.startsWith('#product/') || instancedPacks.some(p => p.id === location.hash.slice(1).split('/')[0])) return;
+  if (initialTramMa || location.hash.startsWith('#product/') || instancedPacks.some(p => p.id === location.hash.slice(1).split('/')[0])) return;
   const entry = list.find(p => p.id === location.hash.slice(1).split('/')[0]) ?? list.find(p => p.id === 'hoa-fireball');
   if (!entry) return;
   // Same file the first cast loads (direction 0, desktop or mobile tier); the browser reuses the preloaded response.
@@ -213,46 +220,64 @@ const world = new Container(); app.stage.addChild(world);
 // packs are baked with (1/√3, pitch 35.264°, yaw 45°), so ground layers play 1:1 and the arena, compass and decals share one projection.
 const SQUASH = ISO_GROUND_SQUASH, RANGE = 360, CENTRE = { x: 480, y: 350 };
 const from = { x: 0, y: 0 }, to = { x: 0, y: 0 };
-let aim = 0;
+let aim = 0, previewId = '';
+let tramMa: TramMaPreview | undefined, tramMaDisposal: Promise<void> | undefined;
 const ground = { centre: CENTRE, range: RANGE, squash: SQUASH };
 function placeActors() {
   const a = aim * Math.PI / 180, vx = Math.cos(a) * ground.range, vy = Math.sin(a) * ground.range * SQUASH;
-  const quantize = ground.range === RANGE ? Math.round : (x: number) => x;
-  from.x = quantize(CENTRE.x - vx / 2); from.y = quantize(CENTRE.y - vy / 2);
-  to.x = quantize(CENTRE.x + vx / 2); to.y = quantize(CENTRE.y + vy / 2);
+  from.x = CENTRE.x - vx / 2; from.y = CENTRE.y - vy / 2;
+  to.x = CENTRE.x + vx / 2; to.y = CENTRE.y + vy / 2;
+  if (ground.range === RANGE) {
+    from.x = Math.round(from.x); from.y = Math.round(from.y);
+    to.x = Math.round(to.x); to.y = Math.round(to.y);
+  }
 }
 placeActors();
 // Camera: the 1000 × 580 world (phones: 1.22× in on the arena). A skill whose effect climbs higher than that (a catalog `camera` entry)
 // pulls the camera back while it plays, just far enough to keep the whole effect and the arena in shot, then eases back in. The camera
 // is a pair of edges, eased together, so the frame never crops what the target shot holds. Clicks map through the same transform.
 const ARENA_BOTTOM = CENTRE.y + (RANGE / 2 + 62) * SQUASH + 13;
-const shotOf = (zoom: number, x: number, y: number) => ({ x, top: y - 290 / zoom, bottom: y + 290 / zoom });
-const homeShot = () => compactStage ? shotOf(1.22, CENTRE.x, CENTRE.y - 5 - 10 / 1.22) : shotOf(1, 500, 290);
-const camera = homeShot();
+const camera = { x: 500, top: 0, bottom: 580 };
+// The full staged effect must fit even at the outer headings, including the 260 px split stance,
+// 300 px orbit lift, both side actors, native climax rectangles and a shake margin.
+const tramMaShot = { x: CENTRE.x, top: -215, bottom: 660 };
+const cameraViewport = { x: 500, y: 290, scale: 1 };
+const cameraPlacement = { caster: from, target: to, viewport: cameraViewport };
 function reachAbove(keys: number[][], ms: number) {
   let i = 0;
   while (i < keys.length - 1 && keys[i + 1][0] <= ms) i++;
-  const [t0, v0] = keys[i], [t1, v1] = keys[Math.min(i + 1, keys.length - 1)];
-  return t1 > t0 && ms > t0 ? v0 + (v1 - v0) * Math.min(1, (ms - t0) / (t1 - t0)) : v0;
-}
-function targetShot(ms: number | undefined) {
-  const home = homeShot(), frame = selected && isInstanced(selected) ? selected.camera : undefined;
-  if (!frame || ms === undefined) return home;
-  // Look a little ahead so the camera is already back when a burst of swords leaves the ground, and a little behind so it holds while
-  // the last of it comes down.
-  let above = 0;
-  for (let t = Math.max(0, ms - 300); t <= ms + 400; t += 50) above = Math.max(above, reachAbove(frame.above, t));
-  const top = Math.min(home.top, to.y - above, from.y - frame.casterAbove), bottom = Math.max(ARENA_BOTTOM + 12, to.y + frame.below, from.y + 24);
-  return bottom - top <= home.bottom - home.top ? home : { x: home.x, top, bottom };
+  const a = keys[i], b = keys[Math.min(i + 1, keys.length - 1)];
+  return b[0] > a[0] && ms > a[0] ? a[1] + (b[1] - a[1]) * Math.min(1, (ms - a[0]) / (b[0] - a[0])) : a[1];
 }
 function moveCamera(deltaMs: number, ms: number | undefined) {
-  const shot = targetShot(ms), k = 1 - Math.exp(-deltaMs / 160);
-  for (const key of ['x', 'top', 'bottom'] as const) camera[key] += Math.abs(shot[key] - camera[key]) < 0.05 ? shot[key] - camera[key] : (shot[key] - camera[key]) * k;
+  const homeSize = compactStage ? 580 / 1.22 : 580;
+  const homeY = compactStage ? CENTRE.y - 5 - 10 / 1.22 : 290;
+  let x = compactStage ? CENTRE.x : 500, top = homeY - homeSize / 2, bottom = homeY + homeSize / 2;
+  const frame = selected && isInstanced(selected) ? selected.camera : undefined;
+  if (previewId === tramMaId) {
+    x = tramMaShot.x; top = tramMaShot.top; bottom = tramMaShot.bottom;
+  } else if (frame && ms !== undefined) {
+    let above = 0;
+    for (let t = Math.max(0, ms - 300); t <= ms + 400; t += 50) above = Math.max(above, reachAbove(frame.above, t));
+    const low = Math.min(top, to.y - above, from.y - frame.casterAbove);
+    const high = Math.max(ARENA_BOTTOM + 12, to.y + frame.below, from.y + 24);
+    if (high - low > homeSize) { top = low; bottom = high; }
+  }
+  const k = 1 - Math.exp(-deltaMs / 160);
+  const dx = x - camera.x, dt = top - camera.top, db = bottom - camera.bottom;
+  if (previewId === tramMaId) { camera.x = x; camera.top = top; camera.bottom = bottom; }
+  else {
+    camera.x += Math.abs(dx) < 0.05 ? dx : dx * k;
+    camera.top += Math.abs(dt) < 0.05 ? dt : dt * k;
+    camera.bottom += Math.abs(db) < 0.05 ? db : db * k;
+  }
   const zoom = 580 / (camera.bottom - camera.top), y = (camera.top + camera.bottom) / 2;
   app.stage.scale.set(zoom); app.stage.pivot.set(camera.x, y); app.stage.position.set(500, 290);
-  const home = homeShot(); scene.backdropEdge.alpha = Math.min(1, Math.max(0, ((camera.bottom - camera.top) / (home.bottom - home.top) - 1) * 5));
-  // Screen-anchored layers of an instanced pack (full-frame dims and glows) cover what the camera shows, not the home frame.
-  instancedRun?.playback.place({ caster: from, target: to, viewport: { x: camera.x, y, scale: VIEWPORT.scale / zoom } });
+  scene.backdropEdge.alpha = Math.min(1, Math.max(0, ((camera.bottom - camera.top) / homeSize - 1) * 5));
+  if (instancedRun) {
+    cameraViewport.x = camera.x; cameraViewport.y = y; cameraViewport.scale = VIEWPORT.scale / zoom;
+    instancedRun.playback.place(cameraPlacement);
+  }
 }
 const scene = createStage(world, from, to, { dummy: dummyTexture() }, ground);
 // Impact tiers (packs baked with an `impact` block): ground feedback draws under both actors' shadows, body
@@ -281,7 +306,7 @@ function readHash() {
   if (product.tier === 'free') selected = packs.find(p => p.id === product.packId)!;
   return true;
 }
-function layoutSelection() { scene.setSwordStand(undefined); ground.range = selected.stageRange ?? RANGE; placeActors(); scene.layout(); }
+function layoutSelection() { scene.setSwordStand(undefined); ground.range = previewId === tramMaId ? 260 : selected.stageRange ?? RANGE; placeActors(); scene.layout(); }
 if (!readHash() && location.hash.startsWith('#product/')) history.replaceState(null, '', '#' + selected.id);
 layoutSelection();
 const selectedId = () => selected.id;
@@ -342,7 +367,10 @@ const catalogView = createCatalogView(products, { colors, labels, native, icons 
 function renderList() { catalogView.renderList(activeProduct); }
 function showProduct(product: CatalogProduct, play = true) {
   ++request;
-  current?.stop(); current = undefined; stopInstanced(); stopSwordAudio(); scene.reset(); loading(false);
+  leaveTramMa();
+  current?.stop(); current = undefined; greatsword.stop(); stopSwordAudio(); scene.reset(); loading(false);
+  if (product.tier !== 'free' || product.packId !== selected.id) greatsword.destroy();
+  previewId = '';
   activeProduct = product;
   if (product.tier === 'free') {
     selected = packs.find(p => p.id === product.packId)!;
@@ -354,6 +382,22 @@ function showProduct(product: CatalogProduct, play = true) {
 }
 function renderSelection() {
   catalogView.renderProduct(activeProduct);
+  const isTramMa = previewId === tramMaId;
+  skillSelect.value = isTramMa ? tramMaId : activeProduct.tier === 'free' && selected.id === swordId ? swordId : '';
+  el('integration').hidden = isTramMa || activeProduct.tier === 'premium';
+  el('sound').closest('label')!.hidden = isTramMa;
+  const actions = document.querySelector<HTMLElement>('.actions')!;
+  if (isTramMa) {
+    actions.hidden = true;
+    el('selected-name').textContent = 'Vạn Kiếm Trảm Ma';
+    el('selected-vi').textContent = '';
+    el('description').textContent = 'Five-beat staging preview. Audio and download are not included in this preview.';
+    el('category').textContent = 'STAGING PREVIEW / KIM / 5 BEATS';
+    document.querySelector<HTMLElement>('.product-info')!.hidden = true;
+    renderList(); return;
+  }
+  document.querySelector<HTMLElement>('.product-info')!.hidden = false;
+  actions.hidden = activeProduct.tier !== 'free';
   el('selected-name').textContent = activeProduct.name.en;
   el('selected-vi').textContent = activeProduct.name.vi === activeProduct.name.en ? '' : activeProduct.name.vi;
   el('description').textContent = activeProduct.description;
@@ -387,12 +431,13 @@ function renderSelection() {
   renderList();
 }
 async function cast() {
+  if (previewId === tramMaId) return castTramMa();
   if (activeProduct.tier !== 'free') return;
   const token = ++request, id = selectedId();
   current?.stop(); current = undefined; stopInstanced(); stopSwordAudio(); scene.reset(); loading(true); unloadOthers(id);
   if (isInstanced(selected)) {
     if (el<HTMLInputElement>('sound').checked) await enableAudio().catch(() => {});
-    if (token === request) return castInstanced(token);
+    if (token === request) return selected.id === swordId ? greatsword.start(castDirection()) : castInstanced(token);
     return;
   }
   releaseInstanced();
@@ -435,7 +480,7 @@ const fxUnder = new Container(), fxOver = new Container();
 { const actors = [scene.caster, scene.dummy].map(a => world.children.indexOf(a as Container)).filter(i => i >= 0); world.addChildAt(fxUnder, actors.length ? Math.min(...actors) : world.children.length); world.addChild(fxOver); }
 const VIEWPORT = { x: 500, y: 290, scale: Math.max(1000 / 960, 580 / 540) };
 let instancedPack: { url: string; pack: InstancedPack } | undefined, instancedLoad: { url: string; task: Promise<InstancedPack> } | undefined;
-let instancedRun: { playback: InstancedPlayback; t0: number; ms: number; token: number; cues: { t: number; event: CueEvent; fired: boolean }[]; source?: AudioBufferSourceNode; rig?: SwordStage } | undefined;
+let instancedRun: { playback: InstancedPlayback; t0: number; ms: number; token: number; tint: number; cues: { t: number; event: CueEvent; fired: boolean }[]; source?: AudioBufferSourceNode; rig?: SwordStage } | undefined;
 const stems = new Map<string, Promise<AudioBuffer>>();
 const instancedExtras = (p: Entry): HostedFile[] => isInstanced(p) ? [...(p.extras ?? []), ...(p.audio ? [{ file: p.audio.metadata, bytes: 0, sha256: '' }, ...p.audio.stems, ...(p.audio.foley ? [p.audio.foley] : [])] : [])].filter(f => f.bytes || f.file.endsWith('.json')) : [];
 async function fetchVerified(url: string, expected: { bytes: number; sha256?: string }): Promise<ArrayBuffer> {
@@ -455,7 +500,7 @@ function loadInstanced(p: Entry, direction: number): Promise<InstancedPack> {
   if (instancedPack?.url === url) return Promise.resolve(instancedPack.pack);
   if (instancedLoad?.url === url) return instancedLoad.task;
   const task = fetchVerified(url, variant).then(buffer => InstancedPack.fromBuffer(buffer)).then(pack => {
-    if (instancedLoad?.url !== url) { pack.destroy(); throw Error(`VFX load cancelled: ${p.id}`); }
+    if (instancedLoad?.task !== task) { pack.destroy(); throw Error(`VFX load cancelled: ${p.id}`); }
     if (instancedRun) stopInstanced();
     instancedPack?.pack.destroy(); instancedPack = { url, pack }; instancedLoad = undefined;
     return pack;
@@ -468,7 +513,7 @@ function loadStem(p: Entry, context: AudioContext): Promise<AudioBuffer> | undef
   if (!stem) return undefined;
   const url = instancedUrl(p, stem.file);
   let task = stems.get(url);
-  if (!task) { task = fetchVerified(url, stem).then(buffer => context.decodeAudioData(buffer)); stems.set(url, task); task.catch(() => stems.delete(url)); }
+  if (!task) { task = fetchVerified(url, stem).then(buffer => context.decodeAudioData(buffer)); stems.set(url, task); task.catch(() => { if (stems.get(url) === task) stems.delete(url); }); }
   return task;
 }
 function stopInstanced() {
@@ -480,9 +525,11 @@ function releaseInstanced() {
   stopInstanced(); instancedLoad = undefined;
   instancedPack?.pack.destroy(); instancedPack = undefined;
 }
-async function castInstanced(token: number) {
-  const p = selected, direction = castDirection();
+async function castInstanced(token: number, direction = castDirection()) {
+  const p = selected;
   try {
+    if (tramMaDisposal) await tramMaDisposal;
+    if (token !== request) return;
     const context = el<HTMLInputElement>('sound').checked ? audio : undefined;
     const [pack, stem] = await Promise.all([loadInstanced(p, direction), context ? loadStem(p, context)?.catch(error => { console.warn(error); return undefined; }) : undefined]);
     if (token !== request) return;
@@ -505,7 +552,7 @@ async function castInstanced(token: number) {
       // The picture follows the audio clock: both start one short scheduling lead from now, the picture offset by the output latency.
       lead = 0.04; source.start(context.currentTime + lead); lead += context.outputLatency || context.baseLatency || 0;
     }
-    instancedRun = { playback, t0: performance.now() + lead * 1000, ms: 0, token, cues, source, rig };
+    instancedRun = { playback, t0: performance.now() + lead * 1000, ms: 0, token, tint: Number.parseInt((colors[p.element] ?? colors.neutral).slice(1), 16), cues, source, rig };
     playback.update(0);
     el('status').textContent = 'Playing · ' + sizeLabel();
   } catch (error) {
@@ -516,8 +563,7 @@ function tickInstanced(): number | undefined {
   const run = instancedRun;
   if (!run) return undefined;
   const ms = run.ms = Math.max(0, performance.now() - run.t0);
-  const tint = Number.parseInt((colors[selected.element] ?? colors.neutral).slice(1), 16);
-  for (const cue of run.cues) if (!cue.fired && cue.t <= ms) { cue.fired = true; scene.cue(cue.event, tint); }
+  for (let i = 0; i < run.cues.length; i++) { const cue = run.cues[i]; if (!cue.fired && cue.t <= ms) { cue.fired = true; scene.cue(cue.event, run.tint); } }
   if (run.playback.update(ms)) return ms;
   stopInstanced();
   if (run.token !== request) return undefined;
@@ -538,21 +584,127 @@ function instancedReadme(p: Entry): string {
     'Docs: https://github.com/lenhonbp/pixijs-skill-vfx/blob/main/docs/pack-format.md', 'Support: lenhon.vfx@gmail.com', '',
   ].join('\n');
 }
+class GreatswordPreview implements PreviewSkill {
+  async init(heading: number) {
+    const token = request, pack = await loadInstanced(selected, heading);
+    if (token !== request) return;
+    const rig = swordStageOf(pack);
+    if (rig) { const stand = swordStagePose(); sampleSwordStage(stand, rig, 0, 0, false); scene.setSwordStand(stand); }
+  }
+  start(heading: number) { return castInstanced(request, heading); }
+  stop() { stopInstanced(); }
+  destroy() { releaseInstanced(); }
+}
+const greatsword = new GreatswordPreview();
+
+function leaveTramMa() {
+  if (!tramMa) return;
+  const old = tramMa;
+  tramMa = undefined;
+  tramMaDisposal = old.destroy().catch(error => { console.warn(error); });
+}
+async function castTramMa() {
+  const token = ++request;
+  tramMa?.stop();
+  loading(false);
+  stageEl.setAttribute('aria-busy', 'true');
+  el('status').textContent = 'Loading · Vạn Kiếm Trảm Ma';
+  try {
+    const { TramMaPreview } = await import('./tram-ma-preview');
+    await tramMaDisposal;
+    if (token !== request || previewId !== tramMaId) return;
+    const skill = tramMa ??= new TramMaPreview({ world, under: fxUnder, over: fxOver, caster: from, impact: to,
+      dummy: scene.dummy, loop: loopControl, shake: shakeControl });
+    scene.prepare(tramMaTimeline);
+    await skill.start((aim + 360) % 360);
+    if (token !== request) return;
+    loading(false);
+    el('status').textContent = 'Playing · Vạn Kiếm Trảm Ma';
+  } catch (error) {
+    if (token !== request) return;
+    loading(false); leaveTramMa();
+    el('status').textContent = 'Could not play. Replay to retry.';
+    console.warn(error);
+  }
+}
+function chooseTramMa() {
+  const product = products.find(p => p.tier === 'free' && p.packId === swordId);
+  if (!product) return;
+  ++request;
+  current?.stop(); current = undefined;
+  greatsword.destroy(); stems.clear(); unloadOthers(''); stopSwordAudio();
+  activeProduct = product;
+  selected = packs.find(p => p.id === swordId)!;
+  previewId = tramMaId;
+  if (location.hash !== '#' + tramMaId) history.pushState(null, '', '#' + tramMaId);
+  layoutSelection(); renderSelection(); app.start();
+  return castTramMa();
+}
+const tramMaTimeline = { move: 'open' as const, windup: 0, release: 1400 };
+skillSelect.onchange = () => {
+  if (skillSelect.value === tramMaId) { void chooseTramMa(); return; }
+  const product = products.find(p => p.tier === 'free' && p.packId === swordId);
+  if (product) showProduct(product);
+};
+
 const swordPose = swordStagePose();
-const handAnchor = { x: 0, y: 0 }; // the pack's hand_r anchor, reused every frame: the caster's right hand goes there at the release
-app.ticker.add((ticker: any) => {
-  moveCamera(ticker.deltaMS, instancedRun && Math.max(0, performance.now() - instancedRun.t0));
+const handAnchor = { x: 0, y: 0 };
+const casterPoseScratch = { x: 0, y: 0, lift: 0, visible: true, facing: 0 };
+const targetPoseScratch = { ...casterPoseScratch };
+const holdHud = el('preview-hold');
+let holdPublished = false;
+function publishHold(frozen: boolean) {
+  if (frozen === holdPublished) return;
+  holdPublished = frozen;
+  holdHud.textContent = frozen ? 'Hit-stop active' : 'Hit-stop off';
+}
+// One app ticker owns preview dispatch. Skill modules never register a ticker or RAF.
+function tickPreview(ticker: Ticker) {
+  const now = performance.now();
+  moveCamera(ticker.deltaMS, instancedRun && Math.max(0, now - instancedRun.t0));
+  if (previewId === tramMaId) {
+    const elapsed = tramMa?.tick(now) ?? -1, frozen = tramMa?.frozen ?? false;
+    publishHold(frozen);
+    scene.animate(frozen ? 0 : ticker.deltaMS, undefined, undefined, elapsed < 0 ? undefined : elapsed);
+    return;
+  }
   const instancedMs = tickInstanced();
   const run = instancedRun;
+  publishHold(!!run && run.playback.hitStopMs > 0 && run.ms >= run.playback.contactMs && run.ms < run.playback.contactMs + run.playback.hitStopMs);
   let authored = instancedMs;
   if (run?.rig && authored !== undefined) {
     const { contactMs, hitStopMs, frame } = run.playback;
     authored -= Math.min(hitStopMs, Math.max(0, authored - contactMs));
-    sampleSwordStage(swordPose, run.rig, frame, authored, el<HTMLInputElement>('shake').checked);
+    sampleSwordStage(swordPose, run.rig, frame, authored, shakeControl.checked);
   }
-  scene.animate(ticker.deltaMS, current?.pose('caster'), current?.pose('target'), current?.elapsedMs ?? authored, current?.anchor('hand_r', 'caster', handAnchor), run?.rig ? swordPose : undefined);
+  scene.animate(ticker.deltaMS, current?.pose('caster', casterPoseScratch), current?.pose('target', targetPoseScratch), current?.elapsedMs ?? authored,
+    current?.anchor('hand_r', 'caster', handAnchor), run?.rig ? swordPose : undefined);
+}
+app.ticker.add(tickPreview);
+
+const fpsHud = el('preview-fps'), memoryHud = el('preview-memory');
+const memory = (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory;
+let lastHeap = memory?.usedJSHeapSize;
+const hudTimer = window.setInterval(() => {
+  fpsHud.textContent = Math.round(app.ticker.FPS) + ' FPS';
+  const heap = memory?.usedJSHeapSize;
+  if (heap !== undefined && lastHeap !== undefined) {
+    const next = Math.round((heap - lastHeap) / Math.max(1, app.ticker.FPS / 4));
+    memoryHud.textContent = 'Heap Δ ' + next + ' B/frame';
+  }
+  lastHeap = heap;
+}, 250);
+for (const link of Array.from(document.querySelectorAll<HTMLAnchorElement>('a[href="#van-kiem-tram-ma"]'))) {
+  link.addEventListener('click', event => {
+    event.preventDefault();
+    void chooseTramMa();
+    document.querySelector('.viewer')!.scrollIntoView({ block: 'start' });
+  });
+}
+window.addEventListener('hashchange', () => {
+  if (location.hash === '#' + tramMaId) void chooseTramMa();
+  else if (readHash()) showProduct(activeProduct);
 });
-window.addEventListener('hashchange', () => { if (readHash()) showProduct(activeProduct); });
 el('replay').onclick = () => void cast();
 el('stage').onclick = event => {
   if ((event.target as HTMLElement).closest('.aim-toolbar, .stage-toolbar')) return;
@@ -689,16 +841,13 @@ window.addEventListener('keydown', event => {
 window.addEventListener('keyup', event => heldArrows.delete(event.code));
 window.addEventListener('blur', () => heldArrows.clear());
 window.addEventListener('keydown', event => { if (event.code === 'Space' && !['INPUT', 'BUTTON', 'TEXTAREA', 'A', 'SELECT', 'VIDEO'].includes((event.target as HTMLElement).tagName)) { event.preventDefault(); void cast(); } });
-renderSelection();
-if (activeProduct.tier === 'free' && isInstanced(selected)) {
+if (!initialTramMa) renderSelection();
+if (initialTramMa) void chooseTramMa();
+else if (activeProduct.tier === 'free' && isInstanced(selected)) {
   loading(true);
   const token = request;
-  loadInstanced(selected, castDirection()).then(pack => {
+  (selected.id === swordId ? greatsword.init(castDirection()) : loadInstanced(selected, castDirection())).then(() => {
     if (token !== request) return;
-    if (selected.id === 'cu-kiem') {
-      const rig = swordStageOf(pack);
-      if (rig) { const stand = swordStagePose(); sampleSwordStage(stand, rig, 0, 0, false); scene.setSwordStand(stand); }
-    }
     loading(false); el('status').textContent = 'Ready · ' + sizeLabel();
   },
     () => { if (token === request) { loading(false); el('status').textContent = 'Pack download failed. Tap Replay to retry.'; } });
@@ -711,7 +860,8 @@ if (activeProduct.tier === 'free' && isInstanced(selected)) {
     if (initialToken === request) { loading(false); el('status').textContent = 'Pack download failed. Tap Replay to retry.'; }
   }
 } else app.stop();
-(window as any).__showcase = { vfx, app, packs: packs.filter(p => !isInstanced(p)), instancedPacks, products, from, to, world, scene, animate: scene.animate, cast, setBackground, get current() { return current; }, instanced: () => instancedRun && { id: instancedRun.playback.pack.manifest.id, direction: instancedRun.playback.pack.manifest.direction, frame: instancedRun.playback.frame, ms: instancedRun.ms, sprites: [...fxUnder.children, ...fxOver.children].filter(c => c.visible).length, audio: !!instancedRun.source }, audioState: () => audio?.state, select(id: string) {
+(window as any).__showcase = { vfx, app, packs: packs.filter(p => !isInstanced(p)), instancedPacks, products, from, to, world, scene, animate: scene.animate, cast, setBackground, preview: () => ({ id: previewId || selected.id, heading: tramMa?.directionDeg ?? (aim + 360) % 360,
+  frame: tramMa?.frame ?? instancedRun?.playback.frame, originMs: tramMa?.originMs, frozen: tramMa?.frozen ?? false }), get current() { return current; }, instanced: () => instancedRun && { id: instancedRun.playback.pack.manifest.id, direction: instancedRun.playback.pack.manifest.direction, frame: instancedRun.playback.frame, ms: instancedRun.ms, sprites: [...fxUnder.children, ...fxOver.children].filter(c => c.visible).length, audio: !!instancedRun.source }, audioState: () => audio?.state, select(id: string) {
   const product = products.find(p => p.id === id);
   if (!product) throw new Error('Unknown catalog product: ' + id);
   showProduct(product, false);
@@ -732,5 +882,6 @@ const updateDockHeight = () => document.documentElement.style.setProperty('--doc
 new ResizeObserver(updateDockHeight).observe(dock); phone.addEventListener('change', updateDockHeight);
 window.addEventListener('pagehide', event => {
   if (event.persisted) return;
-  releaseInstanced(); resize.disconnect(); vfx.destroy(); stopSwordAudio(); void audio?.close(); app.destroy(true, { children: true });
+  ++request; window.clearInterval(hudTimer); app.ticker.remove(tickPreview); leaveTramMa(); greatsword.destroy();
+  resize.disconnect(); vfx.destroy(); stopSwordAudio(); void audio?.close(); app.destroy(true, { children: true });
 }, { once: true });

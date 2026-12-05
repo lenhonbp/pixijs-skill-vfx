@@ -1,0 +1,109 @@
+// Copyright (c) 2026 lenhonbp <lenhonbp@gmail.com> — MIT
+// Run on the production build: npm run build:showcase && npm run check:preview
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { readFile, readdir } from 'node:fs/promises';
+import { extname, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+
+const dist = fileURLToPath(new URL('../dist/', import.meta.url)).replace(/\/$/, '');
+const files = await readdir(dist, { recursive: true });
+assert.deepEqual(files.filter(p => p.endsWith('.html')), ['index.html']);
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp' };
+const server = createServer(async (req, res) => {
+  const pathname = new URL(req.url, 'http://localhost').pathname;
+  const file = resolve(dist, pathname === '/' ? 'index.html' : '.' + pathname);
+  try {
+    if (!file.startsWith(dist + sep)) throw Error('outside build');
+    const data = await readFile(file);
+    res.writeHead(200, { 'Content-Type': types[extname(file)] ?? 'application/octet-stream' }).end(data);
+  } catch { res.writeHead(404).end(); }
+});
+await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+const base = 'http://127.0.0.1:' + server.address().port;
+const catalog = JSON.parse(await readFile(new URL('../src/instanced-catalog.json', import.meta.url)));
+const sword = catalog.packs.find(p => p.id === 'cu-kiem');
+const release = sword.base + '/' + sword.release + '/';
+const localPacks = process.env.PREVIEW_PACK_DIR;
+let browser;
+try {
+  browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH,
+    args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+  });
+  for (const viewport of [{ width: 1280, height: 820 }, { width: 375, height: 750 }]) {
+    const phone = viewport.width < 720;
+    const page = await browser.newPage({ viewport, isMobile: phone, hasTouch: phone });
+    if (localPacks) await page.route(release + '*.vfxb', async route => {
+      const file = new URL(route.request().url()).pathname.split('/').pop();
+      return route.fulfill({ path: resolve(localPacks, file), headers: { 'Access-Control-Allow-Origin': '*' } });
+    });
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto(base + '/#van-kiem-tram-ma');
+    await page.waitForFunction(() => window.__showcase?.preview().frame > 0);
+    await page.evaluate(() => { window.testCanvas = window.__showcase.app.canvas; window.testTickers = window.__showcase.app.ticker.count; });
+    const selector = page.locator('#skill-selector');
+    const labels = ['right', 'down-right', 'down', 'down-left', 'left', 'up-left', 'up', 'up-right'];
+    for (let i = 0; i < 8; i++) {
+      if (i) await selector.selectOption('van-kiem-tram-ma');
+      if (phone) await page.evaluate(() => scrollTo(0, document.querySelector('.library').getBoundingClientRect().top + scrollY - 65));
+      const direction = page.getByRole('button', { name: 'Cast ' + labels[i], exact: true });
+      try { await direction.click({ timeout: 5000 }); }
+      catch (error) { throw Error(JSON.stringify(await direction.boundingBox()) + ' · ' + await page.evaluate(() => [scrollX, scrollY, innerWidth, innerHeight]), { cause: error }); }
+      await page.waitForFunction(deg => {
+        const p = window.__showcase.preview();
+        return p.id === 'van-kiem-tram-ma' && p.heading === deg && p.frame > 0 && document.querySelector('#status').textContent.startsWith('Playing');
+      }, i * 45);
+      // Advance the one real stage ticker and WebGL renderer at an exact cast time.
+      const pose = await page.evaluate(() => {
+        const s = window.__showcase, origin = s.preview().originMs, ticker = s.app.ticker;
+        ticker.stop();
+        const original = performance.now;
+        try {
+          performance.now = () => origin + 3990;
+          ticker.update(ticker.lastTime + 1000 / 60);
+          s.app.render();
+          return s.preview();
+        } finally { performance.now = original; }
+      });
+      assert.ok(pose.frozen && pose.frame >= 119 && pose.frame <= 122, JSON.stringify(pose));
+      assert.equal(await page.locator('#preview-hold').textContent(), 'Hit-stop active');
+      const composition = await page.evaluate(() => {
+        const { world, app } = window.__showcase;
+        const boxes = [];
+        function visit(node) {
+          if (!node.visible || node.alpha <= 0.004) return;
+          if (node.texture) {
+            const b = node.getBounds();
+            boxes.push([b.minX, b.minY, b.maxX, b.maxY]);
+          }
+          for (const child of node.children ?? []) visit(child);
+        }
+        for (const id of ['tram-ma-ground', 'tram-ma-air']) visit(world.getChildByLabel(id, true));
+        return { boxes, width: app.screen.width, height: app.screen.height };
+      });
+      assert.ok(composition.boxes.length > 0, 'impact has live atlas sprites');
+      assert.ok(composition.boxes.every(([l, t, r, b]) => l >= -1 && t >= -1 && r <= composition.width + 1 && b <= composition.height + 1),
+        'impact sprites fit ' + i * 45 + '° at ' + viewport.width);
+      await selector.selectOption('cu-kiem');
+      await page.waitForFunction(deg => window.__showcase.instanced()?.direction === deg, i * 45);
+      console.log('  ' + viewport.width + ' px · ' + i * 45 + '°');
+      const state = await page.evaluate(() => {
+        const s = window.__showcase;
+        return { id: s.instanced().id, canvas: s.app.canvas === window.testCanvas, ticker: s.app.ticker.count, originalTicker: window.testTickers,
+          stale: Boolean(s.world.getChildByLabel('tram-ma-ground', true) || s.world.getChildByLabel('tram-ma-air', true)),
+          filters: s.scene.dummy.filters?.length ?? 0, canvasCount: document.querySelectorAll('#stage canvas').length };
+      });
+      assert.deepEqual(state, { id: sword.assetId, canvas: true, ticker: state.originalTicker, originalTicker: state.originalTicker, stale: false, filters: 0, canvasCount: 1 });
+    }
+    assert.deepEqual(errors, []);
+    assert.equal(new URL(page.url()).pathname, '/');
+    console.log('PASS 8 headings, 16 casts at ' + viewport.width + ' px · single canvas, zero stale layers or filters');
+    await page.close();
+  }
+} finally {
+  await browser?.close();
+  server.close();
+}

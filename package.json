@@ -13,7 +13,7 @@
   "scripts": {
     "build": "npm run build:runtime && npm run build:showcase",
     "build:runtime": "npm --prefix runtime run build",
-    "build:showcase": "vite build --config showcase/vite.config.ts && vite build --config showcase/vite.van-kiem.config.ts",
+    "build:showcase": "vite build --config showcase/vite.config.ts",
     "dev:showcase": "vite --config showcase/vite.config.ts",
     "check:runtime": "node runtime/test/smoke.mjs",
     "bench": "node runtime/test/bench-gc.mjs",
@@ -28,7 +28,8 @@
     "check:hub": "node --test hub/test/page.test.mjs hub/test/props-feature.test.mjs",
     "typecheck": "npm --prefix runtime run typecheck && tsc -p showcase",
     "check:docs": "node scripts/check-docs.mjs",
-    "sync:brand": "node scripts/sync-brand.mjs"
+    "sync:brand": "node scripts/sync-brand.mjs",
+    "check:preview": "node showcase/test/unified-preview.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.25.0",

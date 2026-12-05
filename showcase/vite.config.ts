@@ -49,6 +49,6 @@ function headers(): Plugin {
   };
 }
 export default defineConfig({
-  root: 'showcase', base: './', plugins: [headers(), stagedFx(false)], build: { target: 'es2022', outDir: 'dist', emptyOutDir: true },
+  root: 'showcase', base: './', plugins: [headers(), stagedFx()], build: { target: 'es2022', outDir: 'dist', emptyOutDir: true },
   ...(packs ? { define: { 'import.meta.env.VITE_PACKS_URL': JSON.stringify(packs) } } : {}),
 });

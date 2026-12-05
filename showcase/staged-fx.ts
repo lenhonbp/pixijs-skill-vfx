@@ -4,11 +4,11 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Plugin } from 'vite';
 
-// Staged climax packs the Vạn Kiếm Trảm Ma demo (van-kiem.html) plays: served from staging/ under /fx in dev, copied to fx/ when `emit`.
+// Staged climax packs the canonical showcase loads on demand: served from staging/ under /fx in dev and emitted on build.
 const FX_DIRS = ['climax-sword-impact', 'van-kiem-tram-ma'];
 const fxPath = (dir: string, f = '') => fileURLToPath(new URL(`../staging/${dir}/${f}`, import.meta.url));
 const fxFiles = (dir: string) => readdirSync(fxPath(dir)).filter(f => /^(atlas.*\.json|heading-\d{3}\.json|.*\.webp)$/.test(f));
-export function stagedFx(emit: boolean): Plugin {
+export function stagedFx(): Plugin {
   return {
     name: 'staged-fx',
     configureServer(server) {
@@ -20,7 +20,7 @@ export function stagedFx(emit: boolean): Plugin {
       });
     },
     generateBundle() {
-      if (emit) for (const dir of FX_DIRS) for (const f of fxFiles(dir)) this.emitFile({ type: 'asset', fileName: `fx/${dir}/${f}`, source: readFileSync(fxPath(dir, f)) });
+      for (const dir of FX_DIRS) for (const f of fxFiles(dir)) this.emitFile({ type: 'asset', fileName: `fx/${dir}/${f}`, source: readFileSync(fxPath(dir, f)) });
     },
   };
 }
