@@ -11,7 +11,7 @@ import { build } from 'esbuild';
 import { chromium } from 'playwright';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { dirname, extname, resolve } from 'node:path';
+import { dirname, extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -78,9 +78,12 @@ const server = createServer(async (req, res) => {
   const url = decodeURIComponent(req.url.split('?')[0]);
   if (url === '/') { res.setHeader('content-type', 'text/html'); return res.end('<!doctype html><body><script src="/bench.js"></script>'); }
   if (url === '/bench.js') { res.setHeader('content-type', 'text/javascript'); return res.end(code); }
-  try { const body = await readFile(resolve(root, '.' + url)); res.setHeader('content-type', types[extname(url)] ?? 'application/octet-stream'); res.end(body); }
+  const file = resolve(root, '.' + url);
+  if (!file.startsWith(root + sep)) { res.statusCode = 403; return res.end(); }
+  try { const body = await readFile(file); res.setHeader('content-type', types[extname(url)] ?? 'application/octet-stream'); res.end(body); }
   catch { res.statusCode = 404; res.end(); }
-}).listen(0);
+}).listen(0, '127.0.0.1');
+await new Promise(r => server.once('listening', r));
 const port = server.address().port;
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--js-flags=--expose-gc'] });
 try {
