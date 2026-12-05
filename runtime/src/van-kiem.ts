@@ -93,7 +93,7 @@ const columnTexture = () => canvasTexture('column', 32, 128, c => {
 });
 /** Set-up only: shade a compact cluster of soft, scalloped cloud volumes.
  * Directional rim and a charcoal underside give it a readable silhouette. */
-const apexMistTexture = () => canvasTexture('apex-cloud-mass', 192, 112, c => {
+const apexMistTexture = () => canvasTexture('apex-storm-mass', 192, 112, c => {
   const w = 192, h = 112, image = c.createImageData(w, h), pixels = image.data;
   const blobs = [[-.59,.08,.37,.42],[-.31,-.13,.38,.58],[.00,-.18,.45,.59],[.38,.02,.44,.48],[.63,.14,.27,.38]];
   for (let y = 0; y < h; y++) {
@@ -112,15 +112,38 @@ const apexMistTexture = () => canvasTexture('apex-cloud-mass', 192, 112, c => {
       }
       const body = smoothUnit(shell * 1.28), a = Math.round(241 * smoothUnit(shell * 4.3));
       const turbulent = .5 + .34 * Math.sin(u * 13.6 + 2.2 * Math.sin(vy * 7)) * Math.cos(vy * 9.7 - u * 5);
-      const lit = 55 + 104 * rim + 43 * body + 17 * turbulent - 23 * smoothUnit((v + .10) * 1.6);
+      const lit = 26 + 77 * rim + 35 * body + 14 * turbulent - 15 * smoothUnit((v + .10) * 1.6);
       const i = (y * w + x) * 4;
-      pixels[i] = lit; pixels[i + 1] = lit + 3; pixels[i + 2] = lit + 8;
+      pixels[i] = lit; pixels[i + 1] = lit + 5; pixels[i + 2] = lit + 12;
       pixels[i + 3] = a < 6 ? 0 : a;
     }
   }
   c.putImageData(image, 0, 0);
 });
 
+/** Three variations of a short stepped channel; alpha falls off at the cloud-side
+ * end. Sprites reveal inward toward the weld, not outward from the weapon. */
+const stormArcTexture = (variant: number) => canvasTexture('apex-storm-arc:' + variant, 147, 53, c => {
+  const z = variant * 2;
+  const main = [[2,26],[20,19-z],[33,25+z],[48,17],[63,25-z],[72,29],[96,18+z],[112,31-z],[125,23+z],[143,26]];
+  const branch = [[48,17],[60,10-z],[75,13],[82,5+z]];
+  const twig = [[96,18+z],[111,10],[116,4+z]];
+  const tail = [[72,29],[86,39-z],[97,36+z],[106,46-z]];
+  const draw = (v: number[][]) => {
+    c.beginPath(); c.moveTo(v[0][0], v[0][1]);
+    for (let i = 1; i < v.length; i++) c.lineTo(v[i][0], v[i][1]);
+    c.stroke();
+  };
+  c.lineJoin = 'round'; c.lineCap = 'round';
+  c.strokeStyle = 'rgba(91,164,235,.30)'; c.lineWidth = 5.8; draw(main);
+  c.strokeStyle = 'rgba(152,219,255,.65)'; c.lineWidth = 2.6; draw(main);
+  c.strokeStyle = 'rgba(238,251,255,.95)'; c.lineWidth = 1.3; draw(main);
+  c.strokeStyle = 'rgba(147,206,250,.69)'; c.lineWidth = .95; draw(branch); draw(twig); draw(tail);
+  const fade = c.createLinearGradient(0, 0, 147, 0);
+  fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(.18, 'rgba(0,0,0,.8)');
+  fade.addColorStop(.79, 'rgba(0,0,0,1)'); fade.addColorStop(1, 'rgba(0,0,0,.9)');
+  c.globalCompositeOperation = 'destination-in'; c.fillStyle = fade; c.fillRect(0, 0, 147, 53);
+});
 /** Ground-width cel. Bottom-facing edge is the actual pressure front; the
  * lower dark area leads into a taller dust bank behind it. No opaque disk. */
 const wavePocketTexture = (accent: boolean) => canvasTexture(accent ? 'wave-dust-rim' : 'wave-dust-matte', 104, 43, c => {
@@ -201,7 +224,8 @@ export class VanKiemTramMa {
   private readonly apexMist: PIXI.Sprite[] = [];
   private readonly apex = new Float64Array(2);
   private readonly tipContact: PIXI.Sprite | null;
-  private readonly apexSpark: PIXI.Sprite | null;
+  private readonly stormArcs: PIXI.Sprite[] = [];
+  private readonly mistBreakMs: number;
   readonly motes: PIXI.Sprite[] = [];
   readonly embers: PIXI.Sprite[] = [];
   private readonly smoke: PIXI.Sprite[] = [];
@@ -288,13 +312,12 @@ export class VanKiemTramMa {
         s.label = 'tram-ma-apex-mist-' + i; this.apexMist.push(s);
       }
     }
-    const spark = polish ? options.textures['D-soft-white-tip'] : undefined;
-    this.apexSpark = spark ? sprite(air, spark, true) : null;
-    if (this.apexSpark) {
-      this.apexSpark.label = 'tram-ma-apex-spark';
-      this.apexSpark.tint = 0x9af9ed;
-      this.apexSpark.scale.set(.48 * k, .44 * k);
-      this.apexSpark.rotation = -.40;
+    if (polish) {
+      for (let i = 0; i < 6; i++) {
+        const arc = sprite(air, stormArcTexture(i % 3), true, 0, 26 / 53);
+        arc.label = 'tram-ma-storm-arc-' + i;
+        this.stormArcs.push(arc);
+      }
     }
     this.tipContact = polish ? sprite(air, dotTexture(), true) : null;
     if (this.tipContact) {
@@ -366,6 +389,15 @@ export class VanKiemTramMa {
     this.firstWeaponFrame = firstWeapon;
     this.apex[0] = this.ix + apexX * k; this.apex[1] = this.iy + apexY * k;
     const descent = c.timeOf(h.descentFrame);
+    let crossing = Infinity;
+    if (polish) {
+      for (let frame = h.descentFrame + 1; frame < h.impactFrame && crossing === Infinity; frame++) {
+        for (let r = h.offsets[frame - 1]; r < h.offsets[frame]; r++) {
+          if (h.layer[r] === 0 && h.y[r] - apexY >= 7) { crossing = c.timeOf(frame); break; }
+        }
+      }
+    }
+    this.mistBreakMs = crossing;
     const orbit = options.orbitBehindActors;
     const orbitRear = orbit?.addChild(new PIXI.Container({ label: 'tram-ma-summon-rear' }));
     if (orbitRear) this.roots.push(orbitRear);
@@ -447,7 +479,7 @@ export class VanKiemTramMa {
     this.coilBack.alpha = this.coilFront.alpha = 0;
     for (let i = 0; i < this.apexMist.length; i++) this.apexMist[i].alpha = 0;
     if (this.tipContact) this.tipContact.alpha = 0;
-    if (this.apexSpark) this.apexSpark.alpha = 0;
+    for (let i = 0; i < this.stormArcs.length; i++) this.stormArcs[i].alpha = 0;
     for (let i = 0; i < SOLO; i++) { const s = this.solo[i]; if (s) s.alpha = 0; }
   }
 
@@ -706,13 +738,8 @@ export class VanKiemTramMa {
   private drawSheetFour(): void {
     const h = this.heading, frame = this.climax.frame, t = this.t[0], q = this.t[1], k = this.k;
     this.coilBack.alpha = this.coilFront.alpha = 0;
-    if (this.apexMist.length) this.drawApexMist();
-    if (this.apexSpark) {
-      // A short ionization arc previews the upper weld. No full coil floats on its own.
-      const u = (t - this.orbitWeld[0] + 364) / 174;
-      this.apexSpark.position.set(this.apex[0] + 43 * k, this.apex[1] - 52 * k);
-      show(this.apexSpark, u > 0 && u < 1 ? .78 * Math.sin(Math.PI * u) ** 2 : 0);
-    }
+    if (this.stormArcs.length) this.drawStormArcs();
+    let travel = 0;
     if (frame >= this.firstWeaponFrame && frame <= h.impactFrame) {
       for (let r = h.offsets[frame - 1], end = h.offsets[frame]; r < end; r++) {
         if (h.layer[r] !== 0) continue;
@@ -721,12 +748,14 @@ export class VanKiemTramMa {
         const a = Math.min(1, since / 140) * (0.67 + 0.22 * Math.sin(since * 0.031));
         const x = this.ix + h.x[r] * k, y = this.iy + h.y[r] * k;
         const body = this.climax.airborneWeaponAlpha;
-        const charge = this.apexSpark ? smoothUnit((body - .39) / .31) : .46 + .54 * body;
+        const charge = this.stormArcs.length ? smoothUnit((body - .39) / .31) : .46 + .54 * body;
+        travel = (y - this.apex[1]) / k;
         this.coilPose(this.coilBack, pose, x, y, 0.72 * a * charge);
         this.coilPose(this.coilFront, pose + 4, x, y, a * charge);
         break;
       }
     }
+    if (this.apexMist.length) this.drawApexMistForTravel(travel);
     for (let i = 0; i < VK_SMOKE; i++) {
       const s = this.smoke[i], u = (q - (34 + i * 31)) / (590 + i % 3 * 69);
       if (u <= 0 || u >= 1) { show(s, 0); continue; }
@@ -739,25 +768,45 @@ export class VanKiemTramMa {
     }
   }
 
-  /** Volumetric bank remains at the apex. Only the two inner rims are
-   * dragged apart/downward by the falling blade, opening negative space. */
-  private drawApexMist(): void {
+  /** Pulses come from both cloud lips and converge successively on the hilt,
+   * spine and lower weld; they never form a free-floating coil. */
+  private drawStormArcs(): void {
     const t = this.t[0], k = this.k;
-    const start = this.orbitWeld[0] - 380, fall = this.orbitWeld[2] + 130;
-    const tear = smoothUnit((t - fall) / 177);
-    const drift = 12 * smoothUnit((t - start) / 1250);
-    const dissolve = smoothUnit((t - fall - 74) / 306);
+    for (let i = 0; i < this.stormArcs.length; i++) {
+      const arc = this.stormArcs[i], group = i >> 1, right = (i & 1) !== 0;
+      const begin = this.orbitWeld[group] - (group === 0 ? 330 : 193) + (right ? 43 : 0);
+      const u = (t - begin) / (group === 0 ? 265 : 190);
+      if (u <= 0 || u >= 1) { show(arc, 0); continue; }
+      const reach = smoothUnit(u / .78), fade = (1 - smoothUnit((u - .80) / .20));
+      const x = right ? 103 - group * 13 : -137 + group * 17;
+      const y = right ? -50 + group * 7 : -55 + group * 8;
+      const targetY = -59 + 37 * group, dx = -x, dy = targetY - y;
+      arc.position.set(this.apex[0] + x * k, this.apex[1] + y * k);
+      arc.rotation = Math.atan2(dy, dx);
+      arc.scale.set(Math.hypot(dx, dy) / 143 * k * (.18 + .82 * reach), (.63 - group * .09) * k * (right ? -1 : 1));
+      const pulse = .71 + .29 * Math.sin(47 * u + i * 2.3) ** 2;
+      show(arc, smoothUnit(u / .18) * fade * pulse * (group === 0 ? .90 : .75));
+    }
+  }
+
+  /** Start the opening only after the real drawn sword pose crosses the lip.
+   * Motion is in two pockets, not a non-uniform stretch of the whole bank. */
+  private drawApexMistForTravel(travel: number): void {
+    const t = this.t[0], k = this.k, start = this.orbitWeld[0] - 421;
+    const fromCross = t - this.mistBreakMs;
+    const tear = fromCross < 0 ? 0 : smoothUnit((travel - 7) / 43);
+    const drift = 11 * smoothUnit((t - start) / 1360);
+    const dissolve = smoothUnit((fromCross - 23) / 369);
     for (let i = 0; i < this.apexMist.length; i++) {
       const s = this.apexMist[i];
-      const alpha = smoothUnit((t - start - i * 73) / 315) * (1 - dissolve);
+      const alpha = smoothUnit((t - start - i * 65) / 319) * (1 - dissolve);
       if (alpha <= .005) { show(s, 0); continue; }
-      const x = i === 0 ? -97 : i === 1 ? -46 - 43 * tear : 47 + 29 * tear;
-      const y = i === 0 ? -30 : i === 1 ? -15 + 53 * tear : -33 + 36 * tear;
+      const x = i === 0 ? -94 - 9 * tear : i === 1 ? -46 - 44 * tear : 52 + 60 * tear;
+      const y = i === 0 ? -32 : i === 1 ? -16 + 32 * tear : -29 + 26 * tear;
       s.position.set(this.apex[0] + (x + drift) * k, this.apex[1] + y * k);
-      s.rotation = i === 0 ? .06 : i === 1 ? .20 - .54 * tear : -.14 + .59 * tear;
-      s.scale.set((i === 0 ? 1.18 : i === 1 ? .71 - .18 * tear : .62) * k,
-        (i === 0 ? .97 : i === 1 ? .68 + .17 * tear : .58) * k);
-      show(s, alpha * (i === 0 ? .86 : i === 1 ? .66 : .44));
+      s.rotation = i === 0 ? .06 : i === 1 ? .18 - .35 * tear : -.12 + .30 * tear;
+      s.scale.set((i === 0 ? 1.21 : i === 1 ? .76 : .70) * k, (i === 0 ? .99 : i === 1 ? .71 : .62) * k);
+      show(s, alpha * (i === 0 ? .92 : i === 1 ? .75 : .64));
     }
   }
 

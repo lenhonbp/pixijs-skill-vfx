@@ -139,13 +139,13 @@ try {
         const effects = () => page.evaluate(() => {
           const { world, app, scene } = window.__showcase;
           const mist = [0, 1, 2].map(i => world.getChildByLabel('tram-ma-apex-mist-' + i, true));
-          const spark = world.getChildByLabel('tram-ma-apex-spark', true);
+          const arcs = Array.from({ length: 6 }, (_, i) => world.getChildByLabel('tram-ma-storm-arc-' + i, true));
           const core = world.getChildByLabel('tram-ma-contact-core', true);
           const main = scene.dummy.filters?.some(f => f.enabled) ?? false;
           const sides = [0, 1].map(i => world.getChildByLabel('tram-ma-side-body-' + i, true).filters?.some(f => f.enabled) ?? false);
           const receiver = world.getChildByLabel('tram-ma-main-receiver', true);
           const pose = receiver.getLocalBounds();
-          return { mist: mist.map(s => s.alpha), cloudY: mist.map(s => s.y), spark: spark.alpha, core: core.alpha, main, sides, pose: [pose.minY, pose.maxY],
+          return { mist: mist.map(s => s.alpha), cloudY: mist.map(s => s.y), arcs: arcs.map(s => s.alpha), core: core.alpha, main, sides, pose: [pose.minY, pose.maxY],
             clipped: mist.filter(s => s.alpha > .01).some(s => {
               const b = s.getBounds(); return b.minX < -1 || b.minY < -1 || b.maxX > app.screen.width + 1 || b.maxY > app.screen.height + 1;
             }) };
@@ -153,20 +153,24 @@ try {
         // Replay before sampling earlier beats; the climax player only advances.
         await page.locator('#replay').click();
         await page.waitForFunction(() => document.querySelector('#status').textContent.startsWith('Playing'));
-        await sample(2250);
+        await sample(2180);
         assert.ok((await effects()).mist.every(a => a === 0));
-        const early = await sample(2380);
-        assert.ok((await effects()).spark > .45 && early.front === 0 && early.rear === 0, 'small arc before the coil can attach');
+        const early = await sample(2430);
+        assert.ok((await effects()).arcs.slice(0, 2).every(a => a > .48) && early.front === 0 && early.rear === 0,
+          'both storm lips feed a local arc before the coil can attach');
         await sample(2760);
         const forming = await effects();
-        assert.ok(forming.mist[0] > .5 && forming.mist[0] > forming.mist[2] * 1.6, JSON.stringify(forming));
+        assert.ok(forming.mist[0] > .5 && forming.mist[0] > forming.mist[2] * 1.3, JSON.stringify(forming));
         assert.equal(forming.clipped, false);
         await sample(3330);
+        const beforeLip = await effects();
+        assert.deepEqual(beforeLip.cloudY, forming.cloudY, 'the rim is still closed during the almost static wind-up');
+        await sample(3565);
         const torn = await effects();
-        assert.ok(torn.mist.some(a => a > .2), 'the cloud parts on descent, not before it');
+        assert.ok(torn.mist.some(a => a > .2), 'the cloud opens and remains visible during descent');
         assert.equal(torn.cloudY[0], forming.cloudY[0], 'the anchored bank does not follow the sword');
-        assert.ok(torn.cloudY[1] > forming.cloudY[1] + 38, 'the lower rim is pulled down');
-        await sample(3560);
+        assert.ok(torn.cloudY[1] > forming.cloudY[1] + 24, 'visible blade motion opens the lower rim');
+        await sample(3820);
         assert.ok((await effects()).mist.every(a => a === 0));
         await sample(3932);
         const pre = await effects();
