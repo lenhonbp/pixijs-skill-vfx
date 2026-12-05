@@ -53,6 +53,9 @@ svg { flex-shrink: 0; vertical-align: middle; }
 h1 { margin: 0 0 14px; font-size: clamp(38px, 4vw, 52px); line-height: 1.08; letter-spacing: -0.03em; font-weight: 600; text-wrap: balance; }
 h1 em { color: var(--gold); font-style: normal; font-weight: 600; }
 .lede { margin: 0; max-width: 52ch; font-size: 13px; line-height: 1.75; color: var(--muted); }
+.demo-link { display: inline-flex; align-items: center; gap: 10px; margin-top: 18px; padding: 10px 16px; min-height: 44px; border: 1px solid var(--line-strong); border-radius: var(--lh-radius); color: var(--gold); font-size: 12px; font-weight: 500; }
+.demo-link:hover { color: var(--text); border-color: var(--gold); }
+.demo-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 10px var(--gold); }
 .intro-note { flex: 0 0 260px; margin-right: 12px; padding-left: 36px; border-left: 1px solid var(--line-strong); }
 .intro-note .eyebrow { margin-bottom: 14px; font-size: 11px; letter-spacing: 1.8px; color: var(--quiet); }
 .collection-stat { display: flex; align-items: center; gap: 18px; }

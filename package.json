@@ -13,7 +13,7 @@
   "scripts": {
     "build": "npm run build:runtime && npm run build:showcase",
     "build:runtime": "npm --prefix runtime run build",
-    "build:showcase": "vite build --config showcase/vite.config.ts",
+    "build:showcase": "vite build --config showcase/vite.config.ts && vite build --config showcase/vite.van-kiem.config.ts",
     "dev:showcase": "vite --config showcase/vite.config.ts",
     "check:runtime": "node runtime/test/smoke.mjs",
     "bench": "node runtime/test/bench-gc.mjs",
