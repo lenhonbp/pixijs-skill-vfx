@@ -3,7 +3,7 @@
 // Instanced LVFX packs (`format: "lenhon-vfx-instanced"`): one LVFX container per bake direction holding a JSON manifest,
 // the texture sheets and an LVQT v2 track. Every keyframe lists affine quads (x, y, a, b, c, d, u0, v0, u1, v1, alpha)
 // anchored to the caster's feet, the target's feet or the viewport centre. Playback only writes sprite transforms.
-import { Container, Sprite, Texture } from 'pixi.js';
+import { Container, Matrix, Sprite, Texture } from 'pixi.js';
 import { frameTexture, setMatrix } from './compat.js';
 import { readLvfx } from './format.js';
 
@@ -163,6 +163,27 @@ async function decodeSheet(name: string, bytes: Uint8Array): Promise<Texture> {
   } finally { URL.revokeObjectURL(src); }
 }
 
+// Row geometry is immutable. Decompose flipped UV quads once in native units before playback.
+const ROW_TRANSFORM = 7;
+function cacheTransforms(part: InstancedTrack['local'], rows: Uint16Array, frames: Texture[]): Float64Array {
+  const out = new Float64Array(part.rows * ROW_TRANSFORM);
+  const mat = new Matrix(), pose = { rotation: 0, position: { x: 0, y: 0 }, pivot: { x: 0, y: 0 },
+    scale: { x: 1, y: 1 }, skew: { x: 0, y: 0 } };
+  const q = part.floats;
+  for (let r = 0; r < rows.length; r++) {
+    const i = r * QUAD_FLOATS, j = r * ROW_TRANSFORM, texture = frames[rows[r]];
+    let ax = q[i + 2], ay = q[i + 3], bx = q[i + 4], by = q[i + 5], x = q[i], y = q[i + 1];
+    if (q[i + 6] > q[i + 8]) { x += ax; y += ay; ax = -ax; ay = -ay; }
+    if (q[i + 7] > q[i + 9]) { x += bx; y += by; bx = -bx; by = -by; }
+    const w = texture.frame.width, h = texture.frame.height;
+    out[j] = x; out[j + 1] = y;
+    if (ay === 0 && bx === 0) { out[j + 2] = ax / w; out[j + 3] = by / h; continue; }
+    mat.set(ax / w, ay / w, bx / h, by / h, 0, 0).decompose(pose);
+    out[j + 2] = pose.scale.x; out[j + 3] = pose.scale.y;
+    out[j + 4] = pose.rotation; out[j + 5] = pose.skew.x; out[j + 6] = pose.skew.y;
+  }
+  return out;
+}
 /** One decoded direction of an instanced pack, resident on the GPU. Share it between any number of playbacks. */
 export class InstancedPack {
   private constructor(
@@ -174,6 +195,7 @@ export class InstancedPack {
     /** Index into `frames` for every local / viewport row. */
     readonly rowFrames: [Uint16Array, Uint16Array],
     readonly byteLength: number,
+    readonly rowTransforms: [Float64Array, Float64Array],
   ) {}
   static async load(url: string, key = 'lenhon-vfx'): Promise<InstancedPack> {
     const response = await fetch(url);
@@ -242,7 +264,8 @@ export class InstancedPack {
         }
         return out;
       }) as [Uint16Array, Uint16Array];
-      return new InstancedPack(manifest, track, textures, frames, rowFrames, bytes);
+      return new InstancedPack(manifest, track, textures, frames, rowFrames, bytes,
+        [cacheTransforms(track.local, rowFrames[0], frames), cacheTransforms(track.viewport, rowFrames[1], frames)]);
     } catch (error) { frames.forEach(t => t.destroy()); textures.forEach(t => t.destroy(true)); throw error; }
   }
   /** Distance in screen pixels between the baked caster and target anchors. */
@@ -337,7 +360,7 @@ export class InstancedPlayback {
   private draw(partIndex: 0 | 1, frame: number): void {
     const track = this.pack.track, part = partIndex ? track.viewport : track.local, rowFrames = this.pack.rowFrames[partIndex];
     const q = part.floats, m = part.bytes, a = this.anchors, frames = this.pack.frames, split = this.over !== this.under;
-    const k = partIndex ? this.viewportScale : this.scale;
+    const k = partIndex ? this.viewportScale : this.scale, poses = this.pack.rowTransforms[partIndex];
     const sx = track.shake[frame * 2] * this.shakeScale, sy = track.shake[frame * 2 + 1] * this.shakeScale;
     for (let r = part.offsets[frame], end = part.offsets[frame + 1]; r < end; r++) {
       const b = r * QUAD_BYTES, i = r * QUAD_FLOATS, flags = m[b + 2], anchor = m[b] * 2, flash = flags & FLAG_FLASH;
@@ -345,12 +368,18 @@ export class InstancedPlayback {
       const sprite = after ? this.overSprites[this.overCount++] : this.underSprites[this.underCount++];
       const texture = frames[rowFrames[r]];
       if (sprite.texture !== texture) sprite.texture = texture;
-      const w = texture.frame.width, h = texture.frame.height;
-      let ax = q[i + 2], ay = q[i + 3], bx = q[i + 4], by = q[i + 5];
-      let x = q[i] + (flash ? 0 : sx), y = q[i + 1] + (flash ? 0 : sy);
-      if (q[i + 6] > q[i + 8]) { x += ax; y += ay; ax = -ax; ay = -ay; }
-      if (q[i + 7] > q[i + 9]) { x += bx; y += by; bx = -bx; by = -by; }
-      setMatrix(sprite, k * ax / w, k * ay / w, k * bx / h, k * by / h, a[anchor] + k * x, a[anchor + 1] + k * y);
+      const j = r * ROW_TRANSFORM, shx = flash ? 0 : sx, shy = flash ? 0 : sy;
+      const x = a[anchor] + k * (poses[j] + shx), y = a[anchor + 1] + k * (poses[j + 1] + shy);
+      if (k > 0) {
+        sprite.position.set(x, y);
+        sprite.scale.set(k * poses[j + 2], k * poses[j + 3]);
+        sprite.rotation = poses[j + 4];
+        sprite.skew.set(poses[j + 5], poses[j + 6]);
+      } else {
+        const w = texture.frame.width, h = texture.frame.height;
+        const u = q[i + 6] > q[i + 8] ? -1 : 1, v = q[i + 7] > q[i + 9] ? -1 : 1;
+        setMatrix(sprite, u * k * q[i + 2] / w, u * k * q[i + 3] / w, v * k * q[i + 4] / h, v * k * q[i + 5] / h, x, y);
+      }
       sprite.alpha = q[i + 10];
       sprite.visible = true;
     }

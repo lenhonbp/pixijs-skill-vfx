@@ -3,6 +3,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
+import { stagedFx } from './staged-fx';
 
 // Where the Free packs are served from. Precedence: VITE_PACKS_URL, then the release pointer written by
 // the factory's release workflow (public/packs-release.json), else same-origin packs/free/ (the default).
@@ -48,6 +49,6 @@ function headers(): Plugin {
   };
 }
 export default defineConfig({
-  root: 'showcase', base: './', plugins: [headers()], build: { target: 'es2022', outDir: 'dist', emptyOutDir: true },
+  root: 'showcase', base: './', plugins: [headers(), stagedFx()], build: { target: 'es2022', outDir: 'dist', emptyOutDir: true },
   ...(packs ? { define: { 'import.meta.env.VITE_PACKS_URL': JSON.stringify(packs) } } : {}),
 });

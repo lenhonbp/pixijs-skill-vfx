@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 export async function showcaseSmoke({ page, browser, url, collection }) {
+  const requested = new Set();
+  page.on('request', r => requested.add(r.url()));
   assert.equal(await page.title(), 'VFX Store • Game-Ready PixiJS Skill Effects');
   const meta = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('meta[property], meta[name]')].map(m => [m.getAttribute('property') ?? m.name, m.content])));
   for (const key of ['description', 'og:title', 'og:description', 'og:image', 'twitter:card', 'twitter:title', 'twitter:description', 'twitter:image']) assert.ok(meta[key], key);
@@ -88,7 +90,12 @@ export async function showcaseSmoke({ page, browser, url, collection }) {
   await page.evaluate(() => { window.__copied = []; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { window.__copied.push(t); } } }); });
   await page.click('#copy-url'); await page.click('#copy');
   const copied = await page.evaluate(() => window.__copied), id = await page.evaluate(() => location.hash.slice(1));
+  // These checks need the CI build: packs restored by fetch-packs.mjs into showcase/public/packs/free and the showcase built
+  // with VITE_PACKS_URL=packs/free. Without it the build reads packs from the packs-release.json CDN release instead.
+  const localPacks = new URL('packs/free/', page.url()).href;
+  assert.ok(copied[0]?.startsWith(localPacks), `showcase fetched ${copied[0]}, not ${localPacks}: build it as CI does (fetch-packs.mjs --all --out showcase/public/packs/free, then VITE_PACKS_URL=packs/free npm run build)`);
   assert.equal(copied[0], new URL(`packs/free/${id}.vfxb`, page.url()).href);
+  assert.ok(requested.has(copied[0]), `copied ${copied[0]} is not a pack URL the page fetched`);
   assert.equal((await page.request.get(copied[0])).status(), 200);
   assert.match(copied[1], new RegExp(`vfx\\.play\\('${id}'`));
 
