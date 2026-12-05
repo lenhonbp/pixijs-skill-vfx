@@ -249,6 +249,8 @@ export class ClimaxPlayback {
   readonly ribbon: ClimaxRibbon | null;
   readonly event: ClimaxEvent = { type: 'impact', tMs: 0, x: 0, y: 0, target: -1 };
   frame = 0;
+  /** Composite skills can fade in the airborne weapon without changing any ground rows. */
+  airborneWeaponAlpha = 1;
   private readonly frames: Texture[];
   private readonly underSprites: PIXI.Sprite[] = [];
   private readonly overSprites: PIXI.Sprite[] = [];
@@ -350,7 +352,7 @@ export class ClimaxPlayback {
         if (s.texture !== tex) s.texture = tex;
         s.position.set(this.ix + h.x[r] * this.k, this.iy + h.y[r] * this.k);
         s.scale.set(this.k, this.k);
-        s.alpha = h.alpha[r];
+        s.alpha = isOver && this.phase === 0 ? h.alpha[r] * this.airborneWeaponAlpha : h.alpha[r];
         s.visible = true;
         // The ribbon follows the sword tip (bottom of the trimmed weapon cell) from the top of the descent to contact.
         if (this.ribbon && h.layer[r] === 0 && this.phase === 0 && frame >= h.descentFrame)

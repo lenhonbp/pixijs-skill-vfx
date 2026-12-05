@@ -35,12 +35,12 @@ const cells = [climaxAtlas, ...climaxAtlas.meta.related_multi_packs.map(f => jso
 const textures = Object.fromEntries(cells.map(c => [c, { frame: { width: 72, height: 185 } }]));
 const atlas = json(`${VK}/atlas.json`), art = Object.fromEntries(Object.keys(atlas.frames).map(c => [c, { width: 64, height: 64 }]));
 const HEADINGS = [0, 45, 90, 135, 180, 225, 270, 315];
-const make = (d, onEvent) => {
+const make = (d, onEvent, orbitBehindActors) => {
   const targets = [0, 1, 2].map(() => ({ width: 40, height: 90, filters: null, position: { x: 0, y: 0 }, x: 0, y: 0 }));
   class CMF { constructor() { this.enabled = false; this.matrix = []; } }
   const layer = () => ({ children: [], addChild(c) { this.children.push(c); c.parent = this; return c; } });
   return new rt.VanKiemTramMa({ textures, art, heading: rt.decodeClimaxHeading(json(`${CLIMAX}/${rt.climaxHeadingFile(d)}`), cells),
-    impact: { x: 0, y: 0 }, under: layer(), over: layer(), targets, colorMatrixFilter: CMF, onEvent });
+    impact: { x: 0, y: 0 }, under: layer(), over: layer(), targets, colorMatrixFilter: CMF, onEvent, orbitBehindActors });
 };
 
 test('staged Dot atlas: studio pages, valid cells, complete Sheet 4 and no crescent', () => {
@@ -148,6 +148,57 @@ test('flying swords: normal blend over a slender, faint, short trail; trails age
     fx.update(3000); fx.restart(); assert.ok(fx.trails.every(tr => tr.length === 0 && !tr.mesh.visible && tr.times.every(x => x === 0)), `${d} restart`);
     fx.update(2000); fx.update(1500); assert.ok(fx.trails.every(tr => tr.length <= 1), `${d} clock going back starts fresh trails`);
   }
+});
+
+test('45° orbit: upright during charge, no doubled blade or trails, three welds before descent, stable on replay', () => {
+  const rearSlot = { children: [], addChild(c) { this.children.push(c); c.parent = this; return c; } };
+  const fx = make(45, undefined, rearSlot), old = make(45);
+  const rear = rearSlot.children[0].children, front = fx.blades;
+  assert.equal(rear.length, rt.VK_BLADES);
+  const visible = () => front.filter((f, i) => f.alpha > 0 || rear[i].alpha > 0).length;
+  assert.deepEqual([...fx.timeline], [...old.timeline]);
+  fx.update(1220);
+  assert.equal(visible(), 16);
+  assert.ok(front.some(s => s.alpha > 0) && rear.some(s => s.alpha > 0));
+  for (let i = 0; i < 16; i++) {
+    assert.ok(front[i].alpha === 0 || rear[i].alpha === 0);
+    const s = front[i].alpha > 0 ? front[i] : rear[i];
+    assert.ok(Math.abs(s.rotation + Math.PI / 4) < .09);
+    assert.equal(s.blendMode, 'normal');
+  }
+  const oldChargingPositions = front.map((f, i) => (f.alpha ? f : rear[i]).position.x);
+  fx.update(1320);
+  assert.equal(visible(), 16);
+  assert.ok(front.some((f, i) => Math.abs((f.alpha ? f : rear[i]).position.x - oldChargingPositions[i]) > 8));
+  let prior = 16;
+  const welds = [];
+  const heading = fx.climax.clock.heading, descent = fx.climax.clock.timeOf(heading.descentFrame);
+  for (let t = 1320; t <= descent; t += 5) {
+    fx.update(t);
+    for (let i = 0; i < 16; i++) {
+      assert.ok(front[i].alpha === 0 || rear[i].alpha === 0, 'never draw both copies');
+      assert.ok(!fx.trails[i].mesh.visible && fx.trails[i].length === 0, 'no projectile trail in orbit mode');
+    }
+    const n = visible();
+    assert.ok(prior >= n, 'welded swords never blink back on');
+    if (n < prior) welds.push([t, prior - n]);
+    prior = n;
+  }
+  const counts = [0, 0, 0];
+  for (const [t, n] of welds) {
+    const group = Math.round((t - (descent - 510)) / 190);
+    assert.ok(Math.abs(t - (descent - 510 + 190 * group)) < 45);
+    counts[group] += n;
+  }
+  assert.deepEqual(counts, [5, 6, 5]);
+  assert.ok(descent - welds.at(-1)[0] >= 100);
+  fx.update(descent);
+  assert.equal(fx.climax.airborneWeaponAlpha, 1);
+  fx.update(fx.impactMs + 60);
+  assert.ok(fx.frozen); assert.equal(visible(), 0);
+  fx.restart(); assert.equal(visible(), 0);
+  fx.update(1220); assert.equal(visible(), 16);
+  fx.destroy(); assert.equal(rearSlot.children[0].destroyed, true);
 });
 
 test('ground-wave arrival is the inverse of the same projected shock front in all eight headings', () => {

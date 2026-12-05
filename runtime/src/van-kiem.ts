@@ -50,6 +50,8 @@ export interface VanKiemOptions extends Omit<ClimaxPlayOptions, 'onEvent' | 'rib
   over: Container;
   /** Caster ground point; defaults to 260 native px behind the impact along the heading. */
   caster?: { x: number; y: number };
+  /** Optional above-ground slot behind actors for the orbit choreography. */
+  orbitBehindActors?: Container;
   groundY?: number;
   /** Ground-relative positions of the two secondary targets, in display space. */
   peripheral?: readonly (readonly [number, number])[];
@@ -60,6 +62,12 @@ const TAU = Math.PI * 2;
 // Native sizes follow the climax pack: its colossal sword cell is 185 px tall, the baked crater 139 px wide.
 const TURN_MS = 12, FLIGHT_MS = 450, MERGE_MS = 480, ORBIT_W = 0.0022, BLADE_SCALE = 0.13, MOTE_LIFE = 520, ORBIT_R = 130, ORBIT_H = 300;
 /** Solo-table rows. */
+const ORBIT_OPEN_MS = 570, ORBIT_READY_MS = 1170, ORBIT_RATE = .00150;
+const BLADE_UPRIGHT = -Math.PI / 4; // authored blade tip points up-right
+const smoothUnit = (u: number) => {
+  const x = Math.min(1, Math.max(0, u));
+  return x * x * (3 - 2 * x);
+};
 const SIGIL = 0, AURA = 1, MARK = 2, COLUMN = 3, RING = 4, SOLO = 5;
 const hash = (i: number) => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 
@@ -127,6 +135,10 @@ export class VanKiemTramMa {
   readonly event: VanKiemEvent;
   readonly blades: PIXI.Sprite[] = [];
   readonly trails: ClimaxTrail[] = [];
+  private readonly orbitRear: PIXI.Sprite[] = [];
+  /** Per orbit blade: angle, reveal, lift, weld, socket x/y, approach side. */
+  private readonly orbitBlade = new Float64Array(VK_BLADES * 7);
+  private readonly orbitWeld = new Float64Array(3);
   readonly motes: PIXI.Sprite[] = [];
   readonly embers: PIXI.Sprite[] = [];
   private readonly smoke: PIXI.Sprite[] = [];
@@ -249,6 +261,9 @@ export class VanKiemTramMa {
     }
     this.firstWeaponFrame = firstWeapon;
     const descent = c.timeOf(h.descentFrame);
+    const orbit = options.orbitBehindActors;
+    const orbitRear = orbit?.addChild(new PIXI.Container({ label: 'tram-ma-summon-rear' }));
+    if (orbitRear) this.roots.push(orbitRear);
     for (let i = 0; i < VK_BLADES; i++) {
       const o = i * 5, a = i * TAU / VK_BLADES;
       this.blade[o] = a; this.blade[o + 1] = VK_TELEGRAPH_MS + i * 30;
@@ -258,12 +273,31 @@ export class VanKiemTramMa {
       // Slender, faint, short trail drawn behind its sword; the sword itself is a normal-blend sprite so its silhouette stays crisp.
       const trail = new ClimaxTrail({ points: VK_TRAIL_POINTS, width: VK_TRAIL_WIDTH * k, alpha: VK_TRAIL_ALPHA, maxAgeMs: VK_TRAIL_AGE_MS, texture: ribbonGradient(2) });
       air.addChild(trail.mesh); this.trails.push(trail);
-      this.blades.push(sprite(air, art[VK_CELLS.blade], false));
+      const sword = sprite(air, art[VK_CELLS.blade], false);
+      this.blades.push(sword);
+      if (orbitRear) {
+        sword.label = 'tram-ma-summon-front-' + i;
+        const back = sprite(orbitRear, art[VK_CELLS.blade], false);
+        back.label = 'tram-ma-summon-rear-' + i;
+        this.orbitRear.push(back);
+        const o = i * 7, lane = Math.floor(i / 3);
+        const group = (i + 1) % 3; // interleave departures across the ring, 5 / 6 / 5
+        const weld = this.orbitWeld[group] = descent - 510 + group * 190;
+        this.orbitBlade[o] = a + dir * .5;
+        this.orbitBlade[o + 1] = ORBIT_OPEN_MS + ((i * 5) % VK_BLADES) * 26;
+        this.orbitBlade[o + 2] = VK_TELEGRAPH_MS + group * 160 + (lane % 3 - 1) * 20;
+        this.orbitBlade[o + 3] = weld + (lane % 3 - 1) * 12;
+        this.orbitBlade[o + 4] = apexX + (lane % 2 ? -1 : 1) * (3 + lane % 3);
+        this.orbitBlade[o + 5] = apexY - 59 + group * 54 + (lane - 2) * 7;
+        this.orbitBlade[o + 6] = lane % 2 ? -1 : 1;
+      }
     }
     for (let i = 0; i < 3; i++) {
       const gleam = sprite(air, dotTexture(), true); gleam.tint = 0xffe8ae;
       gleam.position.set(this.ix + apexX * k, this.iy + (apexY - 55 + 52 * i) * k);
-      gleam.scale.set(.78 * k, 1.12 * k); this.mergeLights.push(gleam);
+      gleam.scale.set((orbit ? .46 : .78) * k, (orbit ? .72 : 1.12) * k);
+      gleam.label = 'tram-ma-weld-' + i;
+      this.mergeLights.push(gleam);
     }
     this.solo.push(this.sigil, this.aura, this.mark, this.column, this.ring);
     const release = impact + c.hitStopMs, end = c.durationMs;
@@ -297,7 +331,7 @@ export class VanKiemTramMa {
 
   restart(): void {
     this.climax.restart(); this.beat = -1; this.shake[0] = this.shake[1] = 0;
-    for (let i = 0; i < VK_BLADES; i++) { this.trails[i].reset(); this.blades[i].alpha = 0; }
+    for (let i = 0; i < VK_BLADES; i++) { this.trails[i].reset(); this.blades[i].alpha = 0; if (this.orbitRear[i]) this.orbitRear[i].alpha = 0; }
     for (let i = 0; i < VK_MOTES; i++) this.motes[i].alpha = 0;
     for (let i = 0; i < VK_EMBERS; i++) this.embers[i].alpha = 0;
     for (let i = 0; i < VK_SMOKE; i++) this.smoke[i].alpha = 0;
@@ -318,6 +352,13 @@ export class VanKiemTramMa {
     this.t[1] = tMs - release;
     let b = 0; while (b < 5 && tMs >= tl[b + 1]) b++;
     while (this.beat < b && this.beat < 4) { this.beat++; this.event.tMs = tl[this.beat]; this.emitBeat(); }
+    if (this.orbitRear.length) {
+      const t = this.t[0], weld = this.orbitWeld;
+      this.climax.airborneWeaponAlpha = .19
+        + .23 * smoothUnit((t - weld[0] + 110) / 140)
+        + .26 * smoothUnit((t - weld[1] + 110) / 140)
+        + .32 * smoothUnit((t - weld[2] + 110) / 140);
+    }
     const alive = this.climax.advance();
     if (this.dead) return false; // an event handler destroyed the cast
     this.drawSigils(); this.drawImpact(); this.flush(); this.drawMotes(); this.drawSwords(); this.drawSheetFour(); this.drawEmbers();
@@ -395,8 +436,44 @@ export class VanKiemTramMa {
     this.p[slot + 1] = by + (this.iy + this.blade[o + 4] - by) * e;
   }
 
+  /** Screen-upright blades circle the caster in the projected ground plane, then lift
+   * into separate sockets. Fixed front/back slots avoid changing the scene graph per frame.
+   * Depth switches at the sides of the ellipse, outside the actor silhouette. */
+  private drawOrbitSwords(): void {
+    const t = this.t[0], k = this.k, data = this.orbitBlade;
+    const open = smoothUnit((t - ORBIT_OPEN_MS) / (ORBIT_READY_MS - ORBIT_OPEN_MS));
+    const radius = 68 + 32 * open;
+    for (let i = 0; i < VK_BLADES; i++) {
+      const j = i * 7, front = this.blades[i], back = this.orbitRear[i];
+      const reveal = data[j + 1], lift = data[j + 2], weld = data[j + 3];
+      if (t <= reveal || t >= weld) { show(front, 0); show(back, 0); continue; }
+      const u = Math.max(0, (t - lift) / (weld - lift));
+      const e = smoothUnit(u), a = data[j] + (t - ORBIT_OPEN_MS) * ORBIT_RATE * (1 - .28 * e);
+      const depth = Math.sin(a);
+      const x0 = this.cx + k * radius * Math.cos(a);
+      const y0 = this.cy + k * (radius * this.groundY * depth - 72 - 11 * open + 4 * Math.sin(a * 2));
+      const lane = data[j + 6];
+      const curve = Math.sin(Math.PI * e);
+      // A broad lift, not a ballistic line. The final approach decelerates onto the authored spine.
+      const x = x0 + (this.ix + data[j + 4] * k - x0) * e + lane * k * 36 * curve;
+      const y = y0 + (this.iy + data[j + 5] * k - y0) * e - k * (70 + i % 3 * 9) * curve;
+      const align = smoothUnit((u - .64) / .34);
+      const rot = BLADE_UPRIGHT + .08 * Math.cos(a) * (1 - align) + lane * Math.PI * align;
+      const dissolve = smoothUnit((weld - t) / 112);
+      const alpha = smoothUnit((t - reveal) / 220) * dissolve;
+      const scale = k * (.104 + .016 * e) * (.60 + .40 * dissolve);
+      // The only crossing from rear to front during lift is above the actor's head.
+      const behind = depth < 0 && (u === 0 || y > this.cy - 166 * k);
+      const active = behind ? back : front;
+      show(behind ? front : back, 0);
+      active.position.set(x, y); active.rotation = rot; active.scale.set(scale, scale);
+      show(active, alpha * (1 + .19 * Math.min(0, depth) * (1 - e)));
+    }
+  }
+
   /** Beat 2: swords launch, orbit and fuse at different heights along the colossal blade. */
   private drawSwords(): void {
+    if (this.orbitRear.length) { this.drawOrbitSwords(); return; }
     const p = this.t[0], k = this.k, half = 210 * BLADE_SCALE * k;
     for (let i = 0; i < VK_BLADES; i++) {
       const s = this.blades[i], tr = this.trails[i], launch = this.blade[i * 5 + 1], left = this.blade[i * 5 + 2] + MERGE_MS - p;
@@ -446,8 +523,10 @@ export class VanKiemTramMa {
     }
     // Three staggered weld glints travel from hilt to tip while the small swords join.
     for (let i = 0; i < 3; i++) {
-      const local = this.t[0] - (this.blade[2] + MERGE_MS - 62 + i * 102);
-      show(this.mergeLights[i], local >= 0 && local < 140 ? .70 * Math.sin(Math.PI * local / 140) : 0);
+      const orbit = this.orbitRear.length > 0;
+      const local = this.t[0] - (orbit ? this.orbitWeld[i] - 38 : this.blade[2] + MERGE_MS - 62 + i * 102);
+      const length = orbit ? 76 : 140;
+      show(this.mergeLights[i], local >= 0 && local < length ? (orbit ? .58 : .70) * Math.sin(Math.PI * local / length) : 0);
     }
     const a = q >= 0 && q < 320 ? 5 * k * (1 - q / 320) * (1 - q / 320) : 0;
     this.shake[0] = a * Math.sin(q * 0.11); this.shake[1] = a * 0.6 * Math.cos(q * 0.137);
@@ -466,8 +545,9 @@ export class VanKiemTramMa {
         const pose = Math.floor(since / 50) & 3;
         const a = Math.min(1, since / 140) * (0.67 + 0.22 * Math.sin(since * 0.031));
         const x = this.ix + h.x[r] * k, y = this.iy + h.y[r] * k;
-        this.coilPose(this.coilBack, pose, x, y, 0.72 * a);
-        this.coilPose(this.coilFront, pose + 4, x, y, a);
+        const charge = .46 + .54 * this.climax.airborneWeaponAlpha;
+        this.coilPose(this.coilBack, pose, x, y, 0.72 * a * charge);
+        this.coilPose(this.coilFront, pose + 4, x, y, a * charge);
         break;
       }
     }

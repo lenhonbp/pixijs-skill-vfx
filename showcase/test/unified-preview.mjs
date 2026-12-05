@@ -86,6 +86,30 @@ try {
         } finally { performance.now = original; }
       }, ms);
       const wind = await sample(780);
+      if (i === 1) {
+        await sample(1220);
+        const orbit = await page.evaluate(() => {
+          const { world, scene, app } = window.__showcase;
+          const rear = world.getChildByLabel('tram-ma-summon-rear', true);
+          const front = world.getChildByLabel('tram-ma-summon-front-0', true).parent;
+          const order = [world.getChildIndex(rear.parent), world.getChildIndex(scene.caster),
+            world.getChildIndex(front.parent.parent)];
+          let duplicate = 0, back = 0, fore = 0, clipped = 0;
+          for (let j = 0; j < 16; j++) {
+            const a = rear.children[j], b = world.getChildByLabel('tram-ma-summon-front-' + j, true);
+            if (a.alpha > 0) back++;
+            if (b.alpha > 0) fore++;
+            if (a.alpha > 0 && b.alpha > 0) duplicate++;
+            const bounds = (a.alpha > 0 ? a : b).getBounds();
+            if (bounds.minX < -1 || bounds.minY < -1 || bounds.maxX > app.screen.width + 1 || bounds.maxY > app.screen.height + 1) clipped++;
+          }
+          return { order, duplicate, back, fore, clipped };
+        });
+        assert.ok(orbit.order[0] < orbit.order[1] && orbit.order[1] < orbit.order[2], 'orbit brackets the caster');
+        assert.ok(orbit.back > 0 && orbit.fore > 0 && orbit.back + orbit.fore === 16, JSON.stringify(orbit));
+        assert.equal(orbit.duplicate, 0, 'no double stamped blade');
+        assert.equal(orbit.clipped, 0, 'all 16 blades fit at 45° while charging');
+      }
       const rise = await sample(2420);
       assert.ok(wind.framePose[2] > rise.framePose[2], 'windup is tighter than the apex');
       assert.equal(wind.framePose[2], wind.framePose[3], 'no vertical stretching');

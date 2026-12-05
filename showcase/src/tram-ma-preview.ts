@@ -170,7 +170,9 @@ export class TramMaPreview implements PreviewSkill {
         host.world.setChildIndex(side, Math.min(host.world.children.length - 2, index + (side.y >= host.impact.y ? 1 : 0)));
       }
       this.fx = new VanKiemTramMa({ textures: this.textures, art: this.art, heading: data.heading, caster: host.caster, impact: host.impact,
-        under: this.under, over: this.over, targets: this.targets, peripheral: data.sides, colorMatrixFilter: ColorMatrixFilter });
+        under: this.under, over: this.over,
+        // Review the new choreography at 45° without changing the other seven headings.
+        orbitBehindActors: heading === 45 ? host.under : undefined, targets: this.targets, peripheral: data.sides, colorMatrixFilter: ColorMatrixFilter });
       this.heading = heading;
     }
     this.fx.restart();
