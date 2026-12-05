@@ -28,6 +28,7 @@ export interface StickRig {
   update(x: number, y: number, lift: number, ms: number, breath?: number, reachX?: number, reachY?: number): void;
   /** Where the right hand is, relative to the feet (for tests and effects that follow it). */
   hand(): { x: number; y: number };
+  drawPose(x: number, y: number, pose: Float64Array, look: Float64Array, time: number): void;
   /** True while some part of the face is turned toward the camera (a face in front view, one eye in profile, none from behind). */
   faceShown(): boolean;
   /** The expression of the last update, for tests and for effects that react to it (one object, rewritten in place): brow tilt (+ angry), eye openness, smile (-1..1), mouth open (0..1), happy eyes (0..1). */
@@ -94,6 +95,30 @@ export function createStick(parent: Container, squash: number): StickRig {
     s.position.set((JX[a] + JX[b]) / 2, (JY[a] + JY[b]) / 2); s.rotation = Math.atan2(dy, dx); s.scale.set(Math.max(0.6, Math.hypot(dx, dy)), thick);
   };
 
+  function draw() {
+    for (const b of bones) {
+      const x0 = JX[b.a], y0 = JY[b.a], dx = JX[b.b] - x0, dy = JY[b.b] - y0;
+      b.sprite.position.set(x0, y0); b.sprite.rotation = Math.atan2(dy, dx); b.sprite.scale.set(Math.hypot(dx, dy), b.w);
+    }
+    for (const c of caps) c.sprite.position.set(JX[c.j], JY[c.j]);
+    headRim.position.set(JX[HEAD], JY[HEAD]); headFill.position.set(JX[HEAD], JY[HEAD]);
+    tie.position.set(JX[KNOT], JY[KNOT]);
+    for (let k = 0; k < TAIL_N; k++) {
+      const x = fig.tail[k * 3], y = fig.tail[k * 3 + 1], d = fig.tail[k * 3 + 2];
+      tailRims[k].position.set(x, y); tailRims[k].scale.set((d + 1.5) / CIRCLE); tailHair[k].position.set(x, y); tailHair[k].scale.set(d / CIRCLE);
+    }
+    const tex = face.happy ? arch : circle;
+    eyeR.visible = face.eyeR; eyeL.visible = face.eyeL;
+    if (face.eyeR) { eyeR.texture = tex; fit(eyeR, ELL_EYE_R); }
+    if (face.eyeL) { eyeL.texture = tex; fit(eyeL, ELL_EYE_L); }
+    browR.visible = face.browR; browL.visible = face.browL;
+    if (face.browR) stroke(browR, B1R, B2R, EYE_STROKE);
+    if (face.browL) stroke(browL, B1L, B2L, EYE_STROKE);
+    mouthR.visible = mouthL.visible = face.mouth; mouthOpen.visible = face.open;
+    if (face.mouth) { stroke(mouthR, MCR, MCC, MOUTH_STROKE); stroke(mouthL, MCC, MCL, MOUTH_STROKE); }
+    if (face.open) fit(mouthOpen, ELL_MOUTH);
+  }
+
   return {
     root,
     setFacing(deg) { if (fig.setFacing(deg)) layout(); },
@@ -101,27 +126,16 @@ export function createStick(parent: Container, squash: number): StickRig {
     update(x, y, lift, ms, breath = ms, reachX = Number.NaN, reachY = Number.NaN) {
       root.position.set(x, y - lift);
       fig.cast(ms, breath, reachX, reachY);
-      for (const b of bones) {
-        const x0 = JX[b.a], y0 = JY[b.a], dx = JX[b.b] - x0, dy = JY[b.b] - y0;
-        b.sprite.position.set(x0, y0); b.sprite.rotation = Math.atan2(dy, dx); b.sprite.scale.set(Math.hypot(dx, dy), b.w);
-      }
-      for (const c of caps) c.sprite.position.set(JX[c.j], JY[c.j]);
-      headRim.position.set(JX[HEAD], JY[HEAD]); headFill.position.set(JX[HEAD], JY[HEAD]);
-      tie.position.set(JX[KNOT], JY[KNOT]);
-      for (let k = 0; k < TAIL_N; k++) {
-        const x = fig.tail[k * 3], y = fig.tail[k * 3 + 1], d = fig.tail[k * 3 + 2];
-        tailRims[k].position.set(x, y); tailRims[k].scale.set((d + 1.5) / CIRCLE); tailHair[k].position.set(x, y); tailHair[k].scale.set(d / CIRCLE);
-      }
-      const tex = face.happy ? arch : circle;
-      eyeR.visible = face.eyeR; eyeL.visible = face.eyeL;
-      if (face.eyeR) { eyeR.texture = tex; fit(eyeR, ELL_EYE_R); }
-      if (face.eyeL) { eyeL.texture = tex; fit(eyeL, ELL_EYE_L); }
-      browR.visible = face.browR; browL.visible = face.browL;
-      if (face.browR) stroke(browR, B1R, B2R, EYE_STROKE);
-      if (face.browL) stroke(browL, B1L, B2L, EYE_STROKE);
-      mouthR.visible = mouthL.visible = face.mouth; mouthOpen.visible = face.open;
-      if (face.mouth) { stroke(mouthR, MCR, MCC, MOUTH_STROKE); stroke(mouthL, MCC, MCL, MOUTH_STROKE); }
-      if (face.open) fit(mouthOpen, ELL_MOUTH);
+      draw();
+    },
+    drawPose(x, y, pose, look, time) {
+      root.position.set(x, y);
+      fig.pose.set(pose);
+      fig.look.set(look);
+      fig.clock = time;
+      fig.bounce = 0; fig.bounceAmp = 0;
+      fig.solve(Number.NaN, Number.NaN, 0);
+      draw();
     },
     hand: () => ({ x: JX[HDR], y: JY[HDR] }),
     faceShown: () => face.eyeR || face.eyeL || face.mouth,

@@ -3,7 +3,9 @@
 import { Container, Graphics, Sprite, Texture } from 'pixi.js';
 import type { ActorPose, CueEvent } from '../../runtime/src/index';
 import type { SwordStagePose } from './sword-stage';
-import { type Timeline, createStick, facingOf } from './stick';
+import { type Timeline, createStick, facingOf, type StickRig } from './stick';
+import { N, NX } from './stick-core';
+import { sampleTramMaReceiver } from './tram-ma-receiver';
 
 function painted(width: number, height: number, draw: (ctx: CanvasRenderingContext2D) => void, density = 2) {
   const canvas = document.createElement('canvas');
@@ -202,6 +204,28 @@ export function createStage(world: Container, from: { x: number; y: number }, to
     floorFlash.tint = color; floorFlash.alpha = sword || swordContact || dao ? 0 : Math.exp(-hitAge / 160) * 0.5;
     motes.forEach((s, i) => { s.x = 90 + (i * 59 + Math.sin(t * 0.2 + i) * 15) % 830; s.y = 180 + (i * 31 - t * (3 + i % 4) + 10000) % 210; s.alpha = 0.06 + (Math.sin(t + i) + 1) * 0.06; });
   }
+  let receiver: StickRig | undefined;
+  const receiverPose = new Float64Array(N), receiverFace = new Float64Array(NX);
+  function poseTramMaReceiver(heading: number, ms: number, contact: number, release: number) {
+    if (heading !== 45) {
+      if (receiver) receiver.root.visible = false;
+      dummyArt.visible = dummyFlash.visible = true;
+      return;
+    }
+    if (!receiver) {
+      receiver = createStick(dummy, ground.squash);
+      receiver.root.label = 'tram-ma-main-receiver';
+    }
+    const facing = heading + 180, yaw = facing * Math.PI / 180;
+    const shift = sampleTramMaReceiver(receiverPose, receiverFace, ms, contact, release);
+    const hairTime = ms < contact ? Math.max(0, ms) : contact + Math.max(0, ms - release);
+    dummyArt.visible = dummyFlash.visible = false;
+    dummy.position.set(to.x, to.y); dummy.rotation = 0; dummy.scale.set(1, 1);
+    receiver.root.visible = true;
+    receiver.setFacing(facing);
+    receiver.drawPose(0, 0, receiverPose, receiverFace, hairTime);
+    dummyShadow.position.set(to.x + shift * Math.cos(yaw), to.y + 3 + shift * Math.sin(yaw) * ground.squash);
+  }
   function cue(event: CueEvent, tint: number) {
     color = tint;
     if (event.type === 'sound' && event.id === 'windup') {
@@ -225,6 +249,6 @@ export function createStage(world: Container, from: { x: number; y: number }, to
     world.setChildIndex(front, Math.max(world.getChildIndex(caster), world.getChildIndex(dummy)));
     reset();
   }
-  return { animate, cue, reset, layout, setSwordStand(pose: SwordStagePose | undefined) { swordStand = pose; }, backdrop, backdropEdge: edge, compass, prepare(next: Timeline) { timeline = next; rig.setTimeline(next); dummyArt.height = dummyFlash.height = next.dao ? 96 : 120; }, caster, dummy, casterShadow, dummyShadow, floorFlash, rig,
+  return { animate, cue, reset, layout, poseTramMaReceiver, setSwordStand(pose: SwordStagePose | undefined) { swordStand = pose; }, backdrop, backdropEdge: edge, compass, prepare(next: Timeline) { timeline = next; rig.setTimeline(next); dummyArt.height = dummyFlash.height = next.dao ? 96 : 120; }, caster, dummy, casterShadow, dummyShadow, floorFlash, rig,
     get state() { return { clock, castAge, releaseAge, hitAge, casterLift, targetLift, casterMs, move: timeline.move, mood: timeline.mood, windup: timeline.windup, release: timeline.release }; } };
 }

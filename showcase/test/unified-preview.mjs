@@ -133,7 +133,9 @@ try {
           const core = world.getChildByLabel('tram-ma-contact-core', true);
           const main = scene.dummy.filters?.some(f => f.enabled) ?? false;
           const sides = [0, 1].map(i => world.getChildByLabel('tram-ma-side-body-' + i, true).filters?.some(f => f.enabled) ?? false);
-          return { mist: mist.map(s => s.alpha), core: core.alpha, main, sides,
+          const receiver = world.getChildByLabel('tram-ma-main-receiver', true);
+          const pose = receiver.getLocalBounds();
+          return { mist: mist.map(s => s.alpha), core: core.alpha, main, sides, pose: [pose.minY, pose.maxY],
             clipped: mist.filter(s => s.alpha > .01).some(s => {
               const b = s.getBounds(); return b.minX < -1 || b.minY < -1 || b.maxX > app.screen.width + 1 || b.maxY > app.screen.height + 1;
             }) };
@@ -156,10 +158,15 @@ try {
           const frame = await sample(ms);
           const contact = await effects();
           assert.ok(frame.frozen && contact.main && contact.core > 0 && contact.sides.every(a => !a), JSON.stringify(contact));
+          assert.ok(contact.pose[0] > pre.pose[0] + 10, 'receiver visibly bends at first contact');
         }
         const hold = await sample(4022);
         const settled = await effects();
         assert.ok(hold.frozen && !settled.main && settled.core === 0, JSON.stringify(settled));
+        await sample(4058);
+        assert.deepEqual((await effects()).pose, settled.pose, 'pose is locked until release');
+        await sample(4690);
+        assert.ok((await effects()).pose[0] < settled.pose[0] - 10, 'receiver rises after the backstep');
         // The following shared checks start at pre-contact, so reset history.
         await page.locator('#replay').click();
         await page.waitForFunction(() => document.querySelector('#status').textContent.startsWith('Playing'));

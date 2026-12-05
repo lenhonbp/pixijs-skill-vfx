@@ -634,6 +634,7 @@ class GreatswordPreview implements PreviewSkill {
 const greatsword = new GreatswordPreview();
 
 function leaveTramMa() {
+  scene.poseTramMaReceiver(-1, -1, Infinity, Infinity);
   if (!tramMa) return;
   const old = tramMa;
   tramMa = undefined;
@@ -717,6 +718,8 @@ function tickPreview(ticker: Ticker) {
       tramMaPlayingHud = false; previewStatus.textContent = 'Ready · Tap Replay';
     }
     scene.animate(frozen ? 0 : ticker.deltaMS, undefined, undefined, elapsed < 0 ? undefined : elapsed);
+    scene.poseTramMaReceiver(tramMa?.directionDeg ?? -1, tramMa?.cameraMs ?? -1,
+      tramMa?.contactMs ?? Infinity, tramMa?.releaseMs ?? Infinity);
     return;
   }
   moveCamera(ticker.deltaMS, instancedRun && Math.max(0, now - instancedRun.t0));
