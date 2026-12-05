@@ -113,6 +113,11 @@ test('impact: trail hides, 150 ms freeze, baked sheet spawns at the impact point
   assert.deepEqual(events.filter(e => e.type === 'flash').map(e => e.target), [0, 1, 2]);
   assert.equal(events.at(-1).type, 'end');
   assert.ok(over.children.length > 1, 'weapon over the actors, plus the ribbon');
+  p.destroy();
+  assert.ok(targets.every(t => t.filters === null), 'destroy detaches the flash filters');
+  const prior = { label: 'host filter' }, keep = [{ filters: [prior] }, { filters: null }, { filters: null }];
+  play(() => {}, keep).p.destroy();
+  assert.deepEqual(keep[0].filters, [prior]);
 });
 
 test('SFX: staged lenhon-sfx/1 manifest honours -14 LUFS, -1 dBTP, onset < 5 ms; files match sha256', () => {

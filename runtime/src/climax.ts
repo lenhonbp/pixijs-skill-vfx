@@ -196,6 +196,7 @@ export class ClimaxPlayback {
   private readonly underSprites: PIXI.Sprite[] = [];
   private readonly overSprites: PIXI.Sprite[] = [];
   private readonly flashFilters: any[] = [];
+  private readonly flashTargets: (Container | null)[] = [];
   private readonly flashTimes = new Float64Array(CLIMAX_TARGETS);
   private readonly flashCueMs = new Float64Array(CLIMAX_TARGETS);
   /** 0 idle, 1 showing this display frame, 2 done. */
@@ -220,6 +221,7 @@ export class ClimaxPlayback {
     for (let t = 0; t < CLIMAX_TARGETS; t++) {
       this.flashCueMs[t] = h.flashFrame[t] ? this.clock.timeOf(h.flashFrame[t]) : Infinity;
       const target = options.targets?.[t], Filter = options.colorMatrixFilter;
+      this.flashTargets.push(target ?? null);
       if (!target || !Filter) { this.flashFilters.push(null); continue; }
       const f = new Filter(); f.matrix = WHITE.slice(); f.enabled = false;
       target.filters = target.filters ? [...(Array.isArray(target.filters) ? target.filters : [target.filters]), f] : [f];
@@ -289,7 +291,15 @@ export class ClimaxPlayback {
     for (const s of this.overSprites) s.destroy();
     this.underSprites.length = this.overSprites.length = 0;
     this.ribbon?.destroy();
-    for (const f of this.flashFilters) if (f) f.enabled = false;
+    // Detach the flash filters so repeated casts on the same targets do not grow their filter lists.
+    this.flashFilters.forEach((f, t) => {
+      const target = this.flashTargets[t] as any;
+      if (!f || !target) return;
+      const list = Array.isArray(target.filters) ? target.filters.filter((x: unknown) => x !== f) : target.filters === f ? [] : target.filters;
+      target.filters = list && list.length ? list : null;
+      f.destroy?.();
+    });
+    this.flashFilters.length = this.flashTargets.length = 0;
     this.phase = 3;
   }
 }
