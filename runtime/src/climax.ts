@@ -264,7 +264,6 @@ export class ClimaxPlayback {
     const c = this.clock, h = c.heading, frame = this.frame = c.frameAt(tMs);
     if (this.phase === 0 && tMs >= c.impactMs) { this.phase = 1; this.ribbon?.reset(); this.event.tMs = c.impactMs; this.emit('impact', -1); }
     if (this.phase === 1 && tMs >= c.impactMs + c.hitStopMs) { this.phase = 2; this.event.tMs = c.impactMs + c.hitStopMs; this.emit('release', -1); }
-    if (this.phase === 4) return false;
     for (let t = 0; t < CLIMAX_TARGETS; t++) {
       const f = this.flashFilters[t];
       if (this.flashState[t] === 1) { this.flashState[t] = 2; if (f) f.enabled = false; }
@@ -307,6 +306,7 @@ export class ClimaxPlayback {
       f.destroy?.();
     });
     this.flashFilters.length = this.flashTargets.length = 0;
+    this.flashState.fill(2);
     this.phase = 4;
   }
 }

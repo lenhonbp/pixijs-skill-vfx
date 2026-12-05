@@ -221,16 +221,14 @@ export class VanKiemTramMa {
   update(tMs: number): boolean { this.climax.now[0] = tMs; return this.advance(); }
   /** Draws the cast time held in `climax.now[0]`. */
   advance(): boolean {
-    if (this.dead) return false;
     const tMs = this.climax.now[0], tl = this.timeline, impact = tl[2], release = tl[3];
     // Procedural clock: stands still through the hit-stop, as the baked hold does.
     this.t[0] = tMs < impact ? tMs : tMs < release ? impact : tMs - (release - impact);
     this.t[1] = tMs - release;
     let b = 0; while (b < 5 && tMs >= tl[b + 1]) b++;
     while (this.beat < b && this.beat < 4) { this.beat++; this.event.tMs = tl[this.beat]; this.emitBeat(); }
-    if (this.dead) return false; // an event handler destroyed the cast
     const alive = this.climax.advance();
-    if (this.dead) return false;
+    if (this.dead) return false; // an event handler destroyed the cast
     this.drawSigils(); this.drawImpact(); this.flush(); this.drawMotes(); this.drawSwords(); this.drawEmbers();
     return alive;
   }
@@ -352,7 +350,7 @@ export class VanKiemTramMa {
 
   private dead = false;
   destroy(): void {
-    this.dead = true;
+    this.dead = true; this.beat = 4;
     this.climax.destroy();
     for (const tr of this.trails) tr.destroy();
     for (const r of this.roots) r.destroy({ children: true });
