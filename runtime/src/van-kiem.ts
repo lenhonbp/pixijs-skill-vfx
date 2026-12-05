@@ -94,6 +94,31 @@ const columnTexture = () => canvasTexture('column', 32, 128, c => {
   const up = c.createLinearGradient(0, 0, 0, 128); up.addColorStop(0, 'rgba(0,0,0,0)'); up.addColorStop(0.3, 'rgba(0,0,0,1)'); up.addColorStop(1, 'rgba(0,0,0,1)');
   c.fillStyle = up; c.fillRect(0, 0, 32, 128);
 });
+/** One neutral cloud ribbon shared by all puffs. Soft lobes are shaded offline
+ * during setup; the cast only moves six sprites using primitive transforms. */
+const apexMistTexture = () => canvasTexture('apex-mist', 192, 88, c => {
+  const w = 192, h = 88;
+  const image = c.createImageData(w, h), data = image.data;
+  for (let y = 0; y < h; y++) {
+    const v = (y + .5) / h * 2 - 1;
+    for (let x = 0; x < w; x++) {
+      const u = (x + .5) / w * 2 - 1;
+      const bend = .23 * Math.sin(u * 4.9) + .10 * Math.sin(u * 11 + v * 4);
+      const vv = v - bend;
+      const a = Math.max(0, 1 - ((u + .39) / .57) ** 2 - ((vv + .12) / .57) ** 2);
+      const b = Math.max(0, 1 - ((u - .05) / .61) ** 2 - ((vv - .08) / .76) ** 2);
+      const d = Math.max(0, 1 - ((u - .51) / .44) ** 2 - ((vv + .17) / .48) ** 2);
+      const density = 1 - (1 - a) * (1 - b) * (1 - d);
+      const shade = Math.min(1, Math.max(0, .52 - vv * .47 + .12 * Math.sin(u * 9.3 + vv * 8)));
+      const gray = 96 + 109 * shade;
+      const i = (y * w + x) * 4;
+      data[i] = gray; data[i + 1] = gray + 2; data[i + 2] = gray + 6;
+      const alpha = Math.round(214 * Math.min(1, density ** 1.35));
+      data[i + 3] = alpha < 5 ? 0 : alpha;
+    }
+  }
+  c.putImageData(image, 0, 0);
+});
 /** Small angular variations painted once: dark tapered cores, with short offset
  * amber edges. Each static cel is revealed along its own axis on the ground plane. */
 const fissureTexture = (i: number) => canvasTexture('fissure:' + i, 152, 54, c => {
@@ -140,6 +165,9 @@ export class VanKiemTramMa {
   /** Per orbit blade: angle, reveal, lift, weld, socket x/y, approach side. */
   private readonly orbitBlade = new Float64Array(VK_BLADES * 7);
   private readonly orbitWeld = new Float64Array(3);
+  private readonly apexMist: PIXI.Sprite[] = [];
+  private readonly apex = new Float64Array(2);
+  private readonly tipContact: PIXI.Sprite | null;
   readonly motes: PIXI.Sprite[] = [];
   readonly embers: PIXI.Sprite[] = [];
   private readonly smoke: PIXI.Sprite[] = [];
@@ -194,6 +222,7 @@ export class VanKiemTramMa {
     const below = new PIXI.Container(), above = new PIXI.Container(), air = new PIXI.Container();
     const rear = new PIXI.Container();
     above.label = 'tram-ma-consequences';
+    const polish = !!options.orbitBehindActors;
     const flashClock = new ClimaxClock(options.heading, options.hitStopMs ?? VK_HIT_STOP);
     const stop = flashClock.impactMs + flashClock.hitStopMs;
     const peripheral = options.peripheral;
@@ -202,7 +231,7 @@ export class VanKiemTramMa {
       this.waveCue[i] = p ? tramMaWaveArrival(p[0] * k, p[1] * k, g, k) : Infinity;
     }
     const targetFlashes = peripheral ? [
-      { atMs: flashClock.impactMs, ms: 42, strength: .78 },
+      { atMs: flashClock.impactMs, ms: polish ? 83 : 42, strength: polish ? .96 : .78 },
       { atMs: stop + this.waveCue[0], ms: 52, strength: .42 },
       { atMs: stop + this.waveCue[1], ms: 52, strength: .42 },
     ] : options.targetFlashes;
@@ -215,6 +244,19 @@ export class VanKiemTramMa {
     this.roots.push(below, above, rear, air);
     this.coilBack = sprite(rear, this.sheet[0], false);
     this.coilFront = sprite(air, this.sheet[4], false);
+    if (polish) {
+      const mist = apexMistTexture();
+      for (let i = 0; i < 6; i++) {
+        const s = sprite(i < 4 ? rear : air, mist, false);
+        s.label = 'tram-ma-apex-mist-' + i; this.apexMist.push(s);
+      }
+    }
+    this.tipContact = polish ? sprite(air, dotTexture(), true) : null;
+    if (this.tipContact) {
+      this.tipContact.label = 'tram-ma-contact-core';
+      this.tipContact.position.set(this.ix + 3.5 * k, this.iy + 6.2 * k);
+      this.tipContact.scale.set(1.0 * k, .76 * k);
+    }
     this.coilBack.label = 'tram-ma-coil-rear'; this.coilFront.label = 'tram-ma-coil-front';
     const art = options.art, casterPlane = plane(below, this.cx, this.cy, k, g), markPlane = plane(below, this.ix, this.iy, k, g);
     this.sigil = sprite(casterPlane, art[VK_CELLS.sigil], false);
@@ -266,6 +308,7 @@ export class VanKiemTramMa {
       }
     }
     this.firstWeaponFrame = firstWeapon;
+    this.apex[0] = this.ix + apexX * k; this.apex[1] = this.iy + apexY * k;
     const descent = c.timeOf(h.descentFrame);
     const orbit = options.orbitBehindActors;
     const orbitRear = orbit?.addChild(new PIXI.Container({ label: 'tram-ma-summon-rear' }));
@@ -345,6 +388,8 @@ export class VanKiemTramMa {
     for (let i = 0; i < 2; i++) if (this.pulses[i]) this.pulses[i].alpha = 0;
     for (let i = 0; i < 3; i++) this.mergeLights[i].alpha = 0;
     this.coilBack.alpha = this.coilFront.alpha = 0;
+    for (let i = 0; i < this.apexMist.length; i++) this.apexMist[i].alpha = 0;
+    if (this.tipContact) this.tipContact.alpha = 0;
     for (let i = 0; i < SOLO; i++) { const s = this.solo[i]; if (s) s.alpha = 0; }
   }
 
@@ -572,6 +617,11 @@ export class VanKiemTramMa {
       const length = orbit ? 76 : 140;
       show(this.mergeLights[i], local >= 0 && local < length ? (orbit ? .58 : .70) * Math.sin(Math.PI * local / length) : 0);
     }
+    if (this.tipContact) {
+      // Use real cast time: this short contact light decays during the frozen pose.
+      const u = (this.climax.now[0] - this.timeline[2]) / 74;
+      show(this.tipContact, u >= 0 && u < 1 ? .95 * (1 - u * u) : 0);
+    }
     const a = q >= 0 && q < 320 ? 5 * k * (1 - q / 320) * (1 - q / 320) : 0;
     this.shake[0] = a * Math.sin(q * 0.11); this.shake[1] = a * 0.6 * Math.cos(q * 0.137);
   }
@@ -582,6 +632,7 @@ export class VanKiemTramMa {
   private drawSheetFour(): void {
     const h = this.heading, frame = this.climax.frame, t = this.t[0], q = this.t[1], k = this.k;
     this.coilBack.alpha = this.coilFront.alpha = 0;
+    if (this.apexMist.length) this.drawApexMist();
     if (frame >= this.firstWeaponFrame && frame <= h.impactFrame) {
       for (let r = h.offsets[frame - 1], end = h.offsets[frame]; r < end; r++) {
         if (h.layer[r] !== 0) continue;
@@ -604,6 +655,29 @@ export class VanKiemTramMa {
       const scale = (.13 + .19 * u) * k;
       s.scale.set(scale, scale * (.35 + .12 * u));
       show(s, Math.min(1, u * 9) * (1 - u) * (.72 + .17 * hash(i + 88)));
+    }
+  }
+
+  /** Rear banks wrap the upper blade. The near wisps stay off the centre
+   * axis, then the cloud parts as a single blade takes over the shot. */
+  private drawApexMist(): void {
+    const t = this.t[0], k = this.k;
+    const start = this.orbitWeld[0] - 330, open = this.orbitWeld[2] - 126;
+    const split = smoothUnit((t - open) / 357);
+    for (let i = 0; i < 6; i++) {
+      const s = this.apexMist[i], front = i >= 4, side = i % 2 ? 1 : -1;
+      const appear = smoothUnit((t - start - (i >> 1) * 72) / 225);
+      const fade = appear * (1 - split);
+      if (fade <= .006) { show(s, 0); continue; }
+      const phase = (t - start) * .0043 + (i >> 1) * 1.33;
+      const curl = Math.sin(phase);
+      const x = (front ? 78 : i < 2 ? 43 : 68) + 13 * curl + 61 * split;
+      const y = (front ? 2 : i < 2 ? -45 : -19) + 14 * Math.cos(phase) + (front ? 14 : -9) * split;
+      s.position.set(this.apex[0] + side * x * k, this.apex[1] + y * k);
+      s.rotation = side * (-.22 + .20 * curl + .24 * split);
+      const scale = (front ? .58 : .84) * (1 + .27 * split) * k;
+      s.scale.set(scale, scale * (front ? .64 : .86));
+      show(s, fade * (front ? .48 : .76));
     }
   }
 

@@ -126,6 +126,44 @@ try {
       const afterPose = await sample(3170);
       assert.ok(descent.rear > 0 && descent.front > 0 && descent.locked && descent.dust === 0, JSON.stringify(descent));
       assert.notDeepEqual(afterPose.coil, descent.coil, 'coil animates during descent');
+      if (i === 1) {
+        const effects = () => page.evaluate(() => {
+          const { world, app, scene } = window.__showcase;
+          const mist = [0, 1, 2, 3, 4, 5].map(i => world.getChildByLabel('tram-ma-apex-mist-' + i, true));
+          const core = world.getChildByLabel('tram-ma-contact-core', true);
+          const main = scene.dummy.filters?.some(f => f.enabled) ?? false;
+          const sides = [0, 1].map(i => world.getChildByLabel('tram-ma-side-body-' + i, true).filters?.some(f => f.enabled) ?? false);
+          return { mist: mist.map(s => s.alpha), core: core.alpha, main, sides,
+            clipped: mist.filter(s => s.alpha > .01).some(s => {
+              const b = s.getBounds(); return b.minX < -1 || b.minY < -1 || b.maxX > app.screen.width + 1 || b.maxY > app.screen.height + 1;
+            }) };
+        });
+        // Replay before sampling earlier beats; the climax player only advances.
+        await page.locator('#replay').click();
+        await page.waitForFunction(() => document.querySelector('#status').textContent.startsWith('Playing'));
+        await sample(2250);
+        assert.ok((await effects()).mist.every(a => a === 0));
+        await sample(2760);
+        const forming = await effects();
+        assert.ok(forming.mist.slice(0, 4).some(a => a > .5) && forming.mist.slice(4).some(a => a > .2), JSON.stringify(forming));
+        assert.equal(forming.clipped, false);
+        await sample(3440);
+        assert.ok((await effects()).mist.every(a => a === 0));
+        await sample(3932);
+        const pre = await effects();
+        assert.ok(!pre.main && pre.core === 0 && pre.sides.every(a => !a), JSON.stringify(pre));
+        for (const ms of [3934, 3967, 4000]) {
+          const frame = await sample(ms);
+          const contact = await effects();
+          assert.ok(frame.frozen && contact.main && contact.core > 0 && contact.sides.every(a => !a), JSON.stringify(contact));
+        }
+        const hold = await sample(4022);
+        const settled = await effects();
+        assert.ok(hold.frozen && !settled.main && settled.core === 0, JSON.stringify(settled));
+        // The following shared checks start at pre-contact, so reset history.
+        await page.locator('#replay').click();
+        await page.waitForFunction(() => document.querySelector('#status').textContent.startsWith('Playing'));
+      }
       const beforeContact = await sample(3900);
       const pose = await sample(3990);
       const laterFreeze = await sample(4050);
