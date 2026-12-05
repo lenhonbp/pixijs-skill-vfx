@@ -17,3 +17,6 @@ Safari output latency or speaker loudness.
 
 This is a preview, not a downloadable skill bake. Atlas sums are decoded
 texture estimates, not measured A15 residency.
+
+The showcase uses an equivalent PCM WAV to avoid codec-dependent MP3 gapless padding.
+If audio is blocked, fails to decode, or its clock stops, the picture still plays.

@@ -12,7 +12,7 @@ type Host = { world: Container; under: Container; over: Container; caster: Point
 
 const root = new URL(import.meta.env.BASE_URL, location.href);
 const fx = (folder: string, file: string) => new URL('fx/' + folder + '/' + file, root).href;
-const AUDIO_LEAD = 0.06, LOOP_GAP_MS = 600;
+const AUDIO_LEAD = 0.06, LOOP_GAP_MS = 600, AUDIO_DEADLINE_MS = 1250;
 const climax = 'climax-sword-impact', tramMa = 'van-kiem-tram-ma', firstAtlas = 'atlas-climax-sword.json';
 
 async function json<T>(url: string, signal: AbortSignal): Promise<T> {
@@ -55,9 +55,12 @@ export class TramMaPreview implements PreviewSkill {
   private audioAt = 0;
   private outputDelay = 0;
   private cycle = 0;
+  private lastVisualMs = 0;
+  private lastAudioTime = 0;
+  private lastAudioAdvance = 0;
 
   private loadAudio(context: AudioContext) {
-    return this.audioBuffer ??= fetch(fx(tramMa, 'tram-ma-preview.mp3'), { signal: this.abort.signal }).then(response => {
+    return this.audioBuffer ??= fetch(fx(tramMa, 'tram-ma-preview.wav'), { signal: this.abort.signal }).then(response => {
       if (!response.ok) throw Error('Trảm Ma SFX: HTTP ' + response.status);
       return response.arrayBuffer();
     }).then(bytes => context.decodeAudioData(bytes)).catch(error => {
@@ -124,7 +127,20 @@ export class TramMaPreview implements PreviewSkill {
   async start(heading: number, context?: AudioContext) {
     this.stop();
     const token = this.epoch;
-    const [, buffer] = await Promise.all([this.init(heading), context ? this.loadAudio(context) : undefined]);
+    const sound = context ? this.loadAudio(context).catch(error => {
+      if (!this.abort.signal.aborted) console.warn('Trảm Ma audio unavailable:', error);
+      return undefined;
+    }) : undefined;
+    await this.init(heading);
+    let buffer: AudioBuffer | undefined;
+    if (sound && context) {
+      let timer: number | undefined;
+      try {
+        buffer = await Promise.race([sound, new Promise<undefined>(resolve => {
+          timer = window.setTimeout(resolve, AUDIO_DEADLINE_MS);
+        })]);
+      } finally { window.clearTimeout(timer); }
+    }
     const data = await this.direction(heading);
     if (this.disposed || token !== this.epoch) return;
     if (!this.fx || this.heading !== heading) {
@@ -145,20 +161,26 @@ export class TramMaPreview implements PreviewSkill {
     for (const side of this.sides) side.visible = true;
     this.startAt = performance.now();
     this.cycle = 0;
-    if (context && buffer) {
+    this.lastVisualMs = 0;
+    if (context?.state === 'running' && buffer) {
       const period = (this.fx.durationMs + LOOP_GAP_MS) / 1000;
-      if (Math.abs(buffer.duration - period) > .001) throw Error('Trảm Ma SFX stem and visual timeline disagree');
-      const source = context.createBufferSource();
-      source.buffer = buffer;
-      source.loop = this.host.loop.checked;
-      source.loopEnd = period;
-      source.connect(context.destination);
-      this.audioClock = context;
-      this.audioAt = context.currentTime + AUDIO_LEAD;
-      this.outputDelay = context.outputLatency || context.baseLatency || 0;
-      this.source = source;
-      this.startAt += (AUDIO_LEAD + this.outputDelay) * 1000;
-      source.start(this.audioAt);
+      try {
+        if (Math.abs(buffer.duration - period) > .001) throw Error('Trảm Ma SFX stem and visual timeline disagree');
+        const source = context.createBufferSource();
+        source.buffer = buffer;
+        source.loop = this.host.loop.checked;
+        source.loopEnd = period;
+        const start = context.currentTime + AUDIO_LEAD;
+        source.connect(context.destination);
+        try { source.start(start); } catch (error) { source.disconnect(); throw error; }
+        this.audioClock = context;
+        this.audioAt = start;
+        this.lastAudioTime = context.currentTime;
+        this.lastAudioAdvance = performance.now();
+        this.outputDelay = context.outputLatency || context.baseLatency || 0;
+        this.source = source;
+        this.startAt += (AUDIO_LEAD + this.outputDelay) * 1000;
+      } catch (error) { console.warn('Trảm Ma audio setup failed:', error); }
     }
     this.playing = true;
     this.fx.update(0);
@@ -167,8 +189,20 @@ export class TramMaPreview implements PreviewSkill {
   tick(now: number): number {
     const skill = this.fx;
     if (!skill || !this.playing) return -1;
-    const clock = this.audioClock;
-    let t = clock ? (clock.currentTime - this.audioAt - this.outputDelay) * 1000 : now - this.startAt;
+    let clock = this.audioClock;
+    const audioTime = clock?.currentTime ?? 0;
+    if (clock) {
+      if (audioTime > this.lastAudioTime) {
+        this.lastAudioTime = audioTime;
+        this.lastAudioAdvance = now;
+      }
+      if (clock.state !== 'running' || now - this.lastAudioAdvance > 320) {
+        this.startAt = now - this.lastVisualMs;
+        this.stopAudio(); // stalled or interrupted audio must never stop the visual clock
+        clock = undefined;
+      }
+    }
+    let t = clock ? (audioTime - this.audioAt - this.outputDelay) * 1000 : now - this.startAt;
     if (clock && this.source?.loop && t >= 0) {
       const period = skill.durationMs + LOOP_GAP_MS;
       const cycle = Math.floor(t / period);
@@ -176,6 +210,7 @@ export class TramMaPreview implements PreviewSkill {
       t -= cycle * period;
     }
     if (t < 0) return -1;
+    this.lastVisualMs = t;
     if (t >= skill.durationMs || !skill.update(t)) {
       if (this.under.visible) {
         skill.restart(); // clears filters and trails once, even after skipping past the end
@@ -192,6 +227,7 @@ export class TramMaPreview implements PreviewSkill {
     return t;
   }
 
+  get active() { return this.playing; }
   get frozen() { return this.playing && this.under.visible && (this.fx?.frozen ?? false); }
   get frame() { return this.fx?.climax.frame ?? 0; }
   get directionDeg() { return this.heading; }
@@ -199,7 +235,7 @@ export class TramMaPreview implements PreviewSkill {
   get soundPlaying() { return !!this.source; }
 
   private stopAudio() {
-    if (this.source) { this.source.stop(); this.source.disconnect(); this.source = undefined; }
+    if (this.source) { try { this.source.stop(); } catch {} this.source.disconnect(); this.source = undefined; }
     this.audioClock = undefined;
   }
 

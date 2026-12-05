@@ -5,12 +5,12 @@ import { createServer } from 'node:http';
 import { readFile, readdir } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright';
+import { chromium, devices, webkit } from 'playwright';
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url)).replace(/\/$/, '');
 const files = await readdir(dist, { recursive: true });
 assert.deepEqual(files.filter(p => p.endsWith('.html')), ['index.html']);
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.mp3': 'audio/mpeg' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.wav': 'audio/wav' };
 const server = createServer(async (req, res) => {
   const pathname = new URL(req.url, 'http://localhost').pathname;
   const file = resolve(dist, pathname === '/' ? 'index.html' : '.' + pathname);
@@ -28,13 +28,18 @@ const release = sword.base + '/' + sword.release + '/';
 const localPacks = process.env.PREVIEW_PACK_DIR;
 let browser;
 try {
-  browser = await chromium.launch({
+  const useWebKit = process.env.PREVIEW_WEBKIT === '1';
+  browser = useWebKit ? await webkit.launch() : await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH,
     args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   });
   for (const viewport of [{ width: 1280, height: 820 }, { width: 375, height: 750 }]) {
     const phone = viewport.width < 720;
-    const page = await browser.newPage({ viewport, isMobile: phone, hasTouch: phone });
+    const page = await browser.newPage({ ...(useWebKit && phone ? devices['iPhone 13 Mini'] : {}), viewport, isMobile: phone, hasTouch: phone });
+    await page.addInitScript(() => {
+      const prototype = AudioContext.prototype, resume = prototype.resume;
+      prototype.resume = function () { window.testAudio = this; return resume.call(this); };
+    });
     if (localPacks) await page.route(release + '*.vfxb', async route => {
       const file = new URL(route.request().url()).pathname.split('/').pop();
       return route.fulfill({ path: resolve(localPacks, file), headers: { 'Access-Control-Allow-Origin': '*' } });
@@ -43,6 +48,10 @@ try {
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(base + '/#van-kiem-tram-ma');
     await page.waitForFunction(() => window.__showcase?.preview().frame > 0);
+    if (phone) {
+      const canvas = await page.locator('#stage canvas').boundingBox();
+      assert.ok(canvas.y >= 0 && canvas.y + canvas.height <= viewport.height, 'deep link lands at the visible arena');
+    }
     await page.evaluate(() => { window.testCanvas = window.__showcase.app.canvas; window.testTickers = window.__showcase.app.ticker.count; });
     const selector = page.locator('#skill-selector');
     const labels = ['right', 'down-right', 'down', 'down-left', 'left', 'up-left', 'up', 'up-right'];
@@ -114,11 +123,32 @@ try {
     await page.waitForFunction(() => window.__showcase.preview().frame > 0);
     await page.locator('#sound').check();
     await page.waitForFunction(() => window.__showcase.preview().sound && window.__showcase.audioState() === 'running');
+    await page.evaluate(() => window.testAudio.suspend());
+    await page.waitForFunction(() => !window.__showcase.preview().sound && window.__showcase.preview().frame > 10);
+    await page.locator('#sound').uncheck();
+    await page.route('**/tram-ma-preview.wav', route => route.abort());
+    // A cold load makes the audio failure observable, rather than reusing the already decoded stem.
+    await page.reload();
+    await page.waitForFunction(() => window.__showcase?.preview().frame > 0);
+    if (!(await page.locator('#sound').isChecked())) await page.locator('#sound').check();
+    else await page.locator('#replay').click();
+    await page.waitForFunction(() => document.querySelector('#status').textContent.includes('Sound unavailable')
+      && window.__showcase.preview().frame > 10);
+    await page.unroute('**/tram-ma-preview.wav');
     await page.locator('#sound').uncheck();
     await page.waitForFunction(() => window.__showcase.preview().frame > 0 && !window.__showcase.preview().sound);
     assert.deepEqual(errors, []);
     assert.equal(new URL(page.url()).pathname, '/');
     console.log('PASS 8 headings, 16 casts at ' + viewport.width + ' px · single canvas, zero stale layers or filters');
+    if (phone) {
+      // The preview is usable even on a network that blocks both the legacy
+      // index CDN and the local index: staging assets and Cự Kiếm metadata are independent.
+      await page.route('**/index.json', route => route.abort());
+      await page.goto(base + '/#van-kiem-tram-ma');
+      await page.waitForFunction(() => window.__showcase?.preview().frame > 10);
+      assert.equal(await page.locator('#skill-selector').inputValue(), 'van-kiem-tram-ma');
+      assert.deepEqual(errors, []);
+    }
     await page.close();
   }
 } finally {

@@ -185,11 +185,22 @@ const tramMaId = 'van-kiem-tram-ma', swordId = 'cu-kiem';
 const initialTramMa = location.hash === '#' + tramMaId;
 // Start the network work that does not need the renderer now, so it overlaps with renderer start-up
 // instead of queueing behind it: the collection index, the caster sheet and the first pack.
-const indexRequest = fetch(`${packsBase}index.json`).then(response => {
-  if (!response.ok) throw Error('Collection index unavailable');
-  return response.json() as Promise<Entry[]>;
-});
-indexRequest.catch(() => {}); // the failure is raised where the index is awaited below
+const localIndex = new URL('packs/free/index.json', new URL(base, location.href)).href;
+const remoteIndex = new URL(`${packsBase}index.json`, location.href).href;
+async function fetchIndex(url: string): Promise<Entry[]> {
+  const controller = new AbortController();
+  const deadline = window.setTimeout(() => controller.abort(), 3000);
+  try {
+    const response = await fetch(url, { signal: controller.signal });
+    if (!response.ok) throw Error('Collection index unavailable');
+    return await response.json() as Entry[];
+  } finally { window.clearTimeout(deadline); }
+}
+// The staged skill and Cự Kiếm do not depend on the public Free index CDN. Bootstrap
+// their deep links with the bundled catalog so blocked R2 requests cannot disable Play.
+const preferLocal = initialTramMa || location.hash === '#' + swordId;
+const firstIndex = preferLocal ? localIndex : remoteIndex, fallbackIndex = preferLocal ? remoteIndex : localIndex;
+const indexRequest = fetchIndex(firstIndex).catch(() => firstIndex === fallbackIndex ? [] : fetchIndex(fallbackIndex).catch(() => []));
 void indexRequest.then(list => {
   if (initialTramMa || location.hash.startsWith('#product/') || instancedPacks.some(p => p.id === location.hash.slice(1).split('/')[0])) return;
   const entry = list.find(p => p.id === location.hash.slice(1).split('/')[0]) ?? list.find(p => p.id === 'hoa-fireball');
@@ -204,16 +215,24 @@ void indexRequest.then(list => {
 const app = new Application();
 await app.init({ width: 1000, height: 580, backgroundColor: 0x0e1118, antialias: true, resolution: Math.min(devicePixelRatio, 2) * el('stage').clientWidth / 1000, autoDensity: true });
 el('stage').prepend(app.canvas);
+let resizeFrame = 0, compactStage = false;
 const resize = new ResizeObserver(() => {
-  const width = el('stage').clientWidth;
-  if (!width) return; // A Premium product hides the live stage.
-  app.renderer.resolution = Math.min(devicePixelRatio, 2) * width / 1000;
-  app.renderer.resize(1000, 580);
-  app.canvas.style.width = app.canvas.style.height = '100%';
-  // On a phone-sized stage the camera moves in a little so the units and effects are larger (applied by the camera, every frame).
-  compactStage = width < 640;
+  // Safari can report a ResizeObserver loop when renderer writes land during
+  // the observer's own layout delivery. Apply at most once on the next frame.
+  if (resizeFrame) return;
+  resizeFrame = requestAnimationFrame(() => {
+    resizeFrame = 0;
+    const width = stageEl.clientWidth;
+    if (!width) return; // Premium previews hide the live canvas.
+    const resolution = Math.min(devicePixelRatio, 2) * width / 1000;
+    if (app.renderer.resolution !== resolution) {
+      app.renderer.resolution = resolution;
+      app.renderer.resize(1000, 580);
+    }
+    app.canvas.style.width = app.canvas.style.height = '100%';
+    compactStage = width < 640;
+  });
 });
-let compactStage = false;
 resize.observe(el('stage'));
 const world = new Container(); app.stage.addChild(world);
 // Caster and target sit on a 360 px ground ring around the stage centre. The camera squashes ground depth by exactly the ratio the
@@ -292,9 +311,10 @@ const vfx = await VfxPlayer.create(app, {
   shake: { target: world }, hitstop: true, maxResidentDirections: 1,
   groundDissolve: GroundDissolveFilter.supported(app) ? { filter: GroundDissolveFilter } : undefined
 });
-const packs = [...await indexRequest, ...instancedPacks];
-const products = resolveCatalog(packs, [...productDefinitions, ...instancedCatalog.products as ProductDefinition[]]);
-let selected = packs.find(p => p.id === 'hoa-fireball')!, current: Playback | undefined, request = 0;
+const legacyPacks = await indexRequest;
+const packs = [...legacyPacks, ...instancedPacks];
+const products = resolveCatalog(packs, [...(legacyPacks.length ? productDefinitions : []), ...instancedCatalog.products as ProductDefinition[]]);
+let selected = (packs.find(p => p.id === 'hoa-fireball') ?? instancedPacks[0])!, current: Playback | undefined, request = 0;
 let activeProduct = products.find(p => p.tier === 'free' && p.packId === selected.id)!;
 function readHash() {
   const parts = location.hash.slice(1).split('/');
@@ -604,22 +624,25 @@ function leaveTramMa() {
 }
 async function castTramMa() {
   const token = ++request;
+  tramMaPlayingHud = false;
   tramMa?.stop();
   loading(false);
   stageEl.setAttribute('aria-busy', 'true');
   el('status').textContent = 'Loading · Vạn Kiếm Trảm Ma';
   try {
-    if (el<HTMLInputElement>('sound').checked) await enableAudio().catch(() => {});
+    const soundRequested = el<HTMLInputElement>('sound').checked;
+    if (soundRequested) void enableAudio().catch(() => {});
     const { TramMaPreview } = await import('./tram-ma-preview');
     await tramMaDisposal;
     if (token !== request || previewId !== tramMaId) return;
     const skill = tramMa ??= new TramMaPreview({ world, under: fxUnder, over: fxOver, caster: from, impact: to,
       dummy: scene.dummy, loop: loopControl, shake: shakeControl });
     scene.prepare(tramMaTimeline);
-    await skill.start((aim + 360) % 360, el<HTMLInputElement>('sound').checked && audio?.state === 'running' ? audio : undefined);
+    await skill.start((aim + 360) % 360, soundRequested ? audio : undefined);
     if (token !== request) return;
     loading(false);
-    el('status').textContent = 'Playing · Vạn Kiếm Trảm Ma';
+    tramMaPlayingHud = true;
+    el('status').textContent = 'Playing · Vạn Kiếm Trảm Ma' + (soundRequested && !skill.soundPlaying ? ' · Sound unavailable' : '');
   } catch (error) {
     if (token !== request) return;
     loading(false); leaveTramMa();
@@ -640,6 +663,11 @@ function chooseTramMa() {
   layoutSelection(); renderSelection(); app.start();
   return castTramMa();
 }
+function focusTramMaStage() {
+  const viewer = document.querySelector<HTMLElement>('.viewer')!;
+  const chrome = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--lh-eco-height')) || 0;
+  window.scrollTo({ top: window.scrollY + viewer.getBoundingClientRect().top - chrome - 4, behavior: 'instant' });
+}
 const tramMaTimeline = { move: 'open' as const, windup: 0, release: 1400 };
 skillSelect.onchange = () => {
   if (skillSelect.value === tramMaId) { void chooseTramMa(); return; }
@@ -652,7 +680,8 @@ const handAnchor = { x: 0, y: 0 };
 const casterPoseScratch = { x: 0, y: 0, lift: 0, visible: true, facing: 0 };
 const targetPoseScratch = { ...casterPoseScratch };
 const holdHud = el('preview-hold');
-let holdPublished = false;
+let holdPublished = false, tramMaPlayingHud = false;
+const previewStatus = el('status');
 function publishHold(frozen: boolean) {
   if (frozen === holdPublished) return;
   holdPublished = frozen;
@@ -665,6 +694,9 @@ function tickPreview(ticker: Ticker) {
   if (previewId === tramMaId) {
     const elapsed = tramMa?.tick(now) ?? -1, frozen = tramMa?.frozen ?? false;
     publishHold(frozen);
+    if (tramMaPlayingHud && tramMa && !tramMa.active) {
+      tramMaPlayingHud = false; previewStatus.textContent = 'Ready · Tap Replay';
+    }
     scene.animate(frozen ? 0 : ticker.deltaMS, undefined, undefined, elapsed < 0 ? undefined : elapsed);
     return;
   }
@@ -698,11 +730,11 @@ for (const link of Array.from(document.querySelectorAll<HTMLAnchorElement>('a[hr
   link.addEventListener('click', event => {
     event.preventDefault();
     void chooseTramMa();
-    document.querySelector('.viewer')!.scrollIntoView({ block: 'start' });
+    focusTramMaStage();
   });
 }
 window.addEventListener('hashchange', () => {
-  if (location.hash === '#' + tramMaId) void chooseTramMa();
+  if (location.hash === '#' + tramMaId) { focusTramMaStage(); void chooseTramMa(); }
   else if (readHash()) showProduct(activeProduct);
 });
 el('replay').onclick = () => void cast();
@@ -842,7 +874,9 @@ window.addEventListener('keyup', event => heldArrows.delete(event.code));
 window.addEventListener('blur', () => heldArrows.clear());
 window.addEventListener('keydown', event => { if (event.code === 'Space' && !['INPUT', 'BUTTON', 'TEXTAREA', 'A', 'SELECT', 'VIDEO'].includes((event.target as HTMLElement).tagName)) { event.preventDefault(); void cast(); } });
 if (!initialTramMa) renderSelection();
-if (initialTramMa) void chooseTramMa();
+if (initialTramMa) {
+  requestAnimationFrame(() => { focusTramMaStage(); void chooseTramMa(); });
+}
 else if (activeProduct.tier === 'free' && isInstanced(selected)) {
   loading(true);
   const token = request;
@@ -878,10 +912,24 @@ function placePreviewControls() {
 }
 placePreviewControls(); phone.addEventListener('change', placePreviewControls);
 const dock = document.querySelector<HTMLElement>('.dock')!;
-const updateDockHeight = () => document.documentElement.style.setProperty('--dock-h', phone.matches ? dock.getBoundingClientRect().height + 'px' : '0px');
-new ResizeObserver(updateDockHeight).observe(dock); phone.addEventListener('change', updateDockHeight);
+let dockFrame = 0, lastDockHeight = -1;
+const updateDockHeight = () => {
+  if (dockFrame) return;
+  dockFrame = requestAnimationFrame(() => {
+    dockFrame = 0;
+    const next = phone.matches ? Math.round(dock.getBoundingClientRect().height) : 0;
+    if (next === lastDockHeight) return;
+    lastDockHeight = next;
+    document.documentElement.style.setProperty('--dock-h', next + 'px');
+  });
+};
+const dockResize = new ResizeObserver(updateDockHeight);
+dockResize.observe(dock); phone.addEventListener('change', updateDockHeight);
 window.addEventListener('pagehide', event => {
   if (event.persisted) return;
   ++request; window.clearInterval(hudTimer); app.ticker.remove(tickPreview); leaveTramMa(); greatsword.destroy();
-  resize.disconnect(); vfx.destroy(); stopSwordAudio(); void audio?.close(); app.destroy(true, { children: true });
+  resize.disconnect(); dockResize.disconnect();
+  cancelAnimationFrame(resizeFrame); cancelAnimationFrame(dockFrame);
+  phone.removeEventListener('change', updateDockHeight); phone.removeEventListener('change', placePreviewControls);
+  vfx.destroy(); stopSwordAudio(); void audio?.close(); app.destroy(true, { children: true });
 }, { once: true });
