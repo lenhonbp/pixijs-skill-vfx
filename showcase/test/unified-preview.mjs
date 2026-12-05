@@ -129,13 +129,14 @@ try {
       if (i === 1) {
         const effects = () => page.evaluate(() => {
           const { world, app, scene } = window.__showcase;
-          const mist = [0, 1, 2, 3, 4, 5].map(i => world.getChildByLabel('tram-ma-apex-mist-' + i, true));
+          const mist = [0, 1, 2].map(i => world.getChildByLabel('tram-ma-apex-mist-' + i, true));
+          const spark = world.getChildByLabel('tram-ma-apex-spark', true);
           const core = world.getChildByLabel('tram-ma-contact-core', true);
           const main = scene.dummy.filters?.some(f => f.enabled) ?? false;
           const sides = [0, 1].map(i => world.getChildByLabel('tram-ma-side-body-' + i, true).filters?.some(f => f.enabled) ?? false);
           const receiver = world.getChildByLabel('tram-ma-main-receiver', true);
           const pose = receiver.getLocalBounds();
-          return { mist: mist.map(s => s.alpha), core: core.alpha, main, sides, pose: [pose.minY, pose.maxY],
+          return { mist: mist.map(s => s.alpha), spark: spark.alpha, core: core.alpha, main, sides, pose: [pose.minY, pose.maxY],
             clipped: mist.filter(s => s.alpha > .01).some(s => {
               const b = s.getBounds(); return b.minX < -1 || b.minY < -1 || b.maxX > app.screen.width + 1 || b.maxY > app.screen.height + 1;
             }) };
@@ -145,11 +146,15 @@ try {
         await page.waitForFunction(() => document.querySelector('#status').textContent.startsWith('Playing'));
         await sample(2250);
         assert.ok((await effects()).mist.every(a => a === 0));
+        const early = await sample(2380);
+        assert.ok((await effects()).spark > .45 && early.front === 0 && early.rear === 0, 'small arc before the coil can attach');
         await sample(2760);
         const forming = await effects();
-        assert.ok(forming.mist.slice(0, 4).some(a => a > .5) && forming.mist.slice(4).some(a => a > .2), JSON.stringify(forming));
+        assert.ok(forming.mist[0] > .5 && forming.mist[0] > forming.mist[2] * 1.6, JSON.stringify(forming));
         assert.equal(forming.clipped, false);
-        await sample(3440);
+        await sample(3300);
+        assert.ok((await effects()).mist.some(a => a > .2), 'the cloud parts on descent, not before it');
+        await sample(3560);
         assert.ok((await effects()).mist.every(a => a === 0));
         await sample(3932);
         const pre = await effects();
@@ -205,6 +210,8 @@ try {
       assert.ok(release.dust > 0 && release.rear === 0 && release.front === 0, JSON.stringify(release));
       await sample(4420);
       await fit('expanding shockwave');
+      if (i === 1) assert.equal(await page.evaluate(() =>
+        !!window.__showcase.world.getChildByLabel('tram-ma-fissure', true)), false, 'use baked crater only; no standalone strokes');
       if (process.env.PREVIEW_IMPACT_AUDIT === '1' && phone) {
         await page.locator('#replay').click();
         await page.waitForFunction(() => document.querySelector('#status').textContent.startsWith('Playing'));

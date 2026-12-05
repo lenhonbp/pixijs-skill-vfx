@@ -168,6 +168,7 @@ export class VanKiemTramMa {
   private readonly apexMist: PIXI.Sprite[] = [];
   private readonly apex = new Float64Array(2);
   private readonly tipContact: PIXI.Sprite | null;
+  private readonly apexSpark: PIXI.Sprite | null;
   readonly motes: PIXI.Sprite[] = [];
   readonly embers: PIXI.Sprite[] = [];
   private readonly smoke: PIXI.Sprite[] = [];
@@ -246,10 +247,18 @@ export class VanKiemTramMa {
     this.coilFront = sprite(air, this.sheet[4], false);
     if (polish) {
       const mist = apexMistTexture();
-      for (let i = 0; i < 6; i++) {
-        const s = sprite(i < 4 ? rear : air, mist, false);
+      for (let i = 0; i < 3; i++) {
+        const s = sprite(rear, mist, false);
         s.label = 'tram-ma-apex-mist-' + i; this.apexMist.push(s);
       }
+    }
+    const spark = polish ? options.textures['D-soft-white-tip'] : undefined;
+    this.apexSpark = spark ? sprite(air, spark, true) : null;
+    if (this.apexSpark) {
+      this.apexSpark.label = 'tram-ma-apex-spark';
+      this.apexSpark.tint = 0x9af9ed;
+      this.apexSpark.scale.set(.48 * k, .44 * k);
+      this.apexSpark.rotation = -.40;
     }
     this.tipContact = polish ? sprite(air, dotTexture(), true) : null;
     if (this.tipContact) {
@@ -263,7 +272,7 @@ export class VanKiemTramMa {
     this.aura = sprite(casterPlane, art[VK_CELLS.sigil], true);
     this.mark = sprite(markPlane, art[VK_CELLS.sigil], true);
     const impactPlane = plane(above, this.ix, this.iy, k, g);
-    for (let i = 0; i < VK_FISSURES; i++) {
+    for (let i = 0; !polish && i < VK_FISSURES; i++) {
       const a = dir + i * TAU / VK_FISSURES + (hash(i + 44) - .5) * .52;
       const edge = sprite(impactPlane, fissureTexture(i), false, 0, .5);
       edge.label = 'tram-ma-fissure'; edge.rotation = a; edge.position.set(20 * Math.cos(a), 20 * Math.sin(a));
@@ -384,12 +393,13 @@ export class VanKiemTramMa {
     for (let i = 0; i < this.motes.length; i++) this.motes[i].alpha = 0;
     for (let i = 0; i < VK_EMBERS; i++) this.embers[i].alpha = 0;
     for (let i = 0; i < VK_SMOKE; i++) this.smoke[i].alpha = 0;
-    for (let i = 0; i < VK_FISSURES; i++) this.fissures[i].alpha = 0;
+    for (let i = 0; i < this.fissures.length; i++) this.fissures[i].alpha = 0;
     for (let i = 0; i < 2; i++) if (this.pulses[i]) this.pulses[i].alpha = 0;
     for (let i = 0; i < 3; i++) this.mergeLights[i].alpha = 0;
     this.coilBack.alpha = this.coilFront.alpha = 0;
     for (let i = 0; i < this.apexMist.length; i++) this.apexMist[i].alpha = 0;
     if (this.tipContact) this.tipContact.alpha = 0;
+    if (this.apexSpark) this.apexSpark.alpha = 0;
     for (let i = 0; i < SOLO; i++) { const s = this.solo[i]; if (s) s.alpha = 0; }
   }
 
@@ -597,7 +607,7 @@ export class VanKiemTramMa {
     const sc = radius / this.waveTextureRadius;
     this.put(RING, sc, sc, 0, q >= 0 ? .96 * s * Math.sqrt(s) : 0);
     const tail = Math.min(1, Math.max(0, (end - (q + this.timeline[3])) / 340));
-    for (let i = 0; i < VK_FISSURES; i++) {
+    for (let i = 0; i < this.fissures.length; i++) {
       const edge = this.fissures[i], a = q - (15 + 19 * i);
       if (a <= 0) { show(edge, 0); continue; }
       const u = Math.min(1, a / 165);
@@ -633,6 +643,12 @@ export class VanKiemTramMa {
     const h = this.heading, frame = this.climax.frame, t = this.t[0], q = this.t[1], k = this.k;
     this.coilBack.alpha = this.coilFront.alpha = 0;
     if (this.apexMist.length) this.drawApexMist();
+    if (this.apexSpark) {
+      // A short ionization arc previews the upper weld. No full coil floats on its own.
+      const u = (t - this.orbitWeld[0] + 364) / 174;
+      this.apexSpark.position.set(this.apex[0] + 43 * k, this.apex[1] - 52 * k);
+      show(this.apexSpark, u > 0 && u < 1 ? .78 * Math.sin(Math.PI * u) ** 2 : 0);
+    }
     if (frame >= this.firstWeaponFrame && frame <= h.impactFrame) {
       for (let r = h.offsets[frame - 1], end = h.offsets[frame]; r < end; r++) {
         if (h.layer[r] !== 0) continue;
@@ -640,7 +656,8 @@ export class VanKiemTramMa {
         const pose = Math.floor(since / 50) & 3;
         const a = Math.min(1, since / 140) * (0.67 + 0.22 * Math.sin(since * 0.031));
         const x = this.ix + h.x[r] * k, y = this.iy + h.y[r] * k;
-        const charge = .46 + .54 * this.climax.airborneWeaponAlpha;
+        const body = this.climax.airborneWeaponAlpha;
+        const charge = this.apexSpark ? smoothUnit((body - .39) / .31) : .46 + .54 * body;
         this.coilPose(this.coilBack, pose, x, y, 0.72 * a * charge);
         this.coilPose(this.coilFront, pose + 4, x, y, a * charge);
         break;
@@ -658,26 +675,25 @@ export class VanKiemTramMa {
     }
   }
 
-  /** Rear banks wrap the upper blade. The near wisps stay off the centre
-   * axis, then the cloud parts as a single blade takes over the shot. */
+  /** One unbalanced sky bank, not an orbit: two strips on the upwind side,
+   * one thin tail downwind. The sword tugs the inner rim down at descent. */
   private drawApexMist(): void {
     const t = this.t[0], k = this.k;
-    const start = this.orbitWeld[0] - 330, open = this.orbitWeld[2] - 126;
-    const split = smoothUnit((t - open) / 357);
-    for (let i = 0; i < 6; i++) {
-      const s = this.apexMist[i], front = i >= 4, side = i % 2 ? 1 : -1;
-      const appear = smoothUnit((t - start - (i >> 1) * 72) / 225);
-      const fade = appear * (1 - split);
-      if (fade <= .006) { show(s, 0); continue; }
-      const phase = (t - start) * .0043 + (i >> 1) * 1.33;
-      const curl = Math.sin(phase);
-      const x = (front ? 78 : i < 2 ? 43 : 68) + 13 * curl + 61 * split;
-      const y = (front ? 2 : i < 2 ? -45 : -19) + 14 * Math.cos(phase) + (front ? 14 : -9) * split;
-      s.position.set(this.apex[0] + side * x * k, this.apex[1] + y * k);
-      s.rotation = side * (-.22 + .20 * curl + .24 * split);
-      const scale = (front ? .58 : .84) * (1 + .27 * split) * k;
-      s.scale.set(scale, scale * (front ? .64 : .86));
-      show(s, fade * (front ? .48 : .76));
+    const start = this.orbitWeld[0] - 380;
+    const fall = this.orbitWeld[2] + 130;
+    const tear = smoothUnit((t - fall) / 160);
+    const drift = 18 * smoothUnit((t - start) / 1100);
+    const dissolve = smoothUnit((t - fall - 72) / 300);
+    for (let i = 0; i < this.apexMist.length; i++) {
+      const s = this.apexMist[i];
+      const alpha = smoothUnit((t - start - i * 72) / 310) * (1 - dissolve);
+      if (alpha <= .005) { show(s, 0); continue; }
+      const x = i === 0 ? -105 - 26 * tear : i === 1 ? -53 - 28 * tear : 47 + 49 * tear;
+      const y = i === 0 ? -59 : i === 1 ? -53 + 6 * tear : -45 + 31 * tear;
+      s.position.set(this.apex[0] + (x + drift) * k, this.apex[1] + y * k);
+      s.rotation = i === 0 ? .08 : i === 1 ? .14 - .20 * tear : .15 + .24 * tear;
+      s.scale.set((i === 0 ? 1.12 : i === 1 ? .86 : .69) * k, (i === 0 ? .46 : i === 1 ? .33 : .28) * k);
+      show(s, alpha * (i === 0 ? .66 : i === 1 ? .46 : .34));
     }
   }
 
