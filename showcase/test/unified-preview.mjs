@@ -10,7 +10,7 @@ import { chromium } from 'playwright';
 const dist = fileURLToPath(new URL('../dist/', import.meta.url)).replace(/\/$/, '');
 const files = await readdir(dist, { recursive: true });
 assert.deepEqual(files.filter(p => p.endsWith('.html')), ['index.html']);
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.mp3': 'audio/mpeg' };
 const server = createServer(async (req, res) => {
   const pathname = new URL(req.url, 'http://localhost').pathname;
   const file = resolve(dist, pathname === '/' ? 'index.html' : '.' + pathname);
@@ -56,18 +56,28 @@ try {
         const p = window.__showcase.preview();
         return p.id === 'van-kiem-tram-ma' && p.heading === deg && p.frame > 0 && document.querySelector('#status').textContent.startsWith('Playing');
       }, i * 45);
-      // Advance the one real stage ticker and WebGL renderer at an exact cast time.
-      const pose = await page.evaluate(() => {
+      // Advance the one real stage ticker and WebGL renderer at exact cast times.
+      const sample = ms => page.evaluate(ms => {
         const s = window.__showcase, origin = s.preview().originMs, ticker = s.app.ticker;
         ticker.stop();
         const original = performance.now;
         try {
-          performance.now = () => origin + 3990;
+          performance.now = () => origin + ms;
           ticker.update(ticker.lastTime + 1000 / 60);
           s.app.render();
-          return s.preview();
+          const rear = s.world.getChildByLabel('tram-ma-coil-rear', true);
+          const front = s.world.getChildByLabel('tram-ma-coil-front', true);
+          const dust = s.world.getChildByLabel('tram-ma-ground', true).getChildByLabel('tram-ma-dust', true);
+          return { ...s.preview(), rear: rear.alpha, front: front.alpha, dust: dust.alpha,
+            locked: rear.x === front.x && rear.y === front.y,
+            coil: [rear.texture.frame.x, rear.texture.frame.y] };
         } finally { performance.now = original; }
-      });
+      }, ms);
+      const descent = await sample(3090);
+      const afterPose = await sample(3170);
+      assert.ok(descent.rear > 0 && descent.front > 0 && descent.locked && descent.dust === 0, JSON.stringify(descent));
+      assert.notDeepEqual(afterPose.coil, descent.coil, 'coil animates during descent');
+      const pose = await sample(3990);
       assert.ok(pose.frozen && pose.frame >= 119 && pose.frame <= 122, JSON.stringify(pose));
       assert.equal(await page.locator('#preview-hold').textContent(), 'Hit-stop active');
       const composition = await page.evaluate(() => {
@@ -87,6 +97,8 @@ try {
       assert.ok(composition.boxes.length > 0, 'impact has live atlas sprites');
       assert.ok(composition.boxes.every(([l, t, r, b]) => l >= -1 && t >= -1 && r <= composition.width + 1 && b <= composition.height + 1),
         'impact sprites fit ' + i * 45 + '° at ' + viewport.width);
+      const release = await sample(4270);
+      assert.ok(release.dust > 0 && release.rear === 0 && release.front === 0, JSON.stringify(release));
       await selector.selectOption('cu-kiem');
       await page.waitForFunction(deg => window.__showcase.instanced()?.direction === deg, i * 45);
       console.log('  ' + viewport.width + ' px · ' + i * 45 + '°');
@@ -98,6 +110,12 @@ try {
       });
       assert.deepEqual(state, { id: sword.assetId, canvas: true, ticker: state.originalTicker, originalTicker: state.originalTicker, stale: false, filters: 0, canvasCount: 1 });
     }
+    await selector.selectOption('van-kiem-tram-ma');
+    await page.waitForFunction(() => window.__showcase.preview().frame > 0);
+    await page.locator('#sound').check();
+    await page.waitForFunction(() => window.__showcase.preview().sound && window.__showcase.audioState() === 'running');
+    await page.locator('#sound').uncheck();
+    await page.waitForFunction(() => window.__showcase.preview().frame > 0 && !window.__showcase.preview().sound);
     assert.deepEqual(errors, []);
     assert.equal(new URL(page.url()).pathname, '/');
     console.log('PASS 8 headings, 16 casts at ' + viewport.width + ' px · single canvas, zero stale layers or filters');

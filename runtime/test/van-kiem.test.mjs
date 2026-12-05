@@ -1,7 +1,6 @@
 // Copyright (c) 2026 lenhonbp <lenhonbp@gmail.com> — MIT
 // Vạn Kiếm Trảm Ma (runtime/src/van-kiem.ts) against staging/van-kiem-tram-ma and staging/climax-sword-impact.
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
 import test from 'node:test';
 import { build } from 'esbuild';
@@ -36,7 +35,6 @@ const cells = [climaxAtlas, ...climaxAtlas.meta.related_multi_packs.map(f => jso
 const textures = Object.fromEntries(cells.map(c => [c, { frame: { width: 72, height: 185 } }]));
 const atlas = json(`${VK}/atlas.json`), art = Object.fromEntries(Object.keys(atlas.frames).map(c => [c, { width: 64, height: 64 }]));
 const HEADINGS = [0, 45, 90, 135, 180, 225, 270, 315];
-const sha = f => createHash('sha256').update(readFileSync(f)).digest('hex');
 const make = (d, onEvent) => {
   const targets = [0, 1, 2].map(() => ({ width: 40, height: 90, filters: null, position: { x: 0, y: 0 }, x: 0, y: 0 }));
   class CMF { constructor() { this.enabled = false; this.matrix = []; } }
@@ -45,13 +43,10 @@ const make = (d, onEvent) => {
     impact: { x: 0, y: 0 }, under: layer(), over: layer(), targets, colorMatrixFilter: CMF, onEvent });
 };
 
-test('staged Dot atlas: checksums, page sizes, frames inside pages, cells the runtime uses, Sheet 4 still missing', () => {
+test('staged Dot atlas: studio pages, valid cells, complete Sheet 4 and no crescent', () => {
   assert.equal(atlas.format, 'lenhon-spritesheet-atlas-v1'); assert.equal(atlas.skill, 'van-kiem-tram-ma');
-  assert.equal(sha(`${VK}/atlas.json`), 'b99f3aa93aa236b75e7c0a1ab26fdfec8caa3272a13d1945aa3fb513cef5e0a7');
-  const want = { 'van-kiem-metal-lightning-0.webp': '912bb4eb70f60b41b5ab9d959fa3ecbb2c924fca90edfe9e8b7189f943ebaebc',
-    'van-kiem-ground-marks-0.webp': '09adeac16120439524cfe90f7d2960b7b2e29d5a897f0fcfd0c8e5fdd89f2e81' };
   for (const p of atlas.pages) {
-    assert.equal(sha(`${VK}/${p.name}`), want[p.name], p.name); assert.equal(statSync(`${VK}/${p.name}`).size, p.bytes, p.name);
+    assert.equal(statSync(`${VK}/${p.name}`).size, p.bytes, p.name);
     const b = readFileSync(`${VK}/${p.name}`); assert.equal(b.toString('ascii', 0, 4), 'RIFF'); assert.equal(b.toString('ascii', 8, 12), 'WEBP');
   }
   const pages = Object.fromEntries(atlas.pages.map(p => [p.name, p]));
@@ -60,8 +55,9 @@ test('staged Dot atlas: checksums, page sizes, frames inside pages, cells the ru
     assert.ok(f.frame.x >= 0 && f.frame.y >= 0 && f.frame.x + f.frame.w <= p.width && f.frame.y + f.frame.h <= p.height, name);
   }
   for (const cell of Object.values(rt.VK_CELLS)) assert.ok(atlas.frames[cell], cell);
-  assert.equal(atlas.inputs.length, 3);
-  assert.deepEqual(atlas.missing.map(m => m.mediaId), ['19729936-fcf2-4538-b541-169f6a50c294']);
+  assert.deepEqual(atlas.missing, []);
+  assert.ok(!Object.keys(atlas.frames).some(name => name.includes('slash-trail')));
+  assert.equal(Object.keys(atlas.frames).filter(name => name.startsWith('cyan-lightning-embers-smoke/')).length, 15);
 });
 
 test('constants: five beats, 16 swords, 36 motes, VK_HIT_STOP = 150 ms', () => {

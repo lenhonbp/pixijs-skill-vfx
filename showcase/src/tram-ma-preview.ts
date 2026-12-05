@@ -6,12 +6,13 @@ import { climaxHeadingFile, decodeClimaxHeading, type ClimaxHeading } from '../.
 import type { PreviewSkill } from './preview-skill';
 
 type Atlas = { meta: { image: string; related_multi_packs?: string[] }; frames: Record<string, Cell> };
-type Cell = { frame: { x: number; y: number; w: number; h: number } };
+type Cell = { frame: { x: number; y: number; w: number; h: number }; pivot?: PointData };
 type Direction = { heading: ClimaxHeading; sides: [number, number][] };
 type Host = { world: Container; under: Container; over: Container; caster: PointData; impact: PointData; dummy: Container; shake: HTMLInputElement; loop: HTMLInputElement };
 
 const root = new URL(import.meta.env.BASE_URL, location.href);
 const fx = (folder: string, file: string) => new URL('fx/' + folder + '/' + file, root).href;
+const AUDIO_LEAD = 0.06, LOOP_GAP_MS = 600;
 const climax = 'climax-sword-impact', tramMa = 'van-kiem-tram-ma', firstAtlas = 'atlas-climax-sword.json';
 
 async function json<T>(url: string, signal: AbortSignal): Promise<T> {
@@ -48,6 +49,22 @@ export class TramMaPreview implements PreviewSkill {
   private startAt = -1;
   private disposed = false;
   private playing = false;
+  private audioBuffer?: Promise<AudioBuffer>;
+  private source?: AudioBufferSourceNode;
+  private audioClock?: AudioContext;
+  private audioAt = 0;
+  private outputDelay = 0;
+  private cycle = 0;
+
+  private loadAudio(context: AudioContext) {
+    return this.audioBuffer ??= fetch(fx(tramMa, 'tram-ma-preview.mp3'), { signal: this.abort.signal }).then(response => {
+      if (!response.ok) throw Error('Trảm Ma SFX: HTTP ' + response.status);
+      return response.arrayBuffer();
+    }).then(bytes => context.decodeAudioData(bytes)).catch(error => {
+      this.audioBuffer = undefined;
+      throw error;
+    });
+  }
   constructor(private readonly host: Host) {
     this.targets = [host.dummy, ...this.sides];
     host.under.addChild(this.under); host.over.addChild(this.over);
@@ -84,7 +101,7 @@ export class TramMaPreview implements PreviewSkill {
 
   private cell(out: Record<string, Texture>, name: string, cell: Cell, page: Texture) {
     const { x, y, w, h } = cell.frame;
-    out[name] = new Texture({ source: page.source, frame: new Rectangle(x, y, w, h) });
+    out[name] = new Texture({ source: page.source, frame: new Rectangle(x, y, w, h), defaultAnchor: cell.pivot });
   }
 
   private direction(heading: number): Promise<Direction> {
@@ -104,10 +121,10 @@ export class TramMaPreview implements PreviewSkill {
     await this.direction(heading);
   }
 
-  async start(heading: number) {
+  async start(heading: number, context?: AudioContext) {
     this.stop();
     const token = this.epoch;
-    await this.init(heading);
+    const [, buffer] = await Promise.all([this.init(heading), context ? this.loadAudio(context) : undefined]);
     const data = await this.direction(heading);
     if (this.disposed || token !== this.epoch) return;
     if (!this.fx || this.heading !== heading) {
@@ -127,6 +144,22 @@ export class TramMaPreview implements PreviewSkill {
     this.under.visible = this.over.visible = true;
     for (const side of this.sides) side.visible = true;
     this.startAt = performance.now();
+    this.cycle = 0;
+    if (context && buffer) {
+      const period = (this.fx.durationMs + LOOP_GAP_MS) / 1000;
+      if (Math.abs(buffer.duration - period) > .001) throw Error('Trảm Ma SFX stem and visual timeline disagree');
+      const source = context.createBufferSource();
+      source.buffer = buffer;
+      source.loop = this.host.loop.checked;
+      source.loopEnd = period;
+      source.connect(context.destination);
+      this.audioClock = context;
+      this.audioAt = context.currentTime + AUDIO_LEAD;
+      this.outputDelay = context.outputLatency || context.baseLatency || 0;
+      this.source = source;
+      this.startAt += (AUDIO_LEAD + this.outputDelay) * 1000;
+      source.start(this.audioAt);
+    }
     this.playing = true;
     this.fx.update(0);
   }
@@ -134,14 +167,23 @@ export class TramMaPreview implements PreviewSkill {
   tick(now: number): number {
     const skill = this.fx;
     if (!skill || !this.playing) return -1;
-    const t = now - this.startAt;
+    const clock = this.audioClock;
+    let t = clock ? (clock.currentTime - this.audioAt - this.outputDelay) * 1000 : now - this.startAt;
+    if (clock && this.source?.loop && t >= 0) {
+      const period = skill.durationMs + LOOP_GAP_MS;
+      const cycle = Math.floor(t / period);
+      if (cycle !== this.cycle) { this.cycle = cycle; skill.restart(); }
+      t -= cycle * period;
+    }
     if (t < 0) return -1;
-    if (!skill.update(t)) {
-      skill.restart(); // clears flash filters and the ribbon even when the preceding tick skipped the end
-      this.under.visible = this.over.visible = false;
-      this.host.world.position.set(0, 0);
-      if (this.host.loop.checked) this.startAt = now + 600;
-      else this.playing = false;
+    if (t >= skill.durationMs || !skill.update(t)) {
+      if (this.under.visible) {
+        skill.restart(); // clears filters and trails once, even after skipping past the end
+        this.under.visible = this.over.visible = false;
+        this.host.world.position.set(0, 0);
+      }
+      if (!clock && this.host.loop.checked) this.startAt = now + LOOP_GAP_MS;
+      else if (!clock || !this.source?.loop) { this.playing = false; this.stopAudio(); }
       return -1;
     }
     this.under.visible = this.over.visible = true;
@@ -154,10 +196,17 @@ export class TramMaPreview implements PreviewSkill {
   get frame() { return this.fx?.climax.frame ?? 0; }
   get directionDeg() { return this.heading; }
   get originMs() { return this.startAt; }
+  get soundPlaying() { return !!this.source; }
+
+  private stopAudio() {
+    if (this.source) { this.source.stop(); this.source.disconnect(); this.source = undefined; }
+    this.audioClock = undefined;
+  }
 
   stop() {
     this.epoch++;
     this.playing = false;
+    this.stopAudio();
     this.startAt = -1;
     this.fx?.restart();
     this.under.visible = this.over.visible = false;
@@ -185,7 +234,7 @@ export class TramMaPreview implements PreviewSkill {
       }
     }
     const pages = [...this.pages.keys()];
-    this.pages.clear(); this.headings.clear(); this.cells.length = 0;
+    this.pages.clear(); this.headings.clear(); this.cells.length = 0; this.audioBuffer = undefined;
     if (pages.length) await Assets.unload(pages);
   }
 }

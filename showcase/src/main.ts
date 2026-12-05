@@ -385,13 +385,12 @@ function renderSelection() {
   const isTramMa = previewId === tramMaId;
   skillSelect.value = isTramMa ? tramMaId : activeProduct.tier === 'free' && selected.id === swordId ? swordId : '';
   el('integration').hidden = isTramMa || activeProduct.tier === 'premium';
-  el('sound').closest('label')!.hidden = isTramMa;
   const actions = document.querySelector<HTMLElement>('.actions')!;
   if (isTramMa) {
     actions.hidden = true;
     el('selected-name').textContent = 'Vạn Kiếm Trảm Ma';
     el('selected-vi').textContent = '';
-    el('description').textContent = 'Five-beat staging preview. Audio and download are not included in this preview.';
+    el('description').textContent = 'Five-beat staging preview with mastered sound. Download is not available on this preview.';
     el('category').textContent = 'STAGING PREVIEW / KIM / 5 BEATS';
     document.querySelector<HTMLElement>('.product-info')!.hidden = true;
     renderList(); return;
@@ -610,13 +609,14 @@ async function castTramMa() {
   stageEl.setAttribute('aria-busy', 'true');
   el('status').textContent = 'Loading · Vạn Kiếm Trảm Ma';
   try {
+    if (el<HTMLInputElement>('sound').checked) await enableAudio().catch(() => {});
     const { TramMaPreview } = await import('./tram-ma-preview');
     await tramMaDisposal;
     if (token !== request || previewId !== tramMaId) return;
     const skill = tramMa ??= new TramMaPreview({ world, under: fxUnder, over: fxOver, caster: from, impact: to,
       dummy: scene.dummy, loop: loopControl, shake: shakeControl });
     scene.prepare(tramMaTimeline);
-    await skill.start((aim + 360) % 360);
+    await skill.start((aim + 360) % 360, el<HTMLInputElement>('sound').checked && audio?.state === 'running' ? audio : undefined);
     if (token !== request) return;
     loading(false);
     el('status').textContent = 'Playing · Vạn Kiếm Trảm Ma';
@@ -731,7 +731,7 @@ function renderAim() {
 }
 renderAim();
 el('loop').onchange = () => void cast();
-el('sound').onchange = () => { if (el<HTMLInputElement>('sound').checked) void enableAudio().catch(() => {}); else stopSwordAudio(); };
+el('sound').onchange = () => { if (previewId === tramMaId) { void castTramMa(); return; } if (el<HTMLInputElement>('sound').checked) void enableAudio().catch(() => {}); else stopSwordAudio(); };
 el('shake').onchange = () => { vfx.shakeEnabled = el<HTMLInputElement>('shake').checked; if (instancedRun) instancedRun.playback.shake = vfx.shakeEnabled ? 1 : 0; };
 el('search').oninput = renderList;
 el('browse').onclick = () => {
@@ -861,7 +861,7 @@ else if (activeProduct.tier === 'free' && isInstanced(selected)) {
   }
 } else app.stop();
 (window as any).__showcase = { vfx, app, packs: packs.filter(p => !isInstanced(p)), instancedPacks, products, from, to, world, scene, animate: scene.animate, cast, setBackground, preview: () => ({ id: previewId || selected.id, heading: tramMa?.directionDeg ?? (aim + 360) % 360,
-  frame: tramMa?.frame ?? instancedRun?.playback.frame, originMs: tramMa?.originMs, frozen: tramMa?.frozen ?? false }), get current() { return current; }, instanced: () => instancedRun && { id: instancedRun.playback.pack.manifest.id, direction: instancedRun.playback.pack.manifest.direction, frame: instancedRun.playback.frame, ms: instancedRun.ms, sprites: [...fxUnder.children, ...fxOver.children].filter(c => c.visible).length, audio: !!instancedRun.source }, audioState: () => audio?.state, select(id: string) {
+  frame: tramMa?.frame ?? instancedRun?.playback.frame, originMs: tramMa?.originMs, sound: tramMa?.soundPlaying ?? false, frozen: tramMa?.frozen ?? false }), get current() { return current; }, instanced: () => instancedRun && { id: instancedRun.playback.pack.manifest.id, direction: instancedRun.playback.pack.manifest.direction, frame: instancedRun.playback.frame, ms: instancedRun.ms, sprites: [...fxUnder.children, ...fxOver.children].filter(c => c.visible).length, audio: !!instancedRun.source }, audioState: () => audio?.state, select(id: string) {
   const product = products.find(p => p.id === id);
   if (!product) throw new Error('Unknown catalog product: ' + id);
   showProduct(product, false);
