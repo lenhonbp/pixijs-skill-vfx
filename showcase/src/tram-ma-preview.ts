@@ -171,8 +171,7 @@ export class TramMaPreview implements PreviewSkill {
       }
       this.fx = new VanKiemTramMa({ textures: this.textures, art: this.art, heading: data.heading, caster: host.caster, impact: host.impact,
         under: this.under, over: this.over,
-        // Review the new choreography at 45° without changing the other seven headings.
-        orbitBehindActors: heading === 45 ? host.under : undefined, targets: this.targets, peripheral: data.sides, colorMatrixFilter: ColorMatrixFilter });
+        orbitBehindActors: host.under, targets: this.targets, peripheral: data.sides, colorMatrixFilter: ColorMatrixFilter });
       this.heading = heading;
     }
     this.fx.restart();

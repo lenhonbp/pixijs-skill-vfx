@@ -86,7 +86,7 @@ try {
         } finally { performance.now = original; }
       }, ms);
       const wind = await sample(780);
-      if (i === 1) {
+      {
         await sample(900);
         const airborne = () => page.evaluate(() => {
           const { scene, from } = window.__showcase;
@@ -123,10 +123,10 @@ try {
         assert.ok(orbit.order[0] < orbit.order[1] && orbit.order[1] < orbit.order[2], 'orbit brackets the caster');
         assert.ok(orbit.back > 0 && orbit.fore > 0 && orbit.back + orbit.fore === 16, JSON.stringify(orbit));
         assert.equal(orbit.duplicate, 0, 'no double stamped blade');
-        assert.equal(orbit.clipped, 0, 'all 16 blades fit at 45° while charging');
+        assert.equal(orbit.clipped, 0, 'all 16 blades fit while charging');
         await sample(1740);
         const guide = await airborne();
-        assert.ok(guide.lift > 36 && guide.hand.x > spread.hand.x + 16, 'the live caster moves both arms forward before fusion');
+        assert.ok(guide.lift > 36 && (i !== 1 || guide.hand.x > spread.hand.x + 16), 'the live caster moves both arms forward before fusion');
       }
       const rise = await sample(2420);
       assert.ok(wind.framePose[2] > rise.framePose[2], 'windup is tighter than the apex');
@@ -135,7 +135,7 @@ try {
       const afterPose = await sample(3170);
       assert.ok(descent.rear > 0 && descent.front > 0 && descent.locked && descent.dust === 0, JSON.stringify(descent));
       assert.notDeepEqual(afterPose.coil, descent.coil, 'coil animates during descent');
-      if (i === 1) {
+      {
         const effects = () => page.evaluate(() => {
           const { world, app, scene } = window.__showcase;
           const mist = [0, 1, 2].map(i => world.getChildByLabel('tram-ma-apex-mist-' + i, true));
@@ -198,7 +198,7 @@ try {
         await page.waitForFunction(() => document.querySelector('#status').textContent.startsWith('Playing'));
       }
       const beforeContact = await sample(3900);
-      if (i === 1) assert.equal(await page.evaluate(() => window.__showcase.scene.state.casterLift), 0, 'caster lands before contact');
+      assert.equal(await page.evaluate(() => window.__showcase.scene.state.casterLift), 0, 'caster lands before contact');
       const pose = await sample(3990);
       const laterFreeze = await sample(4050);
       assert.deepEqual(pose.framePose, laterFreeze.framePose, 'pan and zoom are locked during hit-stop');
@@ -232,7 +232,7 @@ try {
       assert.ok(release.dust > 0 && release.rear === 0 && release.front === 0, JSON.stringify(release));
       await sample(4420);
       await fit('expanding shockwave');
-      if (i === 1) {
+      {
         const front = await page.evaluate(() => {
           const { world } = window.__showcase;
           const pockets = Array.from({ length: 18 }, (_, i) => world.getChildByLabel('tram-ma-wave-front-' + i, true));

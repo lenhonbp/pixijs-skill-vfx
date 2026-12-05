@@ -162,7 +162,7 @@ export function createStage(world: Container, from: { x: number; y: number }, to
   let swordStand: SwordStagePose | undefined;
   const swordNodes = [caster, dummy, casterShadow, dummyShadow];
   const tramCasterPose = new Float64Array(N), tramCasterFace = new Float64Array(NX);
-  function animate(ms: number, casterPose?: ActorPose | null, targetPose?: ActorPose | null, elapsedMs?: number, handAnchor?: { x: number; y: number } | null, sword?: SwordStagePose, tramCasterMs?: number) {
+  function animate(ms: number, casterPose?: ActorPose | null, targetPose?: ActorPose | null, elapsedMs?: number, handAnchor?: { x: number; y: number } | null, sword?: SwordStagePose, tramCasterMs?: number, tramHeading = 45) {
     sword ??= swordStand;
     const dt = Math.min(ms, 50); clock += dt; castAge += dt; releaseAge += dt; hitAge += dt;
     const dao = timeline.dao, finalDao = dao && lastDaoHit === dao.second;
@@ -176,7 +176,7 @@ export function createStage(world: Container, from: { x: number; y: number }, to
     if (tramCasterMs === undefined) {
       rig.update(cx, cy, cLift, casterMs, clock, handAnchor ? handAnchor.x - cx : Number.NaN, handAnchor ? handAnchor.y - (cy - cLift) : Number.NaN);
     } else {
-      sampleTramMaCaster(tramCasterPose, tramCasterFace, tramCasterMs);
+      sampleTramMaCaster(tramCasterPose, tramCasterFace, tramCasterMs, tramHeading);
       rig.drawPose(cx, cy - cLift, tramCasterPose, tramCasterFace, Math.min(tramCasterMs, 3500));
     }
     casterLift = grounded(caster, casterShadow, cx, cy, cLift, casterPose?.visible !== false, dt);
@@ -215,7 +215,7 @@ export function createStage(world: Container, from: { x: number; y: number }, to
   let receiver: StickRig | undefined;
   const receiverPose = new Float64Array(N), receiverFace = new Float64Array(NX);
   function poseTramMaReceiver(heading: number, ms: number, contact: number, release: number) {
-    if (heading !== 45) {
+    if (heading < 0) {
       if (receiver) receiver.root.visible = false;
       dummyArt.visible = dummyFlash.visible = true;
       return;
