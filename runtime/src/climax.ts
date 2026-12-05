@@ -99,32 +99,42 @@ export class ClimaxClock {
   frozen(tMs: number): boolean { return tMs >= this.impactMs && tMs < this.impactMs + this.hitStopMs; }
 }
 
-let ribbonTexture: Texture | null = null;
-/** 32 x 8 gradient: rim (#ffe08a) - core (#ffffff) - rim across the ribbon (v), full alpha at the head fading to the tail (u). */
-function ribbonGradient(): Texture {
-  if (ribbonTexture) return ribbonTexture;
+const ribbonTextures = new Map<number, Texture>();
+/**
+ * 32 x 8 gradient: rim (#ffe08a) - core (#ffffff) - rim across the ribbon (v), full alpha at the head fading to the tail (u)
+ * as (1 - u) ^ `tailPower`: 1 is linear, higher fades the tail faster.
+ */
+export function ribbonGradient(tailPower = 1): Texture {
+  const cached = ribbonTextures.get(tailPower);
+  if (cached) return cached;
   const canvas = document.createElement('canvas'); canvas.width = 32; canvas.height = 8;
   const ctx = canvas.getContext('2d')!, img = ctx.createImageData(32, 8), rim = [RIBBON_RIM >> 16 & 255, RIBBON_RIM >> 8 & 255, RIBBON_RIM & 255];
   for (let v = 0; v < 8; v++) {
     const across = Math.abs((v + 0.5) / 8 - 0.5) * 2, core = across < 0.35 ? 1 : Math.max(0, 1 - (across - 0.35) / 0.4);
     for (let u = 0; u < 32; u++) {
-      const i = (v * 32 + u) * 4, fade = 1 - u / 31;
+      const i = (v * 32 + u) * 4, fade = Math.pow(1 - u / 31, tailPower);
       for (let k = 0; k < 3; k++) img.data[i + k] = Math.round(rim[k] + (255 - rim[k]) * core);
       img.data[i + 3] = Math.round(255 * fade * (across < 0.95 ? 1 : 0.5));
     }
   }
   ctx.putImageData(img, 0, 0);
-  return ribbonTexture = PIXI.Texture.from(canvas as any);
+  const texture = PIXI.Texture.from(canvas as any);
+  ribbonTextures.set(tailPower, texture);
+  return texture;
 }
 
-export interface ClimaxRibbonOptions { points?: number; width?: number; texture?: Texture }
+export interface ClimaxRibbonOptions {
+  points?: number; width?: number; texture?: Texture;
+  /** Mesh alpha (default 1). */
+  alpha?: number;
+}
 /** Procedural triangle-strip ribbon: `points` history samples, 2 vertices each, written in place into one Float32Array. */
 export class ClimaxRibbon {
   readonly mesh: PIXI.Container;
   readonly vertices: Float32Array;
   readonly history: Float32Array;
   readonly points: number;
-  private count = 0;
+  protected count = 0;
   private buffer: { data: Float32Array; update(): void };
   constructor(options: ClimaxRibbonOptions = {}) {
     const n = this.points = Math.max(2, options.points ?? 16), width = options.width ?? 18, texture = options.texture ?? ribbonGradient();
@@ -139,12 +149,18 @@ export class ClimaxRibbon {
     this.buffer = mesh.geometry.getBuffer(v8 ? 'aPosition' : 'aVertexPosition');
     this.vertices = this.buffer.data;
     mesh.blendMode = (v8 ? 'add' : 1) as any;
+    mesh.alpha = options.alpha ?? 1;
     mesh.visible = false;
     this.mesh = mesh;
   }
   private halfWidth: number;
   get length(): number { return this.count; }
-  reset(): void { this.count = 0; this.mesh.visible = false; }
+  /** Forgets every sample and hides the mesh; the next two pushes start a fresh trail. */
+  reset(): void {
+    const h = this.history;
+    for (let i = 0; i < h.length; i++) h[i] = 0;
+    this.count = 0; this.mesh.visible = false;
+  }
   /** New head sample; the history shifts one step to the tail. */
   push(x: number, y: number): void {
     const h = this.history;
@@ -153,7 +169,7 @@ export class ClimaxRibbon {
     if (this.count < this.points) this.count++;
     this.build();
   }
-  private build(): void {
+  protected build(): void {
     const h = this.history, v = this.vertices, n = this.points, c = this.count;
     for (let i = 0; i < n; i++) {
       const k = i < c ? i : c - 1, a = Math.max(0, k - 1), b = Math.min(c - 1, k + 1);
@@ -167,6 +183,45 @@ export class ClimaxRibbon {
     this.mesh.visible = c > 1;
   }
   destroy(): void { this.mesh.destroy(); }
+}
+
+export interface ClimaxTrailOptions extends ClimaxRibbonOptions {
+  /** Drop samples older than this many ms of `now[0]`. */
+  maxAgeMs: number;
+}
+/**
+ * Ribbon whose samples expire: write the cast time into `now[0]` before each `push`. A separate class so the
+ * Climax descent ribbon's `push` stays small enough to inline into `ClimaxPlayback.advance` (no boxed doubles).
+ */
+export class ClimaxTrail extends ClimaxRibbon {
+  readonly now = new Float64Array(1);
+  /** Sample times, head first. */
+  readonly times: Float64Array;
+  private readonly maxAgeMs: number;
+  constructor(options: ClimaxTrailOptions) {
+    super(options);
+    this.times = new Float64Array(this.points);
+    this.maxAgeMs = options.maxAgeMs;
+  }
+  reset(): void {
+    const tm = this.times;
+    for (let i = 0; i < tm.length; i++) tm[i] = 0;
+    super.reset();
+  }
+  push(x: number, y: number): void {
+    const h = this.history, tm = this.times, now = this.now[0];
+    if (this.count && now < tm[0]) this.count = 0; // the clock went back (restart, scrub): no stale stamps
+    if (this.count && h[0] === x && h[1] === y) tm[0] = now;
+    else {
+      h.copyWithin(2, 0, h.length - 2); tm.copyWithin(1, 0, tm.length - 1); h[0] = x; h[1] = y; tm[0] = now;
+      if (this.count < this.points) this.count++;
+    }
+    const max = this.maxAgeMs;
+    let c = 1;
+    while (c < this.count && now - tm[c] <= max) c++;
+    this.count = c;
+    this.build();
+  }
 }
 
 export interface ClimaxEvent { type: 'impact' | 'release' | 'flash' | 'end'; tMs: number; x: number; y: number; target: number }

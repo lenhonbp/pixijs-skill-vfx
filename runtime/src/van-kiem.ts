@@ -9,12 +9,14 @@
 import * as PIXI from 'pixi.js';
 import type { Container, Texture } from 'pixi.js';
 import { frameTexture, setBlend } from './compat.js';
-import { ClimaxPlayback, ClimaxRibbon, VK_HIT_STOP_MS } from './climax.js';
+import { ClimaxPlayback, ClimaxTrail, VK_HIT_STOP_MS, ribbonGradient } from './climax.js';
 import type { ClimaxEvent, ClimaxPlayOptions } from './climax.js';
 
 /** Total impact freeze, ms (the climax clock retimes the baked hold to it). */
 export const VK_HIT_STOP = VK_HIT_STOP_MS;
 export const VK_BLADES = 16;
+/** Flying-sword trail: samples, width (px at scale 1), mesh alpha, sample lifetime (ms). */
+export const VK_TRAIL_POINTS = 6, VK_TRAIL_WIDTH = 2.5, VK_TRAIL_ALPHA = 0.45, VK_TRAIL_AGE_MS = 90;
 export const VK_MOTES = 36;
 export const VK_EMBERS = 48;
 /** Buildup ends and the swords launch, ms. */
@@ -47,7 +49,7 @@ export interface VanKiemOptions extends Omit<ClimaxPlayOptions, 'onEvent' | 'rib
 
 const TAU = Math.PI * 2;
 // Native sizes follow the climax pack: its colossal sword cell is 185 px tall, the baked crater 139 px wide.
-const FLIGHT_MS = 450, ORBIT_W = 0.0022, BLADE_SCALE = 0.11, MOTE_LIFE = 520, ORBIT_R = 130, ORBIT_H = 300;
+const TURN_MS = 12, FLIGHT_MS = 450, ORBIT_W = 0.0022, BLADE_SCALE = 0.13, MOTE_LIFE = 520, ORBIT_R = 130, ORBIT_H = 300;
 /** Solo-table rows. */
 const SIGIL = 0, AURA = 1, MARK = 2, COLUMN = 3, SLASH = 4, RING = 5, CRACKS = 7, SOLO = 9;
 const hash = (i: number) => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -112,7 +114,7 @@ export class VanKiemTramMa {
   /** The climax runtime's own event object plus `beat`: forwarding it copies no doubles, which a cold callback would box. */
   readonly event: VanKiemEvent;
   readonly blades: PIXI.Sprite[] = [];
-  readonly trails: ClimaxRibbon[] = [];
+  readonly trails: ClimaxTrail[] = [];
   readonly motes: PIXI.Sprite[] = [];
   readonly embers: PIXI.Sprite[] = [];
   private readonly cold: PIXI.Sprite[] = [];
@@ -128,6 +130,8 @@ export class VanKiemTramMa {
   private readonly t = new Float64Array(2);
   /** Per blade: orbit phase, launch ms, dive ms, landing offset x, landing offset y. */
   private readonly blade = new Float32Array(VK_BLADES * 5);
+  /** Per blade: drawn rotation and the cast time it was drawn at, so the sprite turns smoothly through tight curves. */
+  private readonly bladeRot = new Float64Array(VK_BLADES * 2);
   /** Per mote: angle, start ms, start radius, tint flag. */
   private readonly mote = new Float32Array(VK_MOTES * 4);
   /** Per ember: x0, y0, vx, vy, delay, life, scale. */
@@ -176,8 +180,10 @@ export class VanKiemTramMa {
       this.blade[o] = a; this.blade[o + 1] = VK_TELEGRAPH_MS + i * 30;
       this.blade[o + 2] = descent + (i / VK_BLADES) * 0.45 * (impact - descent);
       this.blade[o + 3] = Math.cos(a) * 18 * k; this.blade[o + 4] = Math.sin(a) * 18 * k * g;
-      const trail = new ClimaxRibbon({ points: 10, width: 7 * k }); air.addChild(trail.mesh); this.trails.push(trail);
-      this.blades.push(sprite(air, art[VK_CELLS.blade], true));
+      // Slender, faint, short trail drawn behind its sword; the sword itself is a normal-blend sprite so its silhouette stays crisp.
+      const trail = new ClimaxTrail({ points: VK_TRAIL_POINTS, width: VK_TRAIL_WIDTH * k, alpha: VK_TRAIL_ALPHA, maxAgeMs: VK_TRAIL_AGE_MS, texture: ribbonGradient(2) });
+      air.addChild(trail.mesh); this.trails.push(trail);
+      this.blades.push(sprite(air, art[VK_CELLS.blade], false));
     }
     this.slash = sprite(air, art[VK_CELLS.slash], true);
     this.slash.position.set(this.ix, this.iy - 30 * k);
@@ -280,16 +286,24 @@ export class VanKiemTramMa {
     const o = i * 5, launch = this.blade[o + 1], dive = this.blade[o + 2], impact = this.timeline[2], k = this.k;
     const p = slot ? this.t[0] - 8 : this.t[0];
     const orbitAt = launch + FLIGHT_MS, ox = this.ix, oy = this.iy - ORBIT_H * k, R = ORBIT_R * k;
+    const a0 = this.blade[o], bob = 5 * k, G = VK_GROUND_Y;
     if (p < orbitAt) {
-      const u = Math.max(0, (p - launch) / FLIGHT_MS), e = u * (2 - u), a0 = this.blade[o];
-      const sx = this.cx, sy = this.cy - 80 * k, mx = (sx + ox) * 0.5, my = Math.min(sy, oy) - 160 * k;
-      const ex = ox + Math.cos(a0) * R, ey = oy + Math.sin(a0) * R * VK_GROUND_Y;
-      this.p[slot] = (1 - e) * (1 - e) * sx + 2 * (1 - e) * e * mx + e * e * ex;
-      this.p[slot + 1] = (1 - e) * (1 - e) * sy + 2 * (1 - e) * e * my + e * e * ey;
+      // Cubic Hermite from the caster into the orbit, entering along the orbit's tangent with a long handle so the turn spreads
+      // over the flight; the ease e(u) slows the sword so it joins the orbit at the orbit's own speed (no kink, no snap).
+      const sx = this.cx, sy = this.cy - 80 * k, mx = (sx + ox) * 0.5, my = Math.min(sy, oy) - 160 * k, ph = orbitAt * 0.004 + a0;
+      const ex = ox + Math.cos(a0) * R, ey = oy + Math.sin(a0) * R * G + bob * Math.sin(ph);
+      let vx = -Math.sin(a0) * R * ORBIT_W * FLIGHT_MS, vy = (Math.cos(a0) * R * G * ORBIT_W + bob * 0.004 * Math.cos(ph)) * FLIGHT_MS;
+      const V = Math.sqrt(vx * vx + vy * vy), L = Math.max(V, 0.9 * Math.sqrt((ex - sx) * (ex - sx) + (ey - sy) * (ey - sy)));
+      const sl = V / L; vx *= 1 / sl; vy *= 1 / sl;
+      const w = Math.max(0, (p - launch) / FLIGHT_MS), u = (2 - sl) * w - (1 - sl) * w * w, u2 = u * u, u3 = u2 * u;
+      const h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = 3 * u2 - 2 * u3, h11 = u3 - u2;
+      this.p[slot] = h00 * sx + h10 * 2 * (mx - sx) + h01 * ex + h11 * vx;
+      this.p[slot + 1] = h00 * sy + h10 * 2 * (my - sy) + h01 * ey + h11 * vy;
       return;
     }
-    const q = Math.min(p, dive), a = this.blade[o] + ORBIT_W * (q - orbitAt);
-    const bx = ox + Math.cos(a) * R, by = oy + Math.sin(a) * R * VK_GROUND_Y + 5 * k * Math.sin(q * 0.004 + this.blade[o]);
+    // The orbit keeps turning through the dive so the sword's velocity (and so its rotation) has no kink at the dive.
+    const a = a0 + ORBIT_W * (p - orbitAt);
+    const bx = ox + Math.cos(a) * R, by = oy + Math.sin(a) * R * G + bob * Math.sin(p * 0.004 + a0);
     if (p < dive) { this.p[slot] = bx; this.p[slot + 1] = by; return; }
     const u = Math.min(1, (p - dive) / Math.max(1, impact - dive)), e = u * u;
     this.p[slot] = bx + (this.ix + this.blade[o + 3] - bx) * e;
@@ -307,10 +321,18 @@ export class VanKiemTramMa {
       const len = Math.sqrt(dx * dx + dy * dy);
       if (len > 1e-6) { dx /= len; dy /= len; } else { dx = 0; dy = 1; }
       s.position.set(this.p[0], this.p[1]);
-      s.rotation = Math.atan2(dy, dx) + Math.PI / 4; // the studio blade is drawn tip up-right
+      const r = this.bladeRot, ro = i * 2, aim = Math.atan2(dy, dx) + Math.PI / 4; // the studio blade is drawn tip up-right
+      const dt = p - r[ro + 1];
+      if (s.alpha === 0 || dt <= 0 || dt > 100) r[ro] = aim;
+      else {
+        const turn = aim - r[ro] - TAU * Math.round((aim - r[ro]) / TAU);
+        r[ro] += turn * (1 - Math.exp(-dt / TURN_MS));
+      }
+      r[ro + 1] = p; s.rotation = r[ro];
       s.scale.set(BLADE_SCALE * k, BLADE_SCALE * k);
       show(s, Math.min(1, (p - launch) / 120));
-      tr.push(this.p[0] + dx * half, this.p[1] + dy * half);
+      tr.now[0] = p;
+      tr.push(this.p[0] - dx * half, this.p[1] - dy * half);
     }
   }
 

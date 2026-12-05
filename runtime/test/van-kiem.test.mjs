@@ -113,3 +113,43 @@ test('beat handlers see the freeze state of their beat: frozen at the impact bea
     assert.deepEqual(seen, { 0: false, 1: false, 2: true, 3: false, 4: false }, `${d}`);
   }
 });
+
+test('flying swords: normal blend over a slender, faint, short trail; trails age out and reset; rotation follows flight in every heading', () => {
+  assert.equal(rt.VK_TRAIL_POINTS, 6); assert.ok(rt.VK_TRAIL_WIDTH >= 2 && rt.VK_TRAIL_WIDTH <= 3); assert.ok(rt.VK_TRAIL_ALPHA >= 0.4 && rt.VK_TRAIL_ALPHA <= 0.5);
+  for (const d of HEADINGS) {
+    const fx = make(d);
+    for (let i = 0; i < 16; i++) {
+      const s = fx.blades[i], tr = fx.trails[i], air = s.parent;
+      assert.equal(s.blendMode, 'normal', `${d} blade ${i} blend`);
+      assert.equal(tr.points, 6); assert.equal(tr.mesh.alpha, rt.VK_TRAIL_ALPHA);
+      assert.equal(tr.mesh.parent, air); assert.ok(air.children.indexOf(tr.mesh) < air.children.indexOf(s), `${d} trail behind blade ${i}`);
+    }
+    let checked = 0; const prev = new Float64Array(32), rot = new Float64Array(16), was = new Uint8Array(16);
+    for (let t = 0, f = 0; t < fx.impactMs; t += 1000 / 60, f++) {
+      fx.update(t);
+      for (let i = 0; i < 16; i++) {
+        const s = fx.blades[i], tr = fx.trails[i];
+        if (s.alpha > 0) {
+          assert.ok(tr.length <= 6, `${d} trail length`);
+          for (let j = 1; j < tr.length; j++) assert.ok(t - tr.times[j] <= rt.VK_TRAIL_AGE_MS + 1e-9, `${d} stale sample ${j}`);
+          const dx = s.position.x - prev[i * 2], dy = s.position.y - prev[i * 2 + 1];
+          if (was[i] && Math.hypot(dx, dy) > 1) {
+            const err = Math.abs(((s.rotation - Math.PI / 4 - Math.atan2(dy, dx)) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI);
+            const step = Math.abs(((s.rotation - rot[i]) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI);
+            assert.ok(step < 1.2, `${d} blade ${i} at ${t.toFixed(0)} ms rotation snapped ${step.toFixed(2)} rad`);
+            assert.ok(err < 0.35, `${d} blade ${i} at ${t.toFixed(0)} ms rotation off by ${err.toFixed(2)} rad`); checked++;
+            const hx = tr.history[0] - s.position.x, hy = tr.history[1] - s.position.y;
+            assert.ok(hx * dx + hy * dy < 0, `${d} blade ${i} trail head behind the sword`);
+          }
+        } else assert.ok(tr.length <= 1 && !tr.mesh.visible, `${d} hidden blade ${i} draws no trail`);
+        prev[i * 2] = s.position.x; prev[i * 2 + 1] = s.position.y; was[i] = s.alpha > 0 ? 1 : 0; rot[i] = s.rotation;
+      }
+    }
+    assert.ok(checked > 16 * 60, `${d} rotation samples ${checked}`);
+    fx.update(fx.impactMs + 1); assert.ok(fx.trails.every(tr => tr.length === 0 && !tr.mesh.visible), `${d} trails hidden at impact`);
+    fx.update(2500); fx.update(2516); assert.ok(fx.trails.some(tr => tr.length > 1), `${d} clock went back: trails rebuild`);
+    fx.update(2516 + rt.VK_TRAIL_AGE_MS + 50); assert.ok(fx.trails.every(tr => tr.length <= 1), `${d} a hitch ages the whole trail out`);
+    fx.update(3000); fx.restart(); assert.ok(fx.trails.every(tr => tr.length === 0 && !tr.mesh.visible && tr.times.every(x => x === 0)), `${d} restart`);
+    fx.update(2000); fx.update(1500); assert.ok(fx.trails.every(tr => tr.length <= 1), `${d} clock going back starts fresh trails`);
+  }
+});
