@@ -63,6 +63,7 @@ const TAU = Math.PI * 2;
 const TURN_MS = 12, FLIGHT_MS = 450, MERGE_MS = 480, ORBIT_W = 0.0022, BLADE_SCALE = 0.13, MOTE_LIFE = 520, ORBIT_R = 130, ORBIT_H = 300;
 /** Solo-table rows. */
 const ORBIT_OPEN_MS = 570, ORBIT_READY_MS = 1170, ORBIT_RATE = .00150;
+const CHARGE_SWEEP = 4, CHARGE_TRANSFERS = 8, CHARGE_HANDOFF = 1370;
 const BLADE_UPRIGHT = -Math.PI / 4; // authored blade tip points up-right
 const smoothUnit = (u: number) => {
   const x = Math.min(1, Math.max(0, u));
@@ -155,10 +156,10 @@ export class VanKiemTramMa {
   private readonly firstWeaponFrame: number;
   beat = -1;
   private readonly sigil: PIXI.Sprite; private readonly aura: PIXI.Sprite; private readonly mark: PIXI.Sprite;
-  private readonly column: PIXI.Sprite;
+  private readonly column: PIXI.Sprite | null;
   private readonly ring: PIXI.Sprite;
   private readonly roots: PIXI.Container[] = [];
-  private readonly solo: PIXI.Sprite[] = [];
+  private readonly solo: (PIXI.Sprite | null)[] = [];
   private readonly soloT = new Float64Array(SOLO * 4);
   private readonly dirRad: number;
   /** [0] procedural time, [1] ms since release; written once per update so helpers never take a double argument. */
@@ -241,12 +242,17 @@ export class VanKiemTramMa {
       const cloud = sprite(above, tex, false, tex.defaultAnchor?.x, tex.defaultAnchor?.y);
       cloud.label = 'tram-ma-dust'; this.smoke.push(cloud);
     }
-    this.column = sprite(air, columnTexture(), true, 0.5, 1);
-    this.column.position.set(this.cx, this.cy);
-    for (let i = 0; i < VK_MOTES; i++) {
+    const charge = options.orbitBehindActors?.addChild(new PIXI.Container({ label: 'tram-ma-qi-transfer' }));
+    if (charge) this.roots.push(charge);
+    this.column = charge ? null : sprite(air, columnTexture(), true, 0.5, 1);
+    if (this.column) { this.column.label = 'tram-ma-charge-column'; this.column.position.set(this.cx, this.cy); }
+    for (let i = 0, n = charge ? CHARGE_SWEEP + CHARGE_TRANSFERS : VK_MOTES; i < n; i++) {
       const o = i * 4; this.mote[o] = i * TAU / VK_MOTES + hash(i) * 0.2; this.mote[o + 1] = i * 24;
       this.mote[o + 2] = (95 + 35 * hash(i + 100)) * k; this.mote[o + 3] = i & 1;
-      const s = sprite(air, dotTexture(), true); s.tint = i & 1 ? 0xffffff : 0xffe08a; this.motes.push(s);
+      const s = sprite(charge ?? air, dotTexture(), true);
+      s.tint = i & 1 ? 0xfff1c9 : 0xffe08a;
+      if (!charge && (i & 1)) s.tint = 0xffffff;
+      this.motes.push(s);
     }
     const c = this.climax.clock, impact = c.impactMs, h = this.heading;
     let firstWeapon = h.impactFrame;
@@ -332,14 +338,14 @@ export class VanKiemTramMa {
   restart(): void {
     this.climax.restart(); this.beat = -1; this.shake[0] = this.shake[1] = 0;
     for (let i = 0; i < VK_BLADES; i++) { this.trails[i].reset(); this.blades[i].alpha = 0; if (this.orbitRear[i]) this.orbitRear[i].alpha = 0; }
-    for (let i = 0; i < VK_MOTES; i++) this.motes[i].alpha = 0;
+    for (let i = 0; i < this.motes.length; i++) this.motes[i].alpha = 0;
     for (let i = 0; i < VK_EMBERS; i++) this.embers[i].alpha = 0;
     for (let i = 0; i < VK_SMOKE; i++) this.smoke[i].alpha = 0;
     for (let i = 0; i < VK_FISSURES; i++) this.fissures[i].alpha = 0;
     for (let i = 0; i < 2; i++) if (this.pulses[i]) this.pulses[i].alpha = 0;
     for (let i = 0; i < 3; i++) this.mergeLights[i].alpha = 0;
     this.coilBack.alpha = this.coilFront.alpha = 0;
-    for (let i = 0; i < SOLO; i++) this.solo[i].alpha = 0;
+    for (let i = 0; i < SOLO; i++) { const s = this.solo[i]; if (s) s.alpha = 0; }
   }
 
   /** Draws cast time `tMs`; returns false once the cast has ended. */
@@ -378,24 +384,62 @@ export class VanKiemTramMa {
     const p = this.t[0], impact = this.timeline[2], live = p < impact ? 1 : 0;
     const grow = Math.min(1, p / 450), gm = grow - 1, back = 0.3 * (1 + 2.2 * gm * gm * gm + 1.2 * gm * gm);
     const fade = p < VK_TELEGRAPH_MS ? 1 : Math.max(0, 1 - (p - VK_TELEGRAPH_MS) / 1000);
-    this.put(SIGIL, back, back, p * 0.0006, live * fade * grow);
+    // Hand the focal point to the lifted blades, then retain the original tail.
+    const handoff = this.column ? 1 : 1 - .29 * smoothUnit((p - 1130) / 290) * (1 - smoothUnit((p - 1700) / 430));
+    this.put(SIGIL, back, back, p * 0.0006, live * fade * grow * handoff);
     const pulse = 0.38 + 0.02 * Math.sin(p * 0.006);
-    this.put(AURA, pulse, pulse, -p * 0.0009, live * fade * (0.45 + 0.15 * Math.sin(p * 0.008)) * grow);
+    this.put(AURA, pulse, pulse, -p * 0.0009, live * fade * (0.45 + 0.15 * Math.sin(p * 0.008)) * grow * handoff);
     const m = Math.min(1, Math.max(0, (p - VK_TELEGRAPH_MS) / 500)), ms = 0.2 + 0.03 * m;
     this.put(MARK, ms, ms, p * 0.0025, live * 0.8 * m * m);
-    const rise = Math.min(1, Math.max(0, (p - 300) / 700)), colFade = p < VK_TELEGRAPH_MS ? 1 : Math.max(0, 1 - (p - VK_TELEGRAPH_MS) / 600);
-    this.put(COLUMN, 1.1 * this.k * (1 + 0.08 * Math.sin(p * 0.02)), 2.6 * this.k * (rise * (2 - rise)), 0, 0.9 * rise * colFade);
+    if (this.column) {
+      const rise = Math.min(1, Math.max(0, (p - 300) / 700)), colFade = p < VK_TELEGRAPH_MS ? 1 : Math.max(0, 1 - (p - VK_TELEGRAPH_MS) / 600);
+      this.put(COLUMN, 1.1 * this.k * (1 + 0.08 * Math.sin(p * 0.02)), 2.6 * this.k * (rise * (2 - rise)), 0, 0.9 * rise * colFade);
+    }
   }
   /** Applies the solo table in one loop: the hot loop the optimizing compiler picks up, so no Pixi setter argument is boxed. */
   private flush(): void {
     const v = this.soloT;
     for (let i = 0; i < SOLO; i++) {
       const s = this.solo[i], o = i * 4, alpha = v[o + 3];
+      if (!s) continue;
       if (alpha <= 0.004) { s.alpha = 0; continue; }
       s.alpha = alpha; s.scale.set(v[o], v[o + 1]); s.rotation = v[o + 2];
     }
   }
+  /** One low sweep at the rim, then eight short curved paths to the orbit.
+   * No sprite extends up the caster's centre line. All qi draws behind actors. */
+  private drawOrbitCharge(): void {
+    const t = this.t[0], k = this.k;
+    const rim = this.sigil.texture.width * .15;
+    const sweep = (t - 420) / 510;
+    for (let i = 0; i < CHARGE_SWEEP; i++) {
+      const s = this.motes[i], u = sweep - i * .038;
+      if (u <= 0 || u >= 1) { show(s, 0); continue; }
+      const a = this.dirRad - .8 + TAU * u;
+      s.position.set(this.cx + Math.cos(a) * rim * k, this.cy + Math.sin(a) * rim * k * this.groundY - 1.5 * k);
+      s.scale.set((.34 - i * .05) * k, (.16 - i * .022) * k);
+      show(s, (.78 - i * .14) * Math.sin(Math.PI * u));
+    }
+    const open = smoothUnit((t - ORBIT_OPEN_MS) / (ORBIT_READY_MS - ORBIT_OPEN_MS));
+    for (let i = 0; i < CHARGE_TRANSFERS; i++) {
+      const s = this.motes[CHARGE_SWEEP + i], o = i * 14;
+      const start = Math.max(690, this.orbitBlade[o + 1] + 20);
+      const end = Math.min(CHARGE_HANDOFF, start + 308 + i % 3 * 39);
+      const u = (t - start) / (end - start);
+      if (u <= 0 || u >= 1) { show(s, 0); continue; }
+      const e = smoothUnit(u);
+      const a = this.orbitBlade[o] + (t - ORBIT_OPEN_MS) * ORBIT_RATE - (1 - e) * .78;
+      const r = rim + (68 + 32 * open - rim) * e;
+      const y = Math.sin(a) * r * this.groundY - (54 + 11 * open - 4 * Math.sin(a * 2)) * e;
+      s.position.set(this.cx + Math.cos(a) * r * k, this.cy + y * k);
+      const size = (.15 + .075 * Math.sin(Math.PI * u)) * k;
+      s.scale.set(size, size);
+      show(s, .76 * Math.sin(Math.PI * u));
+    }
+  }
+
   private drawMotes(): void {
+    if (this.orbitRear.length) { this.drawOrbitCharge(); return; }
     const p = this.t[0], k = this.k;
     for (let i = 0; i < VK_MOTES; i++) {
       const o = i * 4, s = this.motes[i], u = (p - this.mote[o + 1]) / MOTE_LIFE;

@@ -87,6 +87,15 @@ try {
       }, ms);
       const wind = await sample(780);
       if (i === 1) {
+        await sample(900);
+        const charge = await page.evaluate(() => {
+          const { world, scene } = window.__showcase;
+          const root = world.getChildByLabel('tram-ma-qi-transfer', true);
+          return { order: [world.getChildIndex(root.parent), world.getChildIndex(scene.caster)],
+            motes: root.children.filter(s => s.alpha > 0).length,
+            column: !!world.getChildByLabel('tram-ma-charge-column', true) };
+        });
+        assert.ok(charge.order[0] < charge.order[1] && charge.motes > 0 && !charge.column, JSON.stringify(charge));
         await sample(1220);
         const orbit = await page.evaluate(() => {
           const { world, scene, app } = window.__showcase;

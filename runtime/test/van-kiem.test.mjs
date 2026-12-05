@@ -7,7 +7,7 @@ import { build } from 'esbuild';
 
 const STUB = `
 const pt = () => ({ x: 0, y: 0, set(x, y = x) { this.x = x; this.y = y; } });
-export class Container { constructor() { this.children = []; this.visible = true; this.alpha = 1; this.rotation = 0; this.filters = null; this.position = pt(); this.scale = pt(); }
+export class Container { constructor(o) { this.label = o?.label; this.children = []; this.visible = true; this.alpha = 1; this.rotation = 0; this.filters = null; this.position = pt(); this.scale = pt(); }
   addChild(...c) { for (const x of c) { this.children.push(x); x.parent = this; } return c[0]; } destroy() { this.destroyed = true; } }
 export class Sprite extends Container { constructor(t) { super(); this.texture = t; this.anchor = pt(); this.tint = 0xffffff; } }
 export class Texture { static from() { return new Texture(); } }
@@ -153,10 +153,20 @@ test('flying swords: normal blend over a slender, faint, short trail; trails age
 test('45° orbit: upright during charge, no doubled blade or trails, three welds before descent, stable on replay', () => {
   const rearSlot = { children: [], addChild(c) { this.children.push(c); c.parent = this; return c; } };
   const fx = make(45, undefined, rearSlot), old = make(45);
-  const rear = rearSlot.children[0].children, front = fx.blades;
+  const rearRoot = rearSlot.children.find(x => x.label === "tram-ma-summon-rear");
+  const rear = rearRoot.children, front = fx.blades;
   assert.equal(rear.length, rt.VK_BLADES);
   const visible = () => front.filter((f, i) => f.alpha > 0 || rear[i].alpha > 0).length;
   assert.deepEqual([...fx.timeline], [...old.timeline]);
+  assert.equal(fx.column, null);
+  assert.ok(old.column);
+  assert.equal(fx.motes.length, 12);
+  assert.ok(fx.motes.every(x => x.parent.label === 'tram-ma-qi-transfer'));
+  fx.update(620); assert.ok(fx.motes.slice(0, 4).every(x => x.alpha > 0));
+  fx.update(985); assert.ok(fx.motes.slice(4).some(x => x.alpha > 0));
+  fx.update(1370); assert.ok(fx.motes.every(x => x.alpha === 0));
+  assert.ok(fx.sigil.alpha > 0 && fx.sigil.alpha < 1);
+  fx.restart(); assert.ok(fx.motes.every(x => x.alpha === 0));
   fx.update(1220);
   assert.equal(visible(), 16);
   assert.ok(front.some(s => s.alpha > 0) && rear.some(s => s.alpha > 0));
@@ -198,7 +208,7 @@ test('45° orbit: upright during charge, no doubled blade or trails, three welds
   assert.ok(fx.frozen); assert.equal(visible(), 0);
   fx.restart(); assert.equal(visible(), 0);
   fx.update(1220); assert.equal(visible(), 16);
-  fx.destroy(); assert.equal(rearSlot.children[0].destroyed, true);
+  fx.destroy(); assert.ok(rearSlot.children.every(root => root.destroyed));
 });
 
 test('ground-wave arrival is the inverse of the same projected shock front in all eight headings', () => {
