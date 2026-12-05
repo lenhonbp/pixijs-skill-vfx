@@ -149,3 +149,18 @@ test('flying swords: normal blend over a slender, faint, short trail; trails age
     fx.update(2000); fx.update(1500); assert.ok(fx.trails.every(tr => tr.length <= 1), `${d} clock going back starts fresh trails`);
   }
 });
+
+test('ground-wave arrival is the inverse of the same projected shock front in all eight headings', () => {
+  assert.equal(rt.tramMaWaveArrival(0, 0), 0);
+  assert.equal(rt.tramMaWaveArrival(rt.VK_WAVE_RADIUS + 1, 0), Infinity);
+  for (const angle of HEADINGS) {
+    const heading = json(`${CLIMAX}/${rt.climaxHeadingFile(angle)}`);
+    const [near, far] = heading.sideAnchorsRelativePx.map(([x, y]) => {
+      const t = rt.tramMaWaveArrival(x, y), u = 1 - t / rt.VK_WAVE_MS;
+      assert.ok(Math.abs(rt.VK_WAVE_ORIGIN + (rt.VK_WAVE_RADIUS - rt.VK_WAVE_ORIGIN) * (1 - u ** 3)
+        - Math.hypot(x, y / rt.VK_GROUND_Y)) < 1e-8);
+      return t;
+    });
+    assert.ok(near > 50 && near < 65 && far > 145 && far < 167, `${angle}°: ${near} / ${far}`);
+  }
+});

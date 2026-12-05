@@ -9,7 +9,7 @@
 import * as PIXI from 'pixi.js';
 import type { Container, Texture } from 'pixi.js';
 import { frameTexture, setBlend } from './compat.js';
-import { ClimaxPlayback, ClimaxTrail, VK_HIT_STOP_MS, ribbonGradient } from './climax.js';
+import { ClimaxClock, ClimaxPlayback, ClimaxTrail, VK_HIT_STOP_MS, ribbonGradient } from './climax.js';
 import type { ClimaxEvent, ClimaxPlayOptions } from './climax.js';
 
 /** Total impact freeze, ms (the climax clock retimes the baked hold to it). */
@@ -19,7 +19,13 @@ export const VK_BLADES = 16;
 export const VK_TRAIL_POINTS = 6, VK_TRAIL_WIDTH = 2.5, VK_TRAIL_ALPHA = 0.45, VK_TRAIL_AGE_MS = 90;
 export const VK_MOTES = 36;
 export const VK_EMBERS = 26;
-const VK_SMOKE = 7;
+const VK_SMOKE = 5, VK_FISSURES = 5;
+/** One ground wave, measured in the unsquashed plane, and the inverse used for side cues. */
+export const VK_WAVE_RADIUS = 220, VK_WAVE_ORIGIN = 28, VK_WAVE_MS = 465;
+export function tramMaWaveArrival(dx: number, dy: number, squash = VK_GROUND_Y, scale = 1): number {
+  const u = (Math.hypot(dx, dy / squash) / scale - VK_WAVE_ORIGIN) / (VK_WAVE_RADIUS - VK_WAVE_ORIGIN);
+  return u > 1 ? Infinity : VK_WAVE_MS * (1 - Math.cbrt(1 - Math.max(0, u)));
+}
 /** Buildup ends and the swords launch, ms. */
 export const VK_TELEGRAPH_MS = 1400;
 /** Hit beat length after the freeze releases, ms; cooling embers follow until the cast ends. */
@@ -45,6 +51,8 @@ export interface VanKiemOptions extends Omit<ClimaxPlayOptions, 'onEvent' | 'rib
   /** Caster ground point; defaults to 260 native px behind the impact along the heading. */
   caster?: { x: number; y: number };
   groundY?: number;
+  /** Ground-relative positions of the two secondary targets, in display space. */
+  peripheral?: readonly (readonly [number, number])[];
   onEvent?: (event: VanKiemEvent) => void;
 }
 
@@ -52,9 +60,9 @@ const TAU = Math.PI * 2;
 // Native sizes follow the climax pack: its colossal sword cell is 185 px tall, the baked crater 139 px wide.
 const TURN_MS = 12, FLIGHT_MS = 450, MERGE_MS = 480, ORBIT_W = 0.0022, BLADE_SCALE = 0.13, MOTE_LIFE = 520, ORBIT_R = 130, ORBIT_H = 300;
 /** Solo-table rows. */
-const SIGIL = 0, AURA = 1, MARK = 2, COLUMN = 3, RING = 4, CRACKS = 6, SOLO = 8;
+const SIGIL = 0, AURA = 1, MARK = 2, COLUMN = 3, RING = 4, SOLO = 5;
 const hash = (i: number) => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
-const HOT = 0xffe7a0, CRACK_COLD = 0x2b231a;
+
 
 const made: Record<string, Texture> = {};
 function canvasTexture(key: string, w: number, h: number, draw: (c: CanvasRenderingContext2D) => void): Texture {
@@ -77,20 +85,24 @@ const columnTexture = () => canvasTexture('column', 32, 128, c => {
   const up = c.createLinearGradient(0, 0, 0, 128); up.addColorStop(0, 'rgba(0,0,0,0)'); up.addColorStop(0.3, 'rgba(0,0,0,1)'); up.addColorStop(1, 'rgba(0,0,0,1)');
   c.fillStyle = up; c.fillRect(0, 0, 32, 128);
 });
-/** Radial jagged fissures, drawn white so the runtime tint cools them. */
-const crackTexture = () => canvasTexture('cracks', 256, 256, c => {
-  c.strokeStyle = '#fff'; c.lineCap = 'round'; c.lineJoin = 'round';
-  for (let i = 0; i < 14; i++) {
-    let a = i * TAU / 14 + hash(i) * 0.3, r = 18, x = 128 + Math.cos(a) * r, y = 128 + Math.sin(a) * r;
-    const len = 70 + hash(i + 40) * 52;
-    c.lineWidth = 4.5; c.beginPath(); c.moveTo(x, y);
-    while (r < len) {
-      r += 9 + hash(i * 7 + r) * 9; a += (hash(i * 13 + r) - 0.5) * 0.45;
-      x = 128 + Math.cos(a) * r; y = 128 + Math.sin(a) * r; c.lineTo(x, y); c.lineWidth = Math.max(1, c.lineWidth - 0.4);
-      if (hash(i * 3 + r) > 0.82) { c.stroke(); c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a + 0.9) * 16, y + Math.sin(a + 0.9) * 16); c.stroke(); c.beginPath(); c.moveTo(x, y); }
-    }
-    c.stroke();
-  }
+/** Small angular variations painted once: dark tapered cores, with short offset
+ * amber edges. Each static cel is revealed along its own axis on the ground plane. */
+const fissureTexture = (i: number) => canvasTexture('fissure:' + i, 152, 54, c => {
+  const ys = [27, 27 + Math.round((hash(i + 10) - .5) * 13), 26 + Math.round((hash(i + 40) - .5) * 20), 26];
+  const xs = [0, 37 + i * 2, 77 - i * 3, 142];
+  const ws = [3.8, 3.5, 2, .35];
+  c.beginPath();
+  c.moveTo(0, ys[0] - ws[0]);
+  for (let j = 1; j < 4; j++) c.lineTo(xs[j], ys[j] - ws[j]);
+  for (let j = 3; j >= 0; j--) c.lineTo(xs[j], ys[j] + ws[j]);
+  c.closePath(); c.fillStyle = '#2b231a'; c.fill();
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  c.strokeStyle = 'rgba(225,158,67,.74)'; c.lineWidth = 1.5;
+  c.beginPath(); c.moveTo(11, ys[0] - 3.2);
+  c.lineTo(xs[1], ys[1] - 3.2); c.lineTo(xs[2] - 11, ys[2] - 1.8); c.stroke();
+  c.strokeStyle = '#2b231a'; c.lineWidth = 2.5;
+  c.beginPath(); c.moveTo(xs[2] - 11, ys[2]);
+  c.lineTo(xs[2] + 3, ys[2] + 10); c.lineTo(xs[2] + 25, 46 - (i & 1) * 36); c.stroke();
 });
 
 function sprite(parent: Container, texture: Texture, additive: boolean, ax = 0.5, ay = 0.5): PIXI.Sprite {
@@ -118,6 +130,12 @@ export class VanKiemTramMa {
   readonly motes: PIXI.Sprite[] = [];
   readonly embers: PIXI.Sprite[] = [];
   private readonly smoke: PIXI.Sprite[] = [];
+  private readonly fissures: PIXI.Sprite[] = [];
+  private readonly pulses: PIXI.Sprite[] = [];
+  private readonly mergeLights: PIXI.Sprite[] = [];
+  private readonly waveCue = new Float64Array(2);
+  private readonly waveTextureRadius: number;
+  private readonly groundY: number;
   private readonly coilBack: PIXI.Sprite;
   private readonly coilFront: PIXI.Sprite;
   private readonly sheet: Texture[];
@@ -126,7 +144,7 @@ export class VanKiemTramMa {
   beat = -1;
   private readonly sigil: PIXI.Sprite; private readonly aura: PIXI.Sprite; private readonly mark: PIXI.Sprite;
   private readonly column: PIXI.Sprite;
-  private readonly rings: PIXI.Sprite[] = []; private readonly cracks: PIXI.Sprite; private readonly cracksCold: PIXI.Sprite;
+  private readonly ring: PIXI.Sprite;
   private readonly roots: PIXI.Container[] = [];
   private readonly solo: PIXI.Sprite[] = [];
   private readonly soloT = new Float64Array(SOLO * 4);
@@ -139,8 +157,8 @@ export class VanKiemTramMa {
   private readonly bladeRot = new Float64Array(VK_BLADES * 2);
   /** Per mote: angle, start ms, start radius, tint flag. */
   private readonly mote = new Float32Array(VK_MOTES * 4);
-  /** Per ember: x0, y0, vx, vy, delay, life, scale. */
-  private readonly ember = new Float32Array(VK_EMBERS * 7);
+  /** Per ember: ground x/y, projected landing dx/dy, delay, life, scale, lift. */
+  private readonly ember = new Float32Array(VK_EMBERS * 8);
   /** Scratch for blade positions: x, y at t and at t - 8 ms. */
   private readonly p = new Float64Array(4);
   private readonly ix: number; private readonly iy: number; private readonly cx: number; private readonly cy: number;
@@ -148,7 +166,7 @@ export class VanKiemTramMa {
   private onEvent?: (event: VanKiemEvent) => void;
 
   constructor(options: VanKiemOptions) {
-    const k = this.k = options.scale ?? 1, g = options.groundY ?? VK_GROUND_Y;
+    const k = this.k = options.scale ?? 1, g = this.groundY = options.groundY ?? VK_GROUND_Y;
     for (const cell of Object.values(VK_CELLS)) if (!options.art[cell]) throw Error(`Missing Vạn Kiếm texture ${cell}`);
     this.sheet = SHEET_FOUR.map(cell => {
       const texture = options.art[cell]; if (!texture) throw Error('Missing Sheet 4 texture ' + cell); return texture;
@@ -162,9 +180,22 @@ export class VanKiemTramMa {
     // Ground layers bracket the climax pool: sigils below the baked crater, shockwave and cracks above it.
     const below = new PIXI.Container(), above = new PIXI.Container(), air = new PIXI.Container();
     const rear = new PIXI.Container();
+    above.label = 'tram-ma-consequences';
+    const flashClock = new ClimaxClock(options.heading, options.hitStopMs ?? VK_HIT_STOP);
+    const stop = flashClock.impactMs + flashClock.hitStopMs;
+    const peripheral = options.peripheral;
+    for (let i = 0; i < 2; i++) {
+      const p = peripheral?.[i];
+      this.waveCue[i] = p ? tramMaWaveArrival(p[0] * k, p[1] * k, g, k) : Infinity;
+    }
+    const targetFlashes = peripheral ? [
+      { atMs: flashClock.impactMs, ms: 42, strength: .78 },
+      { atMs: stop + this.waveCue[0], ms: 52, strength: .42 },
+      { atMs: stop + this.waveCue[1], ms: 52, strength: .42 },
+    ] : options.targetFlashes;
     options.under.addChild(below);
     options.over.addChild(rear);
-    this.climax = new ClimaxPlayback({ ...options, over: options.over, onEvent: this.forward });
+    this.climax = new ClimaxPlayback({ ...options, targetFlashes, over: options.over, onEvent: this.forward });
     this.event = this.climax.event as VanKiemEvent; this.event.beat = 0;
     options.under.addChild(above);
     options.over.addChild(air);
@@ -177,11 +208,21 @@ export class VanKiemTramMa {
     this.aura = sprite(casterPlane, art[VK_CELLS.sigil], true);
     this.mark = sprite(markPlane, art[VK_CELLS.sigil], true);
     const impactPlane = plane(above, this.ix, this.iy, k, g);
-    this.cracksCold = sprite(impactPlane, crackTexture(), false); this.cracksCold.tint = CRACK_COLD;
-    this.cracks = sprite(impactPlane, crackTexture(), true); this.cracks.tint = HOT;
+    for (let i = 0; i < VK_FISSURES; i++) {
+      const a = dir + i * TAU / VK_FISSURES + (hash(i + 44) - .5) * .52;
+      const edge = sprite(impactPlane, fissureTexture(i), false, 0, .5);
+      edge.label = 'tram-ma-fissure'; edge.rotation = a; edge.position.set(20 * Math.cos(a), 20 * Math.sin(a));
+      this.fissures.push(edge);
+    }
+    const wave = art[VK_CELLS.ring];
+    this.waveTextureRadius = (wave.frame?.width ?? wave.width) * .48;
+    this.ring = sprite(impactPlane, wave, false, wave.defaultAnchor?.x, wave.defaultAnchor?.y);
+    this.ring.label = 'tram-ma-wave';
     for (let i = 0; i < 2; i++) {
-      const tex = art[VK_CELLS.ring];
-      this.rings.push(sprite(impactPlane, tex, false, tex.defaultAnchor?.x, tex.defaultAnchor?.y));
+      const p = peripheral?.[i], tex = options.textures['D-white-underfoot-' + i];
+      if (!p || !tex) continue;
+      const s = sprite(above, tex, false); s.position.set(this.ix + p[0] * k, this.iy + p[1] * k);
+      s.label = 'tram-ma-underfoot'; s.scale.set(k, k); this.pulses[i] = s;
     }
     for (let i = 0; i < VK_SMOKE; i++) {
       const tex = this.sheet[10 + (i % 3)];
@@ -213,22 +254,29 @@ export class VanKiemTramMa {
       this.blade[o] = a; this.blade[o + 1] = VK_TELEGRAPH_MS + i * 30;
       this.blade[o + 2] = descent - 730 + i * 16;
       this.blade[o + 3] = (apexX + (i % 2 ? 1 : -1) * (2 + i % 4)) * k;
-      this.blade[o + 4] = (apexY + ((i * 5) % VK_BLADES - 7.5) * 9) * k;
+      this.blade[o + 4] = (apexY + (i - 7.5) * 9) * k;
       // Slender, faint, short trail drawn behind its sword; the sword itself is a normal-blend sprite so its silhouette stays crisp.
       const trail = new ClimaxTrail({ points: VK_TRAIL_POINTS, width: VK_TRAIL_WIDTH * k, alpha: VK_TRAIL_ALPHA, maxAgeMs: VK_TRAIL_AGE_MS, texture: ribbonGradient(2) });
       air.addChild(trail.mesh); this.trails.push(trail);
       this.blades.push(sprite(air, art[VK_CELLS.blade], false));
     }
-    this.solo.push(this.sigil, this.aura, this.mark, this.column, this.rings[0], this.rings[1], this.cracks, this.cracksCold);
+    for (let i = 0; i < 3; i++) {
+      const gleam = sprite(air, dotTexture(), true); gleam.tint = 0xffe8ae;
+      gleam.position.set(this.ix + apexX * k, this.iy + (apexY - 55 + 52 * i) * k);
+      gleam.scale.set(.78 * k, 1.12 * k); this.mergeLights.push(gleam);
+    }
+    this.solo.push(this.sigil, this.aura, this.mark, this.column, this.ring);
     const release = impact + c.hitStopMs, end = c.durationMs;
     for (let i = 0; i < VK_EMBERS; i++) {
-      const o = i * 7, a = hash(i + 200) * TAU, sp = (0.04 + 0.1 * hash(i + 300)) * k, delay = i * 8;
-      this.ember[o] = this.ix + Math.cos(a) * 30 * k * hash(i + 400); this.ember[o + 1] = this.iy + Math.sin(a) * 15 * k * hash(i + 400);
-      this.ember[o + 2] = Math.cos(a) * sp; this.ember[o + 3] = -(0.12 + 0.18 * hash(i + 500)) * k;
-      this.ember[o + 4] = delay; this.ember[o + 5] = Math.min(1200 + 700 * hash(i + 600), end - release - delay - 1);
-      this.ember[o + 6] = (0.24 + 0.18 * hash(i + 700)) * k;
+      const o = i * 8, a = hash(i + 200) * TAU, dist = (41 + 102 * hash(i + 300)) * k, delay = i * 8;
+      this.ember[o] = this.ix + Math.cos(a) * 23 * k * hash(i + 400);
+      this.ember[o + 1] = this.iy + Math.sin(a) * 23 * k * g * hash(i + 400);
+      this.ember[o + 2] = Math.cos(a) * dist; this.ember[o + 3] = Math.sin(a) * dist * g;
+      this.ember[o + 4] = delay; this.ember[o + 5] = Math.min(900 + 550 * hash(i + 600), end - release - delay - 1);
+      this.ember[o + 6] = (.18 + .11 * hash(i + 700)) * k; this.ember[o + 7] = (13 + 43 * hash(i + 500)) * k;
       const tex = this.sheet[8 + (i & 1)];
-      this.embers.push(sprite(air, tex, false, tex.defaultAnchor?.x, tex.defaultAnchor?.y));
+      const ember = sprite(above, tex, false, tex.defaultAnchor?.x, tex.defaultAnchor?.y);
+      ember.label = 'tram-ma-ground-ember'; this.embers.push(ember);
     }
     const tl = this.timeline;
     tl[0] = 0; tl[1] = VK_TELEGRAPH_MS; tl[2] = impact; tl[3] = release; tl[4] = release + VK_HIT_MS; tl[5] = end;
@@ -253,6 +301,9 @@ export class VanKiemTramMa {
     for (let i = 0; i < VK_MOTES; i++) this.motes[i].alpha = 0;
     for (let i = 0; i < VK_EMBERS; i++) this.embers[i].alpha = 0;
     for (let i = 0; i < VK_SMOKE; i++) this.smoke[i].alpha = 0;
+    for (let i = 0; i < VK_FISSURES; i++) this.fissures[i].alpha = 0;
+    for (let i = 0; i < 2; i++) if (this.pulses[i]) this.pulses[i].alpha = 0;
+    for (let i = 0; i < 3; i++) this.mergeLights[i].alpha = 0;
     this.coilBack.alpha = this.coilFront.alpha = 0;
     for (let i = 0; i < SOLO; i++) this.solo[i].alpha = 0;
   }
@@ -366,26 +417,39 @@ export class VanKiemTramMa {
       s.scale.set(BLADE_SCALE * k, BLADE_SCALE * k);
       show(s, Math.min(1, (p - launch) / 120, left / 92));
       if (s.alpha === 0) { if (tr.length) tr.reset(); continue; }
+      tr.mesh.alpha = VK_TRAIL_ALPHA * (.60 + .40 * Math.min(1, left / 360));
       tr.now[0] = p;
       tr.push(this.p[0] - dx * half, this.p[1] - dy * half);
     }
   }
 
-  /** Beats 3–4: baked contact, then two ground rings and glowing cracks after release. */
+  /** A single, elliptical pressure front. The old crater remains beneath local fissures and dust. */
   private drawImpact(): void {
-    const tMs = this.t[0], q = this.t[1], impact = this.timeline[2], end = this.timeline[5], k = this.k;
-    const contact = tMs >= impact ? 1 : 0, qq = Math.max(0, q);
-    const u0 = Math.max(0, q) / 520, u1 = Math.max(0, q - 110) / 680;
-    const e0 = 1 - (1 - u0) * (1 - u0) * (1 - u0), e1 = 1 - (1 - u1) * (1 - u1) * (1 - u1);
-    const r0 = 0.1 + 0.75 * e0, r1 = 0.1 + 0.55 * e1;
-    this.put(RING, r0, r0, 0, q >= 0 && u0 < 1 ? contact * (1 - u0) * Math.sqrt(1 - u0) : 0);
-    this.put(RING + 1, r1, r1, 0, u1 < 1 && q >= 110 ? contact * (1 - u1) * Math.sqrt(1 - u1) : 0);
-    const after = q >= 0 ? contact : 0;
-    const open = Math.min(1, qq / 220), cs = 0.95 * (0.55 + 0.45 * open * (2 - open));
-    const fadeOut = Math.min(1, (end - (qq + this.timeline[3])) / 700);
-    this.put(CRACKS, cs, cs, this.dirRad, after * fadeOut * Math.max(0, 1 - qq / 1800));
-    this.put(CRACKS + 1, cs, cs, this.dirRad, after * fadeOut * Math.min(1, qq / 400));
-    const a = after && q < 320 ? 5 * k * (1 - q / 320) * (1 - q / 320) : 0;
+    const q = this.t[1], k = this.k, end = this.timeline[5];
+    const w = Math.min(1, Math.max(0, q / VK_WAVE_MS)), s = 1 - w;
+    const radius = VK_WAVE_ORIGIN + (VK_WAVE_RADIUS - VK_WAVE_ORIGIN) * (1 - s * s * s);
+    const sc = radius / this.waveTextureRadius;
+    this.put(RING, sc, sc, 0, q >= 0 ? .96 * s * Math.sqrt(s) : 0);
+    const tail = Math.min(1, Math.max(0, (end - (q + this.timeline[3])) / 340));
+    for (let i = 0; i < VK_FISSURES; i++) {
+      const edge = this.fissures[i], a = q - (15 + 19 * i);
+      if (a <= 0) { show(edge, 0); continue; }
+      const u = Math.min(1, a / 165);
+      const e = 1 - (1 - u) * (1 - u) * (1 - u);
+      edge.scale.set(e * (.51 + .25 * hash(i + 71)), .80);
+      show(edge, Math.min(1, u * 5) * (.31 + .43 * Math.exp(-a / 640)) * tail);
+    }
+    for (let i = 0; i < 2; i++) {
+      const foot = this.pulses[i]; if (!foot) continue;
+      const a = (q - this.waveCue[i]) / 115;
+      show(foot, a >= 0 && a < 1 ? .70 * (1 - a) * (1 - a) : 0);
+    }
+    // Three staggered weld glints travel from hilt to tip while the small swords join.
+    for (let i = 0; i < 3; i++) {
+      const local = this.t[0] - (this.blade[2] + MERGE_MS - 62 + i * 102);
+      show(this.mergeLights[i], local >= 0 && local < 140 ? .70 * Math.sin(Math.PI * local / 140) : 0);
+    }
+    const a = q >= 0 && q < 320 ? 5 * k * (1 - q / 320) * (1 - q / 320) : 0;
     this.shake[0] = a * Math.sin(q * 0.11); this.shake[1] = a * 0.6 * Math.cos(q * 0.137);
   }
 
@@ -408,14 +472,14 @@ export class VanKiemTramMa {
       }
     }
     for (let i = 0; i < VK_SMOKE; i++) {
-      const s = this.smoke[i], u = (q - i * 15) / (680 + i % 3 * 75);
+      const s = this.smoke[i], u = (q - (34 + i * 31)) / (590 + i % 3 * 69);
       if (u <= 0 || u >= 1) { show(s, 0); continue; }
-      const a = this.dirRad + i * TAU / VK_SMOKE;
-      const r = (22 + 96 * u * (2 - u)) * k;
-      s.position.set(this.ix + Math.cos(a) * r, this.iy + Math.sin(a) * r * VK_GROUND_Y - (3 + 13 * u) * k);
-      const scale = (0.12 + 0.20 * u) * k;
-      s.scale.set(scale, scale * VK_GROUND_Y);
-      show(s, Math.min(1, u * 10) * (1 - u) * 0.76);
+      const a = this.dirRad + i * TAU / VK_SMOKE + (hash(i + 37) - .5) * .78;
+      const r = (33 + (44 + 35 * hash(i + 50)) * u * (2 - u)) * k;
+      s.position.set(this.ix + Math.cos(a) * r, this.iy + Math.sin(a) * r * this.groundY - (2 + 8 * u) * k);
+      const scale = (.13 + .19 * u) * k;
+      s.scale.set(scale, scale * (.35 + .12 * u));
+      show(s, Math.min(1, u * 9) * (1 - u) * (.72 + .17 * hash(i + 88)));
     }
   }
 
@@ -432,13 +496,15 @@ export class VanKiemTramMa {
 
   /** Beat 5: baked embers travel on ballistic arcs and fade into the crater. */
   private drawEmbers(): void {
-    const q = this.t[1], k = this.k;
+    const q = this.t[1];
     for (let i = 0; i < VK_EMBERS; i++) {
-      const o = i * 7, s = this.embers[i], t = q - this.ember[o + 4], life = this.ember[o + 5], u = t / life;
+      const o = i * 8, s = this.embers[i], t = q - this.ember[o + 4], life = this.ember[o + 5], u = t / life;
       if (t < 0 || u >= 1) { show(s, 0); continue; }
-      const x = this.ember[o] + this.ember[o + 2] * t, y = this.ember[o + 1] + this.ember[o + 3] * t + 0.00022 * k * t * t;
-      const sc = this.ember[o + 6] * (1 - 0.5 * u), env = u < 0.1 ? u * 10 : 1 - (u - 0.1) / 0.9;
-      s.position.set(x, y); s.scale.set(sc, sc); show(s, env * (1 - u));
+      const v = Math.min(1, u * 1.85), slide = v * (2 - v), lift = 4 * v * (1 - v) * this.ember[o + 7];
+      const x = this.ember[o] + this.ember[o + 2] * slide, y = this.ember[o + 1] + this.ember[o + 3] * slide - lift;
+      const sc = this.ember[o + 6] * (1 - .50 * u), alpha = .77 * Math.min(1, 12 * u) * (1 - u) * (1 - u);
+      s.position.set(x, y); s.scale.set(sc, sc); show(s, alpha);
+
     }
   }
 

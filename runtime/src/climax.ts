@@ -236,6 +236,8 @@ export interface ClimaxPlayOptions {
   targets?: (Container | null)[];
   /** Pixi's ColorMatrixFilter class, for the white silhouette (as `VfxPlayer`'s `colorMatrixFilter`). */
   colorMatrixFilter?: new () => any;
+  /** Optional cast-time flash profiles; absent entries retain the authored one-display-frame cue. */
+  targetFlashes?: readonly { atMs: number; ms: number; strength: number }[];
   ribbon?: ClimaxRibbonOptions | false;
   onEvent?: (event: ClimaxEvent) => void;
 }
@@ -254,6 +256,8 @@ export class ClimaxPlayback {
   private readonly flashTargets: (Container | null)[] = [];
   private readonly flashTimes = new Float64Array(CLIMAX_TARGETS);
   private readonly flashCueMs = new Float64Array(CLIMAX_TARGETS);
+  private readonly flashDurationMs = new Float64Array(CLIMAX_TARGETS);
+  private readonly flashUntil = new Float64Array(CLIMAX_TARGETS);
   /** 0 idle, 1 showing this display frame, 2 done. */
   private readonly flashState = new Uint8Array(CLIMAX_TARGETS);
   private readonly ix: number; private readonly iy: number; private readonly k: number;
@@ -274,11 +278,14 @@ export class ClimaxPlayback {
     this.ribbon = options.ribbon === false ? null : new ClimaxRibbon(options.ribbon);
     if (this.ribbon) over.addChild(this.ribbon.mesh);
     for (let t = 0; t < CLIMAX_TARGETS; t++) {
-      this.flashCueMs[t] = h.flashFrame[t] ? this.clock.timeOf(h.flashFrame[t]) : Infinity;
+      const profile = options.targetFlashes?.[t];
+      this.flashCueMs[t] = profile?.atMs ?? (h.flashFrame[t] ? this.clock.timeOf(h.flashFrame[t]) : Infinity);
+      this.flashDurationMs[t] = profile?.ms ?? 0;
       const target = options.targets?.[t], Filter = options.colorMatrixFilter;
       this.flashTargets.push(target ?? null);
       if (!target || !Filter) { this.flashFilters.push(null); continue; }
       const f = new Filter(); f.matrix = WHITE.slice(); f.enabled = false;
+      if (profile) f.alpha = Math.max(0, Math.min(1, profile.strength));
       target.filters = target.filters ? [...(Array.isArray(target.filters) ? target.filters : [target.filters]), f] : [f];
       this.flashFilters.push(f);
     }
@@ -302,6 +309,7 @@ export class ClimaxPlayback {
   /** Rewinds to cast time 0 for another cast with the same pool, filters and impact point. */
   restart(): void {
     this.phase = 0; this.frame = 0; this.ribbon?.reset();
+    this.flashUntil.fill(0);
     this.flashTimes.set(this.flashCueMs); // a builtin copy: a cold loop would box every double it moves
     for (let t = 0; t < CLIMAX_TARGETS; t++) {
       this.flashState[t] = 0;
@@ -321,8 +329,15 @@ export class ClimaxPlayback {
     if (this.phase === 1 && tMs >= c.impactMs + c.hitStopMs) { this.phase = 2; this.event.tMs = c.impactMs + c.hitStopMs; this.emit('release', -1); }
     for (let t = 0; t < CLIMAX_TARGETS; t++) {
       const f = this.flashFilters[t];
-      if (this.flashState[t] === 1) { this.flashState[t] = 2; if (f) f.enabled = false; }
-      else if (this.flashState[t] === 0 && tMs >= this.flashTimes[t]) { this.flashState[t] = 1; if (f) f.enabled = true; this.event.tMs = tMs; this.emit('flash', t); }
+      if (this.flashState[t] === 1 && tMs >= this.flashUntil[t]) { this.flashState[t] = 2; if (f) f.enabled = false; }
+      else if (this.flashState[t] === 0 && tMs >= this.flashTimes[t]) {
+        const start = this.flashTimes[t], duration = this.flashDurationMs[t];
+        const until = (start < 0 ? tMs : start) + duration;
+        // Never light up an overdue timed cue after a tab was suspended.
+        if (duration > 0 && tMs >= until) { this.flashState[t] = 2; continue; }
+        this.flashUntil[t] = until;
+        this.flashState[t] = 1; if (f) f.enabled = true; this.event.tMs = tMs; this.emit('flash', t);
+      }
     }
     if (this.phase === 4) return false; // an event handler destroyed the cast
     let under = 0, over = 0;

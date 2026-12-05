@@ -127,6 +127,71 @@ try {
       assert.ok(release.dust > 0 && release.rear === 0 && release.front === 0, JSON.stringify(release));
       await sample(4420);
       await fit('expanding shockwave');
+      if (process.env.PREVIEW_IMPACT_AUDIT === '1' && phone) {
+        await page.locator('#replay').click();
+        await page.waitForFunction(() => document.querySelector('#status').textContent.startsWith('Playing'));
+        const audit = await page.evaluate(() => {
+          const s = window.__showcase, origin = s.preview().originMs, ticker = s.app.ticker;
+          ticker.stop();
+          const world = s.world, nodes = world.children.slice();
+          const under = world.getChildByLabel('tram-ma-ground', true);
+          const sky = world.getChildByLabel('tram-ma-air', true);
+          const side0 = world.getChildByLabel('tram-ma-side-0'), side1 = world.getChildByLabel('tram-ma-side-1');
+          const actors = [s.scene.caster, s.scene.dummy, side0, side1];
+          const body0 = side0.getChildByLabel('tram-ma-side-body-0'), body1 = side1.getChildByLabel('tram-ma-side-body-1');
+          const profile = { frames: 0, rasterFrames: 0, opaque: 0, overprint: 0, misplaced: [], flashes: [[], [], []] };
+          const boundary = 3933.333333333333 + 150, end = 6016.666666666667;
+          const oldClock = performance.now;
+          const sampleAt = t => { performance.now = () => origin + t; ticker.update(ticker.lastTime + 1000 / 60); };
+          const style = { target: world, frame: Object.assign(s.app.screen.clone(), { x: 0, y: -32, width: 1000, height: 670 }), resolution: 0.4, clearColor: [0, 0, 0, 0] };
+          const renderPixels = () => s.app.renderer.extract.pixels(style).pixels;
+          const contributes = node => {
+            if (!node.visible || node.alpha <= .004) return false;
+            return !!node.texture || node.children.some(contributes);
+          };
+          try {
+            // Rewind the same pooled cast for one monotone 60 Hz pass.
+            let t = 0;
+            sampleAt(0);
+            for (let f = 0; f < 361; f++) {
+              t = f * 1000 / 60;
+              sampleAt(t);
+              profile.frames++;
+              for (const a of actors) if (world.children.indexOf(under.parent) >= world.children.indexOf(a)) profile.misplaced.push([f, a.label, 'ground ordered over actor']);
+              if (t > boundary + 1 && t < end && contributes(sky)) profile.misplaced.push([f, 'active sky art after release']);
+              const bodies = [s.scene.dummy, body0, body1];
+              for (let i = 0; i < bodies.length; i++) if (bodies[i].filters?.some(filter => filter.enabled)) profile.flashes[i].push(f);
+              if (![238, 246, 249, 253, 258, 265, 273, 287, 308].includes(f)) continue;
+              const full = renderPixels();
+              under.visible = false;
+              const withoutGround = renderPixels();
+              under.visible = true;
+              const visible = nodes.map(n => n.visible);
+              nodes.forEach(n => { if (!actors.includes(n)) n.visible = false; });
+              side0.children[0].visible = side1.children[0].visible = false;
+              const mask = renderPixels();
+              side0.children[0].visible = side1.children[0].visible = true;
+              nodes.forEach((n,i) => { n.visible = visible[i]; });
+              profile.rasterFrames++;
+              for (let p = 0; p < mask.length; p += 4) {
+                if (mask[p + 3] !== 255) continue;
+                profile.opaque++;
+                if (Math.abs(full[p] - withoutGround[p]) > 1 || Math.abs(full[p+1] - withoutGround[p+1]) > 1 || Math.abs(full[p+2] - withoutGround[p+2]) > 1)
+                  profile.overprint++;
+              }
+            }
+          } finally { performance.now = oldClock; }
+          return profile;
+        });
+        assert.equal(audit.frames, 361);
+        assert.equal(audit.rasterFrames, 9);
+        assert.ok(audit.opaque > 400, 'silhouette mask must contain real body pixels');
+        assert.deepEqual(audit.misplaced, [], JSON.stringify(audit.misplaced.slice(0, 8)));
+        assert.equal(audit.overprint, 0, 'ground-only toggling changes no opaque body pixel');
+        assert.ok(audit.flashes[0].length >= 2 && audit.flashes[1].length >= 2 && audit.flashes[2].length >= 2, JSON.stringify(audit.flashes));
+        assert.ok(audit.flashes[1][0] > 245 && audit.flashes[2][0] > 245, 'side actor flashes follow the released wave');
+        console.log('  Occlusion · ' + i * 45 + '°: ' + JSON.stringify(audit));
+      }
       await selector.selectOption('cu-kiem');
       await page.waitForFunction(deg => window.__showcase.instanced()?.direction === deg && Math.abs(window.__showcase.app.screen.height - 580) < 2, i * 45);
       console.log('  ' + viewport.width + ' px · ' + i * 45 + '°');

@@ -20,3 +20,20 @@ texture estimates, not measured A15 residency.
 
 The showcase uses an equivalent PCM WAV to avoid codec-dependent MP3 gapless padding.
 If audio is blocked, fails to decode, or its clock stops, the picture still plays.
+
+## Contact and ground-layer audit
+
+Trảm Ma keeps the authored crater (B) and primary white tip cue. The
+Climax-only baked pressure/smoke layer (C) and duplicate D accents are
+not stacked with the preview's new single elliptical wave. The two side
+bodies and their floor lightning trigger from the same projected wavefront
+(about 59 ms and 157 ms after release in the eight staged headings).
+Their shadows are outside the body flash filters. Dust, fissures, embers
+and underfoot pulses are below all four actors. Recoil is showcase-only.
+
+Run `npm run build` then `PREVIEW_IMPACT_AUDIT=1 npm run check:preview`
+for the mobile eight-heading depth sweep (361 60 Hz samples per heading)
+and the body-mask pixel audit (nine impact/recovery samples per heading).
+The pixel audit compares the same render with the ground consequence root
+enabled and disabled, on opaque body pixels only; intended flash and
+weapon visibility stay unchanged between the two renders.
