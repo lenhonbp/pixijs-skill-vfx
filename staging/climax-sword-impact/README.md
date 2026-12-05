@@ -42,6 +42,10 @@ node ../pixijs-vfx-factory/tools/sfx-pipeline.mjs --out staging/climax-sword-imp
   0.01 LU), every file's true peak below -1.1 dBTP (impact at or below -1.2), and onsets from 0.021 to 0.146 ms.
   `ffmpeg -af ebur128=peak=true` agrees: -14.0 LUFS on every file of 400 ms or more. It cannot measure the 150 ms hold, which
   is shorter than one 400 ms loudness block.
+- `mixDb` is the Factory's cue balance (buildup -4, telegraph -6, hold -2, impact 0, embers -12) lowered 3 dB for every cue.
+  At the Factory levels, impact and hold (which start together at contact) summed to +0.8 dBTP. With the 3 dB of headroom the
+  whole cast schedule, mixed as `SfxVoices` plays it, peaks at -2.2 dBTP (wav, mp3) and -2.6 dBTP (webm, opus), measured with
+  `ffmpeg ebur128=peak=true` on an offline sum; `check:climax` checks the wav sum stays below -1 dBTP.
 - These are synthesized sounds. Nobody has listened to them on a device or approved them as sound design.
 
 Runtime: `ClimaxPlayback`, `SfxBufferPool` and `SfxVoices` in `runtime/src/climax.ts` and `runtime/src/sfx-pool.ts`.

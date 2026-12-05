@@ -30,7 +30,7 @@
       "soundId": 0,
       "name": "Buildup",
       "prompt": "Sword aura resonance gathering: shimmering inharmonic steel ring rising in pitch under a high-pitched whoosh that sweeps upward and swells, no reverb tail, starts instantly",
-      "mixDb": -4,
+      "mixDb": -7,
       "fixedLength": false,
       "sync_anchor_ms": 0,
       "fits_range_ms": [
@@ -108,7 +108,7 @@
       "soundId": 1,
       "name": "Telegraph",
       "prompt": "Metallic anticipation hum: low resonant steel drone with slow beating and a faint ring-modulated shimmer, tense, swelling, starts instantly",
-      "mixDb": -6,
+      "mixDb": -9,
       "fixedLength": false,
       "sync_anchor_ms": 0,
       "fits_range_ms": [
@@ -186,7 +186,7 @@
       "soundId": 2,
       "name": "Hold",
       "prompt": "Hit-stop: sub-bass drop falling from 70 Hz to 30 Hz while all high frequencies are low-pass filtered into silence, a vacuum before the blow",
-      "mixDb": -2,
+      "mixDb": -5,
       "fixedLength": true,
       "sync_anchor_ms": 0,
       "fits_range_ms": [
@@ -264,7 +264,7 @@
       "soundId": 3,
       "name": "Impact",
       "prompt": "Massive impact: heavy clatter of dozens of steel swords crashing down, ground rupture with a deep boom and rumble, stone shattering into fragments, starts on the first sample",
-      "mixDb": 0,
+      "mixDb": -3,
       "fixedLength": false,
       "sync_anchor_ms": 0,
       "fits_range_ms": [
@@ -348,7 +348,7 @@
       "soundId": 4,
       "name": "Cooling Embers",
       "prompt": "Cooling embers: subtle sparse crackles and tiny pops thinning out over a faint low ember bed that dissipates to silence",
-      "mixDb": -12,
+      "mixDb": -15,
       "fixedLength": false,
       "sync_anchor_ms": 0,
       "fits_range_ms": [

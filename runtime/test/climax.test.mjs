@@ -189,3 +189,25 @@ test('A15 schedule through the pooled voices: each cue at origin + (visual - syn
     if (!hadLocation) delete globalThis.location;
   }
 });
+
+test('cast mix: impact + hold at contact and embers at release sum below -1 dBTP with the manifest mixDb', () => {
+  const m = json('sfx/sfx-manifest.json');
+  const ev = rt.climaxSfxEvents(new rt.ClimaxClock(rt.decodeClimaxHeading(json('heading-000.json'), cells)));
+  const wav = f => { const b = readFileSync(`${DIR}/sfx/${f}`); let o = 12; while (b.toString('latin1', o, o + 4) !== 'data') o += 8 + b.readUInt32LE(o + 4);
+    assert.equal(b.readUInt16LE(20), 3, 'float32 WAV'); return new Float32Array(b.buffer.slice(b.byteOffset + o + 8, b.byteOffset + o + 8 + b.readUInt32LE(o + 4))); };
+  const t0 = Math.min(...Object.values(ev)), mix = new Float32Array(Math.ceil((Math.max(...Object.values(ev)) - t0) * 48) + 48000 * 2);
+  for (const c of m.cues) {
+    const f = c.files.wav, pcm = wav(f.file), on = Math.round(f.onsetMs * 48), g = 10 ** (c.mixDb / 20);
+    const at = Math.round((ev[c.id] - c.sync_anchor_ms - t0) * 48);
+    for (let i = on; i < pcm.length; i++) mix[at + i - on] += pcm[i] * g;
+  }
+  // True peak as in BS.1770: 4x oversampling (48-tap Hann-windowed sinc per phase), then the largest magnitude.
+  let peak = 0;
+  for (let ph = 0; ph < 4; ph++) {
+    const k = new Float64Array(48);
+    for (let j = 0; j < 48; j++) { const x = j - 23.5 - ph / 4 + 0.5, w = 0.5 + 0.5 * Math.cos(Math.PI * x / 24); k[j] = (x === 0 ? 1 : Math.sin(Math.PI * x) / (Math.PI * x)) * w; }
+    for (let i = 24; i < mix.length - 24; i++) { let s = 0; for (let j = 0; j < 48; j++) s += mix[i - 23 + j] * k[j]; if (Math.abs(s) > peak) peak = Math.abs(s); }
+  }
+  const tp = 20 * Math.log10(peak);
+  assert.ok(tp < -1, `cast mix true peak ${tp.toFixed(2)} dBTP`);
+});
