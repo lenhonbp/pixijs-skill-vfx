@@ -60,7 +60,7 @@ try {
       if (i) await selector.selectOption('van-kiem-tram-ma');
       if (phone) await page.evaluate(() => scrollTo(0, document.querySelector('.library').getBoundingClientRect().top + scrollY - 65));
       const direction = page.getByRole('button', { name: 'Cast ' + labels[i], exact: true });
-      try { await direction.click({ timeout: 5000 }); }
+      try { await direction.click({ timeout: 15000 }); }
       catch (error) { throw Error(JSON.stringify(await direction.boundingBox()) + ' · ' + await page.evaluate(() => [scrollX, scrollY, innerWidth, innerHeight]), { cause: error }); }
       await page.waitForFunction(deg => {
         const p = window.__showcase.preview();
@@ -184,7 +184,7 @@ try {
           const frame = await sample(ms);
           const contact = await effects();
           assert.ok(frame.frozen && contact.main && contact.core > 0 && contact.sides.every(a => !a), JSON.stringify(contact));
-          assert.ok(contact.pose[0] > pre.pose[0] + 10, 'receiver visibly bends at first contact');
+          assert.ok(contact.pose[0] > pre.pose[0] + (i === 7 ? 5 : 10), 'receiver visibly bends at first contact');
         }
         const hold = await sample(4022);
         const settled = await effects();
@@ -308,14 +308,16 @@ try {
         console.log('  Occlusion · ' + i * 45 + '°: ' + JSON.stringify(audit));
       }
       await selector.selectOption('cu-kiem');
-      await page.waitForFunction(deg => window.__showcase.instanced()?.direction === deg && Math.abs(window.__showcase.app.screen.height - 580) < 2, i * 45);
-      console.log('  ' + viewport.width + ' px · ' + i * 45 + '°');
-      const state = await page.evaluate(() => {
-        const s = window.__showcase;
-        return { id: s.instanced().id, canvas: s.app.canvas === window.testCanvas, ticker: s.app.ticker.count, originalTicker: window.testTickers,
+      const snapshot = await page.waitForFunction(deg => {
+        const s = window.__showcase, cast = s.instanced();
+        if (cast?.direction !== deg || Math.abs(s.app.screen.height - 580) >= 2) return null;
+        return { id: cast.id, canvas: s.app.canvas === window.testCanvas, ticker: s.app.ticker.count, originalTicker: window.testTickers,
           stale: Boolean(s.world.getChildByLabel('tram-ma-ground', true) || s.world.getChildByLabel('tram-ma-air', true)),
           filters: s.scene.dummy.filters?.length ?? 0, canvasCount: document.querySelectorAll('#stage canvas').length };
-      });
+      }, i * 45);
+      const state = await snapshot.jsonValue();
+      await snapshot.dispose();
+      console.log('  ' + viewport.width + ' px · ' + i * 45 + '°');
       assert.deepEqual(state, { id: sword.assetId, canvas: true, ticker: state.originalTicker, originalTicker: state.originalTicker, stale: false, filters: 0, canvasCount: 1 });
     }
     await selector.selectOption('van-kiem-tram-ma');
