@@ -128,7 +128,7 @@ test('SFX: staged lenhon-sfx/1 manifest honours -14 LUFS, -1 dBTP, onset < 5 ms;
   assert.ok(Math.abs(hold.durationMs - 150) < 0.5, 'hold fills the 150 ms freeze');
   for (const c of m.cues) for (const f of Object.values(c.files)) {
     assert.equal(createHash('sha256').update(readFileSync(`${DIR}/sfx/${f.file}`)).digest('hex'), f.sha256, f.file);
-    assert.ok(f.onsetMs < 5 && f.truePeakDb <= -1 && Math.abs(f.lufs + 14) <= 0.5, f.file);
+    assert.ok(f.onsetMs < 5 && f.truePeakDb < -1 && Math.abs(f.lufs + 14) <= 0.5, f.file);
   }
   const bad = structuredClone(m); bad.cues[0].onset_tolerance_ms = 5;
   assert.throws(() => rt.validateSfxManifest(bad), /onset_tolerance_ms/);
@@ -150,4 +150,42 @@ test('A15 WebKit schedule: trigger = visual - sync_anchor_ms + 19.44 ms', () => 
   const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15';
   const chrome = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
   assert.ok(rt.isWebKitAudioClock(safari) && rt.isWebKitAudioClock(mac) && !rt.isWebKitAudioClock(chrome));
+});
+
+test('A15 schedule through the pooled voices: each cue at origin + (visual - sync_anchor_ms + 19.44) / 1000, identical every cast', async () => {
+  const m = json('sfx/sfx-manifest.json'), events = [];
+  const param = lane => ({ setValueAtTime: (v, t) => events.push({ lane, id: (v - 1) % 1024, t }), cancelScheduledValues() {} });
+  globalThis.AudioWorkletNode = class { constructor() { this.parameters = new Map([0, 1, 2, 3].map(i => ['trigger' + i, param(i)])); this.port = { postMessage() {} }; } connect() {} disconnect() {} };
+  const realFetch = globalThis.fetch, hadLocation = 'location' in globalThis;
+  if (!hadLocation) globalThis.location = { href: 'http://local/' };
+  globalThis.fetch = async u => {
+    const b = readFileSync(decodeURIComponent(new URL(u).pathname.slice(1)));
+    return { ok: true, status: 200, json: async () => JSON.parse(b), arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length) };
+  };
+  const decoded = [];
+  const ctx = { sampleRate: 48000, currentTime: 0, destination: {}, audioWorklet: { addModule: async () => {} },
+    decodeAudioData: async bytes => { decoded.push(bytes.byteLength); return { sampleRate: 48000, length: 4800, getChannelData: () => new Float32Array(4800) }; } };
+  try {
+    const pool = await rt.SfxBufferPool.load(ctx, `http://local/${DIR}/sfx/sfx-manifest.json`, { format: 'wav' });
+    assert.equal(pool.size, 5); assert.equal(decoded.length, 5, 'every cue decoded once, at load');
+    const voices = await rt.SfxVoices.create(ctx, pool);
+    const clock = new rt.ClimaxClock(rt.decodeClimaxHeading(json('heading-000.json'), cells)), ev = rt.climaxSfxEvents(clock), origin = 3.25;
+    const order = ['buildup', 'telegraph', 'impact', 'hold', 'embers'];
+    const cast = () => { for (const id of order) voices.triggerAtVisual(pool.ids[id], ev[id], origin); return events.splice(0); };
+    const first = cast();
+    assert.deepEqual(first.map(e => e.id), order.map(id => pool.ids[id]));
+    for (const e of first) {
+      const cue = m.cues[e.id], want = origin + (ev[cue.id] - cue.sync_anchor_ms + 19.44) / 1000;
+      assert.ok(Math.abs(e.t - want) < 1e-12, `${cue.id}: ${e.t} vs ${want}`);
+    }
+    const impact = first[2], hold = first[3];
+    assert.ok(impact.t === hold.t && impact.lane !== hold.lane, 'impact and hold share a timestamp on separate lanes');
+    for (let k = 0; k < 50; k++) assert.deepEqual(cast().map(e => [e.id, e.t]), first.map(e => [e.id, e.t]));
+    assert.equal(decoded.length, 5, 'casts never decode again');
+    voices.triggerAtVisual(pool.ids.impact, 1000, 0, 0);
+    assert.equal(events.pop().t, (1000 - m.cues[pool.ids.impact].sync_anchor_ms) / 1000, 'non-WebKit offset 0');
+  } finally {
+    globalThis.fetch = realFetch; delete globalThis.AudioWorkletNode;
+    if (!hadLocation) delete globalThis.location;
+  }
 });

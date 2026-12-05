@@ -49,7 +49,7 @@ const bundle = await build({
       for (let id = 0; id < pool.size; id++) {
         const c = new OfflineAudioContext(1, 48000 * 2, 48000), v = await SfxVoices.create(c, pool, { voices: 2 });
         const visualMs = 250 + id * 37.5, at = triggerAudioTimestampMs(visualMs, pool.syncAnchorMs[id]) / 1000;
-        v.trigger(id, at);
+        v.triggerAtVisual(id, visualMs, 0); // the runtime API: visual - sync_anchor_ms + INK_A15_SUBMIT_AFTER_OUTPUT_MS
         const pcm = (await c.startRendering()).getChannelData(0), ref = pool.buffers[id].getChannelData(0);
         let peak = 0; for (let i = 0; i < ref.length; i++) peak = Math.max(peak, Math.abs(ref[i]));
         const thr = peak * 0.01; // -40 dB of the cue's own peak, the protocol's onset threshold
