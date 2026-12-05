@@ -6,6 +6,8 @@ import type { SwordStagePose } from './sword-stage';
 import { type Timeline, createStick, facingOf, type StickRig } from './stick';
 import { N, NX } from './stick-core';
 import { sampleTramMaReceiver } from './tram-ma-receiver';
+import { sampleTramMaCaster } from './tram-ma-caster';
+import { tramMaCasterLift } from '../../runtime/src/tram-ma-cadence';
 
 function painted(width: number, height: number, draw: (ctx: CanvasRenderingContext2D) => void, density = 2) {
   const canvas = document.createElement('canvas');
@@ -159,7 +161,8 @@ export function createStage(world: Container, from: { x: number; y: number }, to
   }
   let swordStand: SwordStagePose | undefined;
   const swordNodes = [caster, dummy, casterShadow, dummyShadow];
-  function animate(ms: number, casterPose?: ActorPose | null, targetPose?: ActorPose | null, elapsedMs?: number, handAnchor?: { x: number; y: number } | null, sword?: SwordStagePose) {
+  const tramCasterPose = new Float64Array(N), tramCasterFace = new Float64Array(NX);
+  function animate(ms: number, casterPose?: ActorPose | null, targetPose?: ActorPose | null, elapsedMs?: number, handAnchor?: { x: number; y: number } | null, sword?: SwordStagePose, tramCasterMs?: number) {
     sword ??= swordStand;
     const dt = Math.min(ms, 50); clock += dt; castAge += dt; releaseAge += dt; hitAge += dt;
     const dao = timeline.dao, finalDao = dao && lastDaoHit === dao.second;
@@ -167,10 +170,15 @@ export function createStage(world: Container, from: { x: number; y: number }, to
     const hit = hitWeight * Math.exp(-hitAge / (swordContact ? 100 : 210));
     const spring = Number.isFinite(hitAge) ? Math.sin(hitAge / (swordContact ? 40 : 67)) * hit : 0;
     // caster: faces the target along the aim (exactly one of the eight ground directions), a pack's turn-around bit faces it away
-    const cx = from.x + (dao ? 0 : casterPose?.x ?? 0), cy = from.y + (dao ? 0 : casterPose?.y ?? 0), cLift = sword?.lift ?? (dao ? 0 : Math.max(0, casterPose?.lift ?? 0));
+    const cx = from.x + (dao ? 0 : casterPose?.x ?? 0), cy = from.y + (dao ? 0 : casterPose?.y ?? 0), cLift = tramCasterMs === undefined ? sword?.lift ?? (dao ? 0 : Math.max(0, casterPose?.lift ?? 0)) : tramMaCasterLift(tramCasterMs);
     casterMs = elapsedMs ?? (Number.isFinite(castAge) ? castAge : -1); // the playback clock, or the cast started by a windup cue
     rig.setFacing(facingOf(Math.round(Math.atan2((to.y - from.y) / ground.squash, to.x - from.x) * 180 / Math.PI), casterPose?.facing, from.x, to.x, casterMs));
-    rig.update(cx, cy, cLift, casterMs, clock, handAnchor ? handAnchor.x - cx : Number.NaN, handAnchor ? handAnchor.y - (cy - cLift) : Number.NaN);
+    if (tramCasterMs === undefined) {
+      rig.update(cx, cy, cLift, casterMs, clock, handAnchor ? handAnchor.x - cx : Number.NaN, handAnchor ? handAnchor.y - (cy - cLift) : Number.NaN);
+    } else {
+      sampleTramMaCaster(tramCasterPose, tramCasterFace, tramCasterMs);
+      rig.drawPose(cx, cy - cLift, tramCasterPose, tramCasterFace, Math.min(tramCasterMs, 3500));
+    }
     casterLift = grounded(caster, casterShadow, cx, cy, cLift, casterPose?.visible !== false, dt);
     // target: the training dummy
     const tx = to.x + (sword?.targetX ?? targetPose?.x ?? 0), ty = to.y + (targetPose?.y ?? 0), tLift = Math.max(0, targetPose?.lift ?? 0);

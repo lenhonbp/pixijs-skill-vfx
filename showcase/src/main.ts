@@ -717,7 +717,8 @@ function tickPreview(ticker: Ticker) {
     if (tramMaPlayingHud && tramMa && !tramMa.active) {
       tramMaPlayingHud = false; previewStatus.textContent = 'Ready · Tap Replay';
     }
-    scene.animate(frozen ? 0 : ticker.deltaMS, undefined, undefined, elapsed < 0 ? undefined : elapsed);
+    scene.animate(frozen ? 0 : ticker.deltaMS, undefined, undefined, elapsed < 0 ? undefined : elapsed, undefined, undefined,
+      tramMa?.directionDeg === 45 ? (frozen ? tramMa.contactMs : tramMa.cameraMs) : undefined);
     scene.poseTramMaReceiver(tramMa?.directionDeg ?? -1, tramMa?.cameraMs ?? -1,
       tramMa?.contactMs ?? Infinity, tramMa?.releaseMs ?? Infinity);
     return;

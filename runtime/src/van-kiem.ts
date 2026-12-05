@@ -11,6 +11,7 @@ import type { Container, Texture } from 'pixi.js';
 import { frameTexture, setBlend } from './compat.js';
 import { ClimaxClock, ClimaxPlayback, ClimaxTrail, VK_HIT_STOP_MS, ribbonGradient } from './climax.js';
 import type { ClimaxEvent, ClimaxPlayOptions } from './climax.js';
+import { smoothUnit, tramMaCasterLift, TRAM_MA_HANDOFF_MS } from './tram-ma-cadence.js';
 
 /** Total impact freeze, ms (the climax clock retimes the baked hold to it). */
 export const VK_HIT_STOP = VK_HIT_STOP_MS;
@@ -27,7 +28,7 @@ export function tramMaWaveArrival(dx: number, dy: number, squash = VK_GROUND_Y, 
   return u > 1 ? Infinity : VK_WAVE_MS * (1 - Math.cbrt(1 - Math.max(0, u)));
 }
 /** Buildup ends and the swords launch, ms. */
-export const VK_TELEGRAPH_MS = 1400;
+export const VK_TELEGRAPH_MS = TRAM_MA_HANDOFF_MS;
 /** Hit beat length after the freeze releases, ms; cooling embers follow until the cast ends. */
 export const VK_HIT_MS = 500;
 export const VK_BEATS = ['buildup', 'telegraph', 'hold', 'hit', 'embers'] as const;
@@ -65,10 +66,6 @@ const TURN_MS = 12, FLIGHT_MS = 450, MERGE_MS = 480, ORBIT_W = 0.0022, BLADE_SCA
 const ORBIT_OPEN_MS = 570, ORBIT_READY_MS = 1170, ORBIT_RATE = .00150;
 const CHARGE_SWEEP = 4, CHARGE_TRANSFERS = 8, CHARGE_HANDOFF = 1370;
 const BLADE_UPRIGHT = -Math.PI / 4; // authored blade tip points up-right
-const smoothUnit = (u: number) => {
-  const x = Math.min(1, Math.max(0, u));
-  return x * x * (3 - 2 * x);
-};
 const SIGIL = 0, AURA = 1, MARK = 2, COLUMN = 3, RING = 4, SOLO = 5;
 const hash = (i: number) => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 
@@ -110,10 +107,11 @@ const apexMistTexture = () => canvasTexture('apex-mist', 192, 88, c => {
       const d = Math.max(0, 1 - ((u - .51) / .44) ** 2 - ((vv + .17) / .48) ** 2);
       const density = 1 - (1 - a) * (1 - b) * (1 - d);
       const shade = Math.min(1, Math.max(0, .52 - vv * .47 + .12 * Math.sin(u * 9.3 + vv * 8)));
-      const gray = 96 + 109 * shade;
+      const underside = Math.max(0, Math.min(1, (vv + .15) * 1.7));
+      const gray = 110 + 99 * shade - 34 * underside;
       const i = (y * w + x) * 4;
       data[i] = gray; data[i + 1] = gray + 2; data[i + 2] = gray + 6;
-      const alpha = Math.round(214 * Math.min(1, density ** 1.35));
+      const alpha = Math.round(235 * Math.min(1, density ** 1.18));
       data[i + 3] = alpha < 5 ? 0 : alpha;
     }
   }
@@ -485,7 +483,7 @@ export class VanKiemTramMa {
       const e = smoothUnit(u);
       const a = this.orbitBlade[o] + (t - ORBIT_OPEN_MS) * ORBIT_RATE - (1 - e) * .78;
       const r = rim + (68 + 32 * open - rim) * e;
-      const y = Math.sin(a) * r * this.groundY - (54 + 11 * open - 4 * Math.sin(a * 2)) * e;
+      const y = Math.sin(a) * r * this.groundY - (54 + 11 * open - 4 * Math.sin(a * 2) + .64 * tramMaCasterLift(t)) * e;
       s.position.set(this.cx + Math.cos(a) * r * k, this.cy + y * k);
       const size = (.15 + .075 * Math.sin(Math.PI * u)) * k;
       s.scale.set(size, size);
@@ -541,7 +539,7 @@ export class VanKiemTramMa {
   private drawOrbitSwords(): void {
     const t = this.t[0], k = this.k, data = this.orbitBlade;
     const open = smoothUnit((t - ORBIT_OPEN_MS) / (ORBIT_READY_MS - ORBIT_OPEN_MS));
-    const radius = 68 + 32 * open;
+    const radius = 68 + 32 * open, liftOffset = .64 * tramMaCasterLift(t);
     for (let i = 0; i < VK_BLADES; i++) {
       const j = i * 7, front = this.blades[i], back = this.orbitRear[i];
       const reveal = data[j + 1], lift = data[j + 2], weld = data[j + 3];
@@ -550,7 +548,7 @@ export class VanKiemTramMa {
       const e = smoothUnit(u), a = data[j] + (t - ORBIT_OPEN_MS) * ORBIT_RATE * (1 - .28 * e);
       const depth = Math.sin(a);
       const x0 = this.cx + k * radius * Math.cos(a);
-      const y0 = this.cy + k * (radius * this.groundY * depth - 72 - 11 * open + 4 * Math.sin(a * 2));
+      const y0 = this.cy + k * (radius * this.groundY * depth - 72 - 11 * open + 4 * Math.sin(a * 2) - liftOffset);
       const lane = data[j + 6];
       const curve = Math.sin(Math.PI * e);
       // A broad lift, not a ballistic line. The final approach decelerates onto the authored spine.
@@ -562,7 +560,7 @@ export class VanKiemTramMa {
       const alpha = smoothUnit((t - reveal) / 220) * dissolve;
       const scale = k * (.104 + .016 * e) * (.60 + .40 * dissolve);
       // The only crossing from rear to front during lift is above the actor's head.
-      const behind = depth < 0 && (u === 0 || y > this.cy - 166 * k);
+      const behind = depth < 0 && (u === 0 || y > this.cy - (166 + liftOffset) * k);
       const active = behind ? back : front;
       show(behind ? front : back, 0);
       active.position.set(x, y); active.rotation = rot; active.scale.set(scale, scale);
@@ -689,11 +687,11 @@ export class VanKiemTramMa {
       const alpha = smoothUnit((t - start - i * 72) / 310) * (1 - dissolve);
       if (alpha <= .005) { show(s, 0); continue; }
       const x = i === 0 ? -105 - 26 * tear : i === 1 ? -53 - 28 * tear : 47 + 49 * tear;
-      const y = i === 0 ? -59 : i === 1 ? -53 + 6 * tear : -45 + 31 * tear;
+      const y = i === 0 ? -41 : i === 1 ? -23 + 12 * tear : -34 + 31 * tear;
       s.position.set(this.apex[0] + (x + drift) * k, this.apex[1] + y * k);
       s.rotation = i === 0 ? .08 : i === 1 ? .14 - .20 * tear : .15 + .24 * tear;
-      s.scale.set((i === 0 ? 1.12 : i === 1 ? .86 : .69) * k, (i === 0 ? .46 : i === 1 ? .33 : .28) * k);
-      show(s, alpha * (i === 0 ? .66 : i === 1 ? .46 : .34));
+      s.scale.set((i === 0 ? 1.18 : i === 1 ? .86 : .73) * k, (i === 0 ? .93 : i === 1 ? .70 : .54) * k);
+      show(s, alpha * (i === 0 ? .80 : i === 1 ? .48 : .39));
     }
   }
 

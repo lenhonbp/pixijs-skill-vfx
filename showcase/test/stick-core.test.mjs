@@ -155,3 +155,25 @@ test('Trảm Ma receiver takes a planted push, stays still during hit-stop, then
   assert.ok(end[f.JY.length + ANR] > idle[f.JY.length + ANR] + 15, 'the rear step moves away along the 45° cast');
   assert.deepEqual(idle, sample(contact - 1), 'rewinding restores the stance');
 });
+
+test('Trảm Ma caster rises with hands spread, then guides the flying blades with both hands ahead', async () => {
+  const { sampleTramMaCaster } = await bundle('../src/tram-ma-caster.ts');
+  const { tramMaCasterLift } = await bundle('../../runtime/src/tram-ma-cadence.ts');
+  const f = createFigure(SQUASH);
+  assert.equal(tramMaCasterLift(0), 0);
+  assert.ok(tramMaCasterLift(640) > 12 && tramMaCasterLift(1110) > 35);
+  sampleTramMaCaster(f.pose, f.look, 1150);
+  const { HR, HL } = core;
+  assert.ok(f.pose[HR + 1] - f.pose[HL + 1] > 80);
+  f.setFacing(45); f.solve();
+  assert.ok(Math.abs(f.JY[HDR] - f.JY[core.HDL]) < 16, "the spread reads level at 45 degrees");
+  sampleTramMaCaster(f.pose, f.look, 1770);
+  assert.ok(f.pose[HR] > 34 && f.pose[HL] > 34 && f.pose[HR + 1] - f.pose[HL + 1] < 24);
+  assert.ok(tramMaCasterLift(3933) === 0 && tramMaCasterLift(1630) === tramMaCasterLift(1770));
+  for (const angle of DIRS) {
+    f.setFacing(angle); f.solve();
+    assert.ok([...f.JX, ...f.JY].every(Number.isFinite));
+  }
+  sampleTramMaCaster(f.pose, f.look, 3500);
+  assert.deepEqual(f.pose, core.IDLE);
+});

@@ -88,6 +88,12 @@ try {
       const wind = await sample(780);
       if (i === 1) {
         await sample(900);
+        const airborne = () => page.evaluate(() => {
+          const { scene, from } = window.__showcase;
+          return { lift: from.y - scene.caster.y, hand: scene.rig.hand(), shadowY: scene.casterShadow.y - from.y };
+        });
+        const spread = await airborne();
+        assert.ok(spread.lift > 32 && spread.shadowY === 3, JSON.stringify(spread));
         const charge = await page.evaluate(() => {
           const { world, scene } = window.__showcase;
           const root = world.getChildByLabel('tram-ma-qi-transfer', true);
@@ -118,6 +124,9 @@ try {
         assert.ok(orbit.back > 0 && orbit.fore > 0 && orbit.back + orbit.fore === 16, JSON.stringify(orbit));
         assert.equal(orbit.duplicate, 0, 'no double stamped blade');
         assert.equal(orbit.clipped, 0, 'all 16 blades fit at 45° while charging');
+        await sample(1740);
+        const guide = await airborne();
+        assert.ok(guide.lift > 36 && guide.hand.x > spread.hand.x + 16, 'the live caster moves both arms forward before fusion');
       }
       const rise = await sample(2420);
       assert.ok(wind.framePose[2] > rise.framePose[2], 'windup is tighter than the apex');
@@ -177,6 +186,7 @@ try {
         await page.waitForFunction(() => document.querySelector('#status').textContent.startsWith('Playing'));
       }
       const beforeContact = await sample(3900);
+      if (i === 1) assert.equal(await page.evaluate(() => window.__showcase.scene.state.casterLift), 0, 'caster lands before contact');
       const pose = await sample(3990);
       const laterFreeze = await sample(4050);
       assert.deepEqual(pose.framePose, laterFreeze.framePose, 'pan and zoom are locked during hit-stop');
