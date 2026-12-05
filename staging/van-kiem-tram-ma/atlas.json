@@ -1,0 +1,233 @@
+{
+  "format": "lenhon-spritesheet-atlas-v1",
+  "skill": "van-kiem-tram-ma",
+  "projection": {
+    "pitchDeg": 35.264,
+    "yawDeg": 45,
+    "yCompression": 0.57735
+  },
+  "inputs": [
+    {
+      "mediaId": "cb4cbdd5-dc06-42f6-b4db-dc01812b82e4",
+      "file": "bagua-gold-magic-circle.png",
+      "role": "bagua-taiji-circle",
+      "plane": "ground",
+      "sha256": "3903fffae615bc76a27900cecfcd08f116827a3565ce3d25f93fb16e2afd8783",
+      "width": 1024,
+      "height": 1024,
+      "cells": 1,
+      "matte": {
+        "mode": "checker",
+        "levels": [
+          29,
+          92
+        ],
+        "cell": 20,
+        "options": {
+          "dropShade": true
+        }
+      }
+    },
+    {
+      "mediaId": "538af875-3ea1-437a-a464-68a6c050d8dd",
+      "file": "flying-sword-slash-sprites.png",
+      "role": "flying-sword-slash-trail",
+      "plane": "screen",
+      "sha256": "ce49b215ea1aabd56dcbdcc6266826b8cb45ef6f4825ef1abae68edc8d19fed8",
+      "width": 1264,
+      "height": 848,
+      "cells": 2,
+      "matte": {
+        "mode": "checker",
+        "levels": [
+          97,
+          148
+        ],
+        "cell": 21
+      }
+    },
+    {
+      "mediaId": "273bdf17-4538-421d-891e-be75ef5b736d",
+      "file": "divine-sword-impact-assets.png",
+      "role": "colossal-sword-crater-shockwave",
+      "plane": "mixed",
+      "sha256": "0ac66340250e552dcae85ec3ce9c5970583fe77d24064ddee0c0b68c03895d12",
+      "width": 1264,
+      "height": 848,
+      "cells": 3,
+      "matte": {
+        "mode": "checker",
+        "levels": [
+          64,
+          105
+        ],
+        "cell": 21,
+        "options": {
+          "dropShade": true
+        }
+      }
+    }
+  ],
+  "missing": [
+    {
+      "mediaId": "19729936-fcf2-4538-b541-169f6a50c294",
+      "file": "lightning-embers-smoke-sheet.png",
+      "role": "cyan-lightning-embers-smoke"
+    }
+  ],
+  "pages": [
+    {
+      "atlas": "van-kiem-metal-lightning",
+      "name": "van-kiem-metal-lightning-0.webp",
+      "width": 1808,
+      "height": 1092,
+      "mipmaps": true,
+      "bytes": 399012,
+      "vramBytes": 10529052
+    },
+    {
+      "atlas": "van-kiem-ground-marks",
+      "name": "van-kiem-ground-marks-0.webp",
+      "width": 840,
+      "height": 848,
+      "mipmaps": false,
+      "bytes": 722354,
+      "vramBytes": 2849280
+    }
+  ],
+  "vramBytes": 13378332,
+  "frames": {
+    "colossal-sword-crater-shockwave/000": {
+      "atlas": "van-kiem-metal-lightning",
+      "page": "van-kiem-metal-lightning-0.webp",
+      "frame": {
+        "x": 2,
+        "y": 2,
+        "w": 246,
+        "h": 752
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 246,
+        "h": 752
+      },
+      "sourceSize": {
+        "w": 246,
+        "h": 752
+      },
+      "plane": "mixed",
+      "mediaId": "273bdf17-4538-421d-891e-be75ef5b736d"
+    },
+    "flying-sword-slash-trail/001": {
+      "atlas": "van-kiem-metal-lightning",
+      "page": "van-kiem-metal-lightning-0.webp",
+      "frame": {
+        "x": 250,
+        "y": 2,
+        "w": 602,
+        "h": 506
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 602,
+        "h": 506
+      },
+      "sourceSize": {
+        "w": 602,
+        "h": 507
+      },
+      "plane": "screen",
+      "mediaId": "538af875-3ea1-437a-a464-68a6c050d8dd"
+    },
+    "flying-sword-slash-trail/000": {
+      "atlas": "van-kiem-metal-lightning",
+      "page": "van-kiem-metal-lightning-0.webp",
+      "frame": {
+        "x": 854,
+        "y": 2,
+        "w": 501,
+        "h": 498
+      },
+      "spriteSourceSize": {
+        "x": 2,
+        "y": 0,
+        "w": 501,
+        "h": 498
+      },
+      "sourceSize": {
+        "w": 506,
+        "h": 498
+      },
+      "plane": "screen",
+      "mediaId": "538af875-3ea1-437a-a464-68a6c050d8dd"
+    },
+    "colossal-sword-crater-shockwave/001": {
+      "atlas": "van-kiem-metal-lightning",
+      "page": "van-kiem-metal-lightning-0.webp",
+      "frame": {
+        "x": 1357,
+        "y": 2,
+        "w": 449,
+        "h": 465
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 449,
+        "h": 465
+      },
+      "sourceSize": {
+        "w": 449,
+        "h": 465
+      },
+      "plane": "mixed",
+      "mediaId": "273bdf17-4538-421d-891e-be75ef5b736d"
+    },
+    "colossal-sword-crater-shockwave/002": {
+      "atlas": "van-kiem-metal-lightning",
+      "page": "van-kiem-metal-lightning-0.webp",
+      "frame": {
+        "x": 2,
+        "y": 756,
+        "w": 331,
+        "h": 331
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 331,
+        "h": 331
+      },
+      "sourceSize": {
+        "w": 331,
+        "h": 331
+      },
+      "plane": "mixed",
+      "mediaId": "273bdf17-4538-421d-891e-be75ef5b736d"
+    },
+    "bagua-taiji-circle/000": {
+      "atlas": "van-kiem-ground-marks",
+      "page": "van-kiem-ground-marks-0.webp",
+      "frame": {
+        "x": 2,
+        "y": 2,
+        "w": 836,
+        "h": 842
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 836,
+        "h": 842
+      },
+      "sourceSize": {
+        "w": 836,
+        "h": 842
+      },
+      "plane": "ground",
+      "mediaId": "cb4cbdd5-dc06-42f6-b4db-dc01812b82e4"
+    }
+  }
+}

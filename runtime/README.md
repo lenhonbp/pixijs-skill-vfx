@@ -172,6 +172,33 @@ after warm-up; the first casts allocate more until V8 has optimised the hot path
 the onset of every cue rendered by an `OfflineAudioContext` (gate < 5 ms). It is not an A15 Safari measurement: the 19.44 ms
 offset comes from the ink foley schedule and has not been re-measured for this cast.
 
+## Vạn Kiếm Trảm Ma (full skill)
+
+`VanKiemTramMa` plays the complete five-beat skill on top of `ClimaxPlayback` (same clock, pool and 150 ms hit-stop):
+
+| beat | ms (any heading) | procedural (runtime) | baked |
+| --- | --- | --- | --- |
+| 1 Buildup / Tụ khí | 0-1400 | Bagua spin and aura pulse, light column, 36 qi motes | Dot `bagua-taiji-circle/000` |
+| 2 Telegraph / Đường dẫn | 1400-3933 | 16 flying swords on orbits, then a dive, each with a `ClimaxRibbon` | Dot `flying-sword-slash-trail/000`, climax layer A sword descent |
+| 3 Hold / Hit-stop | 3933-4083 | `VK_HIT_STOP = 150` freeze (`frozen`), impact mark | climax hold frames 119-122 retimed |
+| 4 Hit / Impact | 4083-4583 | two radial shock rings, crescent slash, camera `shake` | climax A sword slam, B crater, C dust; Dot `colossal-sword-crater-shockwave/001`, `flying-sword-slash-trail/001` |
+| 5 Cooling embers / Tàn dư | 4583-6017 | 48 embers on ballistic arcs cooling gold to red, glowing ground cracks | climax C dust and sword fragments, D accents |
+
+```ts
+import { VanKiemTramMa, loadVanKiemAtlas, loadClimaxAtlas, decodeClimaxHeading, climaxHeadingFile, vanKiemSfxEvents } from '@lenhonbp/pixijs-vfx-runtime';
+const art = await loadVanKiemAtlas('staging/van-kiem-tram-ma/atlas.json');
+const fx = new VanKiemTramMa({ textures, art, heading, impact: groundPoint, under: world, over: overlay, targets, colorMatrixFilter: ColorMatrixFilter,
+  onEvent: e => { /* e.type 'beat' (e.beat 0-4), 'impact', 'release', 'flash', 'end' */ } });
+app.ticker.add(() => { if (!fx.update(performance.now() - start)) fx.restart(); world.position.set(fx.shake[0], fx.shake[1]); });
+```
+
+Zero-GC: every pool, typed array and texture is built in the constructor; show/hide is alpha only (a Pixi 8 `visible` write
+rebuilds the render group), tints never change per frame (hot/cold copies cross-fade), and loop-free transforms go through a
+`Float64Array` table applied in one loop. `update(tMs)` is a one-line shim over `advance()`, which reads `climax.now[0]`.
+`npm run check:van-kiem` tests the beat map, counts, freeze and atlas checksums; `npm run bench:van-kiem -- [--pixi 7] [--capture sheet.png]`
+gates 1, 3 and 8 concurrent casts at < 0.5 B/frame of runtime allocation and writes an 8-heading x 5-beat contact sheet.
+Sheet 4 of the Dot sources (lightning, embers, smoke) is missing upstream; those parts are procedural (see `staging/van-kiem-tram-ma/README.md`).
+
 ## Cues, shake and hit-stop
 
 ```ts

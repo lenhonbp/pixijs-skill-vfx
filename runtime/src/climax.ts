@@ -253,8 +253,13 @@ export class ClimaxPlayback {
       if (this.flashFilters[t]) this.flashFilters[t].enabled = false;
     }
   }
+  /** Cast clock read by `advance()`; composite effects write it instead of passing a double through a non-inlined call. */
+  readonly now = new Float64Array(1);
   /** Draws cast time `tMs`; returns false once the cast has ended. */
-  update(tMs: number): boolean {
+  update(tMs: number): boolean { this.now[0] = tMs; return this.advance(); }
+  /** Draws cast time `now[0]`. */
+  advance(): boolean {
+    const tMs = this.now[0];
     if (this.phase === 3) return false;
     const c = this.clock, h = c.heading, frame = this.frame = c.frameAt(tMs);
     if (this.phase === 0 && tMs >= c.impactMs) { this.phase = 1; this.ribbon?.reset(); this.event.tMs = c.impactMs; this.emit('impact', -1); }
