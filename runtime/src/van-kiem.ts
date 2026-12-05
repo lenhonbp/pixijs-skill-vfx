@@ -203,7 +203,7 @@ export class VanKiemTramMa {
   };
   get durationMs(): number { return this.climax.durationMs; }
   /** True during the 150 ms freeze; read from the cast clock so beat handlers already see the new state. */
-  get frozen(): boolean { const t = this.climax.now[0]; return t >= this.timeline[2] && t < this.timeline[3]; }
+  get frozen(): boolean { const t = this.climax.now[0]; return !this.dead && t >= this.timeline[2] && t < this.timeline[3]; }
   get impactMs(): number { return this.timeline[2]; }
   /** Beat index (0-4) at cast time `tMs`, 5 once the cast is over. */
   beatAt(tMs: number): number { const tl = this.timeline; let b = 0; while (b < 5 && tMs >= tl[b + 1]) b++; return b; }

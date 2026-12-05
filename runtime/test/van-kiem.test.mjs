@@ -102,7 +102,7 @@ test('an event handler may destroy the cast: the update returns false instead of
     let fx; fx = make(0, e => { if (`${e.type}:${e.beat}` === when) fx.destroy(); });
     let t = 0, alive = true;
     assert.doesNotThrow(() => { while ((alive = fx.update(t)) && t < 20000) t += 1000 / 60; }, when);
-    assert.equal(alive, false, when); assert.equal(fx.update(t + 16), false, `${when} after destroy`);
+    assert.equal(alive, false, when); assert.equal(fx.frozen, false, `${when} frozen after destroy`); assert.equal(fx.update(t + 16), false, `${when} after destroy`);
   }
 });
 
