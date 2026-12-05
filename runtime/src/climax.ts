@@ -18,7 +18,7 @@ export const CLIMAX_TARGETS = 3;
 /** Layer A (weapon) draws over the actors until this frame, then its settling fragments draw under them. */
 export const CLIMAX_FRAGMENTS_UNDER_FROM = 123;
 
-export interface ClimaxCellRef { cell: string; x: number; y: number }
+export interface ClimaxCellRef { cell: string; x: number; y: number; opacity?: number }
 export interface ClimaxHeadingJson {
   directionDeg: number; fps: number; frames: number; frameNumberBase: number; holdFrames: number[];
   timeline: { frame: number; layers: Record<string, ClimaxCellRef[]>; flash: { target: number; opacity: number }[] }[];
@@ -28,7 +28,7 @@ export interface ClimaxHeadingJson {
 export interface ClimaxHeading {
   direction: number; fps: number; frameCount: number; frameMs: number;
   impactFrame: number; holdFrames: number; descentFrame: number;
-  offsets: Uint32Array; cell: Uint16Array; layer: Uint8Array; x: Float32Array; y: Float32Array;
+  offsets: Uint32Array; cell: Uint16Array; layer: Uint8Array; x: Float32Array; y: Float32Array; alpha: Float32Array;
   /** Per target, the one-based frame of its first flash cue (0 = none). */
   flashFrame: Uint16Array;
   /** Peak rows per frame under / over the actors. */
@@ -44,7 +44,7 @@ export function decodeClimaxHeading(json: ClimaxHeadingJson, cells: readonly str
   const index = new Map(cells.map((c, i) => [c, i]));
   let rows = 0;
   for (const f of json.timeline) for (const l of CLIMAX_LAYERS) rows += f.layers[l]?.length ?? 0;
-  const offsets = new Uint32Array(n + 1), cell = new Uint16Array(rows), layer = new Uint8Array(rows), x = new Float32Array(rows), y = new Float32Array(rows);
+  const offsets = new Uint32Array(n + 1), cell = new Uint16Array(rows), layer = new Uint8Array(rows), x = new Float32Array(rows), y = new Float32Array(rows), alpha = new Float32Array(rows);
   const flashFrame = new Uint16Array(CLIMAX_TARGETS);
   let r = 0, peakUnder = 0, peakOver = 0, minY = Infinity, descentFrame = 0;
   for (let i = 0; i < n; i++) {
@@ -55,7 +55,9 @@ export function decodeClimaxHeading(json: ClimaxHeadingJson, cells: readonly str
       const c = index.get(ref.cell);
       if (c === undefined) throw Error(`Climax cell ${ref.cell} is not in the atlas`);
       if (!Number.isFinite(ref.x) || !Number.isFinite(ref.y)) throw Error(`Climax cell ${ref.cell} has a non-finite offset`);
-      cell[r] = c; layer[r] = li; x[r] = ref.x; y[r] = ref.y; r++;
+      const a = ref.opacity ?? 1;
+      if (!(a >= 0 && a <= 1)) throw Error(`Climax cell ${ref.cell} has an opacity outside 0-1`);
+      cell[r] = c; layer[r] = li; x[r] = ref.x; y[r] = ref.y; alpha[r] = a; r++;
       if (li === 0 && f.frame < CLIMAX_FRAGMENTS_UNDER_FROM) over++; else under++;
       if (li === 0 && f.frame < hold[0] && ref.y <= minY) { minY = ref.y; descentFrame = f.frame; }
     }
@@ -65,7 +67,7 @@ export function decodeClimaxHeading(json: ClimaxHeadingJson, cells: readonly str
   }
   if (hold[0] < 1 || hold[hold.length - 1] > n) throw Error('Climax hold frames are outside the timeline');
   return { direction: json.directionDeg, fps: json.fps, frameCount: n, frameMs: 1000 / json.fps, impactFrame: hold[0], holdFrames: hold.length,
-    descentFrame: descentFrame || hold[0], offsets, cell, layer, x, y, flashFrame, peakUnder, peakOver };
+    descentFrame: descentFrame || hold[0], offsets, cell, layer, x, y, alpha, flashFrame, peakUnder, peakOver };
 }
 
 /** Presentation clock: the baked hold window [impact, impact + hold frames) is stretched to exactly `hitStopMs`. */
@@ -270,6 +272,7 @@ export class ClimaxPlayback {
         if (s.texture !== tex) s.texture = tex;
         s.position.set(this.ix + h.x[r] * this.k, this.iy + h.y[r] * this.k);
         s.scale.set(this.k, this.k);
+        s.alpha = h.alpha[r];
         s.visible = true;
         // The ribbon follows the sword tip (bottom of the trimmed weapon cell) from the top of the descent to contact.
         if (this.ribbon && h.layer[r] === 0 && this.phase === 0 && frame >= h.descentFrame)

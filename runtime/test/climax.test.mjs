@@ -41,6 +41,7 @@ test('every staged heading decodes: impact 119, four baked hold frames, three ta
     assert.ok(h.descentFrame > 67 && h.descentFrame < 119, `${file} descent ${h.descentFrame}`);
     assert.ok([...h.flashFrame].every(f => f >= 119), `${file} flashes ${[...h.flashFrame]}`);
     assert.ok(h.offsets[180] === h.cell.length && h.cell.length > 0);
+    assert.ok(h.alpha.every(v => v >= 0 && v <= 1) && h.alpha.some(v => v < 1), `${file} opacity`);
   }
   assert.equal(rt.climaxHeadingFile(-44), 'heading-315.json'); assert.equal(rt.climaxHeadingFile(400), 'heading-045.json');
 });
@@ -100,6 +101,7 @@ test('impact: trail hides, 150 ms freeze, baked sheet spawns at the impact point
     if (p.frame === 124) {
       const shown = under.children.filter(s => s.visible && s.position);
       assert.ok(shown.length > 0);
+      assert.ok(shown.some(s => s.alpha > 0 && s.alpha < 1), 'authored crater/accent opacity reaches the sprites');
       for (const s of shown) assert.ok(Math.abs(s.position.x - 400) < 600 && Math.abs(s.position.y - 300) < 600);
     }
   }
