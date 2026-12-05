@@ -73,14 +73,19 @@ async function start() {
   await app.init({ resizeTo: stageEl, preference: 'webgl', antialias: true, background: 0x0a0d12, resolution: Math.min(devicePixelRatio || 1, 2), autoDensity: true });
   stageEl.prepend(app.canvas);
   const [textures, art] = await Promise.all([loadClimaxAtlas(fx('climax-sword-impact', 'atlas-climax-sword.json')), loadVanKiemAtlas(fx('van-kiem-tram-ma', 'atlas.json'))]);
-  const cells = Object.keys(textures), headings = new Map<number, ClimaxHeading>();
+  const cells = Object.keys(textures), headings = new Map<number, { heading: ClimaxHeading; sides: number[][] }>();
   const headingOf = async (d: number) => {
-    if (!headings.has(d)) headings.set(d, decodeClimaxHeading(await (await fetch(fx('climax-sword-impact', climaxHeadingFile(d)))).json(), cells));
+    if (!headings.has(d)) {
+      const json = await (await fetch(fx('climax-sword-impact', climaxHeadingFile(d)))).json();
+      headings.set(d, { heading: decodeClimaxHeading(json, cells), sides: json.sideAnchorsRelativePx });
+    }
     return headings.get(d)!;
   };
   const world = new Container(), under = new Container(), actors = new Container(), over = new Container();
   world.addChild(ground(), under, actors, over); app.stage.addChild(world);
-  const targets = [[-70, 10], [0, -16], [70, 10]].map(([x, y]) => { const d = dummy(); d.position.set(x, y); actors.addChild(d); return d; });
+  actors.sortableChildren = true;
+  // Flash target 0 is struck at the impact point; targets 1 and 2 stand on the heading's baked side anchors.
+  const targets = [0, 1, 2].map(() => actors.addChild(dummy()));
   let skill: VanKiemTramMa | null = null, castStart = -1, cx = 0, cy = 0;
   const onEvent = (e: VanKiemEvent) => {
     demo.events.push(e.type);
@@ -95,8 +100,11 @@ async function start() {
     world.position.set(cx, cy);
   };
   const build = async (d: number) => {
-    const heading = await headingOf(d);
+    const { heading, sides } = await headingOf(d);
     skill?.destroy();
+    targets[0].position.set(0, 0);
+    sides.forEach(([x, y], i) => targets[i + 1].position.set(x, y));
+    targets.forEach(t => { t.zIndex = t.position.y; });
     demo.heading = d; layout();
     skill = new VanKiemTramMa({ textures: textures as Record<string, Texture>, art, heading, impact: { x: 0, y: 0 }, under, over, targets, colorMatrixFilter: ColorMatrixFilter, onEvent });
   };
