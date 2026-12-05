@@ -110,9 +110,11 @@ const WORKLET = `class V extends AudioWorkletProcessor {
   constructor(o) {
     super(); const p = o.processorOptions; this.pcm = p.pcm; this.onset = p.onset; this.gain = p.gain;
     this.sound = new Int32Array(p.voices).fill(-1); this.pos = new Int32Array(p.voices); this.next = 0; this.last = new Float32Array(4);
+    this.alive = true; this.port.onmessage = () => { this.alive = false; this.pcm = null; };
   }
   start(id) { const v = this.next; this.next = (v + 1) % this.sound.length; this.sound[v] = id; this.pos[v] = this.onset[id]; }
   process(inputs, outputs, params) {
+    if (!this.alive) return false;
     const out = outputs[0][0], n = out.length;
     for (let i = 0; i < n; i++) {
       for (let l = 0; l < 4; l++) {
@@ -168,5 +170,5 @@ export class SfxVoices {
   }
   /** Drops every scheduled trigger still in the future (cancelled cast); sounding voices finish. */
   cancel(): void { for (let i = 0; i < 4; i++) this.lanes[i].cancelScheduledValues(this.context.currentTime); }
-  destroy(): void { this.cancel(); this.node.disconnect(); }
+  destroy(): void { this.cancel(); this.node.port.postMessage('stop'); this.node.disconnect(); }
 }
