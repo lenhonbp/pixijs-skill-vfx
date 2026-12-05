@@ -51,6 +51,7 @@ try {
     if (phone) {
       const canvas = await page.locator('#stage canvas').boundingBox();
       assert.ok(canvas.y >= 0 && canvas.y + canvas.height <= viewport.height, 'deep link lands at the visible arena');
+      assert.ok(Math.abs(canvas.width / canvas.height - 4 / 3) < 0.015, 'phone Trảm Ma is genuinely framed in 4:3');
     }
     await page.evaluate(() => { window.testCanvas = window.__showcase.app.canvas; window.testTickers = window.__showcase.app.ticker.count; });
     const selector = page.locator('#skill-selector');
@@ -77,19 +78,30 @@ try {
           const rear = s.world.getChildByLabel('tram-ma-coil-rear', true);
           const front = s.world.getChildByLabel('tram-ma-coil-front', true);
           const dust = s.world.getChildByLabel('tram-ma-ground', true).getChildByLabel('tram-ma-dust', true);
-          return { ...s.preview(), rear: rear.alpha, front: front.alpha, dust: dust.alpha,
+          const c = s.app.stage;
+          const frame = [c.pivot.x, c.pivot.y, c.scale.x, c.scale.y];
+          return { ...s.preview(), framePose: frame, rear: rear.alpha, front: front.alpha, dust: dust.alpha,
             locked: rear.x === front.x && rear.y === front.y,
             coil: [rear.texture.frame.x, rear.texture.frame.y] };
         } finally { performance.now = original; }
       }, ms);
+      const wind = await sample(780);
+      const rise = await sample(2420);
+      assert.ok(wind.framePose[2] > rise.framePose[2], 'windup is tighter than the apex');
+      assert.equal(wind.framePose[2], wind.framePose[3], 'no vertical stretching');
       const descent = await sample(3090);
       const afterPose = await sample(3170);
       assert.ok(descent.rear > 0 && descent.front > 0 && descent.locked && descent.dust === 0, JSON.stringify(descent));
       assert.notDeepEqual(afterPose.coil, descent.coil, 'coil animates during descent');
+      const beforeContact = await sample(3900);
       const pose = await sample(3990);
+      const laterFreeze = await sample(4050);
+      assert.deepEqual(pose.framePose, laterFreeze.framePose, 'pan and zoom are locked during hit-stop');
+      assert.deepEqual(pose.framePose, beforeContact.framePose, 'camera settles before the sword reaches the ground');
+      assert.ok(pose.framePose[2] > rise.framePose[2], 'impact reframes tighter than the apex');
       assert.ok(pose.frozen && pose.frame >= 119 && pose.frame <= 122, JSON.stringify(pose));
       assert.equal(await page.locator('#preview-hold').textContent(), 'Hit-stop active');
-      const composition = await page.evaluate(() => {
+      const measureLayers = () => page.evaluate(() => {
         const { world, app } = window.__showcase;
         const boxes = [];
         function visit(node) {
@@ -103,13 +115,20 @@ try {
         for (const id of ['tram-ma-ground', 'tram-ma-air']) visit(world.getChildByLabel(id, true));
         return { boxes, width: app.screen.width, height: app.screen.height };
       });
-      assert.ok(composition.boxes.length > 0, 'impact has live atlas sprites');
-      assert.ok(composition.boxes.every(([l, t, r, b]) => l >= -1 && t >= -1 && r <= composition.width + 1 && b <= composition.height + 1),
-        'impact sprites fit ' + i * 45 + '° at ' + viewport.width);
+      const fit = async (phase) => {
+        const box = await measureLayers();
+        assert.ok(box.boxes.length > 0, phase + ' has live VFX sprites');
+        assert.ok(box.boxes.every(([l,t,r,b]) => l >= -1 && t >= -1 && r <= box.width + 1 && b <= box.height + 1),
+          phase + ' sprites fit at ' + i * 45 + '° / ' + viewport.width + 'px: '
+          + JSON.stringify(box.boxes.filter(([l,t,r,b]) => l < -1 || t < -1 || r > box.width + 1 || b > box.height + 1)));
+      };
+      await fit('contact');
       const release = await sample(4270);
       assert.ok(release.dust > 0 && release.rear === 0 && release.front === 0, JSON.stringify(release));
+      await sample(4420);
+      await fit('expanding shockwave');
       await selector.selectOption('cu-kiem');
-      await page.waitForFunction(deg => window.__showcase.instanced()?.direction === deg, i * 45);
+      await page.waitForFunction(deg => window.__showcase.instanced()?.direction === deg && Math.abs(window.__showcase.app.screen.height - 580) < 2, i * 45);
       console.log('  ' + viewport.width + ' px · ' + i * 45 + '°');
       const state = await page.evaluate(() => {
         const s = window.__showcase;

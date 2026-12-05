@@ -19,6 +19,7 @@ import { createCatalogView } from './catalog-view';
 import { zip } from './zip';
 import type { PreviewSkill } from './preview-skill';
 import type { TramMaPreview } from './tram-ma-preview';
+import { sampleTramMaCamera } from './tram-ma-camera';
 function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement('canvas');
   c.width = w * 3;
@@ -183,6 +184,9 @@ const skillSelect = el<HTMLSelectElement>('skill-selector');
 const stageEl = el('stage'), loopControl = el<HTMLInputElement>('loop'), shakeControl = el<HTMLInputElement>('shake');
 const tramMaId = 'van-kiem-tram-ma', swordId = 'cu-kiem';
 const initialTramMa = location.hash === '#' + tramMaId;
+const portraitPreview = matchMedia('(max-width: 720px) and (orientation: portrait)');
+if (initialTramMa) stageEl.dataset.preview = tramMaId;
+const panelHeight = () => stageEl.dataset.preview === tramMaId && portraitPreview.matches ? 750 : 580;
 // Start the network work that does not need the renderer now, so it overlaps with renderer start-up
 // instead of queueing behind it: the collection index, the caster sheet and the first pack.
 const localIndex = new URL('packs/free/index.json', new URL(base, location.href)).href;
@@ -213,10 +217,10 @@ void indexRequest.then(list => {
   document.head.append(link);
 }).catch(() => {});
 const app = new Application();
-await app.init({ width: 1000, height: 580, backgroundColor: 0x0e1118, antialias: true, resolution: Math.min(devicePixelRatio, 2) * el('stage').clientWidth / 1000, autoDensity: true });
+await app.init({ width: 1000, height: panelHeight(), backgroundColor: 0x0e1118, antialias: true, resolution: Math.min(devicePixelRatio, 2) * el('stage').clientWidth / 1000, autoDensity: true });
 el('stage').prepend(app.canvas);
-let resizeFrame = 0, compactStage = false;
-const resize = new ResizeObserver(() => {
+let resizeFrame = 0, compactStage = false, logicalStageHeight = panelHeight();
+function queueStageResize() {
   // Safari can report a ResizeObserver loop when renderer writes land during
   // the observer's own layout delivery. Apply at most once on the next frame.
   if (resizeFrame) return;
@@ -225,15 +229,17 @@ const resize = new ResizeObserver(() => {
     const width = stageEl.clientWidth;
     if (!width) return; // Premium previews hide the live canvas.
     const resolution = Math.min(devicePixelRatio, 2) * width / 1000;
-    if (app.renderer.resolution !== resolution) {
-      app.renderer.resolution = resolution;
-      app.renderer.resize(1000, 580);
+    const height = panelHeight();
+    if (app.renderer.resolution !== resolution || logicalStageHeight !== height) {
+      logicalStageHeight = height;
+      app.renderer.resize(1000, height, resolution);
     }
     app.canvas.style.width = app.canvas.style.height = '100%';
     compactStage = width < 640;
   });
-});
-resize.observe(el('stage'));
+}
+const resize = new ResizeObserver(queueStageResize);
+resize.observe(stageEl);
 const world = new Container(); app.stage.addChild(world);
 // Caster and target sit on a 360 px ground ring around the stage centre. The camera squashes ground depth by exactly the ratio the
 // packs are baked with (1/√3, pitch 35.264°, yaw 45°), so ground layers play 1:1 and the arena, compass and decals share one projection.
@@ -257,9 +263,23 @@ placeActors();
 // is a pair of edges, eased together, so the frame never crops what the target shot holds. Clicks map through the same transform.
 const ARENA_BOTTOM = CENTRE.y + (RANGE / 2 + 62) * SQUASH + 13;
 const camera = { x: 500, top: 0, bottom: 580 };
-// The full staged effect must fit even at the outer headings, including the 260 px split stance,
-// 300 px orbit lift, both side actors, native climax rectangles and a shake margin.
-const tramMaShot = { x: CENTRE.x, top: -215, bottom: 660 };
+const tramMaShot = { x: CENTRE.x, top: 0, bottom: 580 };
+function moveTramMaCamera(elapsed: number) {
+  const height = logicalStageHeight;
+  const fx = tramMa;
+  const ms = elapsed >= 0 ? elapsed : fx?.cameraMs ?? 0;
+  sampleTramMaCamera(tramMaShot, from, to, 1000 / height, ms,
+    fx?.launchMs ?? tramMaTimeline.release, fx?.contactMs ?? 4000, fx?.releaseMs ?? 4150);
+  const shot = tramMaShot;
+  // Update the shared camera state so switching back to Cự Kiếm still uses its
+  // existing return-to-home easing and never inherits a stretched projection.
+  camera.x = shot.x; camera.top = shot.top; camera.bottom = shot.bottom;
+  const zoom = height / (shot.bottom - shot.top);
+  app.stage.scale.set(zoom);
+  app.stage.pivot.set(shot.x, (shot.top + shot.bottom) / 2);
+  app.stage.position.set(500, height / 2);
+  scene.backdropEdge.alpha = Math.min(1, Math.max(0, ((shot.bottom - shot.top) / 580 - 1) * 5));
+}
 const cameraViewport = { x: 500, y: 290, scale: 1 };
 const cameraPlacement = { caster: from, target: to, viewport: cameraViewport };
 function reachAbove(keys: number[][], ms: number) {
@@ -273,9 +293,7 @@ function moveCamera(deltaMs: number, ms: number | undefined) {
   const homeY = compactStage ? CENTRE.y - 5 - 10 / 1.22 : 290;
   let x = compactStage ? CENTRE.x : 500, top = homeY - homeSize / 2, bottom = homeY + homeSize / 2;
   const frame = selected && isInstanced(selected) ? selected.camera : undefined;
-  if (previewId === tramMaId) {
-    x = tramMaShot.x; top = tramMaShot.top; bottom = tramMaShot.bottom;
-  } else if (frame && ms !== undefined) {
+  if (frame && ms !== undefined) {
     let above = 0;
     for (let t = Math.max(0, ms - 300); t <= ms + 400; t += 50) above = Math.max(above, reachAbove(frame.above, t));
     const low = Math.min(top, to.y - above, from.y - frame.casterAbove);
@@ -284,12 +302,9 @@ function moveCamera(deltaMs: number, ms: number | undefined) {
   }
   const k = 1 - Math.exp(-deltaMs / 160);
   const dx = x - camera.x, dt = top - camera.top, db = bottom - camera.bottom;
-  if (previewId === tramMaId) { camera.x = x; camera.top = top; camera.bottom = bottom; }
-  else {
-    camera.x += Math.abs(dx) < 0.05 ? dx : dx * k;
-    camera.top += Math.abs(dt) < 0.05 ? dt : dt * k;
-    camera.bottom += Math.abs(db) < 0.05 ? db : db * k;
-  }
+  camera.x += Math.abs(dx) < 0.05 ? dx : dx * k;
+  camera.top += Math.abs(dt) < 0.05 ? dt : dt * k;
+  camera.bottom += Math.abs(db) < 0.05 ? db : db * k;
   const zoom = 580 / (camera.bottom - camera.top), y = (camera.top + camera.bottom) / 2;
   app.stage.scale.set(zoom); app.stage.pivot.set(camera.x, y); app.stage.position.set(500, 290);
   scene.backdropEdge.alpha = Math.min(1, Math.max(0, ((camera.bottom - camera.top) / homeSize - 1) * 5));
@@ -391,6 +406,8 @@ function showProduct(product: CatalogProduct, play = true) {
   current?.stop(); current = undefined; greatsword.stop(); stopSwordAudio(); scene.reset(); loading(false);
   if (product.tier !== 'free' || product.packId !== selected.id) greatsword.destroy();
   previewId = '';
+  delete stageEl.dataset.preview;
+  queueStageResize();
   activeProduct = product;
   if (product.tier === 'free') {
     selected = packs.find(p => p.id === product.packId)!;
@@ -659,6 +676,8 @@ function chooseTramMa() {
   activeProduct = product;
   selected = packs.find(p => p.id === swordId)!;
   previewId = tramMaId;
+  stageEl.dataset.preview = tramMaId;
+  queueStageResize();
   if (location.hash !== '#' + tramMaId) history.pushState(null, '', '#' + tramMaId);
   layoutSelection(); renderSelection(); app.start();
   return castTramMa();
@@ -690,9 +709,9 @@ function publishHold(frozen: boolean) {
 // One app ticker owns preview dispatch. Skill modules never register a ticker or RAF.
 function tickPreview(ticker: Ticker) {
   const now = performance.now();
-  moveCamera(ticker.deltaMS, instancedRun && Math.max(0, now - instancedRun.t0));
   if (previewId === tramMaId) {
     const elapsed = tramMa?.tick(now) ?? -1, frozen = tramMa?.frozen ?? false;
+    moveTramMaCamera(elapsed);
     publishHold(frozen);
     if (tramMaPlayingHud && tramMa && !tramMa.active) {
       tramMaPlayingHud = false; previewStatus.textContent = 'Ready · Tap Replay';
@@ -700,6 +719,7 @@ function tickPreview(ticker: Ticker) {
     scene.animate(frozen ? 0 : ticker.deltaMS, undefined, undefined, elapsed < 0 ? undefined : elapsed);
     return;
   }
+  moveCamera(ticker.deltaMS, instancedRun && Math.max(0, now - instancedRun.t0));
   const instancedMs = tickInstanced();
   const run = instancedRun;
   publishHold(!!run && run.playback.hitStopMs > 0 && run.ms >= run.playback.contactMs && run.ms < run.playback.contactMs + run.playback.hitStopMs);

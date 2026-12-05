@@ -210,7 +210,7 @@ export class TramMaPreview implements PreviewSkill {
       t -= cycle * period;
     }
     if (t < 0) return -1;
-    this.lastVisualMs = t;
+    this.lastVisualMs = Math.min(t, skill.durationMs);
     if (t >= skill.durationMs || !skill.update(t)) {
       if (this.under.visible) {
         skill.restart(); // clears filters and trails once, even after skipping past the end
@@ -227,6 +227,10 @@ export class TramMaPreview implements PreviewSkill {
     return t;
   }
 
+  get cameraMs() { return this.lastVisualMs; }
+  get launchMs() { return this.fx?.timeline[1]; }
+  get contactMs() { return this.fx?.timeline[2]; }
+  get releaseMs() { return this.fx?.timeline[3]; }
   get active() { return this.playing; }
   get frozen() { return this.playing && this.under.visible && (this.fx?.frozen ?? false); }
   get frame() { return this.fx?.climax.frame ?? 0; }
@@ -244,6 +248,7 @@ export class TramMaPreview implements PreviewSkill {
     this.playing = false;
     this.stopAudio();
     this.startAt = -1;
+    this.lastVisualMs = 0;
     this.fx?.restart();
     this.under.visible = this.over.visible = false;
     for (const side of this.sides) side.visible = false;

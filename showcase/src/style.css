@@ -430,3 +430,8 @@ h1 { margin-bottom: 10px; font-size: clamp(34px, 2.9vw, 44px); line-height: 1.1;
 @media(max-width:720px){.preview-telemetry{margin-inline-start:0}}
 
 .actions[hidden], .product-info[hidden], .controls label[hidden]{display:none}
+
+/* Portrait Trảm Ma gets a genuinely taller Pixi viewport, not a stretched canvas. */
+@media (max-width: 720px) and (orientation: portrait) {
+  #stage[data-preview="van-kiem-tram-ma"] { aspect-ratio: 4 / 3; }
+}
