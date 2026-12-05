@@ -211,3 +211,12 @@ test('cast mix: impact + hold at contact and embers at release sum below -1 dBTP
   const tp = 20 * Math.log10(peak);
   assert.ok(tp < -1, `cast mix true peak ${tp.toFixed(2)} dBTP`);
 });
+
+test('an event handler may destroy the playback: the update returns false instead of drawing freed sprites', () => {
+  for (const when of ['impact', 'release', 'flash', 'end']) {
+    let p; ({ p } = play(e => { if (e.type === when) p.destroy(); }, [{ filters: null }, { filters: null }, { filters: null }]));
+    let t = 0, alive = true;
+    assert.doesNotThrow(() => { while ((alive = p.update(t)) && t < 20000) t += 1000 / 60; }, when);
+    assert.equal(alive, false, when); assert.equal(p.update(t + 16), false, `${when} after destroy`);
+  }
+});

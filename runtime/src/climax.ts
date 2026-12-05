@@ -203,7 +203,7 @@ export class ClimaxPlayback {
   private readonly flashState = new Uint8Array(CLIMAX_TARGETS);
   private readonly ix: number; private readonly iy: number; private readonly k: number;
   private readonly tipY: Float32Array;
-  private phase = 0; // 0 before impact, 1 hit-stop, 2 released, 3 ended
+  private phase = 0; // 0 before impact, 1 hit-stop, 2 released, 3 ended, 4 destroyed
   constructor(options: ClimaxPlayOptions) {
     const h = options.heading, cells = Object.keys(options.textures);
     this.clock = new ClimaxClock(h, options.hitStopMs ?? VK_HIT_STOP_MS);
@@ -260,15 +260,17 @@ export class ClimaxPlayback {
   /** Draws cast time `now[0]`. */
   advance(): boolean {
     const tMs = this.now[0];
-    if (this.phase === 3) return false;
+    if (this.phase >= 3) return false;
     const c = this.clock, h = c.heading, frame = this.frame = c.frameAt(tMs);
     if (this.phase === 0 && tMs >= c.impactMs) { this.phase = 1; this.ribbon?.reset(); this.event.tMs = c.impactMs; this.emit('impact', -1); }
     if (this.phase === 1 && tMs >= c.impactMs + c.hitStopMs) { this.phase = 2; this.event.tMs = c.impactMs + c.hitStopMs; this.emit('release', -1); }
+    if (this.phase === 4) return false;
     for (let t = 0; t < CLIMAX_TARGETS; t++) {
       const f = this.flashFilters[t];
       if (this.flashState[t] === 1) { this.flashState[t] = 2; if (f) f.enabled = false; }
       else if (this.flashState[t] === 0 && tMs >= this.flashTimes[t]) { this.flashState[t] = 1; if (f) f.enabled = true; this.event.tMs = tMs; this.emit('flash', t); }
     }
+    if (this.phase === 4) return false; // an event handler destroyed the cast
     let under = 0, over = 0;
     if (frame <= h.frameCount) {
       const split = this.overSprites.length > 0;
@@ -305,7 +307,7 @@ export class ClimaxPlayback {
       f.destroy?.();
     });
     this.flashFilters.length = this.flashTargets.length = 0;
-    this.phase = 3;
+    this.phase = 4;
   }
 }
 
