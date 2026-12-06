@@ -43,3 +43,12 @@ measures 37.5 s in each direction (300 s of samples). Each direction gets
 one extra warm-up loop, excluded from the export. The JSON retains eight
 separate records. A manual stop, tab hide or lost audio clock invalidates
 the batch. Reactions and target rigs are QA-only, not baked gameplay.
+
+## Studio telemetry
+
+- The selector switches Trảm Ma / Cự Kiếm on one Pixi application. It disposes the previous preview and its direction assets before selecting another. Cự Kiếm loads the existing v25 signed/immutable release. No live catalog is pulled into QA.
+- **Bản gốc + âm** uses the matching approved audio and authored freeze (Trảm Ma 133⅓ ms; Cự Kiếm 120 ms). Light 50 ms (40–60), Heavy 95 ms (80–110) and Ultimate 150 ms (120–250) are visual-only diagnostic presets, not rebakes.
+- The iOS WebKit QA schedule uses `visual_event_ms - sync_anchor_ms + 19.44`. It does not add output latency again. The &lt;5 ms badge evaluates scheduled digital onset residual, and the contact-frame observation is only a presentation proxy. Verify playback on real A15 hardware; an external synchronized recording is needed for acoustic sync.
+- The texture badge is strict below **45 MiB = 47,185,920 bytes**, base RGBA8 estimate only. It does not represent total GPU residency or override a smaller per-pack factory ceiling. Report exact transfer bytes separately.
+- Chromium `performance.memory` is sampled at low frequency when present. Net heap growth is neither allocated bytes nor a zero-allocation verdict. The report labels exact allocation unverified; use the separate CDP sampling runner for build-specific scoped evidence. Do not label Safari unsupported data as zero.
+- A lost WebGL context stops the current run, preserves completed rows, and marks the report invalid with heading and phase. Reload the page before resuming. A direction is invalid if the measurement saw no actual rendered contact during hit-stop.

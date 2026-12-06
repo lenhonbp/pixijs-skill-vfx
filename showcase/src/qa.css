@@ -11,3 +11,7 @@ section{margin-top:1rem;padding:1rem;background:#101c20;border:1px solid var(--l
 .stage-tag{position:absolute;top:.65rem;left:.65rem;display:flex;gap:.55rem;align-items:center;padding:.24rem .48rem;background:#0e191ce6;border:1px solid #516560;border-radius:.35rem;pointer-events:none;font-size:.65rem;letter-spacing:.07em;color:#c4d5d0}
 .stage-tag strong{color:var(--accent);font-variant-numeric:tabular-nums}
 #all-headings{border-color:#80996e;color:#e5ffcc;font-weight:690}
+
+.info small{display:block;line-height:1.4;color:var(--ink);font-size:.78rem;margin-top:.22rem}
+dd[data-gate="pass"]{color:#c7eeac}dd[data-gate="fail"]{color:#ffa996}
+#preset-note{margin:.1rem 0 .35rem}#quality-label{margin:1.35rem 0 .3rem}

@@ -4,20 +4,21 @@ import type { PointData } from 'pixi.js';
 import { VanKiemTramMa, tramMaWaveArrival, VK_GROUND_Y } from '../../runtime/src/van-kiem';
 import { climaxHeadingFile, decodeClimaxHeading, type ClimaxHeading } from '../../runtime/src/climax';
 import type { PreviewSkill } from './preview-skill';
+import {
+  TRAM_APPROVED_HOLD_MS, TRAM_APPROVED_CONTACT_MS, TRAM_APPROVED_RELEASE_MS,
+  measureTramDecodedOnsetMs, planTramAudio, useStudioIOSClock, validateTramHoldMs, type TramAudioTiming,
+} from './qa-tram-audio';
 
 type Atlas = { meta: { image: string; related_multi_packs?: string[] }; frames: Record<string, Cell> };
 type Cell = { frame: { x: number; y: number; w: number; h: number }; pivot?: PointData };
 type Direction = { heading: ClimaxHeading; sides: [number, number][] };
 export type PreviewSideArt = { body: Container; faceToward(dx: number, dy: number): void; draw(age: number): void; destroy(): void };
-type Host = { sideArt?: (root: Container) => PreviewSideArt; world: Container; under: Container; over: Container; caster: PointData; impact: PointData; dummy: Container; shake: HTMLInputElement; loop: HTMLInputElement };
+type Host = { studioAudioQa?: boolean; sideArt?: (root: Container) => PreviewSideArt; world: Container; under: Container; over: Container; caster: PointData; impact: PointData; dummy: Container; shake: HTMLInputElement; loop: HTMLInputElement };
 
 const root = new URL(import.meta.env.BASE_URL, location.href);
 const fx = (folder: string, file: string) => new URL('fx/' + folder + '/' + file, root).href;
 const AUDIO_LEAD = 0.06, LOOP_GAP_MS = 600, AUDIO_DEADLINE_MS = 1250;
 const AUDIO_FILE = 'tram-ma-vang-nhe-d437d084deda.wav';
-const APPROVED_REVIEW_HOLD_MS = 4 * 1000 / 30;
-const APPROVED_CONTACT_MS = 118 * 1000 / 30;
-const APPROVED_RELEASE_MS = 122 * 1000 / 30;
 const climax = 'climax-sword-impact', tramMa = 'van-kiem-tram-ma', firstAtlas = 'atlas-climax-sword.json';
 
 async function json<T>(url: string, signal: AbortSignal): Promise<T> {
@@ -63,7 +64,9 @@ export class TramMaPreview implements PreviewSkill {
   private source?: AudioBufferSourceNode;
   private audioClock?: AudioContext;
   private audioAt = 0;
-  private outputDelay = 0;
+  private audioTiming?: TramAudioTiming;
+  private effectiveHoldMs = TRAM_APPROVED_HOLD_MS;
+  private decodedOnsetMs: number | null = null;
   private cycle = 0;
   private lastVisualMs = 0;
   private lastAudioTime = 0;
@@ -73,7 +76,10 @@ export class TramMaPreview implements PreviewSkill {
     return this.audioBuffer ??= fetch(fx(tramMa, AUDIO_FILE), { signal: this.abort.signal }).then(response => {
       if (!response.ok) throw Error('Trảm Ma SFX: HTTP ' + response.status);
       return response.arrayBuffer();
-    }).then(bytes => context.decodeAudioData(bytes)).catch(error => {
+    }).then(bytes => context.decodeAudioData(bytes)).then(buffer => {
+      this.decodedOnsetMs = measureTramDecodedOnsetMs(buffer.getChannelData(0), buffer.sampleRate);
+      return buffer;
+    }).catch(error => {
       this.audioBuffer = undefined;
       throw error;
     });
@@ -145,10 +151,15 @@ export class TramMaPreview implements PreviewSkill {
     await this.direction(heading);
   }
 
-  async start(heading: number, context?: AudioContext) {
+  async start(heading: number, context?: AudioContext, presetMs = TRAM_APPROVED_HOLD_MS) {
     this.stop();
+    this.audioTiming = undefined;
+    // An altered hold has an altered release and loop; the approved post-mix
+    // WAV stays unmodified and plays only against its authored timeline.
+    const holdMs = validateTramHoldMs(presetMs);
+    const authored = holdMs === TRAM_APPROVED_HOLD_MS;
     const token = this.epoch;
-    const sound = context ? this.loadAudio(context).catch(error => {
+    const sound = context && authored ? this.loadAudio(context).catch(error => {
       if (!this.abort.signal.aborted) console.warn('Trảm Ma audio unavailable:', error);
       return undefined;
     }) : undefined;
@@ -164,7 +175,7 @@ export class TramMaPreview implements PreviewSkill {
     }
     const data = await this.direction(heading);
     if (this.disposed || token !== this.epoch) return;
-    if (!this.fx || this.heading !== heading) {
+    if (!this.fx || this.heading !== heading || this.effectiveHoldMs !== holdMs) {
       this.fx?.destroy();
       const host = this.host;
       for (let i = 0; i < this.sides.length; i++) {
@@ -180,9 +191,10 @@ export class TramMaPreview implements PreviewSkill {
         host.world.setChildIndex(side, Math.min(host.world.children.length - 2, index + (side.y >= host.impact.y ? 1 : 0)));
       }
       this.fx = new VanKiemTramMa({ textures: this.textures, art: this.art, heading: data.heading, caster: host.caster, impact: host.impact,
-        under: this.under, over: this.over, hitStopMs: APPROVED_REVIEW_HOLD_MS,
+        under: this.under, over: this.over, hitStopMs: holdMs,
         orbitBehindActors: host.under, targets: this.targets, peripheral: data.sides, colorMatrixFilter: ColorMatrixFilter });
       this.heading = heading;
+      this.effectiveHoldMs = holdMs;
     }
     this.fx.restart();
     this.under.visible = this.over.visible = true;
@@ -195,24 +207,27 @@ export class TramMaPreview implements PreviewSkill {
       const period = (this.fx.durationMs + LOOP_GAP_MS) / 1000;
       try {
         if (buffer.length !== Math.round(period * buffer.sampleRate) ||
-            Math.abs(this.fx.timeline[2] - APPROVED_CONTACT_MS) > 0.001 ||
-            Math.abs(this.fx.timeline[3] - APPROVED_RELEASE_MS) > 0.001) {
+            Math.abs(this.fx.timeline[2] - TRAM_APPROVED_CONTACT_MS) > 0.001 ||
+            Math.abs(this.fx.timeline[3] - TRAM_APPROVED_RELEASE_MS) > 0.001) {
           throw Error('Trảm Ma SFX stem and visual timeline disagree');
         }
         const source = context.createBufferSource();
         source.buffer = buffer;
         source.loop = this.host.loop.checked;
         source.loopEnd = period;
-        const start = context.currentTime + AUDIO_LEAD;
+        const current = context.currentTime;
+        const studioIOS = this.host.studioAudioQa === true && useStudioIOSClock(navigator.userAgent, navigator.maxTouchPoints);
+        const timing = planTramAudio(current + AUDIO_LEAD, this.fx.timeline[2],
+          context.outputLatency || context.baseLatency || 0, studioIOS, this.decodedOnsetMs);
         source.connect(context.destination);
-        try { source.start(start); } catch (error) { source.disconnect(); throw error; }
+        try { source.start(timing.scheduledAtSeconds); } catch (error) { source.disconnect(); throw error; }
         this.audioClock = context;
-        this.audioAt = start;
-        this.lastAudioTime = context.currentTime;
+        this.audioAt = timing.visualOriginSeconds;
+        this.audioTiming = timing;
+        this.lastAudioTime = current;
         this.lastAudioAdvance = performance.now();
-        this.outputDelay = context.outputLatency || context.baseLatency || 0;
         this.source = source;
-        this.startAt += (AUDIO_LEAD + this.outputDelay) * 1000;
+        this.startAt = this.lastAudioAdvance + (timing.visualOriginSeconds - current) * 1000;
       } catch (error) { console.warn('Trảm Ma audio setup failed:', error); }
     }
     this.playing = true;
@@ -235,7 +250,7 @@ export class TramMaPreview implements PreviewSkill {
         clock = undefined;
       }
     }
-    let t = clock ? (audioTime - this.audioAt - this.outputDelay) * 1000 : now - this.startAt;
+    let t = clock ? (audioTime - this.audioAt) * 1000 : now - this.startAt;
     if (clock && this.source?.loop && t >= 0) {
       const period = skill.durationMs + LOOP_GAP_MS;
       const cycle = Math.floor(t / period);
@@ -277,6 +292,8 @@ export class TramMaPreview implements PreviewSkill {
   get launchMs() { return this.fx?.timeline[1]; }
   get contactMs() { return this.fx?.timeline[2]; }
   get releaseMs() { return this.fx?.timeline[3]; }
+  get durationMs() { return this.fx?.durationMs ?? 6000; }
+  get audioTelemetry() { return this.audioTiming; }
   get active() { return this.playing; }
   get frozen() { return this.playing && this.under.visible && (this.fx?.frozen ?? false); }
   get frame() { return this.fx?.climax.frame ?? 0; }
