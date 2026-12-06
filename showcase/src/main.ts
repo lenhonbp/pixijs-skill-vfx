@@ -17,7 +17,6 @@ import type { CatalogProduct, ProductDefinition } from './catalog';
 import instancedCatalog from './instanced-catalog.json';
 import { createCatalogView } from './catalog-view';
 import { zip } from './zip';
-import { mountStudio } from './studio';
 import { mountSheet } from './sheet';
 function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement('canvas');
@@ -178,7 +177,10 @@ ${eco('vfx', { compact: { actionHref: '#library', actionLabel: 'Browse', menuLab
   })}
 </main>`;
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-mountStudio(document.getElementById('library')!); // wide screens: list | stage | inspector (see studio.ts)
+// Wide screens: list | stage | inspector (see studio.ts). The module and its CSS are fetched only where they can apply.
+const studioQuery = matchMedia('(min-width: 1360px)');
+const loadStudio = () => import('./studio').then(({ mountStudio }) => mountStudio(document.getElementById('library')!, studioQuery.media));
+if (studioQuery.matches) await loadStudio(); else studioQuery.addEventListener('change', () => void loadStudio(), { once: true });
 mountSheet(document.getElementById('library')!, document.querySelector<HTMLElement>('.stage-bar')!); // phones: details live in a bottom sheet (see sheet.ts)
 // Start the network work that does not need the renderer now, so it overlaps with renderer start-up
 // instead of queueing behind it: the collection index, the caster sheet and the first pack.

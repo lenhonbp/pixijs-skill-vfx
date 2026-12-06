@@ -6,19 +6,19 @@
 // page flow, so the stage keeps the whole centre column and nothing scrolls away from it. The nodes are moved, never cloned,
 // so every id, listener and test hook keeps working; below the breakpoint they go back to their original place.
 
-/** Wide enough for list (282px) + a stage that is still ≥640px wide + the inspector (340px). */
-export const STUDIO_QUERY = '(min-width: 1360px)';
-
 /** Selectors of the nodes the inspector adopts, in the order they are shown. */
 const INSPECTOR_PARTS = ['.stage-tools', '.controls', '.actions', '.details'] as const;
+
+import './studio.css';
 
 export interface Studio {
   readonly active: boolean;
   destroy(): void;
 }
 
-export function mountStudio(library: HTMLElement, onChange?: (active: boolean) => void): Studio {
-  const query = matchMedia(STUDIO_QUERY);
+/** `queryText` is the media query that turns the studio on: wide enough for the list (282px), a stage still ≥640px wide and the inspector (340px). */
+export function mountStudio(library: HTMLElement, queryText: string, onChange?: (active: boolean) => void): Studio {
+  const query = matchMedia(queryText);
   const inspector = document.createElement('section');
   inspector.className = 'inspector';
   inspector.setAttribute('aria-label', 'Effect inspector');

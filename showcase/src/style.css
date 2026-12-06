@@ -419,32 +419,6 @@ h1 { margin-bottom: 10px; font-size: clamp(34px, 2.9vw, 44px); line-height: 1.1;
 /* From 1280px the backdrop choice and the playback controls share one tools row, so the stage gets the height of a whole row. */
 @media (min-width: 1280px) { .viewer { --viewer-chrome: 298px; } }
 
-/* Studio layout (src/studio.ts, from 1360px): effect list | stage | inspector. The stage owns the centre column. */
-@media (min-width: 1360px) {
-  .library.studio { grid-template-columns: 282px minmax(0, 1fr) 340px; grid-template-rows: auto; }
-  .library.studio aside { grid-row: 1; }
-  .library.studio .viewer { grid-column: 2; grid-row: 1; --viewer-chrome: 196px; }
-  /* The viewer fills the pane's height: the stage sits centred in a dark field and the status bar rests on the bottom edge. */
-  .library.studio .viewer { display: flex; flex-direction: column; align-self: stretch; min-height: calc(100dvh - var(--lh-eco-height) - 32px); }
-  .library.studio .dock { display: flex; flex: 1; flex-direction: column; min-height: 0; }
-  .library.studio .stage-wrap { display: flex; flex: 1; flex-direction: column; justify-content: center; }
-  .library.studio #stage { margin-block: auto; }
-  .library.studio .stage-bar { margin-top: auto; }
-  .inspector { grid-column: 3; grid-row: 1; position: sticky; top: calc(var(--lh-eco-height) + 16px); display: flex; flex-direction: column; max-height: calc(100dvh - var(--lh-eco-height) - 32px); overflow-y: auto; overscroll-behavior: contain; border-left: 1px solid var(--line); background: #0f131a; }
-  .inspector .stage-tools { flex-direction: column; align-items: stretch; gap: 10px; padding: 16px 18px; border-top: 0; background: transparent; }
-  .inspector .tool-group { justify-content: space-between; }
-  .inspector .aim-toolbar, .inspector .stage-toolbar { flex-wrap: wrap; }
-  .inspector .controls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 8px; padding: 14px 18px; }
-  .inspector .controls #replay { grid-column: 1 / -1; justify-content: center; min-height: 40px; }
-  .inspector .controls label { justify-content: center; }
-  .inspector .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; padding: 14px 18px; }
-  .inspector .actions .kit { grid-column: 1 / -1; margin-right: 0; }
-  .inspector .actions button:not(.kit) { padding-inline: 8px; }
-  .inspector .details { padding: 18px; }
-  .inspector .effect-description { margin-top: 0; }
-  .inspector .integration pre { max-width: 100%; overflow-x: auto; }
-}
-
 /* Previous / next effect, beside the title. Phones keep the compact dock without them. */
 .effect-step { display: flex; gap: 4px; }
 .effect-step button { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid var(--line-strong); border-radius: 4px; color: var(--muted); background: transparent; }
