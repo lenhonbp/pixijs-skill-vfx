@@ -254,6 +254,9 @@ export async function showcaseSmoke({ page, browser, url, collection }) {
     await linkPage.locator('.skill').filter({ hasText: 'Golden Edge' }).click();
     await linkPage.waitForFunction(() => location.hash === '#kim-golden-edge' && document.getElementById('status').textContent.startsWith('Playing'));
     assert.equal(await linkPage.evaluate(() => window.__showcase.vfx.stats().packs), 1);
+    // The tab title and share metadata follow the selection, and the Vietnamese name is marked lang="vi".
+    assert.deepEqual(await linkPage.evaluate(() => [document.title, document.querySelector('meta[property="og:title"]').content, document.querySelector('meta[name=description]').content.includes('Golden Edge'), document.getElementById('selected-vi').lang]),
+      ['Golden Edge • VFX Store', 'Golden Edge • VFX Store', true, 'vi']);
     const downloads = await linkPage.evaluate(() => ['desktop', 'mobile'].map(tier => {
       const link = document.getElementById('download-' + tier);
       return { path: new URL(link.href).pathname, file: link.download, label: link.textContent };

@@ -352,13 +352,35 @@ function showProduct(product: CatalogProduct, play = true) {
     unloadOthers(''); releaseInstanced(); app.stop(); renderSelection();
   }
 }
+// Per-effect tab title, share/search metadata and canonical URL. The landing view (no hash yet) keeps the static
+// page metadata from index.html; every later selection, including a return to the default effect, follows the selection.
+const defaultMeta = { title: document.title, description: document.querySelector<HTMLMetaElement>('meta[name=description]')!.content };
+let landing = !location.hash;
+function updateDocumentMeta(hash: string) {
+  const first = landing; landing = false;
+  const free = activeProduct.tier === 'free';
+  const title = first ? defaultMeta.title : `${activeProduct.name.en} • VFX Store`;
+  const description = first ? defaultMeta.description : free
+    ? `${activeProduct.name.en}${activeProduct.name.vi === activeProduct.name.en ? '' : ` (${activeProduct.name.vi})`}: ${activeProduct.description} Live 2.5D preview and free download for PixiJS 7 and 8.`
+    : activeProduct.description;
+  const url = new URL(location.href); url.search = ''; url.hash = first ? '' : hash;
+  const set = (selector: string, attr: string, value: string) => document.head.querySelector(selector)?.setAttribute(attr, value);
+  document.title = title;
+  set('meta[name=description]', 'content', description);
+  set('meta[property="og:title"]', 'content', title); set('meta[name="twitter:title"]', 'content', title);
+  set('meta[property="og:description"]', 'content', description); set('meta[name="twitter:description"]', 'content', description);
+  // Only the production origin is canonical; previews and localhost keep the static value.
+  if (location.origin === 'https://vfx.lenhon.dev') { set('link[rel=canonical]', 'href', url.href); set('meta[property="og:url"]', 'content', url.href); }
+}
 function renderSelection() {
   catalogView.renderProduct(activeProduct);
   el('selected-name').textContent = activeProduct.name.en;
   el('selected-vi').textContent = activeProduct.name.vi === activeProduct.name.en ? '' : activeProduct.name.vi;
+  el('selected-vi').lang = 'vi';
   el('description').textContent = activeProduct.description;
   const hash = activeProduct.tier === 'free' ? '#' + selected.id : '#product/' + activeProduct.id;
   const legacyFreeHash = activeProduct.tier === 'free' && location.hash.startsWith('#' + selected.id + '/');
+  updateDocumentMeta(hash);
   if (location.hash !== hash) history[legacyFreeHash ? 'replaceState' : 'pushState'](null, '', hash);
   if (activeProduct.tier === 'premium') {
     el('category').textContent = 'PREMIUM / COLLECTION';
