@@ -50,6 +50,18 @@ function headers(): Plugin {
   };
 }
 
+// The "N free effects" in the page metadata comes from the catalogs, so adding or removing an effect needs no edit here.
+function effectCount(): Plugin {
+  const read = (file: string) => JSON.parse(readFileSync(fileURLToPath(new URL(file, import.meta.url)), 'utf8'));
+  return {
+    name: 'vfx-store-effect-count',
+    transformIndexHtml(html) {
+      const free = [...read('./src/catalog-data.json').products, ...read('./src/instanced-catalog.json').products].filter((p: { tier: string }) => p.tier === 'free').length;
+      return html.replaceAll('%FREE_COUNT%', String(free));
+    },
+  };
+}
+
 // One static page per free effect (see scripts/prerender.mjs): crawlers and link previews read the right title and canonical URL.
 function prerender(): Plugin {
   let out = '';
@@ -75,6 +87,6 @@ function prerender(): Plugin {
   };
 }
 export default defineConfig({
-  root: 'showcase', base: './', plugins: [headers(), prerender()], build: { target: 'es2022', outDir: 'dist', emptyOutDir: true },
+  root: 'showcase', base: './', plugins: [effectCount(), headers(), prerender()], build: { target: 'es2022', outDir: 'dist', emptyOutDir: true },
   ...(packs ? { define: { 'import.meta.env.VITE_PACKS_URL': JSON.stringify(packs) } } : {}),
 });
