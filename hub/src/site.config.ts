@@ -5,7 +5,7 @@ const env = (name: string, fallback = ''): string => (process.env[name] ?? fallb
 export const site = {
   domain: 'lenhon.dev',
   url: 'https://lenhon.dev',
-  /** Cloudflare Pages project `vfx-store` (pixijs-skill-vfx showcase). Effects deep-link as `#<id>`. */
+  /** Cloudflare Pages project `vfx-store` (pixijs-skill-vfx showcase). Each effect has its own page at `/<id>/`; the older `#<id>` links are rewritten to it. */
   vfx: 'https://vfx.lenhon.dev',
   /** Cloudflare Pages project `isobaker`. Packs live at `/<id>/`, their ZIP next to the page. */
   props: 'https://props.lenhon.dev',
