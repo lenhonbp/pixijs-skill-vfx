@@ -13,6 +13,10 @@ type Host = { world: Container; under: Container; over: Container; caster: Point
 const root = new URL(import.meta.env.BASE_URL, location.href);
 const fx = (folder: string, file: string) => new URL('fx/' + folder + '/' + file, root).href;
 const AUDIO_LEAD = 0.06, LOOP_GAP_MS = 600, AUDIO_DEADLINE_MS = 1250;
+const AUDIO_FILE = 'tram-ma-vang-nhe-d437d084deda.wav';
+const APPROVED_REVIEW_HOLD_MS = 4 * 1000 / 30;
+const APPROVED_CONTACT_MS = 118 * 1000 / 30;
+const APPROVED_RELEASE_MS = 122 * 1000 / 30;
 const climax = 'climax-sword-impact', tramMa = 'van-kiem-tram-ma', firstAtlas = 'atlas-climax-sword.json';
 
 async function json<T>(url: string, signal: AbortSignal): Promise<T> {
@@ -63,7 +67,7 @@ export class TramMaPreview implements PreviewSkill {
   private lastAudioAdvance = 0;
 
   private loadAudio(context: AudioContext) {
-    return this.audioBuffer ??= fetch(fx(tramMa, 'tram-ma-preview.wav'), { signal: this.abort.signal }).then(response => {
+    return this.audioBuffer ??= fetch(fx(tramMa, AUDIO_FILE), { signal: this.abort.signal }).then(response => {
       if (!response.ok) throw Error('Trảm Ma SFX: HTTP ' + response.status);
       return response.arrayBuffer();
     }).then(bytes => context.decodeAudioData(bytes)).catch(error => {
@@ -170,7 +174,7 @@ export class TramMaPreview implements PreviewSkill {
         host.world.setChildIndex(side, Math.min(host.world.children.length - 2, index + (side.y >= host.impact.y ? 1 : 0)));
       }
       this.fx = new VanKiemTramMa({ textures: this.textures, art: this.art, heading: data.heading, caster: host.caster, impact: host.impact,
-        under: this.under, over: this.over,
+        under: this.under, over: this.over, hitStopMs: APPROVED_REVIEW_HOLD_MS,
         orbitBehindActors: host.under, targets: this.targets, peripheral: data.sides, colorMatrixFilter: ColorMatrixFilter });
       this.heading = heading;
     }
@@ -184,7 +188,11 @@ export class TramMaPreview implements PreviewSkill {
     if (context?.state === 'running' && buffer) {
       const period = (this.fx.durationMs + LOOP_GAP_MS) / 1000;
       try {
-        if (Math.abs(buffer.duration - period) > .001) throw Error('Trảm Ma SFX stem and visual timeline disagree');
+        if (buffer.length !== Math.round(period * buffer.sampleRate) ||
+            Math.abs(this.fx.timeline[2] - APPROVED_CONTACT_MS) > 0.001 ||
+            Math.abs(this.fx.timeline[3] - APPROVED_RELEASE_MS) > 0.001) {
+          throw Error('Trảm Ma SFX stem and visual timeline disagree');
+        }
         const source = context.createBufferSource();
         source.buffer = buffer;
         source.loop = this.host.loop.checked;

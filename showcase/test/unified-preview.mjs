@@ -327,7 +327,7 @@ try {
     await page.evaluate(() => window.testAudio.suspend());
     await page.waitForFunction(() => !window.__showcase.preview().sound && window.__showcase.preview().frame > 10);
     await page.locator('#sound').uncheck();
-    await page.route('**/tram-ma-preview.wav', route => route.abort());
+    await page.route('**/tram-ma-vang-nhe-*.wav', route => route.abort());
     // A cold load makes the audio failure observable, rather than reusing the already decoded stem.
     await page.reload();
     await page.waitForFunction(() => window.__showcase?.preview().frame > 0);
@@ -335,7 +335,7 @@ try {
     else await page.locator('#replay').click();
     await page.waitForFunction(() => document.querySelector('#status').textContent.includes('Sound unavailable')
       && window.__showcase.preview().frame > 10);
-    await page.unroute('**/tram-ma-preview.wav');
+    await page.unroute('**/tram-ma-vang-nhe-*.wav');
     await page.locator('#sound').uncheck();
     await page.waitForFunction(() => window.__showcase.preview().frame > 0 && !window.__showcase.preview().sound);
     assert.deepEqual(errors, []);

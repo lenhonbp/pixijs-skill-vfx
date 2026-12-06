@@ -37,3 +37,13 @@ and the body-mask pixel audit (nine impact/recovery samples per heading).
 The pixel audit compares the same render with the ground consequence root
 enabled and disabled, on opaque body pixels only; intended flash and
 weapon visibility stay unchanged between the two renders.
+
+### Vang Nhẹ staging
+The eight showcase directions use one identical, content-versioned mono
+48 kHz/24-bit master. Contact and release are preview f118 and f122
+(zero-based), and the exact loop period is 6.6 s including 600 ms of
+silence. The showcase uses the cut's authored 133.33 ms hold; library
+runtime defaults and Cự Kiếm are unchanged. The former five-beat recordings
+are archived here but not loaded by the showcase.
+`tram-ma-vang-nhe.json` records timing, edition digest and source rights.
+This is a review stem, not a downloadable commercial pack or A15 certificate.
