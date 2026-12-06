@@ -397,7 +397,9 @@ h1 { margin-bottom: 10px; font-size: clamp(34px, 2.9vw, 44px); line-height: 1.1;
   /* The list flows with the page under the pinned preview, in one scroll instead of two. */
   aside { order: 1; }
   .skill-list { max-height: none; overflow: visible; }
-  .actions { order: 2; }
+  /* The download row sits right under the pinned preview, above the list, and holds only the kit button; the copy buttons live in the details sheet. */
+  .actions { order: 0; align-self: stretch; display: block; padding: 8px 14px; }
+  .actions .kit { width: 100%; min-height: 40px; }
   .premium-preview, .premium-actions { order: 2; }
   .details { order: 3; }
 }
@@ -438,4 +440,9 @@ h1 { margin-bottom: 10px; font-size: clamp(34px, 2.9vw, 44px); line-height: 1.1;
   .sheet-body .details { padding: 34px 16px 22px; border-top: 0; }
   .sheet-body .integration pre { max-width: 100%; overflow-x: auto; }
   html:has(dialog.sheet[open]) { overflow: hidden; }
+}
+@media (max-width: 720px) {
+  .sheet-copy { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; padding: 34px 16px 0; }
+  .sheet-copy button { min-height: 44px; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 4px; color: var(--muted); background: transparent; font-size: 11px; white-space: nowrap; }
+  .sheet-body .details { padding-top: 18px; }
 }
