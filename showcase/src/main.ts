@@ -116,7 +116,7 @@ const root = new URL('../', here);
 const rootPath = root.pathname;
 // The page's icons are relative links. Once the address bar moves to an effect's path the browser would resolve them against it and
 // get a 404, so they are pinned to the address they resolve to now (the property reads back the resolved URL).
-for (const link of document.head.querySelectorAll<HTMLLinkElement>('link[rel=icon], link[rel=apple-touch-icon]')) link.setAttribute('href', link.href);
+document.head.querySelectorAll<HTMLLinkElement>('link[rel=icon], link[rel=apple-touch-icon]').forEach(link => link.setAttribute('href', link.href));
 /** The effect named by the path under the app root (`/thuy-frost-nova/` -> `thuy-frost-nova`), if any. */
 const pathEffectId = () => location.pathname.startsWith(rootPath) ? location.pathname.slice(rootPath.length).replace(/\/+$/, '') : '';
 // Free packs are same-origin by default. Set VITE_PACKS_URL (e.g. a CDN/R2 public URL) at build time to serve them elsewhere; the host must send CORS headers for this origin.
