@@ -314,7 +314,7 @@ export async function showcaseSmoke({ page, browser, url, collection }) {
     assert.equal((await pathPage.request.get(url + '/collection/no-such-effect/')).status(), 404);
 
     await pathPage.goto(url + '/collection/thuy-frost-nova/');
-    await pathPage.waitForFunction(() => window.__showcase && document.getElementById('status').textContent.startsWith('Playing'));
+    await pathPage.waitForFunction(() => window.__showcase && /^Ready/.test(document.getElementById('status').textContent)); // no autoplay under automation
     assert.deepEqual(await pathPage.evaluate(() => [document.title, location.pathname, document.getElementById('selected-name').textContent, history.length]), ['Frost Nova • VFX Store', '/collection/thuy-frost-nova/', 'Frost Nova', 2], 'the effect path is not rewritten or pushed');
     assert.ok(pathRequests.length === 1 && pathRequests[0].startsWith('/collection/packs/free/thuy-frost-nova'), `the pack comes from the app root: ${pathRequests}`);
     assert.deepEqual(pathErrors, []);
