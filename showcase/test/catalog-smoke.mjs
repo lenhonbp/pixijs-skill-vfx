@@ -81,7 +81,7 @@ export async function catalogSmoke({ browser, url, collection }) {
   try {
     // Previously shared Premium URLs must fall back to an available Free effect.
     await page.goto(`${url}/collection/#product/kiem-hiep`); await ready(page);
-    assert.equal(new URL(page.url()).hash, '#hoa-fireball');
+    assert.deepEqual([new URL(page.url()).pathname, new URL(page.url()).hash], ['/collection/', ''], 'an obsolete product route falls back to the app root');
     assert.equal(await page.evaluate(() => history.length), 2, 'an obsolete product route is replaced rather than adding a navigation entry');
     assert.deepEqual(desktop.packs, ['/collection/packs/free/hoa-fireball.vfxb']);
     await expectFreeCatalog(page, collection);
@@ -126,10 +126,11 @@ export async function catalogSmoke({ browser, url, collection }) {
     await page.locator('.stage-toolbar [data-bg=light]').click();
     await product(page, 'thuy-frost-nova').click(); await playing(page, 'thuy-frost-nova');
     assert.equal(await page.evaluate(() => window.__showcase.vfx.stats().packs), 1, 'switching effects releases the previous pack');
+    assert.equal(new URL(page.url()).pathname, '/collection/thuy-frost-nova/', 'an effect has its own path');
     await page.goBack(); await playing(page, 'hoa-fireball');
-    assert.equal(new URL(page.url()).hash, '#hoa-fireball');
+    assert.equal(new URL(page.url()).pathname, '/collection/', 'Back returns to the app root, which shows the default effect');
     await page.goForward(); await playing(page, 'thuy-frost-nova');
-    assert.equal(new URL(page.url()).hash, '#thuy-frost-nova');
+    assert.equal(new URL(page.url()).pathname, '/collection/thuy-frost-nova/');
     await product(page, 'hoa-fireball').click(); await playing(page, 'hoa-fireball');
     assert.equal(await product(page, 'hoa-fireball').getAttribute('aria-pressed'), 'true');
     assert.equal(await page.locator('#stage').getAttribute('data-bg'), 'light');
@@ -226,7 +227,7 @@ export async function catalogSmoke({ browser, url, collection }) {
     let release;
     const gate = new Promise(resolve => { release = resolve; });
     try {
-      await race.goto(`${url}/collection/#thuy-frost-nova`); await ready(race);
+      await race.goto(`${url}/collection/thuy-frost-nova/`); await ready(race);
       await race.locator('#loop').check(); await playing(race, 'thuy-frost-nova');
       await race.route('**/hoa-fireball.vfxb', async route => { await gate; await route.continue(); });
       await race.evaluate(() => {
@@ -246,7 +247,7 @@ export async function catalogSmoke({ browser, url, collection }) {
       const expected = returnToPending ? 'hoa-fireball' : 'thuy-frost-nova';
       await race.evaluate(async () => { await Promise.all(window.__catalogPendingLoads); });
       await playing(race, expected);
-      assert.equal(new URL(race.url()).hash, `#${expected}`);
+      assert.equal(new URL(race.url()).pathname, `/collection/${expected}/`);
       assert.equal(await race.evaluate(() => window.__showcase.vfx.stats().packs), 1);
       assert.equal(await race.evaluate(() => window.__showcase.vfx.stats().active), 1);
       assert.deepEqual(raceErrors, []);

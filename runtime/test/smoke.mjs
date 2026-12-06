@@ -1015,7 +1015,7 @@ try {
   await catalogSmoke({ page, browser, url, collection });
   await page.evaluate(async () => {
     const s = window.__showcase; s.select('hoa-fire-dragon-crossing');
-    await s.vfx.load('./packs/free/hoa-fire-dragon-crossing.vfxb');
+    await s.vfx.load('/collection/packs/free/hoa-fire-dragon-crossing.vfxb');
     s.vfx.play('hoa-fire-dragon-crossing', { from: s.from, to: s.to, parent: s.world });
     s.vfx.update(1300); s.app.render();
   });
@@ -1146,7 +1146,7 @@ try {
       const s = window.__showcase;
       for (const pack of s.packs) s.vfx.unload(pack.id);
       s.select('hoa-fire-dragon-crossing');
-      await s.vfx.load('./packs/free/hoa-fire-dragon-crossing.m.vfxb');
+      await s.vfx.load('/collection/packs/free/hoa-fire-dragon-crossing.m.vfxb');
       s.vfx.play('hoa-fire-dragon-crossing', { from: s.from, to: s.to, parent: s.world });
       s.vfx.update(1300); s.app.render();
     });
