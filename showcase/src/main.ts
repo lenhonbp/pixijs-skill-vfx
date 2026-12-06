@@ -397,7 +397,7 @@ function syncUrl() {
   const first = firstRender; firstRender = false;
   const located = locate();
   const legacyHash = located?.tier === 'free' && location.hash.length > 1 && !!freeProduct(location.hash.slice(1).split('/')[0]);
-  if (located === activeProduct ? !legacyHash : (located || activeProduct !== defaultProduct)) {
+  if (located === activeProduct ? legacyHash : (located || activeProduct !== defaultProduct)) {
     history[first || legacyHash ? 'replaceState' : 'pushState'](null, '', routeOf(activeProduct));
   }
 }
