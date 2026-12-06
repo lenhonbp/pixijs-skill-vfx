@@ -88,7 +88,7 @@ export async function showcaseSmoke({ page, browser, url, collection }) {
   await page.evaluate(() => { window.__copied = []; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { window.__copied.push(t); } } }); });
   await page.click('#copy-url'); await page.click('#copy');
   const copied = await page.evaluate(() => window.__copied), id = await page.evaluate(() => location.pathname.replace(/\/$/, '').split('/').pop());
-  assert.equal(copied[0], new URL(`packs/free/${id}.vfxb`, page.url()).href);
+  assert.equal(copied[0], `${url}/collection/packs/free/${id}.vfxb`, 'the asset URL is rooted at the app, not at the effect path');
   assert.equal((await page.request.get(copied[0])).status(), 200);
   assert.match(copied[1], new RegExp(`vfx\\.play\\('${id}'`));
 
