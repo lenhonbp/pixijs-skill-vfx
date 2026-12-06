@@ -17,6 +17,7 @@ import type { CatalogProduct, ProductDefinition } from './catalog';
 import instancedCatalog from './instanced-catalog.json';
 import { createCatalogView } from './catalog-view';
 import { zip } from './zip';
+import { effectDescription, effectPath, effectTitle, SITE } from './seo.mjs';
 import { mountSheet } from './sheet';
 function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement('canvas');
@@ -108,9 +109,15 @@ interface Entry extends Variant {
 const instancedPacks = instancedCatalog.packs as Entry[];
 const isInstanced = (p: Entry) => p.format === 'lenhon-vfx-instanced';
 const instancedUrl = (p: Entry, file: string) => `${p.base!.replace(/\/+$/, '')}/${p.release}/${file}`;
-const base = import.meta.env.BASE_URL;
+// The app root is the folder that holds assets/ and packs/. An effect's own page (`<id>/index.html`) loads the same bundle from one
+// level down, so the root is taken from where the bundle lives, not from the page's URL.
+const here = import.meta.url;
+const root = new URL('../', here);
+const rootPath = root.pathname;
+/** The effect named by the path under the app root (`/thuy-frost-nova/` -> `thuy-frost-nova`), if any. */
+const pathEffectId = () => location.pathname.startsWith(rootPath) ? location.pathname.slice(rootPath.length).replace(/\/+$/, '') : '';
 // Free packs are same-origin by default. Set VITE_PACKS_URL (e.g. a CDN/R2 public URL) at build time to serve them elsewhere; the host must send CORS headers for this origin.
-const packsBase = ((import.meta.env.VITE_PACKS_URL as string | undefined)?.trim() || `${base}packs/free`).replace(/\/+$/, '') + '/';
+const packsBase = new URL(((import.meta.env.VITE_PACKS_URL as string | undefined)?.trim() || 'packs/free').replace(/\/+$/, '') + '/', root).href;
 function arrowIcon(degrees: number, size = 16) {
   return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14m-6-6 6 6-6 6" transform="rotate(${degrees} 12 12)"/></svg>`;
 }
@@ -120,7 +127,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
 <a class="skip-link" href="#library">Skip to the effect library</a>
 ${eco('vfx', { compact: { actionHref: '#library', actionLabel: 'Browse', menuLabel: 'Open site menu' } })}
 <header class="site-header">
-  <a class="brand" href="#" aria-label="VFX Store home">
+  <a class="brand" href="${rootPath}" aria-label="VFX Store home">
     <svg class="brand-mark" viewBox="0 0 32 32" width="32" height="32" fill="none" aria-hidden="true"><path d="M16 4.7 27.89 13.34 23.35 27.31H8.65L4.11 13.34Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M16 4.7 23.35 27.31 4.11 13.34H27.89L8.65 27.31Z" stroke="currentColor" stroke-width="0.9" stroke-linejoin="round" opacity=".4"/><circle cx="16" cy="4.7" r="2" fill="#ed9674"/><circle cx="27.89" cy="13.34" r="2" fill="#c6a783"/><circle cx="23.35" cy="27.31" r="2" fill="#d6b477"/><circle cx="8.65" cy="27.31" r="2" fill="#83bfd6"/><circle cx="4.11" cy="13.34" r="2" fill="#9cbe85"/></svg>
     <span>VFX <b>Store</b></span><small>Effect library</small>
   </a>
@@ -190,8 +197,9 @@ const indexRequest = fetch(`${packsBase}index.json`).then(response => {
 });
 indexRequest.catch(() => {}); // the failure is raised where the index is awaited below
 void indexRequest.then(list => {
-  if (location.hash.startsWith('#product/') || instancedPacks.some(p => p.id === location.hash.slice(1).split('/')[0])) return;
-  const entry = list.find(p => p.id === location.hash.slice(1).split('/')[0]) ?? list.find(p => p.id === 'hoa-fireball');
+  const named = [location.hash.slice(1).split('/')[0], pathEffectId()]; // a legacy "#id" link, or the effect's own path
+  if (location.hash.startsWith('#product/') || named.some(id => instancedPacks.some(p => p.id === id))) return;
+  const entry = named.map(id => list.find(p => p.id === id)).find(Boolean) ?? list.find(p => p.id === 'hoa-fireball');
   if (!entry) return;
   // Same file the first cast loads (direction 0, desktop or mobile tier); the browser reuses the preloaded response.
   const mobile = matchMedia('(max-width:720px)').matches || (devicePixelRatio > 1.5 && innerWidth < 900);
@@ -277,18 +285,25 @@ const packs = [...await indexRequest, ...instancedPacks];
 const products = resolveCatalog(packs, [...productDefinitions, ...instancedCatalog.products as ProductDefinition[]]);
 let selected = packs.find(p => p.id === 'hoa-fireball')!, current: Playback | undefined, request = 0;
 let activeProduct = products.find(p => p.tier === 'free' && p.packId === selected.id)!;
-function readHash() {
-  const parts = location.hash.slice(1).split('/');
-  const product = parts[0] === 'product'
-    ? products.find(p => p.tier === 'premium' && p.id === parts[1])
-    : products.find(p => p.tier === 'free' && p.packId === parts[0]);
+const defaultProduct = activeProduct;
+const freeProduct = (id: string) => products.find(p => p.tier === 'free' && p.packId === id);
+/** The product the URL names: a premium "#product/<id>", a legacy "#<effect>" link, or the effect's path. Nothing at the app root. */
+function locate(): CatalogProduct | undefined {
+  const [head, rest] = location.hash.slice(1).split('/');
+  if (head === 'product') return products.find(p => p.tier === 'premium' && p.id === rest);
+  return (head ? freeProduct(head) : undefined) ?? freeProduct(pathEffectId());
+}
+/** Where a product lives: free effects have their own path, premium products a hash on the app root. */
+const routeOf = (product: CatalogProduct) => product.tier === 'free' ? rootPath + effectPath(product.packId) : `${rootPath}#product/${product.id}`;
+function readLocation() {
+  const product = locate();
   if (!product) return false;
   activeProduct = product;
   if (product.tier === 'free') selected = packs.find(p => p.id === product.packId)!;
   return true;
 }
 function layoutSelection() { scene.setSwordStand(undefined); ground.range = selected.stageRange ?? RANGE; placeActors(); scene.layout(); }
-if (!readHash() && location.hash.startsWith('#product/')) history.replaceState(null, '', '#' + selected.id);
+if (!readLocation() && location.hash.startsWith('#product/')) history.replaceState(null, '', rootPath); // an unknown premium link falls back to the app root
 layoutSelection();
 const selectedId = () => selected.id;
 const formatBytes = (bytes: number) => bytes >= 1000000 ? (bytes / 1000000).toFixed(2) + ' MB' : Math.round(bytes / 1000) + ' KB';
@@ -358,25 +373,33 @@ function showProduct(product: CatalogProduct, play = true) {
     unloadOthers(''); releaseInstanced(); app.stop(); renderSelection();
   }
 }
-// Per-effect tab title, share/search metadata and canonical URL. The landing view (no hash yet) keeps the static
-// page metadata from index.html; every later selection, including a return to the default effect, follows the selection.
+// Per-effect tab title, share/search metadata and canonical URL. The app root keeps the static page metadata from index.html;
+// an effect's own URL (also the one served as a prerendered page) follows the selection.
 const defaultMeta = { title: document.title, description: document.querySelector<HTMLMetaElement>('meta[name=description]')!.content };
-let landing = !location.hash;
-function updateDocumentMeta(hash: string) {
-  const first = landing; landing = false;
+function updateDocumentMeta() {
+  const routed = !!locate();
   const free = activeProduct.tier === 'free';
-  const title = first ? defaultMeta.title : `${activeProduct.name.en} • VFX Store`;
-  const description = first ? defaultMeta.description : free
-    ? `${activeProduct.name.en}${activeProduct.name.vi === activeProduct.name.en ? '' : ` (${activeProduct.name.vi})`}: ${activeProduct.description} Live 2.5D preview and free download for PixiJS 7 and 8.`
-    : activeProduct.description;
-  const url = new URL(location.href); url.search = ''; url.hash = first ? '' : hash;
+  const title = routed ? effectTitle(activeProduct.name.en) : defaultMeta.title;
+  const description = !routed ? defaultMeta.description : free ? effectDescription(activeProduct.name.en, activeProduct.name.vi, activeProduct.description) : activeProduct.description;
+  const url = new URL(routed ? routeOf(activeProduct) : rootPath, location.origin).href;
   const set = (selector: string, attr: string, value: string) => document.head.querySelector(selector)?.setAttribute(attr, value);
   document.title = title;
   set('meta[name=description]', 'content', description);
   set('meta[property="og:title"]', 'content', title); set('meta[name="twitter:title"]', 'content', title);
   set('meta[property="og:description"]', 'content', description); set('meta[name="twitter:description"]', 'content', description);
   // Only the production origin is canonical; previews and localhost keep the static value.
-  if (location.origin === 'https://vfx.lenhon.dev') { set('link[rel=canonical]', 'href', url.href); set('meta[property="og:url"]', 'content', url.href); }
+  if (location.origin === SITE) { set('link[rel=canonical]', 'href', url); set('meta[property="og:url"]', 'content', url); }
+}
+// Keep the address bar on the selected product. Nothing changes when the URL already names it (arriving by link, Back, Forward) or
+// when the default effect is showing at the app root; a legacy "#<effect>" link is replaced by the effect's own path, not pushed.
+let firstRender = true;
+function syncUrl() {
+  const first = firstRender; firstRender = false;
+  const located = locate();
+  const legacyHash = located?.tier === 'free' && location.hash.length > 1 && !!freeProduct(location.hash.slice(1).split('/')[0]);
+  if (located === activeProduct ? !legacyHash : (located || activeProduct !== defaultProduct)) {
+    history[first || legacyHash ? 'replaceState' : 'pushState'](null, '', routeOf(activeProduct));
+  }
 }
 function renderSelection() {
   catalogView.renderProduct(activeProduct);
@@ -384,10 +407,8 @@ function renderSelection() {
   el('selected-vi').textContent = activeProduct.name.vi === activeProduct.name.en ? '' : activeProduct.name.vi;
   el('selected-vi').lang = 'vi';
   el('description').textContent = activeProduct.description;
-  const hash = activeProduct.tier === 'free' ? '#' + selected.id : '#product/' + activeProduct.id;
-  const legacyFreeHash = activeProduct.tier === 'free' && location.hash.startsWith('#' + selected.id + '/');
-  updateDocumentMeta(hash);
-  if (location.hash !== hash) history[legacyFreeHash ? 'replaceState' : 'pushState'](null, '', hash);
+  syncUrl();
+  updateDocumentMeta();
   if (activeProduct.tier === 'premium') {
     el('category').textContent = 'PREMIUM / COLLECTION';
     el('snippet').textContent = '';
@@ -556,7 +577,7 @@ function tickInstanced(): number | undefined {
 function instancedReadme(p: Entry): string {
   const dirs = bakedDirections(p);
   return [
-    `# ${p.name.en} (${p.name.vi})`, '', `Instanced LVFX pack from the VFX Store. Live preview: ${location.origin}${location.pathname}#${p.id}`, '',
+    `# ${p.name.en} (${p.name.vi})`, '', `Instanced LVFX pack from the VFX Store. Live preview: ${location.origin}${rootPath}${effectPath(p.id)}`, '',
     `- \`${fileOf(p.id, 0, false)}\` … \`${fileOf(p.id, dirs[dirs.length - 1], false)}\`: one LVFX container (format \`lenhon-vfx-instanced\`) per ground direction ${dirs.join(', ')} degrees (0 = right, 90 = toward the camera); each holds its manifest, texture sheets and LVQT v2 track`,
     '- `*.vfx.json`: the same manifests, readable', `- \`${p.audio?.metadata}\`: audio clock and cues; the stem is one mastered file: start it once with the cast, do not also play per-beat cues`,
     ...(p.audio?.stems ?? []).map(s => `- \`${s.file}\`: ${s.mime}`), ...(p.audio?.foley ? [`- \`${p.audio.foley.file}\`: the descent foley source used in the mix (not played separately)`] : []),
@@ -580,7 +601,10 @@ app.ticker.add((ticker: any) => {
   }
   scene.animate(ticker.deltaMS, current?.pose('caster'), current?.pose('target'), current?.elapsedMs ?? authored, current?.anchor('hand_r', 'caster', handAnchor), run?.rig ? swordPose : undefined);
 });
-window.addEventListener('hashchange', () => { if (readHash()) showProduct(activeProduct); });
+// Back/Forward and in-page "#…" links: show whatever the URL names now (the default effect at the app root).
+const followUrl = () => { const next = locate() ?? defaultProduct; if (next !== activeProduct) showProduct(next); };
+window.addEventListener('popstate', followUrl);
+window.addEventListener('hashchange', followUrl);
 el('replay').onclick = () => void cast();
 el('stage').onclick = event => {
   if ((event.target as HTMLElement).closest('.aim-toolbar, .stage-toolbar')) return;
@@ -640,7 +664,7 @@ el('download-kit').onclick = async () => {
       return { name: `${id}/${name}`, data: new Uint8Array(await res.arrayBuffer()) };
     }));
     const readme = isInstanced(pack) ? instancedReadme(pack) : [
-      `# ${pack.name.en} (${pack.name.vi})`, '', `Free VFX Store pack (MIT). Live preview: ${location.origin}${location.pathname}#${id}`, '',
+      `# ${pack.name.en} (${pack.name.vi})`, '', `Free VFX Store pack (MIT). Live preview: ${location.origin}${rootPath}${effectPath(id)}`, '',
       `- \`${id}.vfxb\`: desktop`, `- \`${id}.m.vfxb\`: phones and small screens`,
       ...(pack.directions ? [`- \`${id}@<direction>.vfxb\` / \`.m.vfxb\`: the same skill baked toward ${Object.keys(pack.directions).join(', ')} degrees on the ground (0 = right, 90 = toward the camera); left-facing casts mirror these`] : []), '',
       '```sh', 'npm install @lenhonbp/pixijs-vfx-runtime', '```', '',

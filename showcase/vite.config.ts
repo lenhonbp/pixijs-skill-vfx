@@ -1,8 +1,10 @@
 // Copyright (c) 2026 lenhonbp <lenhonbp@gmail.com> — https://github.com/lenhonbp/pixijs-skill-vfx
 // SPDX-License-Identifier: MIT
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
+import { prerenderFiles } from './scripts/prerender.mjs';
 
 // Where the Free packs are served from. Precedence: VITE_PACKS_URL, then the release pointer written by
 // the factory's release workflow (public/packs-release.json), else same-origin packs/free/ (the default).
@@ -47,7 +49,32 @@ function headers(): Plugin {
     },
   };
 }
+
+// One static page per free effect (see scripts/prerender.mjs): crawlers and link previews read the right title and canonical URL.
+function prerender(): Plugin {
+  let out = '';
+  const read = (file: string) => JSON.parse(readFileSync(fileURLToPath(new URL(file, import.meta.url)), 'utf8'));
+  type Named = { id: string; name: { en: string; vi: string } };
+  return {
+    name: 'vfx-store-prerender',
+    apply: 'build',
+    configResolved(config) { out = resolve(config.root, config.build.outDir); },
+    writeBundle() {
+      const instanced = read('./src/instanced-catalog.json'), catalog = read('./src/catalog-data.json');
+      const names = new Map<string, Named['name']>([...read('./public/packs/free/index.json'), ...instanced.packs].map((p: Named) => [p.id, p.name]));
+      const effects = [...catalog.products, ...instanced.products].filter((p: { tier: string }) => p.tier === 'free').map((p: { packId: string; description: string }) => {
+        const name = names.get(p.packId);
+        if (!name) throw new Error(`prerender: free product ${p.packId} has no pack in the collection index`);
+        return { id: p.packId, name, description: p.description };
+      });
+      for (const [file, contents] of prerenderFiles(readFileSync(resolve(out, 'index.html'), 'utf8'), effects)) {
+        const target = resolve(out, file);
+        mkdirSync(dirname(target), { recursive: true }); writeFileSync(target, contents);
+      }
+    },
+  };
+}
 export default defineConfig({
-  root: 'showcase', base: './', plugins: [headers()], build: { target: 'es2022', outDir: 'dist', emptyOutDir: true },
+  root: 'showcase', base: './', plugins: [headers(), prerender()], build: { target: 'es2022', outDir: 'dist', emptyOutDir: true },
   ...(packs ? { define: { 'import.meta.env.VITE_PACKS_URL': JSON.stringify(packs) } } : {}),
 });

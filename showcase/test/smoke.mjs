@@ -87,7 +87,7 @@ export async function showcaseSmoke({ page, browser, url, collection }) {
 
   await page.evaluate(() => { window.__copied = []; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { window.__copied.push(t); } } }); });
   await page.click('#copy-url'); await page.click('#copy');
-  const copied = await page.evaluate(() => window.__copied), id = await page.evaluate(() => location.hash.slice(1));
+  const copied = await page.evaluate(() => window.__copied), id = await page.evaluate(() => location.pathname.replace(/\/$/, '').split('/').pop());
   assert.equal(copied[0], new URL(`packs/free/${id}.vfxb`, page.url()).href);
   assert.equal((await page.request.get(copied[0])).status(), 200);
   assert.match(copied[1], new RegExp(`vfx\\.play\\('${id}'`));
@@ -244,7 +244,7 @@ export async function showcaseSmoke({ page, browser, url, collection }) {
     await linkPage.goto(url + '/collection/#phong-tailwind/evolved');
     await linkPage.waitForFunction(() => window.__showcase);
     assert.deepEqual(requests, ['/collection/packs/free/phong-tailwind.m.vfxb']);
-    assert.equal(new URL(linkPage.url()).hash, '#phong-tailwind');
+    assert.deepEqual([new URL(linkPage.url()).pathname, new URL(linkPage.url()).hash], ['/collection/phong-tailwind/', ''], 'a legacy #effect link is rewritten to the effect path');
     assert.equal(await linkPage.evaluate(() => history.length), 2); // about:blank + this page: the legacy hash is replaced, not pushed
     assert.match(await linkPage.locator('#snippet').textContent(), /'phong-tailwind'/);
     assert.equal(await linkPage.locator('#selected-vi').textContent(), collection.find(p => p.id === 'phong-tailwind').name.vi);
@@ -252,7 +252,7 @@ export async function showcaseSmoke({ page, browser, url, collection }) {
     assert.equal(await linkPage.locator('[data-tier]').count(), 0);
     assert.equal(await linkPage.locator('.skill').count(), 28 + JSON.parse(readFileSync(new URL('../src/instanced-catalog.json', import.meta.url), 'utf8')).packs.length);
     await linkPage.locator('.skill').filter({ hasText: 'Golden Edge' }).click();
-    await linkPage.waitForFunction(() => location.hash === '#kim-golden-edge' && document.getElementById('status').textContent.startsWith('Playing'));
+    await linkPage.waitForFunction(() => location.pathname === '/collection/kim-golden-edge/' && document.getElementById('status').textContent.startsWith('Playing'));
     assert.equal(await linkPage.evaluate(() => window.__showcase.vfx.stats().packs), 1);
     // The tab title and share metadata follow the selection, and the Vietnamese name is marked lang="vi".
     assert.deepEqual(await linkPage.evaluate(() => [document.title, document.querySelector('meta[property="og:title"]').content, document.querySelector('meta[name=description]').content.includes('Golden Edge'), document.getElementById('selected-vi').lang]),
@@ -268,7 +268,7 @@ export async function showcaseSmoke({ page, browser, url, collection }) {
     assert.ok(downloads.every(d => /· [\d.]+ (KB|MB)$/.test(d.label)));
     for (const d of downloads) assert.equal((await linkPage.request.get(url + d.path)).status(), 200);
     await linkPage.goBack();
-    await linkPage.waitForFunction(() => location.hash === '#phong-tailwind' && document.getElementById('status').textContent.startsWith('Playing'));
+    await linkPage.waitForFunction(() => location.pathname === '/collection/phong-tailwind/' && document.getElementById('status').textContent.startsWith('Playing'));
     assert.equal(await linkPage.evaluate(() => window.__showcase.vfx.stats().packs), 1);
     assert.equal(await linkPage.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     assert.ok(requests.every(r => r.endsWith('.m.vfxb') && !r.includes('.evolved')));
@@ -285,7 +285,7 @@ export async function showcaseSmoke({ page, browser, url, collection }) {
     assert.match(await fallback.locator('#status').textContent(), /Loading · [\d.]+ (KB|MB)/);
     release(); await navigation; await fallback.waitForFunction(() => window.__showcase);
     assert.equal(await fallback.evaluate(() => window.__showcase.scene.rig.root.visible), true);
-    assert.equal(new URL(fallback.url()).hash, '#hoa-fireball');
+    assert.equal(new URL(fallback.url()).pathname, '/collection/hoa-fireball/');
     assert.match(await fallback.locator('#status').textContent(), /failed/);
     assert.equal(await fallback.locator('#status').evaluate(el => el.classList.contains('is-loading')), false);
     await fallback.unroute('**/hoa-fireball.vfxb');
@@ -293,5 +293,40 @@ export async function showcaseSmoke({ page, browser, url, collection }) {
     await fallback.waitForFunction(() => document.getElementById('status').textContent.startsWith('Playing'));
     assert.equal(await fallback.evaluate(() => window.__showcase.vfx.stats().packs), 1);
   } finally { await fallback.close(); }
+
+  // Each effect has its own prerendered page: a crawler that does not run the script reads that effect's title, canonical and share tags,
+  // and the page still loads the app from one directory down, selects the effect by its path and fetches its pack from the app root.
+  const pathPage = await browser.newPage();
+  const pathRequests = [], pathErrors = [];
+  pathPage.on('request', r => { if (r.url().endsWith('.vfxb')) pathRequests.push(new URL(r.url()).pathname); });
+  pathPage.on('pageerror', e => pathErrors.push(e.message));
+  try {
+    const raw = await pathPage.request.get(url + '/collection/thuy-frost-nova/'), html = await raw.text();
+    assert.equal(raw.status(), 200);
+    assert.match(html, /<title>Frost Nova • VFX Store<\/title>/);
+    assert.match(html, /<link rel="canonical" href="https:\/\/vfx\.lenhon\.dev\/thuy-frost-nova\/">/);
+    assert.match(html, /<meta property="og:title" content="Frost Nova • VFX Store">/);
+    assert.match(html, /<noscript><h1>Frost Nova \(/);
+    assert.equal((html.match(/(?:href|src)="\.\.\/assets\//g) ?? []).length > 0 && !/(?:href|src)="\.\/assets\//.test(html), true, 'asset links are relative to the app root');
+    const sitemap = await (await pathPage.request.get(url + '/collection/sitemap.xml')).text();
+    for (const effect of collection) assert.ok(sitemap.includes(`<loc>https://vfx.lenhon.dev/${effect.id}/</loc>`), `${effect.id} is in the sitemap`);
+    assert.match(await (await pathPage.request.get(url + '/collection/robots.txt')).text(), /Sitemap: https:\/\/vfx\.lenhon\.dev\/sitemap\.xml/);
+    assert.equal((await pathPage.request.get(url + '/collection/no-such-effect/')).status(), 404);
+
+    await pathPage.goto(url + '/collection/thuy-frost-nova/');
+    await pathPage.waitForFunction(() => window.__showcase && document.getElementById('status').textContent.startsWith('Playing'));
+    assert.deepEqual(await pathPage.evaluate(() => [document.title, location.pathname, document.getElementById('selected-name').textContent, history.length]), ['Frost Nova • VFX Store', '/collection/thuy-frost-nova/', 'Frost Nova', 2], 'the effect path is not rewritten or pushed');
+    assert.ok(pathRequests.length === 1 && pathRequests[0].startsWith('/collection/packs/free/thuy-frost-nova'), `the pack comes from the app root: ${pathRequests}`);
+    assert.deepEqual(pathErrors, []);
+    // Choosing another effect from the effect's own page moves to that effect's path, and the home link goes to the app root.
+    await pathPage.locator('.skill').filter({ hasText: 'Golden Edge' }).click();
+    await pathPage.waitForFunction(() => location.pathname === '/collection/kim-golden-edge/' && document.title === 'Golden Edge • VFX Store');
+    assert.equal(await pathPage.locator('.brand').getAttribute('href'), '/collection/');
+    await pathPage.goBack();
+    await pathPage.waitForFunction(() => location.pathname === '/collection/thuy-frost-nova/' && document.title === 'Frost Nova • VFX Store');
+    // The app root keeps the page's own title and description, whichever effect it shows.
+    await pathPage.goto(url + '/collection/'); await pathPage.waitForFunction(() => window.__showcase);
+    assert.equal(await pathPage.title(), 'VFX Store • Game-Ready PixiJS Skill Effects');
+  } finally { await pathPage.close(); }
   console.log('Showcase links: PASS (selected-only mobile load, metadata/snippet/downloads/hash/history, legacy tier links, one resident pack, size indicator, load failure/retry, character sheet failure fallback)');
 }
