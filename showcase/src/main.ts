@@ -17,6 +17,7 @@ import type { CatalogProduct, ProductDefinition } from './catalog';
 import instancedCatalog from './instanced-catalog.json';
 import { createCatalogView } from './catalog-view';
 import { zip } from './zip';
+import { mountSheet } from './sheet';
 function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement('canvas');
   c.width = w * 3;
@@ -142,10 +143,10 @@ ${eco('vfx', { compact: { actionHref: '#library', actionLabel: 'Browse', menuLab
     </aside>
     <div class="viewer">
       <div class="dock">
-      <div class="arena-header"><div class="effect-heading"><p class="eyebrow" id="category">LIVE PREVIEW</p><h2><span id="selected-name">Loading collection…</span><span id="product-badge" class="product-badge"></span></h2><p id="selected-vi"></p></div><button id="browse" class="browse" type="button">Browse <span aria-hidden="true">${arrowIcon(90, 12)}</span></button></div>
+      <div class="arena-header"><div class="effect-heading"><p class="eyebrow" id="category">LIVE PREVIEW</p><h2><span id="selected-name">Loading collection…</span><span id="product-badge" class="product-badge"></span></h2><p id="selected-vi"></p></div><div class="effect-step" role="group" aria-label="Previous and next effect"><button id="prev-effect" type="button" aria-label="Previous effect" aria-keyshortcuts="[" title="Previous effect ( [ )">${arrowIcon(180, 14)}</button><button id="next-effect" type="button" aria-label="Next effect" aria-keyshortcuts="]" title="Next effect ( ] )">${arrowIcon(0, 14)}</button></div><button id="browse" class="browse" type="button">Browse <span aria-hidden="true">${arrowIcon(90, 12)}</span></button></div>
       <div class="stage-wrap">
         <div id="stage" data-bg="stage" tabindex="0" role="group" aria-label="Effect preview arena"></div>
-        <div class="stage-bar"><p class="arena-tip"><span class="tip-mouse">Click</span><span class="tip-touch">Tap</span> the floor to aim and cast<span class="tip-keys"> <span aria-hidden="true">·</span> <kbd>SPACE</kbd> to replay <span aria-hidden="true">·</span> <kbd>ARROWS</kbd> to aim</span></p><span id="status" role="status" aria-live="polite">Loading…</span></div>
+        <div class="stage-bar"><p class="arena-tip"><span class="tip-mouse">Click</span><span class="tip-touch">Tap</span> the floor to aim and cast<span class="tip-keys"> <span aria-hidden="true">·</span> <kbd>SPACE</kbd> to replay <span aria-hidden="true">·</span> <kbd>ARROWS</kbd> to aim <span aria-hidden="true">·</span> <kbd>[</kbd> <kbd>]</kbd> to switch effect</span></p><span id="status" role="status" aria-live="polite">Loading…</span></div>
         <div class="stage-tools"><div class="tool-group direction-group"><span class="tool-label" aria-hidden="true">Direction</span><div class="aim-toolbar" id="aim" role="group" aria-label="Cast direction"></div></div><div class="tool-group background-group"><span class="tool-label" aria-hidden="true">Backdrop</span><div class="stage-toolbar" role="group" aria-label="Preview background"><button type="button" data-bg="stage" title="Painted stage">Stage</button><button type="button" data-bg="dark" title="Dark #0e1118">Dark</button><button type="button" data-bg="light" title="Light">Light</button><button type="button" data-bg="checker" title="Transparent checkerboard: inspect additive glow and alpha">Alpha</button></div></div></div>
       </div>
       <div class="controls"><button id="replay" type="button"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1.6 7.8M4 4v6h6"/></svg>Replay</button><label><input id="loop" type="checkbox"> Loop</label><label><input id="sound" type="checkbox"> Sound</label><label><input id="shake" type="checkbox" checked> Shake</label></div>
@@ -176,6 +177,11 @@ ${eco('vfx', { compact: { actionHref: '#library', actionLabel: 'Browse', menuLab
   })}
 </main>`;
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+// Wide screens: list | stage | inspector (see studio.ts). The module and its CSS are fetched only where they can apply.
+const studioQuery = matchMedia('(min-width: 1360px)');
+const loadStudio = () => import('./studio').then(({ mountStudio }) => mountStudio(document.getElementById('library')!, studioQuery.media));
+if (studioQuery.matches) await loadStudio(); else studioQuery.addEventListener('change', () => void loadStudio(), { once: true });
+mountSheet(document.getElementById('library')!, document.querySelector<HTMLElement>('.stage-bar')!); // phones: details live in a bottom sheet (see sheet.ts)
 // Start the network work that does not need the renderer now, so it overlaps with renderer start-up
 // instead of queueing behind it: the collection index, the caster sheet and the first pack.
 const indexRequest = fetch(`${packsBase}index.json`).then(response => {
@@ -352,13 +358,35 @@ function showProduct(product: CatalogProduct, play = true) {
     unloadOthers(''); releaseInstanced(); app.stop(); renderSelection();
   }
 }
+// Per-effect tab title, share/search metadata and canonical URL. The landing view (no hash yet) keeps the static
+// page metadata from index.html; every later selection, including a return to the default effect, follows the selection.
+const defaultMeta = { title: document.title, description: document.querySelector<HTMLMetaElement>('meta[name=description]')!.content };
+let landing = !location.hash;
+function updateDocumentMeta(hash: string) {
+  const first = landing; landing = false;
+  const free = activeProduct.tier === 'free';
+  const title = first ? defaultMeta.title : `${activeProduct.name.en} • VFX Store`;
+  const description = first ? defaultMeta.description : free
+    ? `${activeProduct.name.en}${activeProduct.name.vi === activeProduct.name.en ? '' : ` (${activeProduct.name.vi})`}: ${activeProduct.description} Live 2.5D preview and free download for PixiJS 7 and 8.`
+    : activeProduct.description;
+  const url = new URL(location.href); url.search = ''; url.hash = first ? '' : hash;
+  const set = (selector: string, attr: string, value: string) => document.head.querySelector(selector)?.setAttribute(attr, value);
+  document.title = title;
+  set('meta[name=description]', 'content', description);
+  set('meta[property="og:title"]', 'content', title); set('meta[name="twitter:title"]', 'content', title);
+  set('meta[property="og:description"]', 'content', description); set('meta[name="twitter:description"]', 'content', description);
+  // Only the production origin is canonical; previews and localhost keep the static value.
+  if (location.origin === 'https://vfx.lenhon.dev') { set('link[rel=canonical]', 'href', url.href); set('meta[property="og:url"]', 'content', url.href); }
+}
 function renderSelection() {
   catalogView.renderProduct(activeProduct);
   el('selected-name').textContent = activeProduct.name.en;
   el('selected-vi').textContent = activeProduct.name.vi === activeProduct.name.en ? '' : activeProduct.name.vi;
+  el('selected-vi').lang = 'vi';
   el('description').textContent = activeProduct.description;
   const hash = activeProduct.tier === 'free' ? '#' + selected.id : '#product/' + activeProduct.id;
   const legacyFreeHash = activeProduct.tier === 'free' && location.hash.startsWith('#' + selected.id + '/');
+  updateDocumentMeta(hash);
   if (location.hash !== hash) history[legacyFreeHash ? 'replaceState' : 'pushState'](null, '', hash);
   if (activeProduct.tier === 'premium') {
     el('category').textContent = 'PREMIUM / COLLECTION';
@@ -689,6 +717,23 @@ window.addEventListener('keydown', event => {
 window.addEventListener('keyup', event => heldArrows.delete(event.code));
 window.addEventListener('blur', () => heldArrows.clear());
 window.addEventListener('keydown', event => { if (event.code === 'Space' && !['INPUT', 'BUTTON', 'TEXTAREA', 'A', 'SELECT', 'VIDEO'].includes((event.target as HTMLElement).tagName)) { event.preventDefault(); void cast(); } });
+// Previous/next effect through the list as currently filtered (the DOM order is what the user sees), wrapping at the ends.
+function stepEffect(delta: number) {
+  const ids = Array.from(document.querySelectorAll<HTMLElement>('#list [data-product-id]'), node => node.dataset.productId!);
+  if (ids.length < 2) return;
+  const at = ids.indexOf(activeProduct.id);
+  const next = products.find(p => p.id === ids[(at + delta + ids.length * 2) % ids.length]);
+  if (!next) return;
+  showProduct(next);
+  document.querySelector('#list .selected')?.scrollIntoView({ block: 'nearest' });
+}
+el('prev-effect').onclick = () => stepEffect(-1);
+el('next-effect').onclick = () => stepEffect(1);
+window.addEventListener('keydown', event => {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.repeat || (event.key !== '[' && event.key !== ']')) return;
+  if (['INPUT', 'TEXTAREA', 'SELECT'].includes((event.target as HTMLElement).tagName)) return;
+  event.preventDefault(); stepEffect(event.key === ']' ? 1 : -1);
+});
 renderSelection();
 if (activeProduct.tier === 'free' && isInstanced(selected)) {
   loading(true);
