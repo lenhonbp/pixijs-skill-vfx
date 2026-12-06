@@ -60,18 +60,18 @@ export function measureTramDecodedOnsetMs(samples: Float32Array, sampleRate: num
 
 export function planTramAudio(
   leadClockSeconds: number, contactMs: number, browserOutputDelaySeconds: number,
-  studioIOS: boolean, decodedOnsetMs: number | null,
+  studioIOS: boolean, decodedOnsetMs: number | null, syncAnchorMs = TRAM_STEM_SYNC_ANCHOR_MS,
 ): TramAudioTiming {
   const correctionMs = studioIOS ? INK_A15_SUBMIT_AFTER_OUTPUT_MS : 0;
   // Do not apply both the empirically calibrated studio correction and the generic browser delay.
   const browserDelay = studioIOS ? 0 : browserOutputDelaySeconds;
-  const scheduledAtSeconds = leadClockSeconds + triggerAudioTimestampMs(contactMs, TRAM_STEM_SYNC_ANCHOR_MS, correctionMs) / 1000;
+  const scheduledAtSeconds = leadClockSeconds + triggerAudioTimestampMs(contactMs, syncAnchorMs, correctionMs) / 1000;
   const visualOriginSeconds = leadClockSeconds + browserDelay;
   const plannedOnsetErrorMs = decodedOnsetMs === null ? null
     : (scheduledAtSeconds + browserDelay - visualOriginSeconds) * 1000 + decodedOnsetMs - contactMs - correctionMs;
   return {
     mode: studioIOS ? 'studio-ios-webkit' : 'browser-output-clock',
-    correctionMs, syncAnchorMs: TRAM_STEM_SYNC_ANCHOR_MS, onsetToleranceMs: SFX_MAX_ONSET_TOLERANCE_MS,
+    correctionMs, syncAnchorMs, onsetToleranceMs: SFX_MAX_ONSET_TOLERANCE_MS,
     onsetThresholdLinear: PCM_THRESHOLD, decodedOnsetMs, plannedOnsetErrorMs,
     plannedOnsetGate: plannedOnsetErrorMs === null ? 'unmeasured'
       : Math.abs(plannedOnsetErrorMs) < SFX_MAX_ONSET_TOLERANCE_MS ? 'pass' : 'fail',

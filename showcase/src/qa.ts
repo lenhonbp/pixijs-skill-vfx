@@ -52,6 +52,7 @@ let rendererInvalidated = false;
 let generation = 0, lastRaf = 0, savedSound = true, savedLoop = false;
 const intervals = new Float32Array(90000), longFrames = new Float64Array(intervals.length);
 const contactLateness = new Float32Array(64);
+let nextReplayAudioUi = 0;
 let report: Record<string, unknown> | undefined;
 type DirectionResult = ReturnType<typeof directionResult>;
 let batchIndex = -1, batchResults: DirectionResult[] = [];
@@ -78,17 +79,42 @@ function updateBytes() {
 function clockSnapshot() {
   return preview?.audioTelemetry;
 }
+function audioSyncSnapshot() {
+  return clockSnapshot() ? preview?.audioObserver?.snapshot() ?? null : null;
+}
+function updateAudioQuality() {
+  const a = audioSyncSnapshot();
+  if (a?.passed == null) {
+    setGate('sync','unverified',currentOverride() ? 'Preset không phát âm' :
+      preview?.soundPlaying ? 'Đang đợi mẫu va chạm…' : 'Chưa thu được mẫu âm');
+    el('sync-detail').textContent = 'Đo trên AudioWorklet, không phải thời điểm nghe tại loa.';
+    return;
+  }
+  const offset = a.applied_offset_ms ?? 0, gate = a.passed ? 'pass' : 'fail';
+  setGate('sync',gate,gateLabel(gate) + ' · Drift ' + (a.last_drift_ms! >= 0 ? '+' : '−') +
+    Math.abs(a.last_drift_ms!).toFixed(2) + ' ms · Offset +' + offset.toFixed(2) + ' ms' + (offset ? ' (A15)' : ''));
+  el('sync-detail').textContent = a.samples + ' mẫu · Max |drift| ' + a.max_drift_ms!.toFixed(2) +
+    ' ms · Mục tiêu < 5 ms · đo ở đầu ra AudioWorklet, không đo loa.';
+}
+function aggregateAudioSync(rows: readonly DirectionResult[]) {
+  const base = rows.find(r => r.audio_sync !== null)?.audio_sync;
+  if (!base) return null;
+  let samples = 0, total = 0, max = 0, measurable = rows.length === 8, last: number | null = null;
+  for (const r of rows) {
+    const a = r.audio_sync;
+    if (a?.passed == null) { measurable = false; continue; }
+    samples += a.samples; total += a.avg_drift_ms! * a.samples;
+    max = Math.max(max, a.max_drift_ms!); last = a.last_drift_ms;
+  }
+  return { ...base, samples, avg_drift_ms: samples ? total/samples : null, max_drift_ms: samples ? max : null,
+    last_drift_ms:last, passed: samples && max >= ONSET_TOLERANCE_MS ? false :
+      measurable && samples > 0 ? true : null };
+}
 function updateQuality() {
   const heap = qaHeap.snapshot();
   el('heap').textContent = formatQaHeap(qaHeap) + (heap.netHeapDeltaBytesPerFrame === null ? ''
     : ' · Δ ròng ' + round(heap.netHeapDeltaBytesPerFrame) + ' B/frame (không phải allocation)');
-  const timing = clockSnapshot();
-  const error = timing?.plannedOnsetErrorMs ?? undefined;
-  const g = strictErrorGate(error, ONSET_TOLERANCE_MS);
-  setGate('sync',g,g === 'unverified' ? (currentOverride() ? 'Preset không phát âm' : 'Chưa đo lịch phát') : gateLabel(g) + ' lịch phát · ' + round(error!) + ' ms');
-  const drift = cueCount > 1 ? contactLateness[cueCount - 1] - contactLateness[0] : undefined;
-  el('sync-detail').textContent = timing && error !== undefined ? 'Bù lịch +' + round(timing.correctionMs) + ' ms · dao động khung chạm '
-    + (drift === undefined ? 'chưa đủ mẫu' : round(drift) + ' ms') + ' · chưa đo loa thật.' : 'Không dùng sai lệch khung hình để kết luận lệch tiếng loa.';
+  updateAudioQuality();
   const theoretical = runRelease-runContact, tier = holdTier(theoretical);
   el('cue-time').textContent = (runContact/1000).toFixed(3) + ' s / ' + (runRelease/1000).toFixed(3) + ' s';
   const presetTarget = currentOverride(), validated = presetTarget === undefined || Math.abs(theoretical-presetTarget)<.01;
@@ -132,6 +158,7 @@ function directionResult(reason: string) {
       atMs<0 ? [] : [{atMs:round(atMs),intervalMs:round(intervals[i])}]),
     visualContactLatenessVsPlaybackClockMs:Array.from(contactLateness.subarray(0,cueCount),round),
     visualContactPhaseDeltaMs:cueCount>1?round(contactLateness[cueCount-1]-contactLateness[0]):null,
+    audio_sync:audioSyncSnapshot(),
     audioSchedule:clockSnapshot() ?? null,
     audioScheduleGate:strictErrorGate(clockSnapshot()?.plannedOnsetErrorMs ?? undefined,ONSET_TOLERANCE_MS),
     hitStop:{authoredMs:round(runRelease-runContact),tier:holdTier(runRelease-runContact)??null,
@@ -167,10 +194,10 @@ function finish(reason: string) {
   castStatus.textContent = 'Sẵn sàng.';
   if (row || reason) {
     report = {
-      format:'lenhon-vfx-qa/2', mode:multi?'eight-headings':'single-heading',
+      format:'lenhon-vfx-qa/3', mode:multi?'eight-headings':'single-heading',
       build:__QA_BUILD__, audioEdition:edition(), skill:selector.value, holdPresetMs:currentOverride()??null,
       recordedAt:new Date().toISOString(), renderer:app.renderer.name, userAgent:navigator.userAgent,
-      ...(multi ? { directions:batchResults } : row ?? {}),
+      ...(multi ? { directions:batchResults, audio_sync:aggregateAudioSync(batchResults) } : row ?? { audio_sync:null }),
       panelWidthCss:lastWidth, resolution:app.renderer.resolution, valid:!abortedBy && (multi?batchResults.length===8:!!row?.valid),
       invalidReason:abortedBy||null,
       interruption:reason ? { headingDeg:interruptedHeadingDeg, phase:interrupted } : null,
@@ -211,11 +238,16 @@ function frame(now: number) {
   }
   wasFrozen = fx.frozen;
   if (!fx.active && !phase && !busy && !replay.disabled) { stop.disabled = true; castStatus.textContent = 'Sẵn sàng. Bấm Replay để phát lại.'; }
-  if (!phase || busy) return;
+  if (!phase || busy) {
+    if (!busy && fx.audioTelemetry && now >= nextReplayAudioUi) {
+      nextReplayAudioUi = now + 250; updateAudioQuality();
+    }
+    return;
+  }
   if (audioClockExpected && !fx.soundPlaying) { finish('mất đồng hồ âm thanh'); return; }
   if (phase === 1) {
     if (now - warm < runPeriod) return;
-    phase = 2; started = previousFrame = progressAt = now; qaHeap.reset(now);
+    phase = 2; started = previousFrame = progressAt = now; qaHeap.reset(now); fx.audioObserver?.resetWindow();
     state.textContent = legStatus() + 'Đang đo…';
     return;
   }
@@ -281,7 +313,7 @@ async function startLeg(replayOnly: boolean) {
     if (test) { warm = performance.now(); state.textContent = legStatus() + 'Đang làm nóng một vòng…'; }
   } catch (error) {
     if (token !== generation) return;
-    if (test) finish('không phát được skill');
+    if (test) finish(error instanceof Error ? error.message : 'không phát được skill');
     else { preview.stop(); running = true; castStatus.textContent = 'Không phát được. Bấm Replay để thử lại.'; }
     console.warn(error);
   } finally { if (token === generation) { busy = false; lock(); } }

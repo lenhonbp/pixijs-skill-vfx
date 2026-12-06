@@ -20,6 +20,11 @@
     315
   ],
   "approvedMessage": "Sentinel_4432ac1bf374819193e907c62c1a8217",
+  "mastering": {
+    "method": "FFmpeg ebur128=peak=true on the approved WAV",
+    "integratedLufs": -14.3,
+    "truePeakDbtp": -2.8
+  },
   "layout": "mono",
   "encoding": "pcm_s24le",
   "tail": {

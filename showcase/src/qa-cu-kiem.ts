@@ -3,6 +3,7 @@ import type { Container, PointData } from 'pixi.js';
 import { InstancedPack, InstancedPlayback } from '../../runtime/src/instanced';
 import { INK_A15_SUBMIT_AFTER_OUTPUT_MS, SFX_MAX_ONSET_TOLERANCE_MS, triggerAudioTimestampMs } from '../../runtime/src/sfx-pool';
 import type { createStage } from './stage';
+import { qaAudioBus, QA_STEM_CU, type DecodedStem, type QaAudioBus } from './qa-audio-bus';
 import { timelineOf } from './stick';
 import { useStudioIOSClock, type TramAudioTiming } from './qa-tram-audio';
 import { sampleSwordStage, swordStageOf, swordStagePose, type SwordStage } from './sword-stage';
@@ -30,7 +31,7 @@ type Host = {
 type Rect = { x:number; top:number; bottom:number };
 type Meta = { format?:string; assetId?:string; sampleRate?:number; samples?:number;
   channels?:number; clock?:{ sourceMs?:number; runtimeMs?:number; impactMs?:number; cycleMs?:number; holdMs?:number };
-  foleySync?:{ renderOffsetMs?:number }; files?:{ wav?:{ sha256?:string; impactOnsetMs?:number } } };
+  foleySync?:{ renderOffsetMs?:number }; files?:{ wav?:{ sha256?:string; impactOnsetMs?:number; lufs?:number; truePeakDb?:number } } };
 
 const pathTo = (file: string) => e.base.replace(/\/+$/, '') + '/' + e.release + '/' + file;
 const directions = e.directions as Record<string, File>;
@@ -59,10 +60,9 @@ export function measureCuKiemDecodedOnsetMs(samples:Float32Array,rate:number): n
   for (let i=first;i<end;i++) if (Math.abs(samples[i])>=DECODE_THRESHOLD) return i*1000/rate;
   return null;
 }
-export function planCuKiemAudio(clockLead:number,contactMs:number,browserDelay:number,ios:boolean,decodedOnsetMs:number|null): TramAudioTiming {
+export function planCuKiemAudio(clockLead:number,contactMs:number,browserDelay:number,ios:boolean,decodedOnsetMs:number|null,syncAnchorMs=e.contactMs): TramAudioTiming {
   const correctionMs = ios ? INK_A15_SUBMIT_AFTER_OUTPUT_MS : 0;
   const delay = ios ? 0 : browserDelay;
-  const syncAnchorMs = e.contactMs;
   const scheduledAtSeconds = clockLead + triggerAudioTimestampMs(contactMs,syncAnchorMs,correctionMs)/1000;
   const visualOriginSeconds = clockLead + delay;
   const plannedOnsetErrorMs = decodedOnsetMs === null ? null
@@ -112,11 +112,11 @@ export class CuKiemPreview {
   private holdMs = e.hitStopMs;
   private audioCtx?: AudioContext;
   private loadedCtx?: AudioContext;
-  private buffer?: Promise<AudioBuffer>;
+  private buffer?: Promise<DecodedStem>;
   private usedAudio = false;
-  private source?: AudioBufferSourceNode;
+  private qaBus?: QaAudioBus;
+  private qaToken = 0;
   private audioTiming?: TramAudioTiming;
-  private decodedOnsetMs: number | null = null;
   private lastAudio = 0;
   private audioMovedAt = 0;
   private readonly pose = swordStagePose();
@@ -136,24 +136,27 @@ export class CuKiemPreview {
   get frozen() { return this.showing && this.visual>=this.contactMs && this.visual<this.releaseMs; }
   get active() { return !!this.playback; }
   get frame() { return this.playback?.frame ?? -1; }
-  get soundPlaying() { return !!this.source; }
+  get soundPlaying() { return !!this.qaBus?.playing(this.qaToken); }
+  get audioObserver() { return this.qaBus; }
   get soundEdition() { return CU_KIEM_QA.soundEdition; }
   get audioTelemetry() { return this.audioTiming; }
   get textureBytes() { return this.pack?.byteLength; }
   get transferBytes() { return this.varBytes + (this.usedAudio ? AUDIO_META.bytes + stem.bytes : 0); }
 
-  private loadAudio(context:AudioContext): Promise<AudioBuffer> {
+  private loadAudio(context:AudioContext): Promise<DecodedStem> {
     if (this.loadedCtx===context && this.buffer) return this.buffer;
     this.loadedCtx=context;
     const signal=this.audioLifetime.signal;
     const result = Promise.all([fetchFile(AUDIO_META,signal),fetchFile(stem,signal)]).then(([meta,audio])=>{
-      readMeta(meta);
-      return context.decodeAudioData(audio);
-    }).then(decoded=>{
+      const info=readMeta(meta);
+      return context.decodeAudioData(audio).then(decoded=>({decoded, info}));
+    }).then(({decoded,info})=>{
       if (decoded.numberOfChannels!==1 || decoded.length!==Math.round(APPROVED_LOOP_MS*decoded.sampleRate/1000))
         throw Error('Cự Kiếm v25: độ dài WAV sau giải mã sai với vòng đã ký');
       signal.throwIfAborted();
-      return decoded;
+      return {buffer:decoded, syncAnchorMs:info.clock!.impactMs!,
+        onsetMs:measureCuKiemDecodedOnsetMs(decoded.getChannelData(0),decoded.sampleRate),
+        lufs:info.files?.wav?.lufs ?? NaN, truePeakDbtp:info.files?.wav?.truePeakDb ?? NaN};
     });
     this.buffer=result;
     void result.catch(()=>{ if (this.buffer===result) this.buffer=undefined; });
@@ -173,10 +176,8 @@ export class CuKiemPreview {
     // A diagnostic visual hold may never claim that the fixed mastered
     // release/afterglow cue has moved with it.
     const tryAudio=context?.state==='running' && hold===e.hitStopMs;
-    const audioTask=tryAudio ? this.loadAudio(context).catch((error:unknown)=>{
-      if (token===this.epoch) console.warn('Cự Kiếm v25 không tải được âm gốc',error);
-      return undefined;
-    }) : undefined;
+    const bus = tryAudio ? await qaAudioBus(context) : undefined;
+    const audioTask = bus?.load(QA_STEM_CU, () => this.loadAudio(context!));
     let staged: InstancedPack | undefined;
     try {
       if (this.packDir!==heading) {
@@ -207,19 +208,14 @@ export class CuKiemPreview {
       this.looping=this.host.loop.checked;
       const p=this.playback=new InstancedPlayback(pack,{caster:this.host.caster,target:this.host.impact,
         under:this.host.under,over:this.host.over,viewport:this.viewport,hitStopMs:hold,shake:this.host.shake.checked?1:0});
-      this.decodedOnsetMs=decoded ? measureCuKiemDecodedOnsetMs(decoded.getChannelData(0),decoded.sampleRate) : null;
       this.castFrom=performance.now(); this.showing=true; p.update(0);
-      if (decoded && context?.state==='running') {
+      if (bus && decoded && context?.state==='running') {
         this.usedAudio=true;
         const current=context.currentTime;
         const planned=planCuKiemAudio(current+AUDIO_LEAD_SECONDS,this.contactMs,context.outputLatency || context.baseLatency || 0,
-          useStudioIOSClock(navigator.userAgent,navigator.maxTouchPoints),this.decodedOnsetMs);
-        const source=context.createBufferSource();
-        source.buffer=decoded; source.loop=this.looping;source.loopEnd=APPROVED_LOOP_MS/1000;
-        source.connect(context.destination);
-        try { source.start(planned.scheduledAtSeconds); }
-        catch(error) { source.disconnect();throw error; }
-        this.source=source; this.audioCtx=context; this.audioTiming=planned;
+          useStudioIOSClock(navigator.userAgent,navigator.maxTouchPoints),decoded.onsetMs,decoded.syncAnchorMs);
+        this.qaToken=bus.play(QA_STEM_CU,this.looping,planned);
+        this.qaBus=bus; this.audioCtx=context; this.audioTiming=planned;
         this.lastAudio=current; this.audioMovedAt=performance.now();
       }
     } catch (error) {
@@ -277,8 +273,8 @@ export class CuKiemPreview {
   }
 
   private stopAudio():void {
-    if(this.source){try{this.source.stop();}catch{} this.source.disconnect();}
-    this.source=undefined;this.audioCtx=undefined;
+    this.qaBus?.stop(this.qaToken);
+    this.qaToken=0;this.audioCtx=undefined;
   }
 
   stop():void {

@@ -36,6 +36,8 @@ function headers(): Plugin {
         "worker-src 'self' blob:", "object-src 'none'", "base-uri 'self'", "form-action 'none'", "frame-ancestors 'none'",
       ].join('; ');
       this.emitFile({ type: 'asset', fileName: '_headers', source: `/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
   X-Robots-Tag: noindex, nofollow
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
@@ -51,5 +53,7 @@ function headers(): Plugin {
 }
 export default defineConfig({
   root: 'showcase', base: './', publicDir: false, plugins: [headers(), stagedFx()], build: { target: 'es2022', outDir: 'dist', emptyOutDir: true },
+  server: { headers: { 'Cross-Origin-Opener-Policy':'same-origin', 'Cross-Origin-Embedder-Policy':'require-corp' } },
+  preview: { headers: { 'Cross-Origin-Opener-Policy':'same-origin', 'Cross-Origin-Embedder-Policy':'require-corp' } },
   define: { __QA_BUILD__: JSON.stringify(process.env.CF_PAGES_COMMIT_SHA ?? 'local') },
 });
