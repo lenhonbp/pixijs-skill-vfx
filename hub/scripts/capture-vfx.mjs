@@ -27,7 +27,7 @@ for (const id of ids) {
   const page = await context.newPage();
   page.on('pageerror', e => console.warn(id, 'pageerror', e.message));
   await page.clock.install({ time: new Date('2026-11-28T00:00:00Z') });
-  await page.goto(`${base}/#${id}`);
+  await page.goto(`${base}/${id}/`);
   await page.addStyleTag({ content: '.arena-tip,.stage-tools,.stage-toolbar{display:none!important}' });
   const status = () => page.locator('#status').textContent();
   // Let real and fake time flow while the pack downloads and decodes.

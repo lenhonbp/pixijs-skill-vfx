@@ -173,7 +173,7 @@ export function vfxCards(release: Release): Card[] {
     const el = elements[v.element] ?? elements.neutral;
     const m = v.mobile, d = v.desktop;
     const vram = vramTier(m.vram, 'The mobile pack');
-    const live = `${site.vfx}/#${v.id}`;
+    const live = `${site.vfx}/${v.id}/`;
     const bake = d.fps === m.fps ? `${d.fps}` : `${d.fps}/${m.fps}`;
     return {
       kind: 'vfx', id: v.id, title: v.en, native: v.vi, group: v.element, groupLabel: el.label, color: el.color,
