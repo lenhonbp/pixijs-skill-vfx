@@ -18,6 +18,7 @@ import instancedCatalog from './instanced-catalog.json';
 import { createCatalogView } from './catalog-view';
 import { zip } from './zip';
 import { mountStudio } from './studio';
+import { mountSheet } from './sheet';
 function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement('canvas');
   c.width = w * 3;
@@ -178,6 +179,7 @@ ${eco('vfx', { compact: { actionHref: '#library', actionLabel: 'Browse', menuLab
 </main>`;
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 mountStudio(document.getElementById('library')!); // wide screens: list | stage | inspector (see studio.ts)
+mountSheet(document.getElementById('library')!, document.querySelector<HTMLElement>('.stage-bar')!); // phones: details live in a bottom sheet (see sheet.ts)
 // Start the network work that does not need the renderer now, so it overlaps with renderer start-up
 // instead of queueing behind it: the collection index, the caster sheet and the first pack.
 const indexRequest = fetch(`${packsBase}index.json`).then(response => {
