@@ -1,0 +1,53 @@
+// Copyright (c) 2026 lenhonbp <lenhonbp@gmail.com> — https://github.com/lenhonbp/pixijs-skill-vfx
+// SPDX-License-Identifier: MIT
+
+// Studio layout: on wide screens the library becomes three panes — effect list | stage | inspector.
+// The inspector takes the aim/backdrop tools, playback controls, download actions and the integration details out of the
+// page flow, so the stage keeps the whole centre column and nothing scrolls away from it. The nodes are moved, never cloned,
+// so every id, listener and test hook keeps working; below the breakpoint they go back to their original place.
+
+/** Wide enough for list (282px) + a stage that is still ≥640px wide + the inspector (340px). */
+export const STUDIO_QUERY = '(min-width: 1360px)';
+
+/** Selectors of the nodes the inspector adopts, in the order they are shown. */
+const INSPECTOR_PARTS = ['.stage-tools', '.controls', '.actions', '.details'] as const;
+
+export interface Studio {
+  readonly active: boolean;
+  destroy(): void;
+}
+
+export function mountStudio(library: HTMLElement, onChange?: (active: boolean) => void): Studio {
+  const query = matchMedia(STUDIO_QUERY);
+  const inspector = document.createElement('section');
+  inspector.className = 'inspector';
+  inspector.setAttribute('aria-label', 'Effect inspector');
+  // A comment node keeps each part's exact slot in the page, so leaving the studio restores the original order.
+  const slots = INSPECTOR_PARTS.map(selector => {
+    const node = library.querySelector<HTMLElement>(selector);
+    return node && { node, slot: document.createComment(`studio:${selector}`) };
+  }).filter((entry): entry is { node: HTMLElement; slot: Comment } => !!entry);
+  let active = false;
+
+  const enter = () => {
+    if (active) return;
+    for (const { node, slot } of slots) { node.replaceWith(slot); inspector.append(node); }
+    library.append(inspector);
+    library.classList.add('studio');
+    active = true;
+  };
+  const leave = () => {
+    if (!active) return;
+    for (const { node, slot } of slots) slot.replaceWith(node);
+    inspector.remove();
+    library.classList.remove('studio');
+    active = false;
+  };
+  const sync = () => { const was = active; (query.matches ? enter : leave)(); if (was !== active) onChange?.(active); };
+  query.addEventListener('change', sync);
+  sync();
+  return {
+    get active() { return active; },
+    destroy() { query.removeEventListener('change', sync); leave(); },
+  };
+}
