@@ -22,6 +22,10 @@ export function mountSheet(library: HTMLElement, host: HTMLElement): Sheet | und
   close.type = 'button'; close.className = 'sheet-close'; close.textContent = 'Close';
   const grip = document.createElement('span'); grip.className = 'sheet-grip'; grip.setAttribute('aria-hidden', 'true');
   const body = document.createElement('div'); body.className = 'sheet-body';
+  // The two copy buttons leave the download row (which keeps only the kit button, compact and near the top) for a row at the head of the sheet.
+  const copyRow = document.createElement('div'); copyRow.className = 'sheet-copy';
+  const copies = ['copy-url', 'copy'].map(id => ({ node: document.getElementById(id)!, slot: document.createComment(`sheet:#${id}`) })).filter(entry => entry.node);
+  body.append(copyRow);
   dialog.append(grip, close, body);
   const open = document.createElement('button');
   open.type = 'button'; open.id = 'open-details'; open.className = 'sheet-open'; open.textContent = 'Details';
@@ -35,8 +39,14 @@ export function mountSheet(library: HTMLElement, host: HTMLElement): Sheet | und
   const sync = () => {
     if (query.matches === active) return;
     active = query.matches;
-    if (active) { details.replaceWith(slot); body.append(details); document.body.append(dialog); host.append(open); }
-    else { if (dialog.open) dialog.close(); slot.replaceWith(details); dialog.remove(); open.remove(); }
+    if (active) {
+      details.replaceWith(slot); body.append(details); document.body.append(dialog); host.append(open);
+      for (const { node, slot: place } of copies) { node.replaceWith(place); copyRow.append(node); }
+    } else {
+      if (dialog.open) dialog.close();
+      slot.replaceWith(details); dialog.remove(); open.remove();
+      for (const { node, slot: place } of copies) place.replaceWith(node);
+    }
   };
   query.addEventListener('change', sync);
   sync();
@@ -46,6 +56,7 @@ export function mountSheet(library: HTMLElement, host: HTMLElement): Sheet | und
       if (!active) return;
       if (dialog.open) dialog.close();
       slot.replaceWith(details); dialog.remove(); open.remove(); active = false;
+      for (const { node, slot: place } of copies) place.replaceWith(node);
     },
   };
 }
