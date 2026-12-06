@@ -444,3 +444,9 @@ h1 { margin-bottom: 10px; font-size: clamp(34px, 2.9vw, 44px); line-height: 1.1;
   .inspector .effect-description { margin-top: 0; }
   .inspector .integration pre { max-width: 100%; overflow-x: auto; }
 }
+
+/* Previous / next effect, beside the title. Phones keep the compact dock without them. */
+.effect-step { display: flex; gap: 4px; }
+.effect-step button { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid var(--line-strong); border-radius: 4px; color: var(--muted); background: transparent; }
+.effect-step button:hover { color: var(--gold); border-color: #d6b47760; }
+@media (max-width: 720px) { .effect-step { display: none; } }

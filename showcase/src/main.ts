@@ -143,10 +143,10 @@ ${eco('vfx', { compact: { actionHref: '#library', actionLabel: 'Browse', menuLab
     </aside>
     <div class="viewer">
       <div class="dock">
-      <div class="arena-header"><div class="effect-heading"><p class="eyebrow" id="category">LIVE PREVIEW</p><h2><span id="selected-name">Loading collection…</span><span id="product-badge" class="product-badge"></span></h2><p id="selected-vi"></p></div><button id="browse" class="browse" type="button">Browse <span aria-hidden="true">${arrowIcon(90, 12)}</span></button></div>
+      <div class="arena-header"><div class="effect-heading"><p class="eyebrow" id="category">LIVE PREVIEW</p><h2><span id="selected-name">Loading collection…</span><span id="product-badge" class="product-badge"></span></h2><p id="selected-vi"></p></div><div class="effect-step" role="group" aria-label="Previous and next effect"><button id="prev-effect" type="button" aria-label="Previous effect" aria-keyshortcuts="[" title="Previous effect ( [ )">${arrowIcon(180, 14)}</button><button id="next-effect" type="button" aria-label="Next effect" aria-keyshortcuts="]" title="Next effect ( ] )">${arrowIcon(0, 14)}</button></div><button id="browse" class="browse" type="button">Browse <span aria-hidden="true">${arrowIcon(90, 12)}</span></button></div>
       <div class="stage-wrap">
         <div id="stage" data-bg="stage" tabindex="0" role="group" aria-label="Effect preview arena"></div>
-        <div class="stage-bar"><p class="arena-tip"><span class="tip-mouse">Click</span><span class="tip-touch">Tap</span> the floor to aim and cast<span class="tip-keys"> <span aria-hidden="true">·</span> <kbd>SPACE</kbd> to replay <span aria-hidden="true">·</span> <kbd>ARROWS</kbd> to aim</span></p><span id="status" role="status" aria-live="polite">Loading…</span></div>
+        <div class="stage-bar"><p class="arena-tip"><span class="tip-mouse">Click</span><span class="tip-touch">Tap</span> the floor to aim and cast<span class="tip-keys"> <span aria-hidden="true">·</span> <kbd>SPACE</kbd> to replay <span aria-hidden="true">·</span> <kbd>ARROWS</kbd> to aim <span aria-hidden="true">·</span> <kbd>[</kbd> <kbd>]</kbd> to switch effect</span></p><span id="status" role="status" aria-live="polite">Loading…</span></div>
         <div class="stage-tools"><div class="tool-group direction-group"><span class="tool-label" aria-hidden="true">Direction</span><div class="aim-toolbar" id="aim" role="group" aria-label="Cast direction"></div></div><div class="tool-group background-group"><span class="tool-label" aria-hidden="true">Backdrop</span><div class="stage-toolbar" role="group" aria-label="Preview background"><button type="button" data-bg="stage" title="Painted stage">Stage</button><button type="button" data-bg="dark" title="Dark #0e1118">Dark</button><button type="button" data-bg="light" title="Light">Light</button><button type="button" data-bg="checker" title="Transparent checkerboard: inspect additive glow and alpha">Alpha</button></div></div></div>
       </div>
       <div class="controls"><button id="replay" type="button"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1.6 7.8M4 4v6h6"/></svg>Replay</button><label><input id="loop" type="checkbox"> Loop</label><label><input id="sound" type="checkbox"> Sound</label><label><input id="shake" type="checkbox" checked> Shake</label></div>
@@ -713,6 +713,23 @@ window.addEventListener('keydown', event => {
 window.addEventListener('keyup', event => heldArrows.delete(event.code));
 window.addEventListener('blur', () => heldArrows.clear());
 window.addEventListener('keydown', event => { if (event.code === 'Space' && !['INPUT', 'BUTTON', 'TEXTAREA', 'A', 'SELECT', 'VIDEO'].includes((event.target as HTMLElement).tagName)) { event.preventDefault(); void cast(); } });
+// Previous/next effect through the list as currently filtered (the DOM order is what the user sees), wrapping at the ends.
+function stepEffect(delta: number) {
+  const ids = Array.from(document.querySelectorAll<HTMLElement>('#list [data-product-id]'), node => node.dataset.productId!);
+  if (ids.length < 2) return;
+  const at = ids.indexOf(activeProduct.id);
+  const next = products.find(p => p.id === ids[(at + delta + ids.length * 2) % ids.length]);
+  if (!next) return;
+  showProduct(next);
+  document.querySelector('#list .selected')?.scrollIntoView({ block: 'nearest' });
+}
+el('prev-effect').onclick = () => stepEffect(-1);
+el('next-effect').onclick = () => stepEffect(1);
+window.addEventListener('keydown', event => {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.repeat || (event.key !== '[' && event.key !== ']')) return;
+  if (['INPUT', 'TEXTAREA', 'SELECT'].includes((event.target as HTMLElement).tagName)) return;
+  event.preventDefault(); stepEffect(event.key === ']' ? 1 : -1);
+});
 renderSelection();
 if (activeProduct.tier === 'free' && isInstanced(selected)) {
   loading(true);
