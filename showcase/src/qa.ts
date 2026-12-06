@@ -1,6 +1,7 @@
 import 'pixi.js/unsafe-eval';
 import { Application, Container } from 'pixi.js';
 import { createStage } from './stage';
+import { qaSideArt } from './qa-side-rig';
 import { dummyTexture } from './qa-dummy';
 import { TramMaPreview } from './tram-ma-preview';
 import { sampleTramMaCamera } from './tram-ma-camera';
@@ -14,22 +15,31 @@ const AUDIO_EDITION = 'd437d084deda', CONTACT = 118 * 1000 / 30, RELEASE = 122 *
 const arena = el('arena'), castStatus = el('cast'), state = el('state');
 const heading = el<HTMLSelectElement>('heading'), duration = el<HTMLSelectElement>('duration');
 const replay = el<HTMLButtonElement>('replay'), measure = el<HTMLButtonElement>('measure');
+const allHeadings = el<HTMLButtonElement>('all-headings');
 const stop = el<HTMLButtonElement>('stop'), download = el<HTMLButtonElement>('download');
 const sound = el<HTMLInputElement>('sound'), loop = el<HTMLInputElement>('loop'), shake = el<HTMLInputElement>('shake');
 for (let d = 0; d < 360; d += 45) heading.add(new Option(d + '°', String(d), d === 45, d === 45));
 el('build').textContent = 'Build ' + __QA_BUILD__.slice(0, 10);
 el('texture').textContent = (assets.uncompressedRGBA8Bytes / 1e6).toFixed(2) + ' MB';
 function updateBytes() {
+  el('stage-heading').textContent = heading.value + '°';
   const bytes = assets.sharedAssetBytes + assets.headingBytes[heading.value as keyof typeof assets.headingBytes];
   el('transfer').textContent = (bytes / 1e6).toFixed(2) + ' MB';
 }
 updateBytes();
-replay.disabled = measure.disabled = true;
+replay.disabled = measure.disabled = allHeadings.disabled = true;
+function hint() {
+  el('measure-hint').textContent = duration.value === '15'
+    ? 'Đo đủ 8 hướng: một lượt 6,6 giây mỗi hướng, khoảng 53 giây đo, chưa tính làm nóng.'
+    : 'Đo đủ 8 hướng: tổng 300 giây đo, chia đều 37,5 giây mỗi hướng, chưa tính làm nóng.';
+}
+duration.onchange = hint;
+hint();
 
 const app = new Application();
 const world = new Container();
 const from = { x: 0, y: 0 }, to = { x: 0, y: 0 };
-const ground = { centre: { x: 480, y: 350 }, range: 260, squash: .57735 };
+const ground = { centre: { x: 480, y: 350 }, range: 260, squash: .57735, arenaRadius: 325 };
 const layout = { x: 480, top: 0, bottom: 580 };
 const ritual = { move: 'open' as const, windup: 0, release: 1400 };
 const dimensions = () => arena.clientWidth <= 620 ? 750 : 580;
@@ -42,6 +52,10 @@ let generation = 0, lastRaf = 0, savedSound = true, savedLoop = false;
 const intervals = new Float32Array(90000), longFrames = new Float64Array(intervals.length);
 const contactLateness = new Float32Array(64);
 let report: Record<string, unknown> | undefined;
+type DirectionResult = ReturnType<typeof directionResult>;
+let batchIndex = -1, batchResults: DirectionResult[] = [];
+const allDirections = [0,45,90,135,180,225,270,315] as const;
+const legStatus = () => batchIndex < 0 ? '' : 'Hướng ' + (batchIndex + 1) + '/8 · ' + heading.value + '° · ';
 
 function layoutActors() {
   const a = Number(heading.value) * Math.PI / 180;
@@ -53,7 +67,7 @@ function layoutActors() {
 }
 function lock() {
   const locked = busy || phase !== 0 || !preview;
-  replay.disabled = measure.disabled = heading.disabled = duration.disabled = sound.disabled = loop.disabled = locked;
+  replay.disabled = measure.disabled = allHeadings.disabled = heading.disabled = duration.disabled = sound.disabled = loop.disabled = locked;
   stop.disabled = !busy && phase === 0 && !preview?.active;
 }
 function textStats(p99?: number) {
@@ -62,32 +76,49 @@ function textStats(p99?: number) {
   el('spikes').textContent = count ? String(spikes) : '—';
   el('p99').textContent = p99 === undefined ? '—' : p99.toFixed(2) + ' ms';
 }
-function finish(reason: string) {
-  if (!phase) return;
-  const hadWindow = phase === 2;
-  phase = 0; busy = false; generation++;
-  abortedBy = reason;
-  preview?.stop(); sound.checked = savedSound; loop.checked = savedLoop;
+function directionResult(reason: string) {
   const ordered = intervals.slice(0, count).sort();
   const p99 = count ? ordered[Math.ceil(count * .99) - 1] : undefined;
-  textStats(p99);
-  state.textContent = reason ? 'Lượt đo không hợp lệ: ' + reason : 'Đã đo xong. Tải JSON để lưu kết quả theo mã build.';
+  return {
+    headingDeg:Number(heading.value), valid:!reason && count>0, invalidReason:reason||null,
+    durationRequestedSeconds:requested, durationObservedMs:round(sum), sampleCount:count,
+    averageFps:sum ? round(1000*count/sum) : null,
+    p99Ms:p99===undefined ? null : round(p99), maxFrameMs:count ? round(maxFrame) : null,
+    spikesAtLeast24ms:spikes,
+    spikesOver20ms:Array.from(longFrames.subarray(0,count)).flatMap((atMs,i) =>
+      atMs<0 ? [] : [{atMs:round(atMs),intervalMs:round(intervals[i])}]),
+    visualContactLatenessVsPlaybackClockMs:Array.from(contactLateness.subarray(0,cueCount),round),
+  };
+}
+function finish(reason: string) {
+  if (!phase) return;
+  const hadWindow = phase === 2, multi = batchIndex >= 0;
+  const row = hadWindow ? directionResult(reason) : undefined;
+  if (multi && row) batchResults.push(row);
+  if (multi && row?.valid && batchIndex < allDirections.length - 1) {
+    batchIndex++;
+    heading.value = String(allDirections[batchIndex]); updateBytes();
+    void startLeg(false);
+    return;
+  }
+  phase = 0; busy = false; generation++;
+  abortedBy = reason; batchIndex = -1;
+  preview?.stop(); running = true; sound.checked = savedSound; loop.checked = savedLoop;
+  textStats(row?.p99Ms ?? undefined);
+  state.textContent = reason ? 'Lượt đo không hợp lệ: ' + reason
+    : multi ? 'Đã đo đủ 8 hướng. Tải JSON để xem số liệu từng hướng.'
+    : 'Đã đo xong. Tải JSON để lưu kết quả theo mã build.';
   castStatus.textContent = 'Sẵn sàng.';
-  if (hadWindow) {
+  if (row || (multi && batchResults.length)) {
     report = {
-      format: 'lenhon-vfx-qa/1', build: __QA_BUILD__, audioEdition: AUDIO_EDITION,
-      skill: 'van-kiem-tram-ma', headingDeg: Number(heading.value), recordedAt: new Date().toISOString(),
-      renderer: app.renderer.name, userAgent: navigator.userAgent, panelWidthCss: lastWidth,
-      resolution: app.renderer.resolution, valid: !abortedBy, invalidReason: abortedBy || null,
-      durationRequestedSeconds: requested, durationObservedMs: round(sum), sampleCount: count,
-      averageFps: sum ? round(1000 * count / sum) : null, p99Ms: p99 === undefined ? null : round(p99),
-      maxFrameMs: count ? round(maxFrame) : null, spikesAtLeast24ms: spikes,
-      spikesOver20ms: Array.from(longFrames.subarray(0, count)).flatMap((atMs, i) =>
-        atMs < 0 ? [] : [{ atMs: round(atMs), intervalMs: round(intervals[i]) }]),
-      contactMs: CONTACT, releaseMs: RELEASE,
-      visualContactLatenessVsPlaybackClockMs: Array.from(contactLateness.subarray(0, cueCount), round),
-      measuresPhysicalAudioOutput: false, textureRGBA8EstimateBytes: assets.uncompressedRGBA8Bytes,
-      signedOffForLive: false,
+      format:'lenhon-vfx-qa/2', mode:multi?'eight-headings':'single-heading',
+      build:__QA_BUILD__, audioEdition:AUDIO_EDITION, skill:'van-kiem-tram-ma',
+      recordedAt:new Date().toISOString(), renderer:app.renderer.name, userAgent:navigator.userAgent,
+      ...(multi ? { directions:batchResults } : row ?? {}),
+      panelWidthCss:lastWidth, resolution:app.renderer.resolution, valid:!abortedBy && (multi?batchResults.length===8:!!row?.valid),
+      invalidReason:abortedBy||null,
+      contactMs:CONTACT, releaseMs:RELEASE, measuresPhysicalAudioOutput:false,
+      textureRGBA8EstimateBytes:assets.uncompressedRGBA8Bytes, signedOffForLive:false,
     };
     download.disabled = false;
   }
@@ -105,7 +136,7 @@ function frame(now: number) {
   view.backdropEdge.alpha = Math.min(1, Math.max(0, ((layout.bottom - layout.top) / 580 - 1) * 5));
   view.animate(fx.frozen ? 0 : delta, undefined, undefined, elapsed < 0 ? undefined : elapsed,
     undefined, undefined, fx.directionDeg >= 0 ? (fx.frozen ? fx.contactMs : fx.cameraMs) : undefined, fx.directionDeg);
-  view.poseTramMaReceiver(fx.directionDeg, fx.cameraMs, fx.contactMs ?? CONTACT, fx.releaseMs ?? RELEASE);
+  view.poseTramMaReceiver(fx.directionDeg < 0 ? Number(heading.value) : fx.directionDeg, fx.cameraMs, fx.contactMs ?? CONTACT, fx.releaseMs ?? RELEASE);
   app.render(); running = false;
   if (!fx.active && !phase && !busy && !replay.disabled) { stop.disabled = true; castStatus.textContent = 'Sẵn sàng. Bấm Replay để phát lại.'; }
   if (!phase || busy) return;
@@ -113,7 +144,7 @@ function frame(now: number) {
   if (phase === 1) {
     if (now - warm < PERIOD) return;
     phase = 2; started = previousFrame = progressAt = now;
-    state.textContent = 'Đang đo…';
+    state.textContent = legStatus() + 'Đang đo…';
     return;
   }
   const interval = now - previousFrame;
@@ -129,18 +160,29 @@ function frame(now: number) {
   previousCastMs = elapsed;
   if (now - started >= requested * 1000) { finish(''); return; }
   if (now - progressAt >= 1000) {
-    state.textContent = 'Đang đo · ' + Math.floor((now - started) / 1000) + ' / ' + requested + ' giây';
+    state.textContent = legStatus() + 'Đang đo · ' + Math.floor((now - started) / 1000) + ' / ' + requested + ' giây';
     progressAt = now; textStats();
   }
 }
-async function cast(test: boolean) {
+function begin(mode: 'replay' | 'single' | 'all') {
   if (busy || phase || !preview || !scene) return;
-  const token = ++generation;
-  if (test) {
+  if (mode !== 'replay') {
     savedLoop = loop.checked; savedSound = sound.checked;
-    phase = 1; loop.checked = sound.checked = true; requested = Number(duration.value);
-    count = spikes = maxFrame = sum = cueCount = 0; previousCastMs = -1; report = undefined;
-    download.disabled = true; textStats(); state.textContent = 'Đang chuẩn bị lượt làm nóng…';
+    batchResults = [];
+    batchIndex = mode === 'all' ? 0 : -1;
+    if (batchIndex >= 0) { heading.value = String(allDirections[0]); updateBytes(); }
+    requested = batchIndex < 0 ? Number(duration.value) : duration.value === '15' ? PERIOD / 1000 : 300 / 8;
+    report = undefined; download.disabled = true;
+  }
+  void startLeg(mode === 'replay');
+}
+async function startLeg(replayOnly: boolean) {
+  if (!preview || !scene) return;
+  const token = ++generation, test = !replayOnly;
+  if (test) {
+    phase = 1; loop.checked = sound.checked = true;
+    count = spikes = maxFrame = sum = cueCount = 0; previousCastMs = -1;
+    textStats(); state.textContent = legStatus() + 'Đang chuẩn bị lượt làm nóng…';
   }
   busy = true; lock();
   castStatus.textContent = 'Đang chuẩn bị…';
@@ -155,7 +197,7 @@ async function cast(test: boolean) {
     if (token !== generation) return;
     if (test && !preview.soundPlaying) { finish('không mở được âm thanh'); return; }
     castStatus.textContent = preview.soundPlaying ? 'Đang phát · Vang Nhẹ' : sound.checked ? 'Đang phát · không mở được tiếng' : 'Đang phát · tắt tiếng';
-    if (test) { warm = performance.now(); state.textContent = 'Đang làm nóng một vòng…'; }
+    if (test) { warm = performance.now(); state.textContent = legStatus() + 'Đang làm nóng một vòng…'; }
   } catch (error) {
     if (token !== generation) return;
     if (test) finish('không phát được skill');
@@ -163,14 +205,15 @@ async function cast(test: boolean) {
     console.warn(error);
   } finally { if (token === generation) { busy = false; lock(); } }
 }
-replay.onclick = () => { void cast(false); };
-measure.onclick = () => { void cast(true); };
+replay.onclick = () => { begin('replay'); };
+measure.onclick = () => { begin('single'); };
+allHeadings.onclick = () => { begin('all'); };
 stop.onclick = () => {
   if (phase) finish('đã dừng thủ công');
-  else { generation++; busy = false; preview?.stop(); castStatus.textContent = 'Đã dừng.'; lock(); }
+  else { generation++; busy = false; preview?.stop(); running = true; castStatus.textContent = 'Đã dừng.'; lock(); }
 };
-heading.onchange = () => { updateBytes(); void cast(false); };
-sound.onchange = loop.onchange = () => { if (preview?.active) void cast(false); };
+heading.onchange = () => { updateBytes(); begin('replay'); };
+sound.onchange = loop.onchange = () => { if (preview?.active) begin('replay'); };
 download.onclick = () => {
   if (!report) return;
   const url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type:'application/json' }));
@@ -187,7 +230,8 @@ try {
   const under = new Container(), over = new Container();
   world.addChildAt(under, Math.min(world.getChildIndex(scene.caster), world.getChildIndex(scene.dummy)));
   world.addChild(over);
-  preview = new TramMaPreview({world, under, over, caster:from, impact:to, dummy:scene.dummy, shake, loop});
+  scene.compass.visible = false; // No aiming marks baked onto the QA art.
+  preview = new TramMaPreview({world, under, over, sideArt:qaSideArt, caster:from, impact:to, dummy:scene.dummy, shake, loop});
   let resizePending = false;
   new ResizeObserver(() => {
     if (resizePending) return;

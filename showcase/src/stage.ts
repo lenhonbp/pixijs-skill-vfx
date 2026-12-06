@@ -19,7 +19,7 @@ function painted(width: number, height: number, draw: (ctx: CanvasRenderingConte
 
 /** The room and the round arena the units stand on, painted in the same ground projection as the actors and the compass. */
 function atmosphere(ground: Ground) {
-  const { centre, range, squash } = ground, radius = range / 2 + 62;
+  const { centre, range, squash } = ground, radius = ground.arenaRadius ?? (range / 2 + 62);
   return painted(1000, 580, ctx => {
     const ellipse = (r: number, dy = 0) => ctx.ellipse(centre.x, centre.y + dy, r, r * squash, 0, 0, Math.PI * 2);
     const sky = ctx.createLinearGradient(0, 0, 0, 580);
@@ -84,7 +84,7 @@ function atmosphere(ground: Ground) {
   });
 }
 /** The ground the actors stand on: both always stand on opposite stations of a ring of diameter `range`, squashed by `squash`. */
-export interface Ground { centre: { x: number; y: number }; range: number; squash: number }
+export interface Ground { centre: { x: number; y: number }; range: number; squash: number; arenaRadius?: number }
 export function createStage(world: Container, from: { x: number; y: number }, to: { x: number; y: number }, art: { dummy: Texture }, ground: Ground) {
   // The painted room is 1000 × 580; when the camera pulls back for a tall effect it continues in the colour its vignetted edges fade to.
   // Its edges fade into that colour as the camera pulls back (`edge.alpha`), so the home framing looks exactly as painted.

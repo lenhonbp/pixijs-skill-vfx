@@ -12,7 +12,8 @@
 <header><div class="overline">LE NHON STUDIO / RELEASE REVIEW</div><h1>VFX QA</h1><p>Xem, đo và duyệt trước khi đưa lên showroom.</p></header>
 <section aria-label="Sân thử">
 <div class="skill"><div><h2>Vạn Kiếm Trảm Ma</h2><span>Vang Nhẹ · Bộ đầu tiên</span></div><code id="build">Build đang tải</code></div>
-<div id="arena" aria-label="Sân thử isometric"></div>
+<div class="stage-frame"><div id="arena" aria-label="Sân thử isometric"></div>
+<div class="stage-tag"><span>SÂN ISO 2.5D</span><strong id="stage-heading">45°</strong></div></div>
 <div class="toolbar">
 <label for="heading">Hướng <select id="heading" aria-label="Hướng thi triển"></select></label>
 <button id="replay" type="button">Replay</button>
@@ -27,9 +28,10 @@
 <p>Giữ trang ở phía trước. Chạy một vòng làm nóng, sau đó mới ghi số đo.</p>
 <div class="toolbar">
 <label for="duration">Thời gian <select id="duration"><option value="15">15 giây</option><option value="300" selected>300 giây</option></select></label>
-<button type="button" id="measure">Bắt đầu đo</button><button type="button" id="stop" disabled>Dừng</button>
+<button type="button" id="measure">Đo hướng này</button><button type="button" id="all-headings">Đo đủ 8 hướng</button><button type="button" id="stop" disabled>Dừng</button>
 <button type="button" id="download" disabled>Tải báo cáo JSON</button>
 </div>
+<p id="measure-hint" class="note"></p>
 <p class="status" id="state" role="status">Chưa đo trên thiết bị này.</p>
 <dl class="metrics"><div><dt>FPS trung bình</dt><dd id="fps">—</dd></div><div><dt>Khung dài nhất</dt><dd id="max">—</dd></div><div><dt>Khung ≥ 24 ms</dt><dd id="spikes">—</dd></div><div><dt>P99 khoảng khung</dt><dd id="p99">—</dd></div></dl>
 <dl class="info"><div><dt>Chạm / hết khựng</dt><dd>3,933 s / 4,067 s</dd></div><div><dt>Kết cấu RGBA8 ước tính</dt><dd id="texture">—</dd></div><div><dt>Asset tải cho lượt đầu</dt><dd id="transfer">—</dd></div><div><dt>Trạng thái phát hành</dt><dd>Chưa đưa lên live</dd></div></dl>

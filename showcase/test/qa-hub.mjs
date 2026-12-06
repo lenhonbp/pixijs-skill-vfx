@@ -59,7 +59,15 @@ try {
   await page.waitForFunction(()=>document.querySelector('#state').textContent.startsWith('Đang đo'));
   await page.locator('#stop').click();
   await page.waitForFunction(()=>document.querySelector('#state').textContent.includes('không hợp lệ'));
+  await page.locator('#all-headings').click();
+  await page.waitForFunction(() => document.querySelector('#state').textContent.startsWith('Đã đo đủ 8 hướng.'), undefined, {timeout:165000});
+  const [allFile] = await Promise.all([page.waitForEvent('download'),page.locator('#download').click()]);
+  const batch = JSON.parse(await readFile(await allFile.path(),'utf8'));
+  assert.ok(batch.valid && batch.mode==='eight-headings');
+  assert.deepEqual(batch.directions.map(row=>row.headingDeg),[0,45,90,135,180,225,270,315]);
+  assert.ok(batch.directions.every(row=>row.valid && row.durationObservedMs>=6600 &&
+    row.sampleCount>0 && row.visualContactLatenessVsPlaybackClockMs.length>=1));
   assert.deepEqual(errors,[]);assert.deepEqual(denied,[]);
-  console.log(JSON.stringify({mobile:settings,directions:[...directions],report,interruption:'invalid'},null,2));
+  console.log(JSON.stringify({mobile:settings,directions:[...directions],report,interruption:'invalid',batch:batch.directions.map(({headingDeg,sampleCount,durationObservedMs})=>({headingDeg,sampleCount,durationObservedMs}))},null,2));
   await page.close();
 } finally { await browser?.close(); await new Promise(r=>server.close(r)); }

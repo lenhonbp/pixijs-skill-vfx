@@ -8,7 +8,8 @@ import type { PreviewSkill } from './preview-skill';
 type Atlas = { meta: { image: string; related_multi_packs?: string[] }; frames: Record<string, Cell> };
 type Cell = { frame: { x: number; y: number; w: number; h: number }; pivot?: PointData };
 type Direction = { heading: ClimaxHeading; sides: [number, number][] };
-type Host = { world: Container; under: Container; over: Container; caster: PointData; impact: PointData; dummy: Container; shake: HTMLInputElement; loop: HTMLInputElement };
+export type PreviewSideArt = { body: Container; faceToward(dx: number, dy: number): void; draw(age: number): void; destroy(): void };
+type Host = { sideArt?: (root: Container) => PreviewSideArt; world: Container; under: Container; over: Container; caster: PointData; impact: PointData; dummy: Container; shake: HTMLInputElement; loop: HTMLInputElement };
 
 const root = new URL(import.meta.env.BASE_URL, location.href);
 const fx = (folder: string, file: string) => new URL('fx/' + folder + '/' + file, root).href;
@@ -25,8 +26,9 @@ async function json<T>(url: string, signal: AbortSignal): Promise<T> {
   return response.json();
 }
 
-function sideDummy(i: number) {
+function sideDummy(i: number, rigged = false) {
   const shadow = new Graphics().ellipse(0, 2, 17, 17 / Math.sqrt(3)).fill({ color: 0x000000, alpha: 0.35 });
+  if (rigged) return new Container({ label: 'tram-ma-side-' + i, children: [shadow] });
   const g = new Graphics({ label: 'tram-ma-side-body-' + i });
   g.roundRect(-6, -87, 12, 87, 4).fill(0x8e724f);
   g.roundRect(-22, -70, 44, 8, 4).fill(0xbca07b);
@@ -37,8 +39,9 @@ function sideDummy(i: number) {
 export class TramMaPreview implements PreviewSkill {
   private readonly under = new Container({ label: 'tram-ma-ground' });
   private readonly over = new Container({ label: 'tram-ma-air' });
-  private readonly sides = [sideDummy(0), sideDummy(1)];
+  private readonly sides: Container[];
   private readonly targets: Container[];
+  private readonly sideArt: readonly PreviewSideArt[];
   // x/y at rest, outward projected vector, and wave arrival. Actors in downloads
   // are supplied by the game; this reaction belongs to the stage placeholders only.
   private readonly sidePose = new Float64Array(10);
@@ -76,7 +79,9 @@ export class TramMaPreview implements PreviewSkill {
     });
   }
   constructor(private readonly host: Host) {
-    this.targets = [host.dummy, this.sides[0].children[1], this.sides[1].children[1]];
+    this.sides = [sideDummy(0, !!host.sideArt), sideDummy(1, !!host.sideArt)];
+    this.sideArt = host.sideArt ? this.sides.map(host.sideArt) : [];
+    this.targets = [host.dummy, this.sideArt[0]?.body ?? this.sides[0].children[1], this.sideArt[1]?.body ?? this.sides[1].children[1]];
     host.under.addChild(this.under); host.over.addChild(this.over);
     for (const side of this.sides) {
       side.visible = false;
@@ -169,6 +174,7 @@ export class TramMaPreview implements PreviewSkill {
         this.sidePose[p] = host.impact.x + offset[0]; this.sidePose[p + 1] = host.impact.y + offset[1];
         this.sidePose[p + 2] = offset[0] * recoil; this.sidePose[p + 3] = offset[1] * recoil;
         this.sidePose[p + 4] = tramMaWaveArrival(offset[0], offset[1]);
+        this.sideArt[i]?.faceToward(host.caster.x - this.sidePose[p], host.caster.y - this.sidePose[p + 1]);
         side.position.set(this.sidePose[p], this.sidePose[p + 1]);
         const index = host.world.getChildIndex(host.dummy);
         host.world.setChildIndex(side, Math.min(host.world.children.length - 2, index + (side.y >= host.impact.y ? 1 : 0)));
@@ -262,7 +268,8 @@ export class TramMaPreview implements PreviewSkill {
       const a = Math.min(1, Math.max(0, age / 148)), b = Math.min(1, Math.max(0, (age - 163) / 320));
       const distance = (1 - (1 - a) * (1 - a) * (1 - a)) * (1 - .39 * b * b * (3 - 2 * b));
       side.position.set(pose[p] + pose[p + 2] * distance, pose[p + 1] + pose[p + 3] * distance);
-      this.targets[i + 1].rotation = Math.sign(pose[p + 2]) * .135 * a * (1 - b);
+      if (this.sideArt[i]) this.sideArt[i].draw(age);
+      else this.targets[i + 1].rotation = Math.sign(pose[p + 2]) * .135 * a * (1 - b);
     }
   }
 
@@ -302,6 +309,7 @@ export class TramMaPreview implements PreviewSkill {
     this.stop();
     this.fx?.destroy(); this.fx = undefined;
     this.under.destroy({ children: true }); this.over.destroy({ children: true });
+    for (const art of this.sideArt) art.destroy();
     for (const side of this.sides) side.destroy({ children: true });
     return this.disposal = this.releaseAssets();
   }

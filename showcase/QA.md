@@ -34,3 +34,12 @@ npm run typecheck
 npm run build:showcase
 CHROMIUM_PATH=/path/to/chromium node showcase/test/qa-hub.mjs
 ```
+
+## Eight-heading pass
+
+Use the dedicated button rather than changing direction mid-measurement.
+The quick pass measures one full 6.6 s loop in every direction. Endurance
+measures 37.5 s in each direction (300 s of samples). Each direction gets
+one extra warm-up loop, excluded from the export. The JSON retains eight
+separate records. A manual stop, tab hide or lost audio clock invalidates
+the batch. Reactions and target rigs are QA-only, not baked gameplay.
