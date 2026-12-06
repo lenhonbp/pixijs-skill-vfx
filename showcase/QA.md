@@ -1,0 +1,36 @@
+# VFX QA — stable branch
+
+Cloudflare Pages branch `qa/vfx` owns the one QA entry point. The showroom
+branch, previous preview branches and library exports are not modified by
+promoting a candidate to this branch. The root emits one QA HTML page, no
+catalog/packs pointer, and only the approved candidate's assets.
+
+## Candidate and promotion
+
+1. Approve the effect and final sound before enqueueing it here. Keep the
+   original staged commit, approved WAV hash and runtime cue timings in the
+   candidate's manifest/receipt.
+2. Review all eight headings. On the target phone, run 300 s with the page
+   foregrounded. Export JSON with the build, heading, renderer, raw spike
+   offsets, FPS, max and p99. Rerun on a resize, interruption or audio fallback.
+   No result is an automatic release approval.
+3. A browser frame sample is presentation cadence, not a measurement of
+   acoustic A/V latency, actual GPU residency, hot-path allocations or thermal
+   state. Record physical sync and speaker audition separately. Record .vfxb
+   size and actual gate results before presenting the release decision.
+4. Promote the same verified pack by digest only after studio sign-off. Never
+   rebuild as part of swapping the live catalog pointer. Keep previous builds
+   for rollback without using their immutable URLs as the default review link.
+
+## Current candidate
+
+Vạn Kiếm Trảm Ma · Vang Nhẹ, audio reference `2004bd7`.
+One approved WAV used for all eight angles. Preview f118 contact and f122
+release, one shared 6.6 s audio/visual loop (including the 600 ms silent gap).
+The browser warms one full loop before starting measurement.
+
+```sh
+npm run typecheck
+npm run build:showcase
+CHROMIUM_PATH=/path/to/chromium node showcase/test/qa-hub.mjs
+```

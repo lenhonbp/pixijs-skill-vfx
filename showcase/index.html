@@ -1,44 +1,41 @@
 <!doctype html>
-<!-- Copyright (c) 2026 lenhonbp — MIT -->
-<html lang="en">
+<html lang="vi">
 <head>
-<meta charset="UTF-8">
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0d1117">
-<title>VFX Store • Game-Ready PixiJS Skill Effects</title>
-<meta name="description" content="28 free, game-ready 2.5D effects for PixiJS 7 and 8. Preview eight cast directions and four backdrops, then download complete effect kits. Packs and runtime are MIT licensed.">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="canonical" href="https://vfx.lenhon.dev/">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="VFX Store">
-<meta property="og:url" content="https://vfx.lenhon.dev/">
-<meta property="og:title" content="VFX Store • Game-Ready PixiJS Skill Effects">
-<meta property="og:description" content="28 effects. All free. Explore live 2.5D previews for PixiJS 7 + 8, then download complete kits. Packs and runtime are MIT licensed.">
-<meta property="og:image" content="https://vfx.lenhon.dev/og-preview.jpg">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="The Fireball effect burning the training dummy on the VFX Store stage">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="VFX Store • Game-Ready PixiJS Skill Effects">
-<meta name="twitter:description" content="28 effects. All free. Explore live 2.5D previews for PixiJS 7 + 8, then download complete kits. Packs and runtime are MIT licensed.">
-<meta name="twitter:image" content="https://vfx.lenhon.dev/og-preview.jpg">
+<meta name="theme-color" content="#0d1418">
+<meta name="robots" content="noindex,nofollow">
+<title>VFX QA · Le Nhon Studio</title>
 </head>
 <body>
-<div id="app"></div>
-<template id="preview-controls">
-  <div class="preview-controls">
-    <label for="skill-selector">Skill</label>
-    <select id="skill-selector">
-      <option value="" hidden>Catalog skill</option>
-      <option value="cu-kiem">Cự Kiếm</option>
-      <option value="van-kiem-tram-ma">Vạn Kiếm Trảm Ma</option>
-    </select>
-    <div class="preview-telemetry" aria-label="Preview telemetry">
-      <output id="preview-fps">— FPS</output>
-      <output id="preview-memory" title="Page heap delta per frame. Includes garbage collection; not an allocation audit.">Heap Δ n/a</output>
-      <output id="preview-hold">Hit-stop off</output>
-    </div>
-  </div>
-</template><script type="module" src="/src/main.ts"></script></body>
+<main>
+<header><div class="overline">LE NHON STUDIO / RELEASE REVIEW</div><h1>VFX QA</h1><p>Xem, đo và duyệt trước khi đưa lên showroom.</p></header>
+<section aria-label="Sân thử">
+<div class="skill"><div><h2>Vạn Kiếm Trảm Ma</h2><span>Vang Nhẹ · Bộ đầu tiên</span></div><code id="build">Build đang tải</code></div>
+<div id="arena" aria-label="Sân thử isometric"></div>
+<div class="toolbar">
+<label for="heading">Hướng <select id="heading" aria-label="Hướng thi triển"></select></label>
+<button id="replay" type="button">Replay</button>
+<label><input id="sound" type="checkbox" checked> Sound</label>
+<label><input id="loop" type="checkbox"> Loop</label>
+<input id="shake" type="checkbox" checked hidden>
+</div>
+<p id="cast" class="status" role="status">Đang tải sân thử…</p>
+</section>
+<section aria-labelledby="qa-label">
+<h2 id="qa-label">Đo trong trình duyệt</h2>
+<p>Giữ trang ở phía trước. Chạy một vòng làm nóng, sau đó mới ghi số đo.</p>
+<div class="toolbar">
+<label for="duration">Thời gian <select id="duration"><option value="15">15 giây</option><option value="300" selected>300 giây</option></select></label>
+<button type="button" id="measure">Bắt đầu đo</button><button type="button" id="stop" disabled>Dừng</button>
+<button type="button" id="download" disabled>Tải báo cáo JSON</button>
+</div>
+<p class="status" id="state" role="status">Chưa đo trên thiết bị này.</p>
+<dl class="metrics"><div><dt>FPS trung bình</dt><dd id="fps">—</dd></div><div><dt>Khung dài nhất</dt><dd id="max">—</dd></div><div><dt>Khung ≥ 24 ms</dt><dd id="spikes">—</dd></div><div><dt>P99 khoảng khung</dt><dd id="p99">—</dd></div></dl>
+<dl class="info"><div><dt>Chạm / hết khựng</dt><dd>3,933 s / 4,067 s</dd></div><div><dt>Kết cấu RGBA8 ước tính</dt><dd id="texture">—</dd></div><div><dt>Asset tải cho lượt đầu</dt><dd id="transfer">—</dd></div><div><dt>Trạng thái phát hành</dt><dd>Chưa đưa lên live</dd></div></dl>
+<p class="note">FPS đo khoảng giữa các khung trình duyệt. Báo cáo có độ trễ chạm theo đồng hồ phát, không thay cho đo tiếng phát ra từ loa. Số texture không bao gồm render target, mipmap hay trình điều khiển; đây chưa phải số bộ .vfxb.</p>
+</section>
+</main>
+<script type="module" src="/src/qa.ts"></script>
+</body>
 </html>

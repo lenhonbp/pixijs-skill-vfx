@@ -1,0 +1,48 @@
+{
+  "sheets": {
+    "climax-sword-00.webp": [
+      512,
+      1024
+    ],
+    "climax-sword-01.webp": [
+      512,
+      1024
+    ],
+    "climax-sword-02.webp": [
+      512,
+      1024
+    ],
+    "climax-sword-03.webp": [
+      512,
+      1024
+    ],
+    "climax-sword-04.webp": [
+      512,
+      1024
+    ],
+    "climax-sword-05.webp": [
+      512,
+      512
+    ],
+    "van-kiem-ground-marks-0.webp": [
+      832,
+      844
+    ],
+    "van-kiem-metal-lightning-0.webp": [
+      1872,
+      1444
+    ]
+  },
+  "uncompressedRGBA8Bytes": 25155840,
+  "sharedAssetBytes": 3513446,
+  "headingBytes": {
+    "0": 21258,
+    "45": 21352,
+    "90": 21257,
+    "135": 21275,
+    "180": 21266,
+    "225": 21278,
+    "270": 21271,
+    "315": 21260
+  }
+}
