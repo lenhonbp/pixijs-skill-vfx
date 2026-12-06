@@ -310,6 +310,9 @@ heavier skills exceed them because the selected pack alone is larger. The deskto
 from 3,000,000 to 3,100,000 bytes and the mobile target from 1,600,000 to 1,700,000 bytes when the
 shared lenhon.dev fonts (Inter and JetBrains Mono, latin + vietnamese, about 100 KB) joined the
 showcase's first load.
+The smoke test now budgets the app shell (everything except `.vfxb` packs: 880,000 bytes on desktop and
+mobile) and the selected pack (2,350,000 desktop / 900,000 mobile for the default effect, plus the
+1,500,000-byte mobile cap on every pack) separately instead of one total, so the numbers above are history.
 Container limits do not guarantee whole-page first-load limits. These are local
 measurements, not CDN-compressed transfer sizes or physical-device benchmarks;
 remeasure after asset or application changes.
