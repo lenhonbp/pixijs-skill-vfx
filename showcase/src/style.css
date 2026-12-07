@@ -427,6 +427,10 @@ h1 { margin-bottom: 10px; font-size: clamp(34px, 2.9vw, 44px); line-height: 1.1;
 .effect-step button:hover { color: var(--gold); border-color: #d6b47760; }
 @media (max-width: 720px) { .effect-step { display: none; } }
 
+/* A short viewport (a phone on its side) cannot hold a pinned preview plus the bar under it: the sticky dock would be taller than the
+   screen and the Details button below it could never be scrolled into view. There the preview scrolls with the page. */
+@media (max-width: 720px) and (max-height: 520px) { .dock { position: static; } html { scroll-padding-top: var(--lh-eco-height); } }
+
 /* Phone bottom sheet (src/sheet.ts). The trigger sits in the slim bar under the pinned stage, so nothing is fixed over the list. */
 .sheet-open { display: none; }
 .sheet { display: none; }
