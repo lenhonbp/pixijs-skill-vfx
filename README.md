@@ -61,7 +61,9 @@ node skills/lenhon-vfx/scripts/fetch-packs.mjs hoa-fireball --out public/vfx
   hit-stop. The showcase adds sound hints, looping and a cast synchronized to each pack's release cue.
 - **Measured zero-GC** — 50-100 concurrent skills at 60 and 120 FPS stay under
   100 B/frame of runtime allocation with no major GC; `npm run bench` gates it
-  and writes [benchmarks/latest.md](benchmarks/latest.md).
+  and writes [benchmarks/latest.md](benchmarks/latest.md). `npm run bench:zero-gc`
+  holds baked playback (1 and 10 live casts per pack) to < 0.5 B/frame and writes
+  [benchmarks/zero-gc.md](benchmarks/zero-gc.md).
 - **Stick-figure demo caster** — a procedural 3D skeleton (`showcase/src/stick-core.ts`, drawn
   with Pixi sprites in `stick.ts` or with Canvas2D in `stick-canvas.ts`, no
   sprite sheet) turned to any of the eight ground directions and projected with the packs'
