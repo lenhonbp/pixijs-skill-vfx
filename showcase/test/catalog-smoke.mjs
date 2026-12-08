@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 // Instanced packs come from their own catalog file, not the Free collection index.
-const instancedIds = JSON.parse(readFileSync(new URL('../src/instanced-catalog.json', import.meta.url), 'utf8')).packs.map(p => p.id);
+const instancedCatalog = JSON.parse(readFileSync(new URL('../src/instanced-catalog.json', import.meta.url), 'utf8'));
+const instancedIds = instancedCatalog.packs.map(p => p.id);
+const instancedUrls = instancedCatalog.packs.map(p => `${p.base.replace(/\/+$/, '')}/${p.release}/`);
 const total = collection => collection.length + instancedIds.length;
 
 const product = (page, id) => page.locator(`#list [data-product-id="${id}"]`);
@@ -24,7 +26,7 @@ const stageIsClean = page => page.evaluate(() => {
 });
 const playing = (page, id = null) => page.waitForFunction(expected =>
   document.getElementById('status').textContent.startsWith('Playing') &&
-  (!expected || window.__showcase.current?.manifest.id === expected), id);
+  (!expected || window.__showcase.current?.manifest.id === expected || window.__showcase.instanced()?.id === expected), id);
 
 function observePublicRequests(page) {
   const result = { packs: [], unexpected: [], errors: [] };
@@ -33,7 +35,7 @@ function observePublicRequests(page) {
     const address = new URL(request.url()), path = address.pathname;
     if (path.endsWith('.vfxb')) {
       result.packs.push(path);
-      if (!path.startsWith('/collection/packs/free/')) result.unexpected.push(address.href);
+      if (!path.startsWith('/collection/packs/free/') && !instancedUrls.some(prefix => address.href.startsWith(prefix))) result.unexpected.push(address.href);
     }
     if (path.includes('/previews/') || /\.(mp4|webm)$/.test(path) || /(?:^|\.)(?:itch\.io|gumroad\.com)$/.test(address.hostname)) {
       result.unexpected.push(address.href);
@@ -82,7 +84,11 @@ export async function catalogSmoke({ browser, url, collection }) {
     await page.goto(`${url}/collection/#product/kiem-hiep`); await ready(page);
     assert.deepEqual([new URL(page.url()).pathname, new URL(page.url()).hash], ['/collection/', ''], 'an obsolete product route falls back to the app root');
     assert.equal(await page.evaluate(() => history.length), 2, 'an obsolete product route is replaced rather than adding a navigation entry');
-    assert.deepEqual(desktop.packs, ['/collection/packs/free/hoa-fireball.vfxb']);
+    assert.deepEqual(desktop.packs.map(p => p.split('/').pop()), ['cu-kiem.vfxb']);
+    assert.equal(await page.locator('#list .skill').first().getAttribute('data-product-id'), 'cu-kiem');
+    assert.equal(await product(page, 'cu-kiem').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('#selected-name').textContent(), '⭐ Giant Sword [A15 Verified · Zero-GC]');
+    assert.equal(await page.locator('#selected-vi').textContent(), '⭐ Cự Kiếm [A15 Verified · Zero-GC]');
     await expectFreeCatalog(page, collection);
 
     const fire = collection.filter(pack => pack.element === 'hoa');
@@ -106,6 +112,7 @@ export async function catalogSmoke({ browser, url, collection }) {
     await expectFreeCatalog(page, collection);
     assert.equal(desktop.packs.length, 1, 'searching and filtering do not download other effects');
 
+    await product(page, 'hoa-fireball').click();
     await page.locator('#loop').check(); await playing(page, 'hoa-fireball');
     const directions = [
       ['up-left', -45], ['up', -90], ['up-right', -45], ['left', 0],
@@ -127,7 +134,10 @@ export async function catalogSmoke({ browser, url, collection }) {
     assert.equal(await page.evaluate(() => window.__showcase.vfx.stats().packs), 1, 'switching effects releases the previous pack');
     assert.equal(new URL(page.url()).pathname, '/collection/thuy-frost-nova/', 'an effect has its own path');
     await page.goBack(); await playing(page, 'hoa-fireball');
+    assert.equal(new URL(page.url()).pathname, '/collection/hoa-fireball/');
+    await page.goBack(); await playing(page, instancedCatalog.packs[0].assetId);
     assert.equal(new URL(page.url()).pathname, '/collection/', 'Back returns to the app root, which shows the default effect');
+    await page.goForward(); await playing(page, 'hoa-fireball');
     await page.goForward(); await playing(page, 'thuy-frost-nova');
     assert.equal(new URL(page.url()).pathname, '/collection/thuy-frost-nova/');
     await product(page, 'hoa-fireball').click(); await playing(page, 'hoa-fireball');
