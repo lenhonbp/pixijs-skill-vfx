@@ -463,7 +463,7 @@ function renderSelection() {
   const id = selectedId(), direction = castDirection(), variant = variantOf(selected, direction);
   el('category').textContent = `LIVE PREVIEW / ${labels[selected.element].toUpperCase()} · ${native[selected.element].toUpperCase()} / ${selected.category.toUpperCase()}`;
   const staged = isStaged(selected);
-  actions.hidden = el('integration').hidden = staged;
+  actions.classList.toggle('preview-only', staged); el('integration').hidden = staged;
   el('product-includes-title').textContent = staged ? 'In this preview' : 'In the download kit';
   if (staged) {
     el('product-includes').replaceChildren(...['Live preview in all eight directions', 'Mastered sound stem (Sound)', 'No download: this skill is preview-only'].map(text => Object.assign(document.createElement('li'), { textContent: text })));

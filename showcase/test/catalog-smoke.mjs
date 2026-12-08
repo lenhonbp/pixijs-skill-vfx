@@ -167,7 +167,14 @@ export async function catalogSmoke({ browser, url, collection }) {
     assert.equal(await page.locator('#selected-name').textContent(), '⭐ Myriad Swords [A15 Verified · 60FPS]');
     assert.equal(await page.locator('#selected-vi').textContent(), '⭐ Vạn Kiếm Trảm Ma [A15 Verified · 60FPS]');
     assert.equal(await product(page, 'van-kiem-tram-ma').getAttribute('aria-pressed'), 'true');
-    for (const selector of ['.actions', '#integration']) assert.equal(await page.locator(selector).isVisible(), false, `${selector}: the staged preview has no download`);
+    const noDownload = async () => {
+      for (const selector of ['#download-kit', '#copy-url', '#copy', '#integration']) assert.equal(await page.locator(selector).isVisible(), false, `${selector}: the staged preview has no download`);
+      assert.equal(await page.locator('#replay').isVisible(), true, 'Replay stays available');
+    };
+    await noDownload();
+    await page.setViewportSize({ width: 1100, height: 900 }); // midsize: Replay sits in the actions row
+    await noDownload();
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.waitForFunction(() => window.__showcase.preview().frame > 30);
     for (const [name, heading] of [['down-right', 45], ['down', 90], ['down-left', 135], ['left', 180], ['up-left', 225], ['up', 270], ['up-right', 315], ['right', 0]]) {
       await page.getByRole('button', { name: `Cast ${name}`, exact: true }).click(); await playing(page, 'van-kiem-tram-ma');
@@ -179,7 +186,7 @@ export async function catalogSmoke({ browser, url, collection }) {
     assert.ok(staged.every(([, status]) => status === 200), JSON.stringify(staged));
     await product(page, 'cu-kiem').click(); await playing(page, instancedCatalog.packs[0].assetId);
     assert.equal(await page.evaluate(() => window.__showcase.preview()), undefined, 'leaving the staged preview releases it');
-    assert.equal(await page.locator('.actions').isVisible(), true);
+    assert.equal(await page.locator('#download-kit').isVisible(), true);
     await page.getByRole('button', { name: 'Cast right', exact: true }).click(); await playing(page, instancedCatalog.packs[0].assetId);
     if (process.env.VFX_CATALOG_SCREENSHOT) {
       await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
