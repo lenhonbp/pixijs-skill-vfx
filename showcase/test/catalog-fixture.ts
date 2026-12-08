@@ -62,7 +62,7 @@ const view = createCatalogView(products, {
 }, render);
 function render(product: CatalogProduct) {
   document.getElementById('selected-name')!.textContent = product.name.en;
-  view.renderProduct(product); view.renderList(product);
+  view.renderProduct(product); view.updateSelection(product); // the same two calls the showcase makes (main.ts)
 }
 render(products[0]);
 (window as any).__catalogFixture = {
