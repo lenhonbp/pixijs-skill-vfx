@@ -1,10 +1,10 @@
-// Copyright (c) 2026 lenhonbp <lenhonbp@gmail.com> — https://github.com/lenhonbp/pixijs-skill-vfx
+// Copyright (c) 2026 Le Nhon Studio <contact@lenhon.dev> — https://github.com/lenhonbp/pixijs-skill-vfx
 // SPDX-License-Identifier: MIT
 // Instanced LVFX packs (`format: "lenhon-vfx-instanced"`): one LVFX container per bake direction holding a JSON manifest,
 // the texture sheets and an LVQT v2 track. Every keyframe lists affine quads (x, y, a, b, c, d, u0, v0, u1, v1, alpha)
 // anchored to the caster's feet, the target's feet or the viewport centre. Playback only writes sprite transforms.
 import { Container, Sprite, Texture } from 'pixi.js';
-import { frameTexture, setMatrix } from './compat.js';
+import { applyMatrix, frameTexture, scratchMatrix, scratchPosition, scratchScale } from './compat.js';
 import { readLvfx } from './format.js';
 
 export const INSTANCED_FORMAT = 'lenhon-vfx-instanced';
@@ -286,6 +286,8 @@ export class InstancedPlayback {
   private under: Container;
   private over: Container;
   private dead = false;
+  /** pack.bakedRange, read once: a getter returning a float to place() would box it on every cast. */
+  private readonly baked: number;
   private underCount = 0;
   private overCount = 0;
   frame = -1;
@@ -295,6 +297,7 @@ export class InstancedPlayback {
     this.contactMs = m.impact?.contactMs ?? m.durationMs;
     this.contactFrame = contactFrameOf(pack.track, this.contactMs, m.durationMs);
     this.under = options.under; this.over = options.over ?? options.under;
+    this.baked = pack.bakedRange;
     const capacity = m.local.peakQuads + m.viewport.peakQuads;
     for (const [list, parent] of [[this.underSprites, this.under], [this.overSprites, this.over]] as const) {
       if (list === this.overSprites && this.over === this.under) break;
@@ -302,10 +305,10 @@ export class InstancedPlayback {
     }
     this.place(options);
   }
-  /** Moves the anchors (and rescales) without restarting; allocation-free. */
+  /** Moves the anchors (and rescales) without restarting. What it allocates is measured in benchmarks/zero-gc-instanced.md. */
   place(options: Pick<InstancedPlayOptions, 'caster' | 'target' | 'scale' | 'viewport' | 'shake'>): void {
     const { caster, target } = options;
-    const range = Math.hypot(target.x - caster.x, target.y - caster.y), baked = this.pack.bakedRange;
+    const range = Math.hypot(target.x - caster.x, target.y - caster.y), baked = this.baked;
     this.scale = typeof options.scale === 'number' ? options.scale : baked > 0 && range > 0 ? range / baked : 1;
     this.viewportScale = options.viewport?.scale ?? this.scale;
     this.shakeScale = options.shake ?? this.shakeScale;
@@ -350,7 +353,11 @@ export class InstancedPlayback {
       let x = q[i] + (flash ? 0 : sx), y = q[i + 1] + (flash ? 0 : sy);
       if (q[i + 6] > q[i + 8]) { x += ax; y += ay; ax = -ax; ay = -ay; }
       if (q[i + 7] > q[i + 9]) { x += bx; y += by; bx = -bx; by = -by; }
-      setMatrix(sprite, k * ax / w, k * ay / w, k * bx / h, k * by / h, a[anchor] + k * x, a[anchor + 1] + k * y);
+      // Filled here, not passed to setMatrix: V8 boxes every fractional argument of a call it does not inline (compat.ts).
+      const mb = k * ay / w, mc = k * bx / h, mat = scratchMatrix;
+      mat.a = scratchScale.x = k * ax / w; mat.b = mb; mat.c = mc; mat.d = scratchScale.y = k * by / h;
+      mat.tx = scratchPosition.x = a[anchor] + k * x; mat.ty = scratchPosition.y = a[anchor + 1] + k * y;
+      applyMatrix(sprite, mb !== 0 || mc !== 0);
       sprite.alpha = q[i + 10];
       sprite.visible = true;
     }
