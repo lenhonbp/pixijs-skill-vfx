@@ -15,6 +15,9 @@ import { timelineOf } from './stick';
 import { productDefinitions, resolveCatalog } from './catalog';
 import type { CatalogProduct, ProductDefinition } from './catalog';
 import instancedCatalog from './instanced-catalog.json';
+import stagedCatalog from './staged-catalog.json';
+import type { TramMaPreview } from './tram-ma-preview';
+import { sampleTramMaCamera } from './tram-ma-camera';
 import { createCatalogView } from './catalog-view';
 import { zip } from './zip';
 import { effectDescription, effectPath, effectTitle, SITE } from './seo.mjs';
@@ -108,6 +111,9 @@ interface Entry extends Variant {
 }
 const instancedPacks = instancedCatalog.packs as Entry[];
 const isInstanced = (p: Entry) => p.format === 'lenhon-vfx-instanced';
+// Staged previews (showcase/src/staged-catalog.json): a runtime-composed skill played from same-origin fx/ assets, with no download.
+const stagedPacks = stagedCatalog.packs as Entry[];
+const isStaged = (p: Entry) => p.format === 'lenhon-vfx-staged-preview';
 const instancedUrl = (p: Entry, file: string) => `${p.base!.replace(/\/+$/, '')}/${p.release}/${file}`;
 // The app root is the folder that holds assets/ and packs/. An effect's own page (`<id>/index.html`) loads the same bundle from one
 // level down, so the root is taken from where the bundle lives, not from the page's URL.
@@ -125,7 +131,7 @@ function arrowIcon(degrees: number, size = 16) {
   return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14m-6-6 6 6-6 6" transform="rotate(${degrees} 12 12)"/></svg>`;
 }
 // The headline number is the catalog's own count, never a typed-in figure.
-const freeCount = productDefinitions.filter(product => product.tier === 'free').length + instancedCatalog.products.length;
+const freeCount = productDefinitions.filter(product => product.tier === 'free').length + instancedCatalog.products.length + stagedCatalog.products.length;
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
 <a class="skip-link" href="#library">Skip to the effect library</a>
 <header class="site-header">
@@ -214,7 +220,7 @@ const indexRequest = fetch(`${packsBase}index.json`).then(response => {
 indexRequest.catch(() => {}); // the failure is raised where the index is awaited below
 void indexRequest.then(list => {
   const named = [location.hash.slice(1).split('/')[0], pathEffectId()]; // a legacy "#id" link, or the effect's own path
-  if (location.hash.startsWith('#product/') || named.some(id => instancedPacks.some(p => p.id === id))) return;
+  if (location.hash.startsWith('#product/') || named.some(id => [...instancedPacks, ...stagedPacks].some(p => p.id === id))) return;
   const explicit = named.map(id => list.find(p => p.id === id)).find(Boolean);
   const entry = explicit ?? (instancedPacks.some(p => p.id === 'cu-kiem') ? undefined : list.find(p => p.id === 'hoa-fireball'));
   if (!entry) return;
@@ -314,13 +320,13 @@ const packs = [...await indexRequest.catch(error => {
   resize.disconnect();
   app.destroy(true, { children: true });
   throw error;
-}), ...instancedPacks];
+}), ...instancedPacks, ...stagedPacks];
 const FEATURED_PRODUCT_IDS = ['cu-kiem', 'van-kiem-tram-ma'] as const;
 const featuredRank = (id: string) => {
   const index = FEATURED_PRODUCT_IDS.indexOf(id as (typeof FEATURED_PRODUCT_IDS)[number]);
   return index === -1 ? FEATURED_PRODUCT_IDS.length : index;
 };
-const products = resolveCatalog(packs, [...productDefinitions, ...instancedCatalog.products as ProductDefinition[]])
+const products = resolveCatalog(packs, [...productDefinitions, ...instancedCatalog.products as ProductDefinition[], ...stagedCatalog.products as ProductDefinition[]])
   .sort((a, b) => featuredRank(a.id) - featuredRank(b.id));
 let selected = packs.find(p => p.id === 'cu-kiem') ?? packs.find(p => p.id === 'hoa-fireball')!, current: Playback | undefined, request = 0;
 let activeProduct = products.find(p => p.tier === 'free' && p.packId === selected.id)!;
@@ -357,7 +363,7 @@ function unloadOthers(id: string) {
 }
 const bakedDirections = (p: Entry) => [0, ...Object.keys(p.directions ?? {}).map(Number)];
 // Instanced packs bake all eight ground directions (0 = right, 90 = toward the camera) and never mirror.
-const castDirection = () => isInstanced(selected) ? ((aim % 360) + 360) % 360 : packDirection(from, to, SQUASH, bakedDirections(selected)).direction;
+const castDirection = () => isInstanced(selected) || isStaged(selected) ? ((aim % 360) + 360) % 360 : packDirection(from, to, SQUASH, bakedDirections(selected)).direction;
 const fileOf = (id: string, direction: number, mobile: boolean) => {
   const p = packs.find(e => e.id === id);
   return p && isInstanced(p) ? variantOf(p, direction).file! : `${id}${direction ? '@' + direction : ''}${mobile ? '.m' : ''}.vfxb`;
@@ -402,6 +408,7 @@ const catalogView = createCatalogView(products, { colors, labels, native, icons 
 function showProduct(product: CatalogProduct, play = true) {
   ++request;
   current?.stop(); current = undefined; stopInstanced(); stopSwordAudio(); scene.reset(); loading(false);
+  if (product.tier !== 'free' || product.packId !== tramMaId) leaveTramMa();
   activeProduct = product;
   if (product.tier === 'free') {
     selected = packs.find(p => p.id === product.packId)!;
@@ -455,6 +462,14 @@ function renderSelection() {
   }
   const id = selectedId(), direction = castDirection(), variant = variantOf(selected, direction);
   el('category').textContent = `LIVE PREVIEW / ${labels[selected.element].toUpperCase()} · ${native[selected.element].toUpperCase()} / ${selected.category.toUpperCase()}`;
+  const staged = isStaged(selected);
+  actions.hidden = el('integration').hidden = staged;
+  el('product-includes-title').textContent = staged ? 'In this preview' : 'In the download kit';
+  if (staged) {
+    el('product-includes').replaceChildren(...['Live preview in all eight directions', 'Mastered sound stem (Sound)', 'No download: this skill is preview-only'].map(text => Object.assign(document.createElement('li'), { textContent: text })));
+    el('product-compatibility').replaceChildren(Object.assign(document.createElement('li'), { textContent: 'PixiJS 8 · source runtime' }));
+    catalogView.updateSelection(activeProduct); return;
+  }
   el('integration').querySelector('.section-heading span')!.textContent = isInstanced(selected) ? 'Factory Instanced LVFX · v3' : 'npm i @lenhonbp/pixijs-vfx-runtime';
   el('snippet').textContent = isInstanced(selected)
     ? 'Factory Instanced LVFX (v3). The current npm release does not load this format. Use the linked source runtime.'
@@ -477,6 +492,7 @@ async function cast() {
   if (activeProduct.tier !== 'free') return;
   const token = ++request, id = selectedId();
   current?.stop(); current = undefined; stopInstanced(); stopSwordAudio(); scene.reset(); loading(true); unloadOthers(id);
+  if (isStaged(selected)) { releaseInstanced(); return castTramMa(token); }
   if (isInstanced(selected)) {
     if (el<HTMLInputElement>('sound').checked) await enableAudio().catch(() => {});
     if (token === request) return castInstanced(token);
@@ -625,9 +641,59 @@ function instancedReadme(p: Entry): string {
     'Docs: https://github.com/lenhonbp/pixijs-skill-vfx/blob/main/docs/pack-format.md', 'Support: contact@lenhon.dev', '',
   ].join('\n');
 }
+// Vạn Kiếm Trảm Ma: the staged preview module (and its fx/ assets) loads only when the skill is chosen.
+let tramMa: TramMaPreview | undefined, tramMaDisposal: Promise<void> | undefined, tramMaPlaying = false;
+const tramMaId = 'van-kiem-tram-ma', tramMaTimeline = { move: 'open' as const, windup: 0, release: 1400 };
+const tramMaShot = { x: CENTRE.x, top: 0, bottom: 580 };
+function moveTramMaCamera(elapsed: number) {
+  const fx = tramMa!, shot = tramMaShot;
+  sampleTramMaCamera(shot, from, to, 1000 / 580, elapsed >= 0 ? elapsed : fx.cameraMs, fx.launchMs ?? tramMaTimeline.release, fx.contactMs ?? 4000, fx.releaseMs ?? 4150);
+  camera.x = shot.x; camera.top = shot.top; camera.bottom = shot.bottom; // switching away eases back to the home shot from here
+  app.stage.scale.set(580 / (shot.bottom - shot.top)); app.stage.pivot.set(shot.x, (shot.top + shot.bottom) / 2); app.stage.position.set(500, 290);
+  scene.backdropEdge.alpha = Math.min(1, Math.max(0, ((shot.bottom - shot.top) / 580 - 1) * 5));
+}
+function leaveTramMa() {
+  scene.poseTramMaReceiver(-1, -1, Infinity, Infinity);
+  tramMaPlaying = false;
+  if (!tramMa) return;
+  const old = tramMa; tramMa = undefined;
+  tramMaDisposal = old.destroy().catch(error => { console.warn(error); });
+}
+async function tramMaInstance() {
+  const { TramMaPreview } = await import('./tram-ma-preview');
+  await tramMaDisposal;
+  return tramMa ??= new TramMaPreview({ world, under: fxUnder, over: fxOver, caster: from, impact: to, dummy: scene.dummy, loop: el<HTMLInputElement>('loop'), shake: el<HTMLInputElement>('shake') });
+}
+async function castTramMa(token: number) {
+  tramMaPlaying = false; tramMa?.stop();
+  try {
+    const sound = el<HTMLInputElement>('sound').checked;
+    if (sound) await enableAudio().catch(() => {});
+    const skill = await tramMaInstance();
+    if (token !== request || !isStaged(selected)) return;
+    scene.prepare(tramMaTimeline);
+    await skill.start(castDirection(), sound ? audio : undefined);
+    if (token !== request) return;
+    loading(false); tramMaPlaying = true;
+    el('status').textContent = 'Playing · ' + sizeLabel() + (sound && !skill.soundPlaying ? ' · Sound unavailable' : '');
+  } catch (error) {
+    if (token !== request) return;
+    loading(false); leaveTramMa(); scene.reset();
+    el('status').textContent = 'Could not play. Replay to retry.'; console.warn(error);
+  }
+}
 const swordPose = swordStagePose();
 const handAnchor = { x: 0, y: 0 }; // the pack's hand_r anchor, reused every frame: the caster's right hand goes there at the release
 app.ticker.add((ticker: any) => {
+  if (tramMa && isStaged(selected)) {
+    const elapsed = tramMa.tick(performance.now()), frozen = tramMa.frozen;
+    moveTramMaCamera(elapsed);
+    if (tramMaPlaying && !tramMa.active) { tramMaPlaying = false; el('status').textContent = 'Ready · ' + sizeLabel(); }
+    scene.animate(frozen ? 0 : ticker.deltaMS, undefined, undefined, elapsed < 0 ? undefined : elapsed, undefined, undefined,
+      tramMa.directionDeg >= 0 ? (frozen ? tramMa.contactMs : tramMa.cameraMs) : undefined, tramMa.directionDeg);
+    scene.poseTramMaReceiver(tramMa.directionDeg, tramMa.cameraMs, tramMa.contactMs ?? Infinity, tramMa.releaseMs ?? Infinity);
+    return;
+  }
   moveCamera(ticker.deltaMS, instancedRun && Math.max(0, performance.now() - instancedRun.t0));
   const instancedMs = tickInstanced();
   const run = instancedRun;
@@ -672,7 +738,7 @@ function renderAim() {
 }
 renderAim();
 el('loop').onchange = () => void cast();
-el('sound').onchange = () => { if (el<HTMLInputElement>('sound').checked) void enableAudio().catch(() => {}); else stopSwordAudio(); };
+el('sound').onchange = () => { if (isStaged(selected)) { void cast(); return; } if (el<HTMLInputElement>('sound').checked) void enableAudio().catch(() => {}); else stopSwordAudio(); };
 el('shake').onchange = () => { vfx.shakeEnabled = el<HTMLInputElement>('shake').checked; if (instancedRun) instancedRun.playback.shake = vfx.shakeEnabled ? 1 : 0; };
 function flash(id: string, text: string) {
   const button = el(id); button.dataset.label ??= button.innerHTML;
@@ -683,10 +749,10 @@ async function copy(id: string, text: string) {
   try { await navigator.clipboard.writeText(text); flash(id, 'Copied ✓'); } catch { flash(id, 'Copy failed'); }
 }
 const assetUrl = (file: string) => isInstanced(selected) ? instancedUrl(selected, file) : new URL(`${packsBase}${file}`, location.href).href;
-el('copy').onclick = () => { if (activeProduct.tier === 'free') void copy('copy', el('snippet').textContent!); };
-el('copy-url').onclick = () => { if (activeProduct.tier === 'free') void copy('copy-url', assetUrl(fileOf(selectedId(), castDirection(), false))); };
+el('copy').onclick = () => { if (activeProduct.tier === 'free' && !isStaged(selected)) void copy('copy', el('snippet').textContent!); };
+el('copy-url').onclick = () => { if (activeProduct.tier === 'free' && !isStaged(selected)) void copy('copy-url', assetUrl(fileOf(selectedId(), castDirection(), false))); };
 el('download-kit').onclick = async () => {
-  if (activeProduct.tier !== 'free') return;
+  if (activeProduct.tier !== 'free' || isStaged(selected)) return;
   const pack = selected, id = pack.id, button = el<HTMLButtonElement>('download-kit');
   if (button.getAttribute('aria-busy') === 'true') return;
   button.setAttribute('aria-busy', 'true');
@@ -794,7 +860,17 @@ window.addEventListener('keydown', event => {
   event.preventDefault(); stepEffect(event.key === ']' ? 1 : -1);
 });
 renderSelection();
-if (activeProduct.tier === 'free' && isInstanced(selected)) {
+if (activeProduct.tier === 'free' && isStaged(selected)) {
+  loading(true);
+  const initialToken = ++request;
+  try {
+    const skill = await tramMaInstance();
+    await skill.init(castDirection());
+    if (initialToken === request) { loading(false); el('status').textContent = 'Ready · ' + sizeLabel(); }
+  } catch (error) {
+    if (initialToken === request) { loading(false); el('status').textContent = 'Preview download failed. Tap Replay to retry.'; console.warn(error); }
+  }
+} else if (activeProduct.tier === 'free' && isInstanced(selected)) {
   loading(true);
   const initialToken = ++request;
   try {
@@ -818,7 +894,7 @@ if (activeProduct.tier === 'free' && isInstanced(selected)) {
     if (initialToken === request) { loading(false); el('status').textContent = 'Pack download failed. Tap Replay to retry.'; }
   }
 } else app.stop();
-(window as any).__showcase = { vfx, app, packs: packs.filter(p => !isInstanced(p)), instancedPacks, products, from, to, world, scene, animate: scene.animate, cast, setBackground, get current() { return current; }, instanced: () => instancedRun && { id: instancedRun.playback.pack.manifest.id, direction: instancedRun.playback.pack.manifest.direction, frame: instancedRun.playback.frame, ms: instancedRun.ms, sprites: [...fxUnder.children, ...fxOver.children].filter(c => c.visible).length, audio: !!instancedRun.source }, audioState: () => audio?.state, select(id: string) {
+(window as any).__showcase = { vfx, app, packs: packs.filter(p => !isInstanced(p) && !isStaged(p)), instancedPacks, stagedPacks, products, from, to, world, scene, animate: scene.animate, cast, setBackground, get current() { return current; }, instanced: () => instancedRun && { id: instancedRun.playback.pack.manifest.id, direction: instancedRun.playback.pack.manifest.direction, frame: instancedRun.playback.frame, ms: instancedRun.ms, sprites: [...fxUnder.children, ...fxOver.children].filter(c => c.visible).length, audio: !!instancedRun.source }, audioState: () => audio?.state, preview: () => tramMa && { id: tramMaId, heading: tramMa.directionDeg, frame: tramMa.frame, active: tramMa.active, frozen: tramMa.frozen, sound: tramMa.soundPlaying }, select(id: string) {
   const product = products.find(p => p.id === id);
   if (!product) throw new Error('Unknown catalog product: ' + id);
   showProduct(product, false);
@@ -850,7 +926,7 @@ const updateDockHeight = () => document.documentElement.style.setProperty('--doc
 new ResizeObserver(updateDockHeight).observe(dock); phone.addEventListener('change', updateDockHeight);
 window.addEventListener('pagehide', event => {
   if (event.persisted) return;
-  releaseInstanced(); resize.disconnect(); vfx.destroy(); stopSwordAudio(); void audio?.close(); app.destroy(true, { children: true });
+  leaveTramMa(); releaseInstanced(); resize.disconnect(); vfx.destroy(); stopSwordAudio(); void audio?.close(); app.destroy(true, { children: true });
 }, { once: true });
 }
 void startShowcase().catch(error => {

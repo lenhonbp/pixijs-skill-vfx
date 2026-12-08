@@ -1,0 +1,424 @@
+{
+  "format": "lenhon-sfx/1",
+  "cadence": "five-beat",
+  "tier": "ultimate",
+  "hitStopMs": 150,
+  "hitStopBand": [
+    120,
+    250
+  ],
+  "sampleRate": 48000,
+  "channels": 1,
+  "targetLufs": -14,
+  "truePeakCeilingDb": -1.1,
+  "onsetThresholdDbfs": -40,
+  "maxOnsetMs": 5,
+  "target_lufs": -14,
+  "true_peak_limit": -1.1,
+  "onset_tolerance_ms": 4.875,
+  "formats": [
+    "webm",
+    "opus",
+    "mp3",
+    "wav"
+  ],
+  "encoder": "ffmpeg version 4.4.2-0ubuntu0.22.04.1 Copyright (c) 2000-2021 the FFmpeg developers",
+  "cues": [
+    {
+      "id": "buildup",
+      "beat": 1,
+      "soundId": 0,
+      "name": "Buildup",
+      "prompt": "Sword aura resonance gathering: shimmering inharmonic steel ring rising in pitch under a high-pitched whoosh that sweeps upward and swells, no reverb tail, starts instantly",
+      "mixDb": -7,
+      "fixedLength": false,
+      "sync_anchor_ms": 0,
+      "fits_range_ms": [
+        0,
+        900
+      ],
+      "target_lufs": -14,
+      "true_peak_limit": -1.1,
+      "onset_tolerance_ms": 4.875,
+      "source": {
+        "kind": "synth",
+        "recipe": "aura",
+        "seed": 20269121
+      },
+      "vocalGate": {
+        "frames": 87,
+        "gatedFrames": 0,
+        "gatedMs": 0,
+        "maxReductionDb": 0
+      },
+      "samples": 43200,
+      "durationMs": 900,
+      "lufs": -14,
+      "truePeakDb": -1.33,
+      "onsetMs": 0.063,
+      "leadTrimMs": 0,
+      "tailTrimMs": 0,
+      "sourceSamples": 43200,
+      "files": {
+        "webm": {
+          "file": "buildup.webm",
+          "mime": "audio/webm; codecs=opus",
+          "bytes": 13334,
+          "sha256": "8d1f069a6e8a299a59ee906f6c2b4576fed06de015547ce6dc457ddbd3525afd",
+          "onsetMs": 0.063,
+          "lufs": -14,
+          "truePeakDb": -1.26,
+          "durationMs": 900
+        },
+        "opus": {
+          "file": "buildup.opus",
+          "mime": "audio/ogg; codecs=opus",
+          "bytes": 12724,
+          "sha256": "2a7657b9223987cc2773c18c5f2df3fe8d896129c050867009ec977f4f0a0d00",
+          "onsetMs": 0.063,
+          "lufs": -14,
+          "truePeakDb": -1.26,
+          "durationMs": 900
+        },
+        "mp3": {
+          "file": "buildup.mp3",
+          "mime": "audio/mpeg",
+          "bytes": 12500,
+          "sha256": "0ed5566fbd20cd41ee6f093b8b7ae8f819ce7ddc7a379bfe266d99acac3ebaf6",
+          "onsetMs": 0.063,
+          "lufs": -14,
+          "truePeakDb": -1.25,
+          "durationMs": 900
+        },
+        "wav": {
+          "file": "buildup.wav",
+          "mime": "audio/wav",
+          "bytes": 172844,
+          "sha256": "a273f3c81da7d51de2494258abc44a647dfad461f1cabbab92f2984cd7994f27",
+          "onsetMs": 0.063,
+          "lufs": -14,
+          "truePeakDb": -1.33,
+          "durationMs": 900
+        }
+      }
+    },
+    {
+      "id": "telegraph",
+      "beat": 2,
+      "soundId": 1,
+      "name": "Telegraph",
+      "prompt": "Metallic anticipation hum: low resonant steel drone with slow beating and a faint ring-modulated shimmer, tense, swelling, starts instantly",
+      "mixDb": -9,
+      "fixedLength": false,
+      "sync_anchor_ms": 0,
+      "fits_range_ms": [
+        0,
+        600
+      ],
+      "target_lufs": -14,
+      "true_peak_limit": -1.1,
+      "onset_tolerance_ms": 4.875,
+      "source": {
+        "kind": "synth",
+        "recipe": "hum",
+        "seed": 20277040
+      },
+      "vocalGate": {
+        "frames": 57,
+        "gatedFrames": 0,
+        "gatedMs": 0,
+        "maxReductionDb": 0
+      },
+      "samples": 28800,
+      "durationMs": 600,
+      "lufs": -14,
+      "truePeakDb": -1.24,
+      "onsetMs": 0.083,
+      "leadTrimMs": 0,
+      "tailTrimMs": 0,
+      "sourceSamples": 28800,
+      "files": {
+        "webm": {
+          "file": "telegraph.webm",
+          "mime": "audio/webm; codecs=opus",
+          "bytes": 8989,
+          "sha256": "4b8f1ea14fe8b176626753c5b593781cfe17e8b63b528739c21170ca34ddf499",
+          "onsetMs": 0.083,
+          "lufs": -14.01,
+          "truePeakDb": -1.12,
+          "durationMs": 600
+        },
+        "opus": {
+          "file": "telegraph.opus",
+          "mime": "audio/ogg; codecs=opus",
+          "bytes": 8463,
+          "sha256": "db2121732e6c96538b3ba01c092d6cea6512b5a3589e703acf36b8fc8d42e0e9",
+          "onsetMs": 0.083,
+          "lufs": -14.01,
+          "truePeakDb": -1.12,
+          "durationMs": 600
+        },
+        "mp3": {
+          "file": "telegraph.mp3",
+          "mime": "audio/mpeg",
+          "bytes": 6668,
+          "sha256": "4b6d32740f970683bb5cd6c2b355f56d9ca576e9c60508c6249884f2b75a9d8f",
+          "onsetMs": 0.083,
+          "lufs": -14,
+          "truePeakDb": -1.23,
+          "durationMs": 600
+        },
+        "wav": {
+          "file": "telegraph.wav",
+          "mime": "audio/wav",
+          "bytes": 115244,
+          "sha256": "a0267fd78b8bb6f83273d32f498a3cf38acab6ab963232b847f6ca3251d776ea",
+          "onsetMs": 0.083,
+          "lufs": -14,
+          "truePeakDb": -1.24,
+          "durationMs": 600
+        }
+      }
+    },
+    {
+      "id": "hold",
+      "beat": 3,
+      "soundId": 2,
+      "name": "Hold",
+      "prompt": "Hit-stop: sub-bass drop falling from 70 Hz to 30 Hz while all high frequencies are low-pass filtered into silence, a vacuum before the blow",
+      "mixDb": -5,
+      "fixedLength": true,
+      "sync_anchor_ms": 0,
+      "fits_range_ms": [
+        120,
+        250
+      ],
+      "target_lufs": -14,
+      "true_peak_limit": -1.1,
+      "onset_tolerance_ms": 4.875,
+      "source": {
+        "kind": "synth",
+        "recipe": "subdrop",
+        "seed": 20284959
+      },
+      "vocalGate": {
+        "frames": 12,
+        "gatedFrames": 0,
+        "gatedMs": 0,
+        "maxReductionDb": 0
+      },
+      "samples": 7200,
+      "durationMs": 150,
+      "lufs": -14,
+      "truePeakDb": -3.15,
+      "onsetMs": 0.083,
+      "leadTrimMs": 0,
+      "tailTrimMs": 0,
+      "sourceSamples": 7200,
+      "files": {
+        "webm": {
+          "file": "hold.webm",
+          "mime": "audio/webm; codecs=opus",
+          "bytes": 3443,
+          "sha256": "49023fe68411c347eda000cb7f468b38443e3041208901b43f1f2f345826a5a8",
+          "onsetMs": 0.083,
+          "lufs": -13.99,
+          "truePeakDb": -2.93,
+          "durationMs": 150
+        },
+        "opus": {
+          "file": "hold.opus",
+          "mime": "audio/ogg; codecs=opus",
+          "bytes": 3054,
+          "sha256": "f672984ec047c7c81689ec128179bc6df379177a403869544c01db1bd53cae68",
+          "onsetMs": 0.083,
+          "lufs": -13.99,
+          "truePeakDb": -2.93,
+          "durationMs": 150
+        },
+        "mp3": {
+          "file": "hold.mp3",
+          "mime": "audio/mpeg",
+          "bytes": 2276,
+          "sha256": "bf5cc17d5303c302201c09c8ffae84fe2a05d1f7ac7557ce751c1eb80876fcb7",
+          "onsetMs": 0.063,
+          "lufs": -14,
+          "truePeakDb": -3.13,
+          "durationMs": 150
+        },
+        "wav": {
+          "file": "hold.wav",
+          "mime": "audio/wav",
+          "bytes": 28844,
+          "sha256": "a444d6705129685ca7c0ff96bc88056cb0b0a6608460f1789ac0742a7bd4cfd8",
+          "onsetMs": 0.083,
+          "lufs": -14,
+          "truePeakDb": -3.15,
+          "durationMs": 150
+        }
+      }
+    },
+    {
+      "id": "impact",
+      "beat": 4,
+      "soundId": 3,
+      "name": "Impact",
+      "prompt": "Massive impact: heavy clatter of dozens of steel swords crashing down, ground rupture with a deep boom and rumble, stone shattering into fragments, starts on the first sample",
+      "mixDb": -3,
+      "fixedLength": false,
+      "sync_anchor_ms": 0,
+      "fits_range_ms": [
+        0,
+        1600
+      ],
+      "target_lufs": -14,
+      "true_peak_limit": -1.2,
+      "onset_tolerance_ms": 4.875,
+      "source": {
+        "kind": "input",
+        "file": "source/climax-impact.wav",
+        "generator": "source/climax-impact.mjs",
+        "seed": 20261205,
+        "layers": [
+          "sub-bass transient 100->38 Hz",
+          "metallic slice 9->3 kHz + 1480 Hz inharmonic ring",
+          "resonant ground rumble 47-121 Hz"
+        ]
+      },
+      "vocalGate": {
+        "frames": 157,
+        "gatedFrames": 0,
+        "gatedMs": 0,
+        "maxReductionDb": 0
+      },
+      "samples": 76800,
+      "durationMs": 1600,
+      "lufs": -14,
+      "truePeakDb": -1.25,
+      "onsetMs": 0.021,
+      "leadTrimMs": 0,
+      "tailTrimMs": 0,
+      "sourceSamples": 76800,
+      "files": {
+        "webm": {
+          "file": "impact.webm",
+          "mime": "audio/webm; codecs=opus",
+          "bytes": 23482,
+          "sha256": "0e147ba1f237800f266a368b105a48cfcfc95ab75b5b3346663c9c788f946e34",
+          "onsetMs": 0.021,
+          "lufs": -14.01,
+          "truePeakDb": -1.25,
+          "durationMs": 1600
+        },
+        "opus": {
+          "file": "impact.opus",
+          "mime": "audio/ogg; codecs=opus",
+          "bytes": 22722,
+          "sha256": "346d45a2e420806e9362eb345883d2811d68044273278ceed8f32f91c6f2da10",
+          "onsetMs": 0.021,
+          "lufs": -14.01,
+          "truePeakDb": -1.25,
+          "durationMs": 1600
+        },
+        "mp3": {
+          "file": "impact.mp3",
+          "mime": "audio/mpeg",
+          "bytes": 19796,
+          "sha256": "25f46c6f2119f602ee9824ed99a46bc77013d1403e8b7432afab581bfee5b62d",
+          "onsetMs": 0.042,
+          "lufs": -14,
+          "truePeakDb": -1.37,
+          "durationMs": 1600
+        },
+        "wav": {
+          "file": "impact.wav",
+          "mime": "audio/wav",
+          "bytes": 307244,
+          "sha256": "9a3708444e89a8ef4ebd44a0afc8c6caf817b73af272651316ee8452e9db6627",
+          "onsetMs": 0.021,
+          "lufs": -14,
+          "truePeakDb": -1.25,
+          "durationMs": 1600
+        }
+      }
+    },
+    {
+      "id": "embers",
+      "beat": 5,
+      "soundId": 4,
+      "name": "Cooling Embers",
+      "prompt": "Cooling embers: subtle sparse crackles and tiny pops thinning out over a faint low ember bed that dissipates to silence",
+      "mixDb": -15,
+      "fixedLength": false,
+      "sync_anchor_ms": 0,
+      "fits_range_ms": [
+        0,
+        1800
+      ],
+      "target_lufs": -14,
+      "true_peak_limit": -1.1,
+      "onset_tolerance_ms": 4.875,
+      "source": {
+        "kind": "synth",
+        "recipe": "crackle",
+        "seed": 20300797
+      },
+      "vocalGate": {
+        "frames": 177,
+        "gatedFrames": 0,
+        "gatedMs": 0,
+        "maxReductionDb": 0
+      },
+      "samples": 86400,
+      "durationMs": 1800,
+      "lufs": -14,
+      "truePeakDb": -1.14,
+      "onsetMs": 0.146,
+      "leadTrimMs": 0,
+      "tailTrimMs": 0,
+      "sourceSamples": 86400,
+      "files": {
+        "webm": {
+          "file": "embers.webm",
+          "mime": "audio/webm; codecs=opus",
+          "bytes": 27496,
+          "sha256": "7a19bb419ae3da99b6d776be2de99c7ca32658f504fde0bb69c23fee626335e0",
+          "onsetMs": 0.146,
+          "lufs": -13.99,
+          "truePeakDb": -1.2,
+          "durationMs": 1800
+        },
+        "opus": {
+          "file": "embers.opus",
+          "mime": "audio/ogg; codecs=opus",
+          "bytes": 26665,
+          "sha256": "babe445e22a8e593b6bdd7c214e721abeb895e207e1ff32b072f67b25ace07f8",
+          "onsetMs": 0.146,
+          "lufs": -13.99,
+          "truePeakDb": -1.2,
+          "durationMs": 1800
+        },
+        "mp3": {
+          "file": "embers.mp3",
+          "mime": "audio/mpeg",
+          "bytes": 22172,
+          "sha256": "1f6113e22adfe85e189e050f94a4ec13d40e1ff6d5525e23c42fbef82db3ca3a",
+          "onsetMs": 0.146,
+          "lufs": -14,
+          "truePeakDb": -1.12,
+          "durationMs": 1800
+        },
+        "wav": {
+          "file": "embers.wav",
+          "mime": "audio/wav",
+          "bytes": 345644,
+          "sha256": "25d7565df539e5dcda3f517a2d94dbc1c5a61ac44996ee0c2076370a12910fdf",
+          "onsetMs": 0.146,
+          "lufs": -14,
+          "truePeakDb": -1.14,
+          "durationMs": 1800
+        }
+      }
+    }
+  ]
+}

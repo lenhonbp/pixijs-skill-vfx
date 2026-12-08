@@ -173,3 +173,30 @@ test('invalid product metadata is rejected and discovery supports tier, collecti
     assert.deepEqual(filterProducts(syntheticProducts, { query }).map(product => product.id), ['fixture-premium']);
   }
 });
+
+test('the staged Vạn Kiếm Trảm Ma preview lists exactly the QA assets it plays, by size and SHA-256', async () => {
+  const { createHash } = await import('node:crypto');
+  const { readdirSync } = await import('node:fs');
+  const staged = JSON.parse(readFileSync('showcase/src/staged-catalog.json', 'utf8'));
+  const [pack] = staged.packs;
+  assert.equal(staged.packs.length, 1);
+  assert.deepEqual(pack.name, { en: '⭐ Myriad Swords [A15 Verified · 60FPS]', vi: '⭐ Vạn Kiếm Trảm Ma [A15 Verified · 60FPS]' });
+  assert.equal(pack.format, 'lenhon-vfx-staged-preview');
+  assert.deepEqual(staged.products.map(p => p.packId), [pack.id]);
+  // The same filter showcase/staged-fx.ts emits under fx/.
+  const served = ['climax-sword-impact', 'van-kiem-tram-ma'].flatMap(dir => readdirSync(`staging/${dir}`)
+    .filter(f => /^(atlas.*\.json|heading-\d{3}\.json|.*\.webp|tram-ma-vang-nhe-[a-f0-9]{12}\.wav)$/.test(f)).map(f => `${dir}/${f}`));
+  assert.deepEqual(pack.files.map(f => f.file).sort(), served.sort());
+  for (const { file, bytes, sha256 } of pack.files) {
+    const data = readFileSync(`staging/${file}`);
+    assert.equal(data.length, bytes, file);
+    assert.equal(createHash('sha256').update(data).digest('hex'), sha256, file);
+  }
+  assert.equal(pack.bytes, pack.files.reduce((n, f) => n + f.bytes, 0));
+  const audio = JSON.parse(readFileSync('staging/van-kiem-tram-ma/tram-ma-vang-nhe.json', 'utf8'));
+  assert.equal(pack.sound.file, `van-kiem-tram-ma/${audio.file}`);
+  assert.equal(pack.files.find(f => f.file === pack.sound.file).sha256, audio.sha256);
+  const products = resolveCatalog([...packs, ...JSON.parse(readFileSync('showcase/src/instanced-catalog.json', 'utf8')).packs, pack],
+    [...productDefinitions, ...JSON.parse(readFileSync('showcase/src/instanced-catalog.json', 'utf8')).products, ...staged.products]);
+  assert.equal(products.find(p => p.id === pack.id).name.en, pack.name.en);
+});

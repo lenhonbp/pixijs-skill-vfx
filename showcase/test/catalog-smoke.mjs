@@ -6,7 +6,10 @@ import { readFileSync } from 'node:fs';
 const instancedCatalog = JSON.parse(readFileSync(new URL('../src/instanced-catalog.json', import.meta.url), 'utf8'));
 const instancedIds = instancedCatalog.packs.map(p => p.id);
 const instancedUrls = instancedCatalog.packs.map(p => `${p.base.replace(/\/+$/, '')}/${p.release}/`);
-const total = collection => collection.length + instancedIds.length;
+// Staged previews (Vạn Kiếm Trảm Ma) are played from same-origin fx/ assets and have no download.
+const stagedCatalog = JSON.parse(readFileSync(new URL('../src/staged-catalog.json', import.meta.url), 'utf8'));
+const stagedIds = stagedCatalog.packs.map(p => p.id);
+const total = collection => collection.length + instancedIds.length + stagedIds.length;
 
 const product = (page, id) => page.locator(`#list [data-product-id="${id}"]`);
 const access = (page, tier) => page.locator(`#catalog-access [data-access="${tier}"]`);
@@ -26,7 +29,8 @@ const stageIsClean = page => page.evaluate(() => {
 });
 const playing = (page, id = null) => page.waitForFunction(expected =>
   document.getElementById('status').textContent.startsWith('Playing') &&
-  (!expected || window.__showcase.current?.manifest.id === expected || window.__showcase.instanced()?.id === expected), id);
+  (!expected || window.__showcase.current?.manifest.id === expected || window.__showcase.instanced()?.id === expected ||
+    (window.__showcase.preview()?.id === expected && window.__showcase.preview().active)), id);
 
 function observePublicRequests(page) {
   const result = { packs: [], unexpected: [], errors: [] };
@@ -46,7 +50,7 @@ function observePublicRequests(page) {
 
 async function expectFreeCatalog(page, collection) {
   assert.ok(collection.length >= 1);
-  assert.deepEqual(await page.locator('#list .skill').evaluateAll(nodes => nodes.map(node => node.dataset.productId).sort()), [...collection.map(pack => pack.id), ...instancedIds].sort());
+  assert.deepEqual(await page.locator('#list .skill').evaluateAll(nodes => nodes.map(node => node.dataset.productId).sort()), [...collection.map(pack => pack.id), ...instancedIds, ...stagedIds].sort());
   assert.equal(await page.locator('#list .product-entry, #premium-grid > *, #purchase-links a, video').count(), 0);
   assert.equal(await page.locator('a[href*="itch.io/"], a[href*="gumroad.com/"]').count(), 0);
   for (const selector of ['#catalog-access', '#collection-filter', 'label[for="collection-filter"]', '#premium-preview', '#premium-actions']) {
@@ -90,6 +94,8 @@ export async function catalogSmoke({ browser, url, collection }) {
     assert.equal(await page.locator('#selected-name').textContent(), '⭐ Giant Sword [A15 Verified · Zero-GC]');
     assert.equal(await page.locator('#selected-vi').textContent(), '⭐ Cự Kiếm [A15 Verified · Zero-GC]');
     await expectFreeCatalog(page, collection);
+    assert.deepEqual(await page.locator('#list .skill').evaluateAll(nodes => nodes.slice(0, 2).map(node => node.dataset.productId)), ['cu-kiem', 'van-kiem-tram-ma'], 'Vạn Kiếm Trảm Ma is the second featured effect, under Cự Kiếm');
+    assert.match(await product(page, 'van-kiem-tram-ma').textContent(), /⭐ Myriad Swords \[A15 Verified · 60FPS\]/);
 
     const fire = collection.filter(pack => pack.element === 'hoa');
     await page.locator('#filters [data-element="hoa"]').click();
@@ -151,6 +157,30 @@ export async function catalogSmoke({ browser, url, collection }) {
 
     await page.locator('.stage-toolbar [data-bg=stage]').click();
     await page.getByRole('button', { name: 'Cast right', exact: true }).click(); await playing(page, 'hoa-fireball');
+
+    // Vạn Kiếm Trảm Ma plays from the list, in every aim direction, from its staged fx/ assets only.
+    const staged = [];
+    page.on('response', response => { if (new URL(response.url()).pathname.startsWith('/collection/fx/')) staged.push([new URL(response.url()).pathname, response.status()]); });
+    const packsBefore = desktop.packs.length;
+    await product(page, 'van-kiem-tram-ma').click(); await playing(page, 'van-kiem-tram-ma');
+    assert.equal(new URL(page.url()).pathname, '/collection/van-kiem-tram-ma/');
+    assert.equal(await page.locator('#selected-name').textContent(), '⭐ Myriad Swords [A15 Verified · 60FPS]');
+    assert.equal(await page.locator('#selected-vi').textContent(), '⭐ Vạn Kiếm Trảm Ma [A15 Verified · 60FPS]');
+    assert.equal(await product(page, 'van-kiem-tram-ma').getAttribute('aria-pressed'), 'true');
+    for (const selector of ['.actions', '#integration']) assert.equal(await page.locator(selector).isVisible(), false, `${selector}: the staged preview has no download`);
+    await page.waitForFunction(() => window.__showcase.preview().frame > 30);
+    for (const [name, heading] of [['down-right', 45], ['down', 90], ['down-left', 135], ['left', 180], ['up-left', 225], ['up', 270], ['up-right', 315], ['right', 0]]) {
+      await page.getByRole('button', { name: `Cast ${name}`, exact: true }).click(); await playing(page, 'van-kiem-tram-ma');
+      await page.waitForFunction(h => window.__showcase.preview().heading === h && window.__showcase.preview().frame > 0, heading);
+    }
+    assert.equal(desktop.packs.length, packsBefore, 'the staged preview fetches no .vfxb');
+    const stagedFiles = stagedCatalog.packs[0].files.filter(f => !f.file.endsWith('.wav')).map(f => '/collection/fx/' + f.file).sort();
+    assert.deepEqual([...new Set(staged.map(([path]) => path))].sort(), stagedFiles, 'every staged picture asset loads, and nothing else under fx/');
+    assert.ok(staged.every(([, status]) => status === 200), JSON.stringify(staged));
+    await product(page, 'cu-kiem').click(); await playing(page, instancedCatalog.packs[0].assetId);
+    assert.equal(await page.evaluate(() => window.__showcase.preview()), undefined, 'leaving the staged preview releases it');
+    assert.equal(await page.locator('.actions').isVisible(), true);
+    await page.getByRole('button', { name: 'Cast right', exact: true }).click(); await playing(page, instancedCatalog.packs[0].assetId);
     if (process.env.VFX_CATALOG_SCREENSHOT) {
       await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
       await page.screenshot({ path: process.env.VFX_CATALOG_SCREENSHOT, fullPage: true });

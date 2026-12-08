@@ -52,7 +52,7 @@ so after a Props release that adds packs, rebuild lenhon.dev (retry its latest p
 
 | Figure | Source |
 | --- | --- |
-| VFX effects | `showcase/src/catalog-data.json` (free products) + `showcase/src/instanced-catalog.json`, counted the way the VFX Store counts them |
+| VFX effects | `showcase/src/catalog-data.json` (free products) + `showcase/src/instanced-catalog.json` + `showcase/src/staged-catalog.json`, counted the way the VFX Store counts them |
 | Runtime allocation (< 0.5 B/frame) | `benchmarks/zero-gc.md`, written by `npm run bench:zero-gc`. `zeroGc()` refuses a FAIL, a row over the gate or a row count that disagrees with the result line |
 | Iso Props packs, samples, collections | `src/data/props-facts.json`, refreshed from `https://props.lenhon.dev/packs/catalog.json` by `scripts/sync-props-facts.mjs` before each build. Without the network the committed snapshot is used. `--fetch` makes a failed fetch an error |
 | Atlas memory budget | `src/data/vram-check.json`, copied by hand from the Isobaker release check, because that repository is private. Update its date with the numbers |
@@ -141,7 +141,7 @@ Project **`lenhon-hub`**, connected to this repository:
 | Root directory | `hub` |
 | Build command | `npm run build` |
 | Build output | `dist` |
-| Build watch paths | include `hub/*`, `showcase/src/catalog-data.json`, `showcase/src/instanced-catalog.json`, `benchmarks/zero-gc.md`, `brand/*` |
+| Build watch paths | include `hub/*`, `showcase/src/catalog-data.json`, `showcase/src/instanced-catalog.json`, `showcase/src/staged-catalog.json`, `staging/*`, `benchmarks/zero-gc.md`, `brand/*` |
 
 Other branches build a preview, which is how a change is reviewed before it reaches `main`. There is deliberately no
 `wrangler.toml`, so dashboard environment variables stay in effect. `.node-version` pins Node 22 for the build image.
