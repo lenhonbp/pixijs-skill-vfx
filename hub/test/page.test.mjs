@@ -55,7 +55,10 @@ test('the showcase is a curated selection that ends in the way to each store', (
   assert.ok(vfx.length < data.vfx.length && props.length < data.props.length, 'the Hub shows a selection, not the whole collection');
   assert.match(html, /<a class="catalog-more" href="https:\/\/vfx\.lenhon\.dev[^"]*" data-more="vfx">[\s\S]*?Browse all 28 on VFX Store/);
   assert.match(html, /<a class="catalog-more" href="https:\/\/props\.lenhon\.dev\/packs\/" data-more="props">[\s\S]*?Browse the full Iso Props library/);
-  assert.ok(html.includes('https://props.lenhon.dev/giang-ho-thuy-mach/') && html.includes('31 isometric assets'));
+  const giangHo = html.match(/<a href="https:\/\/props\.lenhon\.dev\/giang-ho-thuy-mach\/"[^>]*>([\s\S]*?)<\/a>/);
+  assert.ok(giangHo, 'the Giang Hồ Thủy Mạch link is gone');
+  assert.match(giangHo[1], /Giang Hồ Thủy Mạch[\s\S]*?Isometric waterways, terrain and buildings/);
+  assert.doesNotMatch(giangHo[1], /\d+\s+(?:packs|isometric assets)/, 'the Giang Hồ link carries a count that will drift from its release');
   assert.ok(html.includes('https://props.lenhon.dev/bo-suu-tap/') && html.includes('100 game props'));
   assert.match(html, /role="tablist"[\s\S]*?data-catalog-link/);
   for (const gone of ['data-search', 'data-chips=', 'data-toolbar', 'data-pv-aim=', 'data-pv-dummy', 'data-pv-packs']) assert.ok(!html.includes(gone), `${gone} is back`);
