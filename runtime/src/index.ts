@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 import { Container, Sprite, Texture } from 'pixi.js';
 import type { Application } from 'pixi.js';
-import { frameTexture, setBlend, setMatrix, v8 } from './compat.js';
+import { applyMatrix, frameTexture, scratchMatrix, scratchPosition, scratchScale, setBlend, v8 } from './compat.js';
 import { BatchSet, QuadBatch } from './batch.js';
 import { RAMP_PRESETS, RampSet } from './ramp.js';
 import type { RampStops } from './ramp.js';
@@ -161,6 +161,8 @@ interface Pack {
   /** Event numbers held as heap numbers, so copying one into a reused event allocates nothing: per impact tier its normal
    *  facing right then left, per cue its amp then ms (undefined where the pack has none). */
   tierNormals: (number | undefined)[]; cueNums: (number | undefined)[];
+  /** Impact tier start times in ms, held as heap numbers: a cast copies them without computing (and boxing) a float. */
+  tierStartMs: (number | undefined)[];
 }
 /**
  * Where a pack's ground layers dissolve. Slot 0 is the under root, slot 1 + i impact tier i (background tiers only).
@@ -185,11 +187,44 @@ export function packDirection(from: Point, to: Point, groundSquash = ISO_GROUND_
 /** The direction of packDirection() without its result object, for play(). */
 function nearestDirection(from: Point, to: Point, groundSquash: number, available: readonly number[]): number {
   const dx = to.x - from.x, dy = (to.y - from.y) / groundSquash;
-  if (Math.sqrt(dx * dx + dy * dy) < 1e-6) { for (let i = 0; i < available.length; i++) if (available[i] === 0) return 0; return available[0]; }
-  const angle = Math.atan2(dy, Math.abs(dx)) * 180 / Math.PI;
+  if (dx * dx + dy * dy < 1e-12) { for (let i = 0; i < available.length; i++) if (available[i] === 0) return 0; return available[0]; }
+  // atan2(dy, |dx|) without atan2 or sqrt: a caller's mid-tier code that inlines this boxes floats for those calls.
+  const angle = Math.atan(dy / Math.abs(dx)) * 180 / Math.PI;
   let best = available[0];
   for (let i = 1; i < available.length; i++) if (Math.abs(available[i] - angle) < Math.abs(best - angle)) best = available[i];
   return best;
+}
+/**
+ * Per-cast helpers run once per play, too rarely for V8 to optimize them on its own, and unoptimized code boxes every
+ * float it computes (heap garbage on each cast). Calling them a few thousand times up front, once per page, gets them
+ * optimized before the first real cast.
+ */
+const WARM_CALLS = 10000;
+let castMathWarm = false, dissolveWarm = false, warmKept: unknown;
+function warmCastMath(): void {
+  castMathWarm = true;
+  const from = { x: 0, y: 0 }, to = { x: 0, y: 0 }, dirs = [0, 45, 90, -45, -90];
+  const o = { from } as PlayOptions, aimed = { from, to } as PlayOptions;
+  for (let i = 0; i < WARM_CALLS; i++) {
+    to.x = Math.cos(i) * 300; to.y = Math.sin(i) * 170;
+    nearestDirection(from, to, ISO_GROUND_SQUASH, dirs); validOptions(i & 1 ? o : aimed); finitePoint(to);
+  }
+  // Kept alive: optimized play() embeds these objects' maps, and a GC that frees them deoptimizes play mid-cast.
+  warmKept = [o, aimed];
+}
+/** play()'s option check: reading a float coordinate in once-per-cast code boxes it, so this is warmed with the rest. */
+// Number.isFinite without the call: mid-tier (Maglev) code boxes a float it passes to a builtin it does not inline.
+function finite(x: unknown): boolean { return typeof x === 'number' && x - x === 0; }
+function finitePoint(p: Point | undefined): boolean { return !!p && finite(p.x) && finite(p.y); }
+function validOptions(o: PlayOptions): boolean {
+  const from = o?.from, to = o?.to;
+  return finitePoint(from) && (!to || finitePoint(to)) && (o.speed === undefined || finite(o.speed) && o.speed > 0);
+}
+/** Same for a dissolve filter's per-cast setters, on the first filter created; its state is restored. */
+function warmDissolveFilter(filter: DissolveFilter): void {
+  const edge = filter.edgeColor;
+  for (let i = 0; i < WARM_CALLS; i++) { filter.seed(i + 1); if (typeof edge === 'number') filter.edgeColor = (i * 2654435761) >>> 8; }
+  if (typeof edge === 'number') filter.edgeColor = edge;
 }
 /** Shortens an array in place. `length = 0` would let V8 drop the backing store, so the next push allocates a new one; pop() keeps it. */
 /** Shrinks an array to `length` (at least 1: V8 frees the backing store of an array emptied to length 0). */
@@ -207,8 +242,16 @@ function resize<T>(list: T[], length: number, value: T): void {
  * representation that takes both; a field that starts undefined takes only objects and deoptimizes on every small integer.
  */
 function untag<T extends object>(o: T, ...keys: (keyof T)[]): T { for (const k of keys) (o as any)[k] = undefined; return o; }
-/** An array of tagged elements: a fractional number stored in it stays a heap number instead of turning the array into raw doubles. */
-function tagged(length: number): (number | undefined)[] { return new Array(length).fill(undefined); }
+/**
+ * An array of tagged elements: a fractional number stored in it stays a heap number instead of turning the array into raw
+ * doubles, which unoptimized code boxes again on every read. An object element moves it to tagged elements for good;
+ * `new Array(n).fill(undefined)` does not.
+ */
+function tagged(length: number): (number | undefined)[] {
+  const out = [null as unknown as undefined];
+  for (let i = 0; i < length; i++) out[i] = undefined;
+  return out.slice(0, length);
+}
 const NO_FLASH_OPTIONS: { color?: number; frames?: number; decayMs?: number } = Object.freeze({});
 /** Adds the enabled tiers of one depth slot to the container the play's options give that slot. */
 function attachTiers(tiers: TierPlan[], count: number, z: ZLayer, options: PlayOptions, parent: Container): void {
@@ -219,7 +262,8 @@ function attachTiers(tiers: TierPlan[], count: number, z: ZLayer, options: PlayO
   }
 }
 /** One impact tier of a playing pack: its own root, so it can sit in a different depth slot than the rest. */
-interface TierPlan { tier: ImpactTier; index: number; root: Container; enabled: boolean; startMs: number }
+/** `x`/`y`: the tier's anchor this frame (see draw), for its layers' quads. */
+interface TierPlan { tier: ImpactTier; index: number; root: Container; enabled: boolean; x: number; y: number }
 /** See Pack.tierNormals. */
 function tierNormals(m: Manifest): (number | undefined)[] {
   const tiers = m.impact?.tiers ?? [], out = tagged(2 * tiers.length);
@@ -227,6 +271,12 @@ function tierNormals(m: Manifest): (number | undefined)[] {
     const n = tiers[i].normal_deg;
     if (n !== undefined) { out[2 * i] = (n % 360 + 360) % 360; out[2 * i + 1] = ((180 - n) % 360 + 360) % 360; }
   }
+  return out;
+}
+/** See Pack.tierStartMs. */
+function tierStartMs(m: Manifest): (number | undefined)[] {
+  const tiers = m.impact?.tiers ?? [], out = tagged(tiers.length);
+  for (let i = 0; i < tiers.length; i++) out[i] = tiers[i].start_frame * 1000 / m.fps;
   return out;
 }
 /** See Pack.cueNums. */
@@ -329,13 +379,18 @@ export class VfxPlayer {
   hitstopEnabled: boolean;
   private packs = new Map<string, Pack>();
   private families = new Map<string, Pack[]>();
+  /** Live records in list[0, listCount): the array never shrinks, since V8 drops its backing store at length 0. */
   private list: Active[] = [];
-  private actives: Pool<Active> | null = null;
-  private plans = new Pool<TierPlan>(() => ({ tier: null as unknown as ImpactTier, index: 0, root: null as unknown as Container, enabled: true, startMs: 0.5 }));
+  private listCount = 0;
+  // Built here, not lazily in play: a closure there would make every play allocate its context.
+  private actives = new Pool<Active>(() => this.makeActive());
+  private plans = new Pool<TierPlan>(() => ({ tier: null as unknown as ImpactTier, index: 0, root: null as unknown as Container, enabled: true, x: 0, y: 0 }));
   private quadRefs = new Pool<QuadRef>(() => ({ batch: null as unknown as QuadBatch, slot: 0 }));
   private spent: Active[] = [];
   private spentCount = 0;
   private dirs = new Map<string, number[]>();
+  /** Per family, the pack ground squash as a held heap number (see aim). */
+  private squashes = new Map<string, (number | undefined)[]>();
   private residentLimit: number;
   private useClock = 0;
   private aimPack!: Pack; private aimLegacy = false;
@@ -384,6 +439,7 @@ export class VfxPlayer {
           const filter = new Filter(look);
           // The filter's own rim colour, restored after a pack with its own colour lets the filter go.
           if (d.edgeColor === undefined && typeof filter.edgeColor === 'number') d.edgeColor = filter.edgeColor;
+          if (!dissolveWarm) { dissolveWarm = true; warmDissolveFilter(filter); }
           return filter;
         }), lists: new Map(), seed: 0, edgeColor: undefined as number | undefined };
       }
@@ -459,7 +515,7 @@ export class VfxPlayer {
       const pack: Pack = { manifest, sheets: [...textures.values()], frames, rampSheets, nativeRow, lastUsed: ++this.useClock, ground: this.dissolve ? groundPlan(manifest, rampSheets, this.dissolve.ms) : null,
         edgeColor: manifest.ground_dissolve ? parseInt(manifest.ground_dissolve.edge_color.slice(1), 16)
           : this.dissolve && this.dissolve.settings.edgeColor === undefined ? Object.hasOwn(GROUND_EDGE_COLORS, manifest.element) ? GROUND_EDGE_COLORS[manifest.element] : -1 : -1,
-        tierNormals: tierNormals(manifest), cueNums: cueNums(manifest) };
+        tierNormals: tierNormals(manifest), cueNums: cueNums(manifest), tierStartMs: tierStartMs(manifest) };
       this.packs.set(key, pack);
       this.families.set(manifest.id, [...(this.families.get(manifest.id) ?? []), pack]);
       this.dirs.delete(manifest.id);
@@ -485,12 +541,13 @@ export class VfxPlayer {
   play(id: string, options: PlayOptions): Playback {
     if (this.dead) throw Error('VfxPlayer is destroyed');
     if (!this.families.get(id)?.length) throw Error(`Pack not loaded: ${id}`);
-    if (!options?.from || !Number.isFinite(options.from.x) || !Number.isFinite(options.from.y) || (options.to && (!Number.isFinite(options.to.x) || !Number.isFinite(options.to.y))) || (options.speed !== undefined && (!Number.isFinite(options.speed) || options.speed <= 0))) throw Error('Invalid playback options');
+    if (!castMathWarm) warmCastMath();
+    if (!validOptions(options)) throw Error('Invalid playback options');
     this.aim(id, options);
     const pack = this.aimPack, legacy = this.aimLegacy;
     pack.lastUsed = ++this.useClock;
     const manifest = pack.manifest, base = options.zIndex ?? 0, parent = options.parent ?? this.app.stage;
-    const a = (this.actives ??= new Pool<Active>(() => this.makeActive())).acquire();
+    const a = this.actives.acquire();
     a.gen++;
     const root = this.roots.acquire();
     root.zIndex = base;
@@ -501,7 +558,7 @@ export class VfxPlayer {
       const tier = impactTiers[i], tierRoot = this.roots.acquire();
       tierRoot.zIndex = base + Z_BIAS[tier.default_z_layer];
       const plan = this.plans.acquire();
-      plan.tier = tier; plan.index = i; plan.root = tierRoot; plan.enabled = options.tiers?.[tier.id] !== false; plan.startMs = tier.start_frame * 1000 / manifest.fps;
+      plan.tier = tier; plan.index = i; plan.root = tierRoot; plan.enabled = options.tiers?.[tier.id] !== false;
       put(tiers, tc++, plan);
     }
     a.tierCount = tc;
@@ -552,7 +609,7 @@ export class VfxPlayer {
       while (refs.length > sheets.length) this.quadRefs.release(refs.pop()!);
       quads[li] = refs;
     }
-    const target = options.target, targetOk = !!target && Number.isFinite(target.x) && Number.isFinite(target.y);
+    const target = options.target, targetOk = finitePoint(target);
     const juice = options.hitstop !== undefined && options.hitstop !== false || targetOk;
     const flash = options.flash === false ? null : options.flash ?? NO_FLASH_OPTIONS;
     const dissolves = a.dissolves, slots = pack.ground ? manifest.layers.length : 0;
@@ -571,7 +628,7 @@ export class VfxPlayer {
     a.flashColor = flash?.color ?? 0xffffff; a.flashFrames = flash ? Math.max(0, flash.frames ?? 2) : 0; a.flashDecayMs = flash?.decayMs ?? 80;
     const handle = this.options.recycleHandles ? a.handle : a.handle = new Handle(this, a, pack);
     handle.gen = a.gen; handle.pack = pack; handle.poseResets = 0; handle.promise = null; handle.resolve = null;
-    this.list.push(a); this.live++; this.draw(a); this.emitCues(a);
+    put(this.list, this.listCount++, a); this.live++; this.draw(a); this.emitCues(a);
     this.batchSet_?.flush();
     return handle;
   }
@@ -660,7 +717,7 @@ export class VfxPlayer {
     let sheets = 0, textureBytes = 0;
     for (const pack of this.packs.values()) for (const t of pack.sheets) { sheets++; textureBytes += t.width * t.height * 4; }
     let dissolving = 0;
-    for (let i = 0; i < this.list.length; i++) { const d = this.list[i].dissolves; if (!this.list[i].done) for (let s = 0; s < d.length; s++) if (d[s]) dissolving++; }
+    for (let i = 0; i < this.listCount; i++) { const d = this.list[i].dissolves; if (!this.list[i].done) for (let s = 0; s < d.length; s++) if (d[s]) dissolving++; }
     return { active: this.live, pooled: this.sprites.size, packs: this.packs.size, quadBatches: this.batchSet_?.activeBatches ?? 0, sheets, textureBytes, dissolving };
   }
   /** True while a hit-stop freeze is running. Pause your own game logic on it so everything stops together. */
@@ -678,10 +735,13 @@ export class VfxPlayer {
     let base = list[0];
     for (let i = 0; i < list.length; i++) if (!list[i].manifest.direction) { base = list[i]; break; }
     if (base.manifest.direction === undefined && list.length === 1) { this.aimPack = base; this.aimLegacy = true; return; }
-    const squash = o.groundSquash ?? base.manifest.groundSquash ?? ISO_GROUND_SQUASH;
-    let dirs = this.dirs.get(id);
-    if (!dirs) this.dirs.set(id, dirs = list.map(p => p.manifest.direction ?? 0));
-    const direction = nearestDirection(o.from, to, squash, dirs);
+    let dirs = this.dirs.get(id), held = this.squashes.get(id);
+    if (!dirs || !held) {
+      this.dirs.set(id, dirs = list.map(p => p.manifest.direction ?? 0));
+      this.squashes.set(id, held = tagged(1)); held[0] = base.manifest.groundSquash ?? ISO_GROUND_SQUASH;
+    }
+    // Squash as held, not chosen with `??`: optimized code would unbox the choice and box it again for the call.
+    const direction = o.groundSquash === undefined ? nearestDirection(o.from, to, held[0]!, dirs) : nearestDirection(o.from, to, o.groundSquash, dirs);
     for (let i = 0; i < list.length; i++) if ((list[i].manifest.direction ?? 0) === direction) { this.aimPack = list[i]; break; }
     this.aimLegacy = false;
   }
@@ -774,23 +834,34 @@ export class VfxPlayer {
     if (m.fit_body_contact) this.bodyMatrix(a, mx, body);
     // Placement and frames are only rewritten when they change: at 120 FPS a 30 FPS pack holds each frame for 4 updates.
     const moved = p[0] !== mx[0] || p[1] !== mx[1] || p[2] !== mx[2] || p[3] !== mx[3] || p[4] !== o.from.x || p[5] !== o.from.y || p[6] !== to.x || p[7] !== to.y || p[8] !== body[0] || p[9] !== body[1] || p[10] !== body[2] || p[11] !== body[3];
+    // The placement math runs every frame, not only on a move: code that runs once per cast stays in V8's interpreter,
+    // which boxes every float it computes (~2 KB per cast). Hot, it is optimized and allocation-free. Pixi is still
+    // only touched on a move.
+    const g = this.groundScratch, s = Math.sign(mx[0]) || 1, sm = scratchMatrix, sp = scratchPosition, ss = scratchScale;
+    if (a.under) this.groundMatrix(a, g);
     if (moved) {
       p[0] = mx[0]; p[1] = mx[1]; p[2] = mx[2]; p[3] = mx[3]; p[4] = o.from.x; p[5] = o.from.y; p[6] = to.x; p[7] = to.y;
       p[8] = body[0]; p[9] = body[1]; p[10] = body[2]; p[11] = body[3];
-      setMatrix(a.root, body[0], body[1], body[2], body[3], anchor.x, anchor.y);
-      if (a.actorBack) setMatrix(a.actorBack, body[0], body[1], body[2], body[3], anchor.x, anchor.y);
-      if (a.under) { const g = this.groundScratch; this.groundMatrix(a, g); setMatrix(a.under, g[0], g[1], g[2], g[3], anchor.x, anchor.y); }
-      const s = Math.sign(mx[0]) || 1;
-      for (let i = 0; i < a.tierCount; i++) {
-        const plan = a.tiers[i];
-        if (m.fit_body_contact && plan.tier.id === 'hit_point') {
-          const at = plan.tier.anchor_point;
-          setMatrix(plan.root, body[0], body[1], body[2], body[3],
-            anchor.x + body[0] * at.x + body[2] * at.y, anchor.y + body[1] * at.x + body[3] * at.y);
-        } else {
-          this.tierPoint(a, plan, mx, this.point);
-          setMatrix(plan.root, s, 0, 0, 1, this.point.x, this.point.y);
-        }
+      sm.a = ss.x = body[0]; sm.b = body[1]; sm.c = body[2]; sm.d = ss.y = body[3]; sm.tx = sp.x = anchor.x; sm.ty = sp.y = anchor.y;
+      applyMatrix(a.root, body[1] !== 0 || body[2] !== 0);
+      if (a.actorBack) applyMatrix(a.actorBack, body[1] !== 0 || body[2] !== 0);
+      if (a.under) { sm.a = ss.x = g[0]; sm.b = g[1]; sm.c = g[2]; sm.d = ss.y = g[3]; applyMatrix(a.under, g[1] !== 0 || g[2] !== 0); }
+    }
+    for (let i = 0; i < a.tierCount; i++) {
+      const plan = a.tiers[i];
+      if (m.fit_body_contact && plan.tier.id === 'hit_point') {
+        if (!moved) continue;
+        const at = plan.tier.anchor_point;
+        sm.a = ss.x = body[0]; sm.b = body[1]; sm.c = body[2]; sm.d = ss.y = body[3];
+        sm.tx = sp.x = anchor.x + body[0] * at.x + body[2] * at.y; sm.ty = sp.y = anchor.y + body[1] * at.x + body[3] * at.y;
+        applyMatrix(plan.root, body[1] !== 0 || body[2] !== 0);
+      } else {
+        // tierPoint() inlined, and kept on the plan for its layers' quads: a small helper that only optimized code calls
+        // looks unused to V8, which flushes its bytecode and recompiles it (allocating) on the next cast.
+        const at = plan.tier.anchor_point, tx = m.target.x, ty = m.target.y;
+        if (m.anchor === 'target') { plan.x = to.x + s * (at.x - tx); plan.y = to.y + (at.y - ty); }
+        else { plan.x = o.from.x + mx[0] * tx + mx[2] * ty + s * (at.x - tx); plan.y = o.from.y + mx[1] * tx + mx[3] * ty + (at.y - ty); }
+        if (moved) { sm.a = ss.x = s; sm.b = 0; sm.c = 0; sm.d = ss.y = 1; sm.tx = sp.x = plan.x; sm.ty = sp.y = plan.y; applyMatrix(plan.root, false); }
       }
     }
     const index = Math.min(m.frameCount - 1, Math.floor(a.time * m.fps / 1000)), layers = m.layers, ground = a.pack.ground, shown = a.shown;
@@ -810,7 +881,8 @@ export class VfxPlayer {
         shown[li] = fi;
         sprite.texture = t;
         if (plan) sprite.position.set(f[5] - plan.tier.anchor_point.x, f[6] - plan.tier.anchor_point.y); else sprite.position.set(f[5], f[6]);
-        const k = 1 / (layers[li].scale ?? m.scale); sprite.scale.set(k, k);
+        // Only on a change: passing a fractional argument to a call V8 does not inline boxes it.
+        const k = 1 / (layers[li].scale ?? m.scale); if (sprite.scale.x !== k || sprite.scale.y !== k) sprite.scale.set(k, k);
       }
       if (ground && ground.slot[li] >= 0) this.drawDissolve(a, ground, li, sprite, index);
     }
@@ -852,7 +924,8 @@ export class VfxPlayer {
     let ox: number, oy: number, ax: number, ay: number, s = 1;
     const attached = plan && !(m.fit_body_contact && plan.tier.id === 'hit_point');
     if (m.fit_body_contact && (!plan || !attached) && !(m.layers[li].default_z_layer === 'background' && !isActorBack(m.layers[li]))) mx = a.body;
-    if (attached) { this.tierPoint(a, plan, mx, this.point); ax = this.point.x; ay = this.point.y; s = Math.sign(mx[0]) || 1; ox = f[5] - plan.tier.anchor_point.x; oy = f[6] - plan.tier.anchor_point.y; }
+    if (attached) {
+      ax = plan.x; ay = plan.y; s = Math.sign(mx[0]) || 1; ox = f[5] - plan.tier.anchor_point.x; oy = f[6] - plan.tier.anchor_point.y; }
     else { ax = anchor.x; ay = anchor.y; ox = f[5]; oy = f[6]; }
     const x1 = ox + w, y1 = oy + h;
     for (let si = 0; si < refs.length; si++) {
@@ -886,14 +959,14 @@ export class VfxPlayer {
     out.x = fx + s * (at.x - m.target.x); out.y = fy + (at.y - m.target.y);
   }
   private emitTiers(a: Active): boolean {
-    while (a.tierCursor < a.tierCount && a.tierOrder[a.tierCursor].startMs <= a.time) {
+    while (a.tierCursor < a.tierCount && a.pack.tierStartMs[a.tierOrder[a.tierCursor].index]! <= a.time) {
       const plan = a.tierOrder[a.tierCursor++], ls = this.tierListeners;
       if (!plan.enabled || !ls.length) continue;
       const mx = this.scratch, t = plan.tier, s = (this.matrix(a, mx), Math.sign(mx[0]) || 1);
       const ev = this.options.reuseEvents ? this.tierEvent : { point: { x: 0, y: 0 } } as TierEvent;
       this.tierPoint(a, plan, mx, ev.point);
       ev.tier = t.id; ev.tierNumber = t.tier; ev.packId = a.pack.manifest.id; ev.handle = a.handle; ev.anchorType = t.anchor_type;
-      ev.zLayer = t.default_z_layer; ev.blend = t.recommended_blend_mode; ev.startMs = plan.startMs;
+      ev.zLayer = t.default_z_layer; ev.blend = t.recommended_blend_mode; ev.startMs = a.pack.tierStartMs[plan.index]!;
       ev.normalDeg = a.pack.tierNormals[2 * plan.index + (s < 0 ? 1 : 0)];
       for (let i = 0; i < ls.length; i++) ls[i](ev);
       if (this.dead || a.done) return false;
@@ -909,7 +982,10 @@ export class VfxPlayer {
       // A play that asks for juice owns the freeze and the shake: the pack's own cues would double up.
       if (cue.type === 'hitstop' && this.hitstopEnabled && !(a.juice && a.freezeMs > 0)) this.cueFreeze = Math.max(this.cueFreeze, Math.min(cue.ms ?? 0, 1000));
       if (cue.type === 'shake' && this.shakeEnabled && !(a.juice && a.impulsePx > 0 && camera)) { const s = this.shake; s.age = 0; s.duration = cue.ms ?? 0; s.amp = cue.amp ?? 0; }
-      const ev = this.options.reuseEvents ? this.cueEvent : { t: 0, type: '', packId: '' } as CueEvent, ls = this.listeners;
+      const ls = this.listeners;
+      // Like tiers, no event is filled for nobody: copying its numbers allocates even into a reused one.
+      if (!ls.length) continue;
+      const ev = this.options.reuseEvents ? this.cueEvent : { t: 0, type: '', packId: '' } as CueEvent;
       ev.t = cue.t; ev.type = cue.type; ev.id = cue.id; ev.amp = nums[2 * k]; ev.ms = nums[2 * k + 1]; ev.packId = a.pack.manifest.id; ev.handle = a.handle;
       for (let i = 0; i < ls.length; i++) ls[i](ev);
       if (this.dead || a.done) return false;
@@ -1006,7 +1082,7 @@ export class VfxPlayer {
       this.cueFreeze = Math.max(0, this.cueFreeze - paused); this.freezeLeft = Math.max(0, this.freezeLeft - paused); step -= paused;
     }
     this.updating = true;
-    for (let i = 0; i < this.list.length; i++) {
+    for (let i = 0; i < this.listCount; i++) {
       const a = this.list[i];
       if (a.done) continue;
       a.time += step * (a.options.speed ?? 1);
@@ -1031,8 +1107,8 @@ export class VfxPlayer {
   }
   private compact() {
     let w = 0;
-    for (let r = 0; r < this.list.length; r++) { const a = this.list[r]; if (!a.done) this.list[w++] = a; }
-    truncate(this.list, w);
+    for (let r = 0; r < this.listCount; r++) { const a = this.list[r]; if (!a.done) this.list[w++] = a; }
+    this.listCount = w;
     // Finished records go back to the pool only now, when nothing is iterating the list any more.
     // Record arrays keep their length and backing store; the next play overwrites them (see Pool for why nothing empties to 0).
     for (let r = this.spentCount - 1; r >= 0; r--) {
@@ -1040,7 +1116,7 @@ export class VfxPlayer {
       for (let i = 0; i < a.tierCount; i++) this.plans.release(a.tiers[i]);
       a.tierCount = 0;
       (a as any).options = null; (a as any).pack = null; (a as any).root = null; a.under = null; a.actorBack = null;
-      this.actives!.release(a);
+      this.actives.release(a);
     }
     this.spentCount = 0;
   }
@@ -1104,7 +1180,7 @@ export class VfxPlayer {
   /** Drops one direction pack: its plays end, and its sheets leave the GPU and Pixi's texture caches. */
   private evict(pack: Pack): void {
     const id = pack.manifest.id;
-    for (let i = this.list.length - 1; i >= 0; i--) if (this.list[i].pack === pack) this.finish(this.list[i]);
+    for (let i = this.listCount - 1; i >= 0; i--) if (this.list[i].pack === pack) this.finish(this.list[i]);
     if (this.batchSet_) for (const sheet of pack.sheets) this.batchSet_.dropSheet(sheet);
     this.rampSet_?.remove(`native:${keyOf(pack.manifest)}`);
     for (const row of pack.frames) for (const t of row) t?.destroy();
