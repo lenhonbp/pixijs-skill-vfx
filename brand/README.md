@@ -5,16 +5,17 @@ One source for the look shared by **lenhon.dev** (`hub/`), **vfx.lenhon.dev** (`
 
 | File | What it is |
 |---|---|
-| `tokens.css` | Raw tokens (`--lh-*`: surfaces, text, accents, Inter / JetBrains Mono stacks, radius, 56px chrome height, frame and gutter), the network strip `.eco`, the shared footer `.lh-footer` and the `.lh-btn` button primitives. |
-| `chrome.mjs` | Markup for the strip (`eco('hub' \| 'vfx' \| 'props')`) and the footer (`footer({...})`). Import it from TypeScript (types in `chrome.d.mts`) or Node. |
+| `tokens.css` | Raw tokens (`--lh-*`: surfaces, text, accents, Inter / JetBrains Mono stacks, radius, 56px chrome height, frame and gutter), the shared footer `.lh-footer` and the `.lh-btn` button primitives. |
+| `chrome.mjs` | Markup for the footer (`footer({...})`) and the `maker` record it credits. Import it from TypeScript (types in `chrome.d.mts`) or Node. |
 | `fonts.css`, `fonts/` | Self-hosted variable Inter and JetBrains Mono (latin + vietnamese, SIL OFL 1.1) for sites that do not bundle `@fontsource-variable` (props). Hub and showcase import the `@fontsource` packages instead. |
 
 ## Rules
 
 - Type: Inter for text and headings (semibold, tight tracking), JetBrains Mono for labels, numbers and the wordmark. No serif.
-- Chrome: the `.eco` strip on top, then a 56px header, then the page. Footer is `footer()`; every footer links back to lenhon.dev. **lenhon.dev itself has no strip**: its own sticky header already carries the same links (VFX Store, Iso Props, GitHub), so a strip above it would be a second header saying the same thing (and would push the sticky header, and the first-load cameo that lives in it, off the top of the page).
-- Colour: gold `--lh-gold` is the network brand colour; the strip marks VFX with a gold dot and Props with a cyan dot. Text never goes dimmer than `--lh-faint` (AA on ink).
-- A site sets `--lh-frame` and `--lh-gutter` so the strip lines up with its own content column (hub does this in `hub/src/style.css`).
+- Each product site stands alone. There is no cross-site strip, and vfx.lenhon.dev and props.lenhon.dev do not link to each other: someone who arrives at props.lenhon.dev sees an asset library, not a network of sites. The page starts with the site's own 56px header. lenhon.dev is the maker's profile and the one place that presents both as projects.
+- Footer is `footer()`. Its last link is the maker credit, "A project by Le Nhon" (pass `credit` for another language), pointing to lenhon.dev, which introduces the person and the projects. That is the only shared link.
+- Colour: gold `--lh-gold` is the brand colour every site keeps for brand moments. Text never goes dimmer than `--lh-faint` (AA on ink).
+- A site sets `--lh-frame` and `--lh-gutter` to match its own content column (hub does this in `hub/src/style.css`).
 
 ## Using it
 

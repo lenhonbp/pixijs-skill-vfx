@@ -59,7 +59,7 @@ h1 em { color: var(--gold); font-style: normal; font-weight: 600; }
 
 /* One framed workspace. The list scrolls independently on desktop. */
 .library { display: grid; grid-template-columns: 282px minmax(0, 1fr); grid-template-rows: auto 1fr; align-items: start; overflow: clip; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); scroll-margin-top: 16px; }
-aside { grid-row: 1 / span 2; display: flex; flex-direction: column; position: sticky; top: calc(var(--lh-eco-height) + 16px); height: calc(100vh - var(--lh-eco-height) - 32px); height: calc(100dvh - var(--lh-eco-height) - 32px); min-height: 0; padding: 22px 16px 0; border-right: 1px solid var(--line); background: #0f131a; }
+aside { grid-row: 1 / span 2; display: flex; flex-direction: column; position: sticky; top: 16px; height: calc(100vh - 32px); height: calc(100dvh - 32px); min-height: 0; padding: 22px 16px 0; border-right: 1px solid var(--line); background: #0f131a; }
 .section-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
 .section-heading h2, .section-heading h3 { margin: 0; font-size: 13px; font-weight: 550; line-height: 1.5; }
 .catalog-heading { align-items: baseline; gap: 4px 10px; }
@@ -232,7 +232,7 @@ input[type="search"]:focus-visible { outline-offset: 2px; }
   .brand { gap: 9px; font-size: 13px; }
   .brand-mark { width: 26px; height: 26px; }
   .site-header nav { gap: 16px; font-size: 11px; }
-  .site-header nav a:not(:last-child) { display: none; }
+  .site-header nav a:nth-child(2) { display: none; }
   main { padding-inline: 16px; }
   .intro { display: block; padding-block: 14px; }
   .intro-primary { display: none; }
@@ -343,10 +343,9 @@ h1 { margin-bottom: 10px; font-size: clamp(34px, 2.9vw, 44px); line-height: 1.1;
 .tip-touch { display: none; }
 @media (pointer: coarse) { .tip-mouse { display: none; } .tip-touch { display: inline; } }
 @media (max-width: 720px) {
-  html { scroll-padding-top: calc(var(--lh-eco-height) + var(--dock-h, 0px)); }
-  .eco-compact + .site-header { display: none; }
+  html { scroll-padding-top: var(--dock-h, 0px); }
   .viewer { display: contents; }
-  .dock { position: sticky; top: var(--lh-eco-height); z-index: 12; background: var(--surface); border-bottom: 1px solid var(--line-strong); box-shadow: 0 12px 22px -14px #000d; }
+  .dock { position: sticky; top: 0; z-index: 12; background: var(--surface); border-bottom: 1px solid var(--line-strong); box-shadow: 0 12px 22px -14px #000d; }
   /* Keep the selected effect visible even on short portrait screens. */
   .dock .arena-header .eyebrow, .dock #selected-vi { display: none; }
   .dock .arena-header { align-items: center; padding: 4px 10px; }
@@ -386,7 +385,7 @@ h1 { margin-bottom: 10px; font-size: clamp(34px, 2.9vw, 44px); line-height: 1.1;
   .intro { padding-block: 7px; }
   .dock .arena-header h2 { font-size: 16px; }
   .intro .lede { display: none; }
-  html { scroll-padding-top: var(--lh-eco-height); }
+  html { scroll-padding-top: 0; }
 }
 .arena-tip .tip-mouse, .arena-tip .tip-touch { margin: 0; color: inherit; }
 
@@ -434,7 +433,7 @@ h1 { margin-bottom: 10px; font-size: clamp(34px, 2.9vw, 44px); line-height: 1.1;
 
 /* Leave enough room for the stage and catalog when a phone is turned sideways. */
 @media (orientation: landscape) and (max-height: 520px) and (min-width: 721px) and (max-width: 1000px) {
-  .site-header { display: none; }
+  .site-header { height: 44px; }
   .library { grid-template-columns: minmax(168px, 25%) minmax(0, 1fr); }
   .library aside { padding-top: 8px; }
   .catalog-heading { flex-direction: row; }
@@ -469,7 +468,6 @@ h1 { margin-bottom: 10px; font-size: clamp(34px, 2.9vw, 44px); line-height: 1.1;
   .arena-header + .actions .kit { flex-basis: auto; }
   .arena-header + .actions button:not(.kit) { flex: 0 1 auto; }
 }
-#stage, #catalog-heading { scroll-margin-top: calc(var(--lh-eco-height) + 12px); }
+#stage, #catalog-heading { scroll-margin-top: 12px; }
 .skill:focus-visible, .product-entry:focus-visible { outline-offset: -2px; }
 #stage:focus-visible { outline: 2px solid var(--gold); outline-offset: -3px; }
-@media (max-width: 720px) { .dock { scroll-margin-top: var(--lh-eco-height); } }

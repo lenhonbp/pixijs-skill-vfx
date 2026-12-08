@@ -4,8 +4,8 @@
  * into iso-prop-tile-baker/demo/brand/ by `node scripts/sync-brand.mjs <path-to-that-repo>`; CI runs the same script
  * with --check, so the two copies cannot drift. Edit it here, never in the copy.
  *
- * Contents: raw tokens (--lh-*), the strip every site carries (.eco), the shared footer (.lh-footer) and the shared
- * button / chip primitives. Page layout stays in each site's own stylesheet.
+ * Contents: raw tokens (--lh-*), the shared footer (.lh-footer) and the shared button primitives. Each site stands
+ * alone: there is no cross-site strip, and page layout stays in each site's own stylesheet.
  */
 :root {
   /* Surfaces and lines. */
@@ -32,35 +32,9 @@
   --lh-radius: 6px;
   --lh-radius-lg: 12px;
   --lh-chrome: 56px;
-  --lh-eco-height: 37px;
   --lh-frame: 1344px;
   --lh-gutter: clamp(16px, 4vw, 48px);
 }
-
-:where(html:has(.eco)) { scroll-padding-top: var(--lh-eco-height); }
-
-/* The strip shared by every lenhon.dev site: same markup, same tokens, same height. */
-.eco {
-  display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: var(--lh-eco-height);
-  box-sizing: border-box; position: sticky; top: 0; z-index: 16;
-  padding-inline: max(var(--lh-gutter), calc((100vw - var(--lh-frame)) / 2));
-  border-bottom: 1px solid var(--lh-line); background: var(--lh-ink-2); color: var(--lh-faint);
-  font: 12px/1.2 var(--lh-font-sans); letter-spacing: 0.2px;
-}
-.eco a { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; white-space: nowrap; color: var(--lh-muted); text-decoration: none; }
-.eco a:hover { color: var(--lh-text); }
-.eco a:focus-visible { outline: 2px solid var(--lh-gold); outline-offset: -2px; border-radius: 4px; }
-.eco-home { font-family: var(--lh-font-mono); font-weight: 600; color: var(--lh-text) !important; }
-.eco-home b { font-weight: 600; color: var(--lh-gold); }
-.eco-home svg { color: var(--lh-gold); }
-.eco-links { display: flex; align-items: center; gap: 20px; }
-.eco-links i { width: 6px; height: 6px; border-radius: 50%; background: var(--dot, var(--lh-gold)); }
-.eco-links [data-site="props"] { --dot: var(--lh-cyan); }
-.eco [aria-current="page"] { color: var(--lh-text); }
-.eco [aria-current="page"] span { box-shadow: 0 1px 0 var(--lh-gold); }
-.eco-gh { font-family: var(--lh-font-mono); font-size: 11.5px; }
-@media (max-width: 520px) { .eco-links { gap: 14px; } .eco .eco-gh { display: none; } }
-@media (pointer: coarse) { :root { --lh-eco-height: 45px; } .eco a { min-height: 44px; } }
 
 /* One footer shape: wordmark and copyright left, links right, one legal line below. */
 .lh-footer { padding-block: 24px 30px; border-top: 1px solid var(--lh-line-strong); color: var(--lh-faint); font: 12px/1.7 var(--lh-font-sans); }
@@ -89,21 +63,3 @@
 .lh-btn-accent { border-color: var(--lh-accent); background: var(--lh-accent); color: var(--lh-ink); }
 .lh-btn-accent:hover { background: color-mix(in srgb, var(--lh-accent) 85%, #fff); border-color: transparent; }
 @media (pointer: coarse) { .lh-btn { min-height: 44px; } }
-
-/* Compact storefront navigation: one pinned row, with cross-site links behind a native disclosure. */
-.eco-mobile { display: none; }
-@media (max-width: 720px) {
-  .eco-compact > .eco-home, .eco-compact > .eco-links { display: none; }
-  .eco-compact { padding-inline: max(12px, var(--lh-gutter)); }
-  .eco-compact .eco-mobile { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-  .eco-compact .eco-mobile-home { color: var(--lh-text); font: 600 13px var(--lh-font-mono); }
-  .eco-mobile-home svg { flex: none; color: var(--lh-gold); }
-  .eco-mobile-actions { display: flex; align-items: center; gap: 4px; }
-  .eco-compact .eco-mobile-action { padding-inline: 8px; color: var(--lh-gold); font-weight: 600; }
-  .eco-menu { position: relative; }
-  .eco-menu summary { box-sizing: border-box; display: grid; place-items: center; width: 44px; min-height: calc(var(--lh-eco-height) - 1px); cursor: pointer; color: var(--lh-text); list-style: none; }
-  .eco-menu summary::-webkit-details-marker { display: none; }
-  .eco-menu summary:focus-visible { outline: 2px solid var(--lh-gold); outline-offset: -3px; }
-  .eco-menu-links { position: absolute; top: 100%; right: 0; min-width: 144px; padding: 4px; border: 1px solid var(--lh-line); border-radius: var(--lh-radius); background: var(--lh-ink-2); box-shadow: 0 8px 18px #0008; }
-  .eco-menu-links a { display: flex; padding: 0 10px; }
-}

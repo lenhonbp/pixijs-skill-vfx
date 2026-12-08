@@ -14,7 +14,6 @@ const stageIsClean = page => page.evaluate(() => {
   const stage = document.getElementById('stage'), box = stage.getBoundingClientRect(), covers = [];
   for (const node of document.querySelectorAll('body *')) {
     if (stage.contains(node) || node.contains(stage)) continue;
-    if (node.closest('.eco')) continue; // the pinned network header scrolls over the whole page, not an overlay of the stage
     const r = node.getBoundingClientRect(), cs = getComputedStyle(node);
     if (!r.width || !r.height || cs.visibility === 'hidden' || cs.display === 'none') continue;
     if (!['fixed', 'absolute', 'sticky'].includes(cs.position)) continue;
