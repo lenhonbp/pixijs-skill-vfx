@@ -1,7 +1,7 @@
 // The profile page, rendered at build time for each language: index.html is English, vi/index.html Vietnamese. Every word
 // comes from content.ts and every number from facts.ts, so the two pages carry the same sections, links and figures.
-// The output is plain HTML and CSS: src/main.ts only adds the menu, the copy button and the first-load cameo.
-import { copy, tools, type Copy, type Lang, type Project } from './content.ts';
+// The output is plain HTML and CSS: src/main.ts only adds the menu, the copy buttons and the card spotlight.
+import { copy, tools, type Badge, type Copy, type Fact, type Lang, type Project, type SplitRow } from './content.ts';
 import type { Facts } from './facts.ts';
 import { site } from './site.config.ts';
 
@@ -10,8 +10,28 @@ const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt
 const t = (s: string) => esc(s.replace(/'/g, '\u2019'));
 const href = (lang: Lang) => (lang === 'vi' ? '/vi/' : '/');
 const ext = 'target="_blank" rel="noopener"';
-const arrow = '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 4.5h6v6M11.5 4.5l-7 7"/></svg>';
-const mark = '<svg viewBox="0 0 36 36" width="26" height="26" aria-hidden="true" class="shrink-0"><path d="M5 8 11 4l14 16.5V8l6-4v28h-6L11 15.5V26h7l4.75 6H5Z" fill="#d6b477"/></svg>';
+
+// 16 × 16 stroke icons, drawn for this page.
+const paths = {
+  arrow: '<path d="M3.5 8h9M8.5 4l4 4-4 4"/>',
+  out: '<path d="M5.5 4.5h6v6M11.5 4.5l-7 7"/>',
+  copy: '<rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5V4A1.5 1.5 0 0 0 9 2.5H4A1.5 1.5 0 0 0 2.5 4v5A1.5 1.5 0 0 0 4 10.5h1.5"/>',
+  check: '<path d="m3.5 8.5 3 3 6-7"/>',
+  mail: '<rect x="2" y="3.5" width="12" height="9" rx="1.5"/><path d="m2.5 4.5 5.5 4 5.5-4"/>',
+  lock: '<rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/>',
+  target: '<circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="3"/><path d="M8 7.5v1"/>',
+  box: '<path d="M8 1.5 14 4.75v6.5L8 14.5 2 11.25v-6.5Z"/><path d="M2 4.75 8 8l6-3.25M8 8v6.5"/>',
+  spark: '<path d="M8 1.5v3M8 11.5v3M1.5 8h3M11.5 8h3M3.4 3.4l2.1 2.1M10.5 10.5l2.1 2.1M12.6 3.4l-2.1 2.1M5.5 10.5l-2.1 2.1"/>',
+  code: '<path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5"/>',
+  coin: '<circle cx="8" cy="8" r="6.25"/><path d="M10 5.75H7.25a1.25 1.25 0 0 0 0 2.5h1.5a1.25 1.25 0 0 1 0 2.5H6M8 4.5v1.25M8 10.75V12"/>',
+  phone: '<rect x="4.5" y="1.5" width="7" height="13" rx="1.75"/><path d="M7 12.25h2"/>',
+  pin: '<path d="M8 14.5s4.75-4.1 4.75-7.75a4.75 4.75 0 0 0-9.5 0C3.25 10.4 8 14.5 8 14.5Z"/><circle cx="8" cy="6.75" r="1.75"/>',
+  open: '<rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 4.85-.85"/>',
+  menu: '<path d="M2.5 5h11M2.5 11h11"/>',
+} as const;
+const icon = (name: keyof typeof paths, size = 16, cls = '') =>
+  `<svg viewBox="0 0 16 16" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${cls ? ` class="${cls}"` : ''}>${paths[name]}</svg>`;
+const mark = '<svg viewBox="0 0 36 36" width="22" height="22" aria-hidden="true" class="shrink-0"><path d="M5 8 11 4l14 16.5V8l6-4v28h-6L11 15.5V26h7l4.75 6H5Z" fill="#d6b477"/></svg>';
 const github = '<svg viewBox="0 0 16 16" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>';
 
 /** The two project images, with the size they are published at. `media()` adds the content hash (vite.config.ts). */
@@ -23,6 +43,8 @@ export const images = {
 
 /** The section anchors, in page order. check-dist and the tests hold both pages to it. */
 export const sections = ['work', 'impact', 'evidence', 'roadmap', 'about', 'contact'] as const;
+/** The header carries the main stops only. The menu on phones lists every section. */
+const headerNav = ['work', 'evidence', 'roadmap', 'about'] as const;
 
 function head(lang: Lang, c: Copy, media: (p: string) => string) {
   const url = site.url + href(lang);
@@ -49,7 +71,7 @@ function head(lang: Lang, c: Copy, media: (p: string) => string) {
   <title>${t(c.title)}</title>
   <meta name="description" content="${t(c.description)}">
   <meta name="author" content="${esc(site.name)}">
-  <meta name="theme-color" content="#0d1117">
+  <meta name="theme-color" content="#0a0d12">
   <meta name="color-scheme" content="dark">
   <link rel="canonical" href="${url}">
   <link rel="alternate" hreflang="${lang}" href="${url}">
@@ -81,174 +103,239 @@ function head(lang: Lang, c: Copy, media: (p: string) => string) {
 </head>`;
 }
 
+const dotted = new Set(['live', 'dev', 'next']);
+const badge = (b: Badge) =>
+  `<span class="badge badge-${b.kind}">${b.kind === 'private' ? icon('lock', 11) : dotted.has(b.kind) ? '<span class="badge-dot" aria-hidden="true"></span>' : ''}${t(b.label)}</span>`;
+/** Figures read value first ("45 packs, 308+ samples"), in the markup as on screen, so text and screen readers never pair a
+ *  number with the next item's label. */
+const facts = (items: Fact[], cls: string) =>
+  `<ul class="${cls}">${items.map(x => `<li><span class="fig">${t(x.value)}</span> <span class="fig-label">${t(x.label)}</span></li>`).join('')}</ul>`;
+const heading = (id: string, kicker: string, title: string, intro?: string) => `<div class="section-head">
+          <p class="kicker">${t(kicker)}</p>
+          <h2 id="${id}-title" class="section-title">${t(title)}</h2>${intro ? `
+          <p class="section-intro">${t(intro)}</p>` : ''}
+        </div>`;
+const copyButton = (c: Copy, cls: string, label: boolean) =>
+  `<button type="button" class="copy-btn ${cls}" data-copy="${esc(site.email)}" data-copied="${t(c.contact.copied)}" aria-label="${t(c.contact.copyLabel)}">${icon('copy', 15, 'i-copy')}${icon('check', 15, 'i-check')}<span data-label class="${label ? '' : 'sr-only'}">${t(c.contact.copy)}</span></button>`;
+
 function header(lang: Lang, c: Copy) {
   const other: Lang = lang === 'en' ? 'vi' : 'en';
-  const links = sections.map(id => `<a href="#${id}" class="nav-link">${t(c.nav[id])}</a>`).join('');
-  const switcher = (cls: string) => `<a href="${href(other)}" hreflang="${other}" lang="${other}" class="${cls}" title="${t(c.other.name)}">${t(c.other.label)}</a>`;
-  return `<header class="sticky top-0 z-40 border-b border-line/80 bg-ink/80 backdrop-blur-md supports-[backdrop-filter]:bg-ink/65">
+  const code = (l: Lang) => (l === 'en' ? 'EN' : 'VI');
+  const langSwitch = `<div class="lang-switch" role="group" aria-label="${lang === 'vi' ? 'Ngôn ngữ' : 'Language'}">
+          <span aria-current="true" lang="${lang}">${code(lang)}</span>
+          <a href="${href(other)}" hreflang="${other}" lang="${other}" title="${t(c.other.name)}">${code(other)}</a>
+        </div>`;
+  return `<header class="site-header">
     <div class="shell flex h-14 items-center justify-between gap-4">
-      <a href="${href(lang)}" class="group flex items-center gap-2.5" aria-label="lenhon.dev home">
-        <!-- The paint texture is decorative, out of flow, and uses a shorter crop on phones. -->
-        <picture class="logo-ink" aria-hidden="true">
-          <source media="(max-width: 519px)" srcset="/logo-ink-v2-mobile.webp">
-          <img src="/logo-ink-v2.webp" alt="" width="480" height="120" decoding="async" fetchpriority="low">
-        </picture>
-        ${mark}
-        <span class="font-mono text-[15px] font-semibold tracking-tight">lenhon<span class="text-accent">.dev</span></span>
-      </a>
-      <nav class="hidden items-center gap-1 desk:flex" aria-label="${lang === 'vi' ? 'Điều hướng chính' : 'Primary'}">${links}${switcher('nav-link nav-lang')}</nav>
-      <div class="flex items-center gap-2 desk:hidden">
-        ${switcher('nav-lang inline-flex h-9 items-center rounded-md border border-line px-2.5 text-[13px] text-muted hover:text-text')}
-        <details class="relative" data-menu>
-          <summary class="inline-flex size-9 cursor-pointer items-center justify-center rounded-md border border-line bg-surface text-muted" aria-label="${t(c.menu)}">
-            <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></svg>
-          </summary>
-          <nav class="absolute top-11 right-0 grid w-[min(16rem,calc(100vw-2rem))] rounded-xl border border-line bg-surface p-2 shadow-2xl shadow-black/60" aria-label="${t(c.menu)}">${sections.map(id => `<a href="#${id}" class="menu-link">${t(c.nav[id])}</a>`).join('')}</nav>
+      <a href="${href(lang)}" class="brand" aria-label="${t(c.home)}">${mark}<span>lenhon<span class="text-accent">.dev</span></span></a>
+      <nav class="hidden items-center gap-1 desk:flex" aria-label="${t(c.primaryNav)}">${headerNav.map(id => `<a href="#${id}" class="nav-link">${t(c.nav[id])}</a>`).join('')}</nav>
+      <div class="flex items-center gap-2">
+        ${langSwitch}
+        <a href="#contact" class="btn btn-primary btn-sm max-sm:hidden">${t(c.nav.contact)}</a>
+        <details class="relative desk:hidden" data-menu>
+          <summary class="menu-button" aria-label="${t(c.menu)}">${icon('menu', 16)}</summary>
+          <nav class="menu-panel" aria-label="${t(c.menu)}">${sections.map(id => `<a href="#${id}" class="menu-link">${t(c.nav[id])}</a>`).join('')}</nav>
         </details>
       </div>
     </div>
   </header>`;
 }
 
-const kicker = (s: string) => `<p class="kicker">${t(s)}</p>`;
-const factRow = (items: { value: string; label: string }[], cls = '') =>
-  `<dl class="facts ${cls}">${items.map(x => `<div><dt>${t(x.label)}</dt><dd>${t(x.value)}</dd></div>`).join('')}</dl>`;
-
-function project(p: Project, image: string, size: { width: number; height: number }) {
-  return `<article class="project">
-          <img src="${image}" width="${size.width}" height="${size.height}" alt="${t(p.image!.alt)}" loading="lazy" decoding="async" class="project-image">
-          <div class="project-body">
-            <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <h3 class="text-xl font-semibold tracking-tight">${t(p.name)}</h3>
-              <span class="font-mono text-[12px] text-faint">${t(p.host!)}</span>
-              <span class="ml-auto flex gap-1.5">${p.badges.map(b => `<span class="badge">${t(b)}</span>`).join('')}</span>
-            </div>
-            <p class="mt-3 text-[15px] leading-relaxed text-muted">${t(p.body)}</p>
-            ${factRow(p.facts, 'mt-5')}
-            <p class="licence">${t(p.licence!)}</p>
-            <p class="mt-5 flex flex-wrap gap-2">${p.links.map(([label, url], i) => `<a href="${esc(url)}" class="btn ${i ? 'btn-ghost' : 'btn-primary'}" ${ext}>${t(label)} ${arrow}</a>`).join('')}</p>
-          </div>
-        </article>`;
+function splitRow(r: SplitRow, glyph: keyof typeof paths) {
+  const inner = `<span class="split-icon">${icon(glyph, 15)}</span><span class="min-w-0 flex-1"><span class="split-name">${t(r.name)}</span><span class="split-meta">${t(r.meta)}</span></span>${badge(r.badge)}`;
+  return `<li>${r.href ? `<a href="${esc(r.href)}" class="split-row" ${ext}>${inner}</a>` : `<div class="split-row">${inner}</div>`}</li>`;
 }
 
-function body(lang: Lang, c: Copy, media: (p: string) => string) {
-  const w = c.work, e = c.evidence, r = c.roadmap, k = c.contact;
-  return `<body class="min-h-dvh">
-  <a href="#main" class="skip-link">${t(c.skip)}</a>
-  ${header(lang, c)}
-  <main id="main">
-    <section class="hero border-b border-line" aria-labelledby="hero-title">
-      <div class="glow pointer-events-none absolute inset-0" aria-hidden="true"></div>
-      <div class="grid-bg pointer-events-none absolute inset-0" aria-hidden="true"></div>
-      <div class="shell relative py-14 sm:py-20 lg:py-24">
-        ${kicker(c.hero.kicker)}
-        <h1 id="hero-title" class="mt-4 max-w-4xl text-[2rem] leading-[1.12] font-semibold tracking-[-0.025em] text-balance sm:text-5xl lg:text-[3.4rem] lg:leading-[1.06]">${t(c.hero.title)}</h1>
-        <p class="mt-5 max-w-2xl text-base leading-relaxed text-muted sm:text-lg">${t(c.hero.lede)}</p>
-        <p class="mt-7 flex flex-wrap gap-3">
-          <a href="#work" class="btn btn-primary h-11 px-4 text-sm">${t(c.hero.primary)}</a>
-          <a href="mailto:${esc(site.email)}" class="btn btn-ghost h-11 px-4 font-mono text-[13px]">${esc(site.email)}</a>
-        </p>
-        ${factRow(c.hero.facts, 'mt-10 max-w-3xl')}
-        <p class="mt-3 max-w-3xl font-mono text-[11px] leading-5 text-faint">${t(c.hero.factsNote)}</p>
+function hero(c: Copy) {
+  const h = c.hero, s = h.split;
+  return `<section class="hero" aria-labelledby="hero-title">
+      <div class="hero-bg" aria-hidden="true"></div>
+      <div class="shell relative pt-14 pb-16 sm:pt-24 sm:pb-20 lg:pt-28">
+        <div class="grid grid-cols-1 items-center gap-12 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:gap-16">
+          <div>
+            <a href="#contact" class="pill rise">
+              <span class="pill-dot" aria-hidden="true"></span>${t(h.pill)}${icon('arrow', 13, 'arrow')}
+            </a>
+            <h1 id="hero-title" class="hero-title"><span>${t(h.title[0])}</span> <span class="hero-accent">${t(h.title[1])}</span></h1>
+            <p class="hero-lede rise rise-1">${t(h.lede)}</p>
+            <div class="rise rise-2 mt-9 flex flex-wrap items-center gap-3">
+              <a href="#work" class="btn btn-primary btn-lg">${t(h.primary)}${icon('arrow', 15, 'arrow')}</a>
+              <div class="email-chip">
+                <a href="mailto:${esc(site.email)}">${icon('mail', 15)}<span>${esc(site.email)}</span></a>
+                ${copyButton(c, '', false)}
+              </div>
+            </div>
+          </div>
+          <aside class="card split rise rise-3" data-spot aria-labelledby="split-title">
+            <p id="split-title" class="split-title">${t(s.title)}</p>
+            <p class="split-group"><span class="split-swatch free" aria-hidden="true"></span>${t(s.free)}</p>
+            <ul class="split-list">${s.rows.map((r, i) => splitRow(r, (['box', 'spark', 'code'] as const)[i] ?? 'box')).join('')}</ul>
+            <p class="split-group"><span class="split-swatch private" aria-hidden="true"></span>${t(s.private)}</p>
+            <ul class="split-list">${s.privateRows.map(r => splitRow(r, 'lock')).join('')}</ul>
+          </aside>
+        </div>
+        ${facts(h.stats, 'stats rise rise-3')}
+        <p class="stats-note">${t(h.note)}</p>
       </div>
-    </section>
+    </section>`;
+}
 
-    <section id="work" class="section" aria-labelledby="work-title">
+function project(p: Project, image: string, size: { width: number; height: number }) {
+  return `<article class="card card-lift project" data-spot>
+            <div class="project-media"><img src="${image}" width="${size.width}" height="${size.height}" alt="${t(p.image!.alt)}" loading="lazy" decoding="async"></div>
+            <div class="project-body">
+              <div class="flex flex-wrap items-center gap-2">${p.badges.map(badge).join('')}</div>
+              <h3 class="project-title">${t(p.name)}</h3>
+              <p class="project-host">${t(p.host!)}</p>
+              <p class="project-text">${t(p.body)}</p>${p.target ? `
+              <div class="target">${icon('target', 18)}<div><p class="target-label">${t(p.target.label)}</p><p class="target-note">${t(p.target.note)}</p></div></div>` : ''}
+              ${facts(p.facts, 'facts')}
+              <p class="licence">${t(p.licence!)}</p>
+              <p class="project-links">${p.links.map(([label, url], i) => `<a href="${esc(url)}" class="btn ${i ? 'btn-ghost' : 'btn-primary'}" ${ext}>${t(label)}${icon('out', 13, 'arrow')}</a>`).join('')}</p>
+            </div>
+          </article>`;
+}
+
+function work(c: Copy, media: (p: string) => string) {
+  const w = c.work, b = w.baker;
+  return `<section id="work" class="section" aria-labelledby="work-title">
       <div class="shell">
-        ${kicker(w.kicker)}
-        <h2 id="work-title" class="section-title">${t(w.title)}</h2>
-        <p class="section-intro">${t(w.intro)}</p>
-        <div class="mt-10 grid gap-6 lg:grid-cols-2">
+        ${heading('work', w.kicker, w.title, w.intro)}
+        <p class="group-label"><span class="split-swatch free" aria-hidden="true"></span>${t(w.freeGroup)}</p>
+        <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
           ${project(w.props, media(images.props.path), images.props)}
           ${project(w.vfx, media(images.vfx.path), images.vfx)}
         </div>
-        <article class="project-private mt-6">
-          <div class="flex flex-wrap items-center gap-3"><h3 class="text-lg font-semibold tracking-tight">${t(w.baker.name)}</h3>${w.baker.badges.map(b => `<span class="badge">${t(b)}</span>`).join('')}</div>
-          <p class="mt-2 max-w-3xl text-[15px] leading-relaxed text-muted">${t(w.baker.body)}</p>
-          ${factRow(w.baker.facts, 'mt-5 max-w-2xl')}
+        <p class="group-label">${icon('lock', 13)}${t(w.privateGroup)}</p>
+        <article class="card project-private" data-spot>
+          <div class="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-12">
+            <div>
+              <div class="flex flex-wrap items-center gap-3"><h3 class="project-title mt-0">${t(b.name)}</h3>${b.badges.map(badge).join('')}</div>
+              <p class="project-text">${t(b.body)}</p>
+              ${facts(b.facts, 'facts')}
+            </div>
+            <ol class="steps">${b.steps!.map(s => `<li>${t(s)}</li>`).join('')}</ol>
+          </div>
         </article>
       </div>
-    </section>
+    </section>`;
+}
 
-    <section id="impact" class="section" aria-labelledby="impact-title">
+function impact(c: Copy) {
+  const glyphs = ['coin', 'phone', 'pin', 'open'] as const;
+  return `<section id="impact" class="section" aria-labelledby="impact-title">
       <div class="shell">
-        ${kicker(c.impact.kicker)}
-        <h2 id="impact-title" class="section-title">${t(c.impact.title)}</h2>
-        <ul class="mt-10 grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-2">${c.impact.points.map(p => `
-          <li class="bg-ink p-6 sm:p-7"><h3 class="text-base font-semibold">${t(p.title)}</h3><p class="mt-2 text-[15px] leading-relaxed text-muted">${t(p.body)}</p></li>`).join('')}
+        ${heading('impact', c.impact.kicker, c.impact.title)}
+        <ul class="mt-14 grid grid-cols-1 gap-5 sm:grid-cols-2">${c.impact.points.map((p, i) => `
+          <li class="card feature" data-spot><span class="feature-icon">${icon(glyphs[i] ?? 'open', 18)}</span><h3>${t(p.title)}</h3><p>${t(p.body)}</p></li>`).join('')}
         </ul>
       </div>
-    </section>
+    </section>`;
+}
 
-    <section id="evidence" class="section" aria-labelledby="evidence-title">
+function evidence(c: Copy) {
+  const e = c.evidence;
+  return `<section id="evidence" class="section" aria-labelledby="evidence-title">
       <div class="shell">
-        ${kicker(e.kicker)}
-        <h2 id="evidence-title" class="section-title">${t(e.title)}</h2>
-        <p class="section-intro">${t(e.intro)}</p>
-        <div class="mt-10 grid gap-6 lg:grid-cols-2">${e.measures.map(m => `
-          <article class="measure">
-            <p class="measure-value">${t(m.value)} <span>${t(m.unit)}</span></p>
-            <h3 class="mt-1 text-base font-semibold">${t(m.label)}</h3>
-            <p class="mt-3 text-[14px] leading-relaxed text-muted">${t(m.detail)}</p>
-            <p class="mt-4 font-mono text-[12px] text-faint">${m.sourceHref ? `<a href="${esc(m.sourceHref)}" class="source-link" ${ext}>${t(m.source)} ${arrow}</a>` : t(m.source)}</p>
+        ${heading('evidence', e.kicker, e.title, e.intro)}
+        <div class="mt-14 grid grid-cols-1 gap-5 lg:grid-cols-2">${e.measures.map(m => `
+          <article class="card measure" data-spot>
+            <h3 class="measure-label">${t(m.label)}</h3>
+            <p class="measure-value">${t(m.value)}<span>${t(m.unit)}</span></p>
+            <p class="measure-summary">${t(m.summary)}</p>
+            <dl class="spec">${m.rows.map(([k, v]) => `<div><dt>${t(k)}</dt><dd>${t(v)}</dd></div>`).join('')}</dl>
+            <p class="measure-source">${m.sourceHref ? `<a href="${esc(m.sourceHref)}" ${ext}>${t(m.source)}${icon('out', 12)}</a>` : `${icon('lock', 12)}${t(m.source)}`}</p>
           </article>`).join('')}
         </div>
-        <p class="mt-6 max-w-3xl text-[14px] leading-relaxed text-muted">${t(e.gates)}</p>
+        <div class="callout">${icon('phone', 20)}<div><p class="callout-title">${t(e.callout.title)}</p><p class="callout-body">${t(e.callout.body)}</p></div></div>
+        <p class="gates">${t(e.gates)}</p>
       </div>
-    </section>
+    </section>`;
+}
 
-    <section id="roadmap" class="section" aria-labelledby="roadmap-title">
+function roadmap(c: Copy) {
+  const r = c.roadmap;
+  return `<section id="roadmap" class="section" aria-labelledby="roadmap-title">
       <div class="shell">
-        ${kicker(r.kicker)}
-        <h2 id="roadmap-title" class="section-title">${t(r.title)}</h2>
-        <p class="section-intro">${t(r.note)}</p>
-        <ol class="roadmap mt-10">${r.items.map(i => `
-          <li><div class="flex flex-wrap items-center gap-3"><h3 class="text-base font-semibold">${t(i.title)}</h3><span class="badge">${t(r.status)}</span></div><p class="mt-2 text-[15px] leading-relaxed text-muted">${t(i.body)}</p></li>`).join('')}
+        ${heading('roadmap', r.kicker, r.title, r.note)}
+        <ol class="roadmap">${r.items.map((i, n) => `
+          <li><div class="card roadmap-card" data-spot><div class="flex flex-wrap items-center gap-3"><span class="roadmap-num">${String(n + 1).padStart(2, '0')}</span><h3>${t(i.title)}</h3>${badge(n ? { kind: 'planned', label: r.planned } : { kind: 'next', label: r.next })}</div><p>${t(i.body)}</p></div></li>`).join('')}
         </ol>
       </div>
-    </section>
+    </section>`;
+}
 
-    <section id="about" class="section" aria-labelledby="about-title">
-      <div class="shell grid gap-10 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+function about(c: Copy) {
+  return `<section id="about" class="section" aria-labelledby="about-title">
+      <div class="shell grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:gap-16">
         <div>
-          ${kicker(c.about.kicker)}
+          <p class="kicker">${t(c.about.kicker)}</p>
           <h2 id="about-title" class="section-title">${esc(site.name)}</h2>
-          ${c.about.paragraphs.map(p => `<p class="mt-5 max-w-2xl text-base leading-relaxed text-muted">${t(p)}</p>`).join('')}
+          ${c.about.paragraphs.map(p => `<p class="about-text">${t(p)}</p>`).join('')}
         </div>
-        <div class="lg:pt-14">
-          <h3 class="kicker">${t(c.about.tools)}</h3>
-          <ul class="mt-4 flex flex-wrap gap-2">${tools.map(x => `<li class="chip">${esc(x)}</li>`).join('')}</ul>
+        <div class="card tools lg:mt-14" data-spot>
+          <h3 class="split-title">${t(c.about.tools)}</h3>
+          <ul class="mt-5 flex flex-wrap gap-2">${tools.map(x => `<li class="chip">${esc(x)}</li>`).join('')}</ul>
         </div>
       </div>
-    </section>
+    </section>`;
+}
 
-    <section id="contact" class="section" aria-labelledby="contact-title">
+function contact(c: Copy) {
+  const k = c.contact;
+  return `<section id="contact" class="section" aria-labelledby="contact-title">
       <div class="shell">
-        <div class="contact">
-          ${kicker(k.kicker)}
-          <h2 id="contact-title" class="section-title">${t(k.title)}</h2>
-          <p class="mt-4 max-w-2xl text-base leading-relaxed text-muted">${t(k.body)}</p>
-          <div class="mt-7 flex flex-wrap items-center gap-3">
-            <a href="mailto:${esc(site.email)}" class="btn btn-primary h-11 px-4 font-mono text-[14px]">${esc(site.email)}</a>
-            <button type="button" class="btn btn-ghost h-11 w-28 px-3" data-copy="${esc(site.email)}" data-copied="${t(k.copied)}"><span data-label>${t(k.copy)}</span></button>
-            <a href="${site.github}" class="btn btn-ghost h-11 px-4" ${ext}>${github}<span class="font-mono text-[13px]">${esc(site.githubHandle)}</span><span class="sr-only"> · ${t(k.github)}</span></a>
+        <div class="card contact">
+          <div class="contact-bg" aria-hidden="true"></div>
+          <p class="kicker justify-center">${t(k.kicker)}</p>
+          <h2 id="contact-title" class="section-title mx-auto">${t(k.title)}</h2>
+          <p class="contact-body">${t(k.body)}</p>
+          <div class="contact-email">
+            <a href="mailto:${esc(site.email)}">${esc(site.email)}</a>
+            ${copyButton(c, 'btn btn-ghost btn-sm', true)}
           </div>
+          <p class="mt-6 flex flex-wrap justify-center gap-3">
+            <a href="mailto:${esc(site.email)}" class="btn btn-primary btn-lg">${icon('mail', 15)}${t(k.mail)}</a>
+            <a href="${site.github}" class="btn btn-ghost btn-lg" ${ext}>${github}<span class="font-mono text-[13px]">${esc(site.githubHandle)}</span><span class="sr-only"> · ${t(k.github)}</span></a>
+          </p>
         </div>
       </div>
-    </section>
-  </main>
+    </section>`;
+}
 
-  <footer class="border-t border-line">
-    <div class="shell flex flex-col gap-4 py-8 text-[13px] text-faint sm:flex-row sm:items-center sm:justify-between">
-      <p>© 2026 ${esc(site.name)} · <a href="${href(lang === 'en' ? 'vi' : 'en')}" hreflang="${lang === 'en' ? 'vi' : 'en'}" lang="${lang === 'en' ? 'vi' : 'en'}" class="footer-link">${t(c.other.label)}</a></p>
-      <nav class="flex flex-wrap items-center gap-x-5 gap-y-1" aria-label="${lang === 'vi' ? 'Chân trang' : 'Footer'}">
+function footer(lang: Lang, c: Copy) {
+  const other: Lang = lang === 'en' ? 'vi' : 'en';
+  return `<footer class="site-footer">
+    <div class="shell flex flex-col gap-6 py-10 sm:flex-row sm:items-center sm:justify-between">
+      <div>
+        <a href="${href(lang)}" class="brand">${mark}<span>lenhon<span class="text-accent">.dev</span></span></a>
+        <p class="mt-2 text-[13px] text-faint">${t(c.footer.tagline)} © 2026 ${esc(site.name)}</p>
+      </div>
+      <nav class="flex flex-wrap items-center gap-x-6 gap-y-1" aria-label="${t(c.footerNav)}">
         <a href="${site.props}/" class="footer-link">Iso Props</a>
         <a href="${site.vfx}/" class="footer-link">VFX Store</a>
         <a href="${site.github}" class="footer-link" ${ext}>GitHub</a>
-        <button type="button" class="footer-link" data-replay-intro>${t(c.footer.replay)}</button>
+        <a href="${href(other)}" hreflang="${other}" lang="${other}" class="footer-link">${t(c.other.label)}</a>
       </nav>
     </div>
-  </footer>
+  </footer>`;
+}
+
+function body(lang: Lang, c: Copy, media: (p: string) => string) {
+  return `<body>
+  <a href="#main" class="skip-link">${t(c.skip)}</a>
+  ${header(lang, c)}
+  <main id="main">
+    ${hero(c)}
+    ${work(c, media)}
+    ${impact(c)}
+    ${evidence(c)}
+    ${roadmap(c)}
+    ${about(c)}
+    ${contact(c)}
+  </main>
+  ${footer(lang, c)}
+  <p class="sr-only" aria-live="polite" data-copy-status></p>
 </body>`;
 }
 

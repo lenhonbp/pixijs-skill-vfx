@@ -1,21 +1,41 @@
 // Progressive enhancement only: every word, number and link is already in the HTML (src/page.ts renders it at build time).
-// This adds the mobile menu's closing rules, the Copy button beside the email address, and the first-load cameo.
+// This adds the mobile menu's closing rules, the Copy buttons beside the email address and the card spotlight.
 import './style.css';
 
 const $ = <T extends Element = HTMLElement>(sel: string) => document.querySelector<T>(sel);
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 // ───────────── Copy the email address ─────────────
+// The icon turns into a check and a polite live region says so. Without the async clipboard (an http preview, an old
+// browser) a hidden textarea and execCommand do the same. The address is also a mailto link and plain text beside it.
+const status = $('[data-copy-status]');
+function writeText(text: string): Promise<void> {
+  if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(text);
+  return new Promise((resolve, reject) => {
+    const area = Object.assign(document.createElement('textarea'), { value: text });
+    area.setAttribute('readonly', '');
+    area.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+    document.body.append(area);
+    area.select();
+    const ok = document.execCommand('copy');
+    area.remove();
+    if (ok) resolve(); else reject(new Error('copy refused'));
+  });
+}
 document.addEventListener('click', e => {
   const button = (e.target as Element).closest<HTMLButtonElement>('button[data-copy]');
   if (!button) return;
-  const label = button.querySelector('[data-label]') ?? button;
-  const idle = label.textContent;
-  navigator.clipboard.writeText(button.dataset.copy!).then(
-    () => { label.textContent = button.dataset.copied ?? idle; },
-    () => { /* no clipboard permission: the address is a mailto link and plain text right beside the button */ },
-  );
-  setTimeout(() => { label.textContent = idle; }, 1800);
+  const label = button.querySelector('[data-label]');
+  const idle = label?.textContent ?? '';
+  writeText(button.dataset.copy!).then(() => {
+    button.dataset.state = 'copied';
+    if (label) label.textContent = button.dataset.copied ?? idle;
+    if (status) status.textContent = button.dataset.copied ?? '';
+    setTimeout(() => {
+      delete button.dataset.state;
+      if (label) label.textContent = idle;
+      if (status) status.textContent = '';
+    }, 1800);
+  }, () => { /* no clipboard permission: the mailto link beside it still works */ });
 });
 
 // ───────────── Mobile menu ─────────────
@@ -31,26 +51,22 @@ if (menu) {
   matchMedia('(min-width: 1280px), (min-width: 1024px) and (pointer: fine)').addEventListener('change', e => { if (e.matches) menu.open = false; });
 }
 
-// ───────────── First-load cameo (src/intro/) ─────────────
-// Bon, the dummy, opens a door beside the logo, says hello, introduces the site and goes back in (about 15 s, a decoration over the header;
-// it keeps playing while the page is scrolled). It plays once per browser session, on the first load only, and never with reduced motion,
-// Save-Data, a deep link (#section), back/forward navigation or browser automation. `#hello` and the footer button play it on demand.
-// The chunk is fetched only when it is about to play, so the page itself carries just this gate.
-const INTRO_KEY = 'lenhon.intro';
-function playIntro() {
-  const go = () => void import('./intro/index.ts').then(m => m.playIntro()).catch(() => {});
-  // a tab opened in the background waits until it is looked at, or the cameo would run unseen
-  const wait = () => { if (document.hidden) return; document.removeEventListener('visibilitychange', wait); go(); };
-  if (document.hidden) document.addEventListener('visibilitychange', wait); else go();
+// ───────────── Card spotlight ─────────────
+// With a mouse, the glow inside a card and on its edge follows the pointer. One passive listener, at most one style write per
+// frame, on the card under the pointer only. Touch screens and reduced motion keep the static cards.
+if (matchMedia('(hover: hover) and (pointer: fine)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  let card: HTMLElement | null = null, x = 0, y = 0, queued = false;
+  const paint = () => {
+    queued = false;
+    if (!card) return;
+    const r = card.getBoundingClientRect();
+    card.style.setProperty('--mx', `${x - r.left}px`);
+    card.style.setProperty('--my', `${y - r.top}px`);
+  };
+  document.addEventListener('pointermove', e => {
+    card = (e.target as Element).closest<HTMLElement>('[data-spot]');
+    if (!card) return;
+    x = e.clientX; y = e.clientY;
+    if (!queued) { queued = true; requestAnimationFrame(paint); }
+  }, { passive: true });
 }
-function firstLoadIntro() {
-  const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
-  const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
-  if (reducedMotion.matches || saveData || navigator.webdriver || location.hash.length > 1 || nav?.type === 'back_forward') return;
-  try { if (sessionStorage.getItem(INTRO_KEY)) return; sessionStorage.setItem(INTRO_KEY, '1'); } catch { return; }
-  if ('requestIdleCallback' in window) requestIdleCallback(playIntro, { timeout: 3000 }); else setTimeout(playIntro, 1500);
-}
-function replayIntro() { requestAnimationFrame(playIntro); }
-if (location.hash === '#hello') { history.replaceState(null, '', location.pathname + location.search); replayIntro(); }
-else firstLoadIntro();
-$('[data-replay-intro]')?.addEventListener('click', replayIntro);

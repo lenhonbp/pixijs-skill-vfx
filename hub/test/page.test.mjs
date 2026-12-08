@@ -20,33 +20,43 @@ const { copy } = await load('../src/content.ts');
 const f = facts();
 const html = { en: renderPage('en', f), vi: renderPage('vi', f) };
 const benchmark = readFileSync(src('../../benchmarks/zero-gc.md'), 'utf8');
+const locale = { en: 'en-US', vi: 'vi-VN' };
 
-/** What a reader sees: the body without scripts, tags or entities. */
-const visible = page => page.slice(page.indexOf('<body'))
+/** What a reader sees: the body (or the fragment) without scripts, tags or entities. */
+const visible = page => page.slice(Math.max(0, page.indexOf('<body')))
   .replace(/<(script|style)[\s\S]*?<\/\1>/g, ' ').replace(/<[^>]+>/g, ' ')
   .replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
   .replace(/\s+/g, ' ');
-/** Links that leave the page, with the language query and path folded so the two pages compare. */
+/** Links that leave the page, with the language query folded so the two pages compare. */
 const outbound = page => [...new Set([...page.slice(page.indexOf('<body')).matchAll(/href="(https?:\/\/[^"]+|mailto:[^"]+)"/g)]
   .map(m => m[1].replace(/\?lang=en$/, '')))].sort();
-/** The figures in the fact lists, written the English way: 6.000 and 6,000 both read 6000, 0,5 reads 0.5. */
-const figures = page => [...page.matchAll(/<dd>([^<]+)<\/dd>/g)].map(m => m[1].replace(/(\d)[.,](?=\d{3}\b)/g, '$1').replace(',', '.'));
+/** The figures in the hero stats and the project fact rows, written the English way: 6.000 and 6,000 both read 6000. */
+const figures = page => [...(page.match(/<ul class="(?:stats|facts)[^"]*">[\s\S]*?<\/ul>/g) ?? []).join('').matchAll(/<span class="fig">([^<]+)<\/span>/g)]
+  .map(m => m[1].replace(/(\d)[.,](?=\d{3}\b)/g, '$1').replace(',', '.'));
 /** Every string in the copy object, so a rule on the words covers text the template does not happen to show. */
 const strings = (v, out = []) => (typeof v === 'string' ? out.push(v) : v && typeof v === 'object' && Object.values(v).forEach(x => strings(x, out)), out);
 const links = { props: 'p', vfx: 'v', repo: 'r', npm: 'n', licence: 'l' };
 const between = (page, from, to) => page.slice(page.indexOf(from), page.indexOf(to, page.indexOf(from)));
+const section = (page, id) => between(page, `<section id="${id}"`, '</section>');
 
 for (const lang of ['en', 'vi']) {
   const page = html[lang];
+  const n = x => x.toLocaleString(locale[lang]);
 
-  test(`${lang}: the sections come in order, each once, after a skip link`, () => {
+  test(`${lang}: the hero comes first, then the sections in order, each once, after a skip link`, () => {
     const at = sections.map(id => page.indexOf(`<section id="${id}"`));
     assert.ok(at.every(i => i > 0), `missing: ${sections.filter((_, i) => at[i] < 0)}`);
     assert.deepEqual([...at].sort((a, b) => a - b), at, 'sections are out of order');
+    assert.ok(page.indexOf('id="hero-title"') < at[0], 'the hero is not first');
     for (const id of sections) assert.equal(page.split(`id="${id}"`).length, 2, `#${id} is not unique`);
     assert.match(page, /<a href="#main" class="skip-link">/);
     assert.match(page, /<main id="main">/);
     assert.match(page, new RegExp(`<html lang="${lang}">`));
+  });
+
+  test(`${lang}: no intro stands between the visitor and the hero`, () => {
+    assert.ok(!/data-replay-intro|#hello|logo-ink|lenhon\.intro/.test(page), 'a trace of the retired intro');
+    assert.equal((page.match(/<script type="module"/g) ?? []).length, 1);
   });
 
   test(`${lang}: the site copy has no semicolons`, () => {
@@ -54,60 +64,97 @@ for (const lang of ['en', 'vi']) {
     assert.ok(!visible(page).includes(';'), 'a semicolon reached the page');
   });
 
-  test(`${lang}: contact is the public address, with a copy button`, () => {
-    assert.ok((page.match(/href="mailto:contact@lenhon\.dev"/g) ?? []).length >= 2, 'the address is not offered twice');
-    assert.match(page, /data-copy="contact@lenhon\.dev"/);
+  test(`${lang}: the Iso Props numbers have one wording everywhere`, () => {
+    const line = lang === 'vi'
+      ? `${n(f.props.packs)} pack, ${n(f.props.models)}+ mẫu trong ${n(f.props.collections)} bộ sưu tập`
+      : `${n(f.props.packs)} packs, ${n(f.props.models)}+ samples across ${n(f.props.collections)} collections`;
+    assert.ok(visible(section(page, 'work')).includes(line), `the Iso Props card lost "${line}"`);
+    assert.ok(page.match(/<meta name="description" content="([^"]+)"/)[1].includes(line), 'the description lost the standard wording');
+    // value before label in the markup too, so the hero reads "45 packs, 308+ samples across 7 collections"
+    const hero = visible(between(page, '<ul class="stats', '</ul>'));
+    assert.ok(hero.startsWith(` ${line}`) || hero.startsWith(line), `the hero does not open with "${line}": ${hero.slice(0, 80)}`);
+    const models = n(f.props.models);
+    assert.ok(!new RegExp(`${models}\\+? (collections|bộ sưu tập|models)`).test(visible(page)), 'the sample count is called collections or models');
+  });
+
+  test(`${lang}: contact is the public address, with a copy button and a mailto link`, () => {
+    assert.ok((page.match(/href="mailto:contact@lenhon\.dev"/g) ?? []).length >= 3, 'the address is not offered in the hero and the contact card');
+    assert.equal((page.match(/data-copy="contact@lenhon\.dev"/g) ?? []).length, 2);
+    assert.match(page, /aria-live="polite" data-copy-status/);
     assert.ok(!/lenhonbp@gmail|lenhon\.vfx@gmail/.test(page), 'a personal address is on the page');
   });
 
-  test(`${lang}: Isobaker is named but never linked`, () => {
+  test(`${lang}: free and private are told apart`, () => {
+    const split = between(page, '<aside class="card split', '</aside>');
+    const [free, priv] = split.split('class="split-swatch private"');
+    assert.equal((free.match(/<a href="https:[^"]+" class="split-row"/g) ?? []).length, 3, 'the free column must link its three projects');
+    assert.match(priv, /Isobaker/);
+    assert.ok(!priv.includes('<a '), 'the private row links somewhere');
+    assert.match(priv, /class="badge badge-private"/);
+  });
+
+  test(`${lang}: Isobaker is private tooling, named but never linked`, () => {
     assert.ok(!/iso-prop-tile-baker|isobaker\.pages\.dev/.test(page), 'the private repository or its preview is linked');
-    const card = between(page, 'class="project-private', '</article>');
+    const card = between(page, 'class="card project-private', '</article>');
     assert.match(card, /Isobaker/);
+    assert.match(card, lang === 'vi' ? /badge-private">[\s\S]*?Công cụ nội bộ</ : /badge-private">[\s\S]*?Private tooling</);
+    assert.match(visible(card), lang === 'vi' ? /nội bộ độc quyền/ : /proprietary, in-house/);
     assert.ok(!card.includes('<a '), 'the private project card links somewhere');
+  });
+
+  test(`${lang}: the VFX work says it is in development and what it aims for`, () => {
+    const card = between(section(page, 'work'), 'VFX Store', '</article>');
+    assert.match(card, lang === 'vi' ? /class="badge badge-dev">[\s\S]*?Đang phát triển</ : /class="badge badge-dev">[\s\S]*?In active development</);
+    assert.ok(visible(card).includes(lang === 'vi' ? 'Mục tiêu: chạy zero-GC trên PixiJS 7 và 8' : 'Target: zero-GC execution on PixiJS 7 and 8'));
+    assert.ok(visible(card).includes(n(Number(f.gc.worst.toFixed(3)))) || visible(card).includes(f.gc.worst.toLocaleString(locale[lang], { minimumFractionDigits: 3 })), 'the target lost the measurement so far');
   });
 
   test(`${lang}: licences are stated as they are`, () => {
     const text = visible(page);
     assert.match(text, /Isobaker Asset License v1\.0/);
-    assert.match(between(text, 'VFX Store', 'Isobaker '), /MIT/);
+    assert.match(between(visible(section(page, 'work')), 'VFX Store', 'Isobaker '), /MIT/);
     const props = between(text, 'Iso Props', 'VFX Store').replace(/Not open source|Không phải mã nguồn mở/gi, '');
     assert.ok(!/open[- ]source|mã nguồn mở/i.test(props), 'Iso Props is called open source');
   });
 
-  test(`${lang}: every measure says how, where and when it was measured`, () => {
-    const measures = [...page.matchAll(/<article class="measure">([\s\S]*?)<\/article>/g)].map(m => visible('<body>' + m[1]));
+  test(`${lang}: every measurement says how, where and when, and that it is not a phone yet`, () => {
+    const measures = [...page.matchAll(/<article class="card measure"[^>]*>([\s\S]*?)<\/article>/g)].map(m => visible('<body>' + m[1]));
     assert.equal(measures.length, 2);
     for (const m of measures) {
-      assert.ok(m.length > 200, `a measure is missing its method: ${m}`);
+      assert.ok(m.length > 250, `a measure is missing its method: ${m}`);
       assert.match(m, /2026/, 'a measure has no date');
     }
-    const n = x => x.toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US');
-    for (const part of [f.gc.browser, f.gc.runtime, n(f.gc.frames), n(f.gc.rows)]) assert.ok(measures[0].includes(part), `the allocation measure lost ${part}`);
+    for (const part of [f.gc.browser, f.gc.runtime, `PixiJS ${f.gc.pixi}`, 'SwiftShader WebGL', n(f.gc.frames), n(f.gc.rows)]) assert.ok(measures[0].includes(part), `the allocation measure lost ${part}`);
     assert.match(measures[0], /[Hh]eadless/);
     assert.match(measures[1], /Isobaker/);
     for (const part of [f.vram.under, f.vram.checked, f.vram.exceptions]) assert.ok(measures[1].includes(n(part)), `the memory measure lost ${part}`);
+    // the lab-only caveat, next to the numbers and under the hero figures
+    assert.match(section(page, 'evidence'), /<div class="callout">/);
+    const note = visible(between(page, '<p class="stats-note">', '</p>'));
+    assert.ok(note.includes(f.gc.browser) && note.includes('SwiftShader'), 'the hero note must name the lab environment');
+    assert.match(note, lang === 'vi' ? /thiết bị thật nằm trong lộ trình/ : /Real-device testing is on the roadmap/);
   });
 
-  test(`${lang}: the roadmap is a plan, each item marked planned`, () => {
+  test(`${lang}: the roadmap is a plan, real-device testing first`, () => {
     const items = between(page, '<ol class="roadmap', '</ol>').match(/<li>[\s\S]*?<\/li>/g) ?? [];
     assert.equal(items.length, 4);
-    for (const li of items) assert.match(li, /<span class="badge">(Planned|Dự kiến)<\/span>/);
+    assert.match(items[0], lang === 'vi' ? /Kiểm thử trên thiết bị thật[\s\S]*badge-next/ : /Real-device testing[\s\S]*badge-next/);
+    for (const li of items.slice(1)) assert.match(li, /<span class="badge badge-planned">(Planned|Dự kiến)<\/span>/);
   });
 }
 
 test('the two pages carry the same links, figures and structure', () => {
   assert.deepEqual(outbound(html.vi), outbound(html.en));
-  assert.ok(figures(html.en).length >= 10, 'the fact lists are missing figures');
+  assert.ok(figures(html.en).length >= 13, 'the fact lists are missing figures');
   assert.deepEqual(figures(html.vi), figures(html.en));
-  for (const tag of ['<article class="project"', '<article class="measure"', 'data-copy=', 'data-replay-intro', 'class="chip']) {
+  for (const tag of ['<article class="card card-lift project"', '<article class="card measure"', 'data-copy=', 'data-spot', 'class="chip', 'class="badge ', '<li>']) {
     assert.equal(html.vi.split(tag).length, html.en.split(tag).length, `${tag} differs`);
   }
 });
 
 test('numbers follow the reader’s language', () => {
-  assert.match(visible(html.en), /< 0\.5 B/);
-  assert.match(visible(html.vi), /< 0,5 B/);
+  assert.match(visible(html.en), /0\.293 B/);
+  assert.match(visible(html.vi), /0,293 B/);
   assert.ok(visible(html.en).includes(f.gc.frames.toLocaleString('en-US')));
   assert.ok(visible(html.vi).includes(f.gc.frames.toLocaleString('vi-VN')));
 });
@@ -115,6 +162,7 @@ test('numbers follow the reader’s language', () => {
 test('the facts come from their records', () => {
   assert.equal(f.gc.rows, 30);
   assert.ok(f.gc.worst < f.gc.gate && f.gc.gate === 0.5);
+  assert.match(f.gc.pixi, /^8\.\d+\.\d+$/);
   assert.equal(f.vram.under + f.vram.exceptions, f.vram.checked);
   assert.equal(f.vram.budgetBytes, 47185920);
   assert.ok(f.vfx.effects > 0 && f.props.models >= f.props.packs);

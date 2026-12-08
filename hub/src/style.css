@@ -1,7 +1,9 @@
-@import "tailwindcss";
+/* Classes come from the page sources only, so prose such as README.md never adds CSS. */
+@import "tailwindcss" source(none);
+@source "./";
 @import "@fontsource-variable/inter/wght.css";
 @import "@fontsource-variable/jetbrains-mono/wght.css";
-/* Shared lenhon.dev tokens and footer styles (vfx.lenhon.dev and props.lenhon.dev use the same file). */
+/* Shared lenhon.dev tokens (vfx.lenhon.dev and props.lenhon.dev use the same file). */
 @import "../../brand/tokens.css";
 
 /* The desktop layout needs room (1280px) or a mouse (1024px): an iPad in landscape keeps the 44px menu. */
@@ -20,12 +22,15 @@
   --color-line-strong: var(--lh-line-strong);
   --color-text: var(--lh-text);
   --color-muted: var(--lh-muted);
-  /* #7d8590 is 5.1:1 on ink, 4.9:1 on surface, 4.6:1 on raised (AA). */
+  /* #7d8590 is 5.1:1 on ink and 5.4:1 on ink-2 (AA): never dimmer for text. */
   --color-faint: var(--lh-faint);
   --color-accent: var(--lh-accent);
   --color-cyan: var(--lh-cyan);
+  --color-ok: var(--lh-ok);
+  --color-warn: var(--lh-warn);
   --font-sans: var(--lh-font-sans);
   --font-mono: var(--lh-font-mono);
+  --ease-out-soft: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
 @layer base {
@@ -33,93 +38,259 @@
   /* The sticky header is 57px: anchors land under it. */
   html { scroll-behavior: smooth; scroll-padding-top: 4.5rem; -webkit-text-size-adjust: 100%; }
   html, body { max-width: 100%; overflow-x: clip; }
-  body { @apply bg-ink font-sans text-text antialiased; font-feature-settings: "cv11", "ss01", "ss03"; }
+  body { @apply min-h-dvh bg-ink-2 font-sans text-text antialiased; font-feature-settings: "cv11", "ss01", "ss03"; text-rendering: optimizeLegibility; }
   ::selection { background: color-mix(in srgb, var(--color-accent) 35%, transparent); }
   :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: 6px; }
-  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; }
+  }
 }
 
 @layer components {
-  .shell { @apply mx-auto w-full max-w-6xl px-4 sm:px-6; }
-  .kicker { @apply font-mono text-[11px] tracking-[0.14em] text-faint uppercase; }
-  .section { @apply border-b border-line py-16 sm:py-20; }
-  .section-title { @apply mt-3 max-w-3xl text-[1.75rem] leading-tight font-semibold tracking-[-0.02em] text-balance sm:text-4xl; }
-  .section-intro { @apply mt-4 max-w-2xl text-base leading-relaxed text-muted; }
+  .shell { @apply mx-auto w-full max-w-6xl px-5 sm:px-8; }
+  .skip-link { @apply sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-text focus:px-3 focus:py-2 focus:text-ink; }
 
+  /* ── Header: glass over the page, one hairline ── */
+  .site-header {
+    @apply sticky top-0 z-40 border-b border-[rgb(255_255_255/0.06)];
+    background: color-mix(in srgb, var(--color-ink-2) 86%, transparent);
+    backdrop-filter: blur(14px) saturate(150%);
+    -webkit-backdrop-filter: blur(14px) saturate(150%);
+  }
+  .brand { @apply inline-flex items-center gap-2.5 font-mono text-[15px] font-semibold tracking-tight text-text; }
+  .nav-link { @apply inline-flex h-8 items-center rounded-md px-3 text-[13.5px] text-muted transition-colors duration-200 hover:bg-[rgb(255_255_255/0.04)] hover:text-text; }
+  .lang-switch { @apply inline-flex h-8 items-center rounded-lg border border-[rgb(255_255_255/0.1)] bg-[rgb(255_255_255/0.02)] p-0.5 font-mono text-[11.5px]; }
+  .lang-switch > * { @apply inline-flex h-full items-center rounded-md px-2; }
+  .lang-switch > span { @apply bg-[rgb(255_255_255/0.08)] text-text; }
+  .lang-switch > a { @apply text-faint transition-colors hover:text-text; }
+  .menu-button { @apply inline-flex size-9 cursor-pointer list-none items-center justify-center rounded-lg border border-[rgb(255_255_255/0.1)] bg-[rgb(255_255_255/0.03)] text-muted transition-colors hover:text-text; }
+  .menu-button::-webkit-details-marker { display: none; }
+  .menu-panel {
+    @apply absolute top-11 right-0 grid w-[min(16rem,calc(100vw-2rem))] rounded-xl border border-[rgb(255_255_255/0.1)] p-1.5 shadow-2xl shadow-[rgb(0_0_0/0.6)];
+    background: color-mix(in srgb, var(--color-surface) 92%, transparent);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+  .menu-link { @apply flex min-h-11 items-center rounded-lg px-3 text-sm text-muted transition-colors hover:bg-[rgb(255_255_255/0.05)] hover:text-text; }
+
+  /* ── Buttons: light primary, glass ghost. Only colour, shadow and the arrow move. ── */
   .btn {
-    @apply inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border px-3 text-[13px] font-medium whitespace-nowrap transition-colors duration-150;
+    @apply inline-flex h-10 items-center justify-center gap-2 rounded-lg border px-4 text-[13.5px] font-medium whitespace-nowrap select-none;
+    transition: background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s, transform 0.12s;
   }
-  .btn-primary { @apply border-transparent bg-text text-ink hover:bg-white; }
-  .btn-ghost { @apply border-line bg-raised/60 text-text hover:border-line-strong hover:bg-raised; }
-  .badge { @apply inline-flex items-center rounded border border-line-strong px-1.5 py-0.5 font-mono text-[10.5px] leading-4 whitespace-nowrap text-muted; }
-  .chip { @apply rounded-md border border-line bg-surface px-2.5 py-1.5 font-mono text-[12px] text-muted; }
+  .btn:active { transform: scale(0.98); }
+  .btn-sm { @apply h-8 px-3 text-[13px]; }
+  .btn-lg { @apply h-11 px-5 text-sm; }
+  .btn-primary { @apply border-transparent bg-text text-ink hover:bg-white; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5), 0 1px 2px rgb(0 0 0 / 0.5), 0 0 0 0 rgb(214 180 119 / 0); }
+  .btn-primary:hover { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5), 0 1px 2px rgb(0 0 0 / 0.5), 0 0 24px -4px rgb(214 180 119 / 0.45); }
+  .btn-ghost { @apply border-[rgb(255_255_255/0.1)] bg-[rgb(255_255_255/0.03)] text-text hover:border-[rgb(255_255_255/0.2)] hover:bg-[rgb(255_255_255/0.07)]; }
+  .btn .arrow, .pill .arrow { transition: transform 0.2s var(--ease-out-soft); }
+  .btn:hover .arrow, .pill:hover .arrow { transform: translateX(2px); }
+  .project-links .btn:hover .arrow { transform: translate(1.5px, -1.5px); }
 
-  .skip-link {
-    @apply sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-text focus:px-3 focus:py-2 focus:text-ink;
-  }
-  .nav-link { @apply inline-flex h-8 items-center rounded-md px-2.5 text-[13px] text-muted transition-colors hover:text-text; }
-  .nav-lang { @apply ml-2 border border-line; }
-  .menu-link { @apply flex min-h-11 items-center rounded-md px-3 text-sm hover:bg-raised; }
-  .footer-link { @apply inline-flex min-h-8 cursor-pointer items-center text-muted transition-colors hover:text-text; }
-
-  /* Facts: a quiet row of figures, label under value. */
-  .facts { @apply grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-3; }
-  .facts > div { @apply flex flex-col-reverse justify-end gap-1 bg-ink/90 px-4 py-3.5; }
-  .facts dt { @apply text-[12.5px] leading-snug text-muted; }
-  .facts dd { @apply font-mono text-xl text-text sm:text-2xl; }
-  .project .facts > div, .project-private .facts > div { @apply bg-surface; }
-
+  /* ── Hero ── */
   .hero { @apply relative overflow-hidden; }
-  .project { @apply flex flex-col overflow-hidden rounded-xl border border-line bg-surface; }
-  .project-image { @apply block aspect-[16/10] w-full border-b border-line bg-ink-2 object-cover; }
-  .project-body { @apply flex flex-1 flex-col p-6 sm:p-7; }
-  .project-body > p:last-child { @apply mt-auto pt-5; }
-  .licence { @apply mt-5 border-l-2 border-accent/60 pl-3 text-[13.5px] leading-relaxed text-muted; }
-  .project-private { @apply rounded-xl border border-dashed border-line-strong p-6 sm:p-7; }
-
-  .measure { @apply rounded-xl border border-line bg-surface p-6 sm:p-7; }
-  .measure-value { @apply font-mono text-3xl text-text sm:text-4xl; }
-  .measure-value span { @apply text-base text-faint; }
-  .source-link { @apply inline-flex items-center gap-1.5 text-muted underline decoration-line-strong underline-offset-4 hover:text-text; }
-
-  .roadmap { @apply grid gap-px overflow-hidden rounded-xl border border-line bg-line md:grid-cols-2; counter-reset: step; }
-  .roadmap > li { @apply relative bg-ink p-6 pl-14 sm:p-7 sm:pl-16; counter-increment: step; }
-  .roadmap > li::before {
-    content: counter(step, decimal-leading-zero);
-    @apply absolute top-6 left-5 font-mono text-[13px] text-accent sm:top-7 sm:left-6;
-  }
-
-  .contact {
-    @apply rounded-2xl border border-line p-7 sm:p-10;
+  /* Dot grid fading out from the top, a warm glow at the top left, a cool one at the right. Static: painted once. */
+  .hero-bg {
+    @apply pointer-events-none absolute inset-0;
     background:
-      radial-gradient(36rem 18rem at 0% 0%, color-mix(in srgb, var(--color-accent) 10%, transparent), transparent 70%),
-      var(--color-surface);
+      radial-gradient(44rem 26rem at 12% -8%, color-mix(in srgb, var(--color-accent) 16%, transparent), transparent 70%),
+      radial-gradient(38rem 24rem at 95% 10%, color-mix(in srgb, var(--color-cyan) 9%, transparent), transparent 70%);
+  }
+  .hero-bg::before {
+    content: ""; position: absolute; inset: 0;
+    background-image: radial-gradient(rgb(255 255 255 / 0.09) 1px, transparent 1.2px);
+    background-size: 22px 22px;
+    mask-image: radial-gradient(ellipse 80% 70% at 40% 20%, #000 30%, transparent 75%);
+    -webkit-mask-image: radial-gradient(ellipse 80% 70% at 40% 20%, #000 30%, transparent 75%);
+  }
+  .pill {
+    @apply inline-flex items-center gap-2.5 rounded-full border border-[rgb(255_255_255/0.1)] bg-[rgb(255_255_255/0.03)] py-1.5 pr-3 pl-2.5 text-[13px] text-muted transition-colors duration-200 hover:border-[rgb(255_255_255/0.2)] hover:text-text;
+  }
+  .pill-dot { @apply relative size-2 rounded-full bg-ok; }
+  .pill-dot::after { content: ""; @apply absolute inset-0 rounded-full bg-ok; animation: ping 2.4s var(--ease-out-soft) infinite; }
+  .hero-title { @apply mt-7 text-[2.55rem] leading-[1.04] font-semibold tracking-[-0.04em] text-balance sm:text-6xl lg:text-[4.3rem]; }
+  .hero-title > span { @apply block; background: linear-gradient(180deg, #fff 20%, #aeb6c2); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .hero-title > .hero-accent { background: linear-gradient(100deg, #f3e2bd 0%, #d6b477 45%, #a9824a 100%); -webkit-background-clip: text; background-clip: text; }
+  .hero-lede { @apply mt-7 max-w-xl text-[17px] leading-[1.7] text-muted text-pretty sm:text-lg; }
+  .email-chip { @apply inline-flex h-11 items-stretch overflow-hidden rounded-lg border border-[rgb(255_255_255/0.1)] bg-[rgb(255_255_255/0.03)] transition-colors duration-200 hover:border-[rgb(255_255_255/0.2)]; }
+  .email-chip > a { @apply inline-flex items-center gap-2.5 px-4 font-mono text-[13px] text-text transition-colors hover:bg-[rgb(255_255_255/0.05)]; }
+  .email-chip > a svg { @apply text-faint; }
+  .email-chip > .copy-btn { @apply inline-flex w-11 items-center justify-center border-l border-[rgb(255_255_255/0.1)] text-muted transition-colors hover:bg-[rgb(255_255_255/0.06)] hover:text-text; }
+
+  /* Copy: the icon turns into a check for a moment. main.ts sets data-state. */
+  .copy-btn { cursor: pointer; }
+  .copy-btn .i-check { display: none; }
+  .copy-btn[data-state="copied"] .i-copy { display: none; }
+  .copy-btn[data-state="copied"] .i-check { display: inline; color: var(--color-ok); animation: pop 0.3s var(--ease-out-soft); }
+
+  /* Free and private at a glance. */
+  .split { @apply p-5 sm:p-6; }
+  .split-title { @apply font-mono text-[11.5px] tracking-[0.12em] text-faint uppercase; }
+  .split-group { @apply mt-5 mb-2 flex items-center gap-2 text-[12.5px] font-medium text-muted; }
+  .split-swatch { @apply inline-block size-2 rounded-[3px]; }
+  .split-swatch.free { @apply bg-accent; box-shadow: 0 0 10px rgb(214 180 119 / 0.6); }
+  .split-swatch.private { background: repeating-linear-gradient(135deg, var(--color-muted) 0 1.5px, transparent 1.5px 3px); @apply ring-1 ring-[rgb(255_255_255/0.2)]; }
+  .split-list { @apply grid grid-cols-1 gap-1.5; }
+  .split-row { @apply flex items-center gap-3 rounded-xl border border-[rgb(255_255_255/0.06)] bg-[color-mix(in_srgb,var(--color-ink-2)_70%,transparent)] px-3 py-2.5 transition-colors duration-200; }
+  a.split-row:hover { @apply border-[rgb(255_255_255/0.15)] bg-[rgb(255_255_255/0.04)]; }
+  .split-icon { @apply grid size-8 shrink-0 place-items-center rounded-lg border border-[rgb(255_255_255/0.08)] bg-[rgb(255_255_255/0.03)] text-accent; }
+  .split-name { @apply block text-[14px] font-medium text-text; }
+  .split-meta { @apply block truncate font-mono text-[11.5px] text-faint; }
+  .split-list:last-child .split-icon { @apply text-muted; }
+
+  .stats { @apply mt-16 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-[rgb(255_255_255/0.07)] bg-[rgb(255_255_255/0.07)] lg:grid-cols-4; }
+  .stats > li { @apply flex flex-col justify-start gap-1.5 bg-[color-mix(in_srgb,var(--color-ink-2)_95%,transparent)] px-5 py-5 sm:px-6; }
+  .stats .fig { @apply font-mono text-[1.7rem] leading-none tracking-tight text-text sm:text-3xl; }
+  .stats .fig-label { @apply text-[13px] leading-snug text-muted; }
+  .stats-note { @apply mt-4 max-w-3xl text-[12.5px] leading-relaxed text-faint; }
+
+  /* ── Sections ── */
+  .section { @apply relative py-24 sm:py-32; }
+  .section::before { content: ""; @apply absolute inset-x-0 top-0 mx-auto h-px max-w-6xl; background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.1), transparent); }
+  .section-head { @apply max-w-3xl; }
+  .kicker { @apply flex items-center gap-2.5 font-mono text-[12px] tracking-[0.14em] text-accent uppercase; }
+  .kicker::before { content: ""; @apply h-px w-5 bg-[color-mix(in_srgb,var(--color-accent)_60%,transparent)]; }
+  .section-title {
+    @apply mt-4 max-w-3xl text-[2rem] leading-[1.1] font-semibold tracking-[-0.03em] text-balance sm:text-[2.7rem];
+    background: linear-gradient(180deg, #fff 30%, #aeb6c2); -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .section-intro { @apply mt-5 max-w-2xl text-[17px] leading-relaxed text-muted text-pretty; }
+  .group-label { @apply mt-16 mb-5 flex items-center gap-2.5 font-mono text-[12px] tracking-[0.12em] text-muted uppercase; }
+  .group-label::after { content: ""; @apply h-px flex-1 bg-[rgb(255_255_255/0.07)]; }
+
+  /* ── Cards: translucent, one hairline. With a mouse, a soft light follows the pointer and the edge lights up.
+     The light is one fixed-size layer moved with transform (main.ts sets --mx, --my), and the edge glow is painted once
+     and only fades: neither repaints the card while the pointer moves. ── */
+  .card {
+    @apply relative isolate overflow-hidden rounded-2xl border border-[rgb(255_255_255/0.07)];
+    background: linear-gradient(180deg, rgb(255 255 255 / 0.03), rgb(255 255 255 / 0.008)), color-mix(in srgb, var(--color-surface) 70%, transparent);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
+    transition: border-color 0.3s, transform 0.3s var(--ease-out-soft);
+  }
+  .card::before, .card::after { content: ""; @apply pointer-events-none absolute opacity-0; transition: opacity 0.35s; }
+  .card::before {
+    top: 0; left: 0; z-index: -1; width: 36rem; height: 36rem; margin: -18rem 0 0 -18rem; border-radius: 50%;
+    background: radial-gradient(closest-side, rgb(214 180 119 / 0.09), transparent);
+    transform: translate(var(--mx, 50%), var(--my, 0px)); will-change: transform;
+  }
+  .card::after {
+    inset: 0; padding: 1px; border-radius: inherit;
+    background: linear-gradient(135deg, rgb(214 180 119 / 0.55), rgb(214 180 119 / 0.08) 35%, transparent 55%, rgb(124 199 214 / 0.22));
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+  }
+  @media (hover: hover) {
+    .card:hover { @apply border-[rgb(255_255_255/0.12)]; }
+    .card:hover::before, .card:hover::after { opacity: 1; }
+    .card-lift:hover { transform: translateY(-3px); }
   }
 
-  /* Faint engineering grid behind the hero, fading out toward the edges. */
-  .grid-bg {
-    background-image:
-      linear-gradient(to right, rgb(255 255 255 / 0.035) 1px, transparent 1px),
-      linear-gradient(to bottom, rgb(255 255 255 / 0.035) 1px, transparent 1px);
-    background-size: 48px 48px;
-    mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, #000 40%, transparent 100%);
+  /* ── Badges ── */
+  .badge { @apply inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11.5px] leading-5 font-medium whitespace-nowrap transition-colors duration-200; }
+  .badge-dot { @apply relative inline-block size-1.5 rounded-full bg-current; }
+  .badge-live { @apply border-[color-mix(in_srgb,var(--color-ok)_25%,transparent)] bg-[color-mix(in_srgb,var(--color-ok)_10%,transparent)] text-[#7ee08a]; }
+  .badge-dev, .badge-next { @apply border-[color-mix(in_srgb,var(--color-warn)_30%,transparent)] bg-[color-mix(in_srgb,var(--color-warn)_10%,transparent)] text-[#f0c75e]; }
+  .badge-dev .badge-dot::after, .badge-next .badge-dot::after { content: ""; @apply absolute inset-0 rounded-full bg-current; animation: ping 2s var(--ease-out-soft) infinite; }
+  .badge-free { @apply border-[color-mix(in_srgb,var(--color-accent)_25%,transparent)] bg-[color-mix(in_srgb,var(--color-accent)_10%,transparent)] text-accent; }
+  .badge-mit { @apply border-[color-mix(in_srgb,var(--color-cyan)_25%,transparent)] bg-[color-mix(in_srgb,var(--color-cyan)_10%,transparent)] text-cyan; }
+  .badge-private, .badge-planned { @apply border-[rgb(255_255_255/0.12)] bg-[rgb(255_255_255/0.04)] text-muted; }
+
+  /* ── Projects ── */
+  .project { @apply flex flex-col overflow-hidden; }
+  .project-media { @apply relative aspect-[16/10] overflow-hidden border-b border-[rgb(255_255_255/0.06)] bg-ink; }
+  .project-media img { @apply block size-full object-cover; transition: transform 0.7s var(--ease-out-soft); }
+  .project-media::after { content: ""; @apply pointer-events-none absolute inset-0; background: linear-gradient(180deg, transparent 60%, rgb(10 13 18 / 0.55)); }
+  @media (hover: hover) { .project:hover .project-media img { transform: scale(1.035); } }
+  .project-body { @apply flex flex-1 flex-col p-6 sm:p-8; }
+  .project-title { @apply mt-5 text-2xl font-semibold tracking-[-0.02em]; }
+  .project-host { @apply mt-1 font-mono text-[12.5px] text-faint; }
+  .project-text { @apply mt-4 text-[15px] leading-relaxed text-muted text-pretty; }
+  .target { @apply mt-5 flex gap-3 rounded-xl border border-[color-mix(in_srgb,var(--color-warn)_20%,transparent)] bg-[color-mix(in_srgb,var(--color-warn)_5%,transparent)] p-4 text-[#f0c75e]; }
+  .target > svg { @apply mt-0.5 shrink-0; }
+  .target-label { @apply text-[14px] font-medium text-text; }
+  .target-note { @apply mt-1 text-[13px] leading-relaxed text-muted; }
+  .facts { @apply mt-6 grid grid-cols-3 gap-px overflow-hidden rounded-xl border border-[rgb(255_255_255/0.07)] bg-[rgb(255_255_255/0.07)]; }
+  .facts > li { @apply flex flex-col justify-start gap-1 bg-[color-mix(in_srgb,var(--color-ink-2)_90%,transparent)] px-4 py-3.5; }
+  .facts .fig { @apply font-mono text-xl leading-tight text-text; }
+  .facts .fig-label { @apply text-[12.5px] leading-snug text-muted; }
+  .licence { @apply mt-5 border-l-2 border-[color-mix(in_srgb,var(--color-accent)_40%,transparent)] pl-3 text-[13px] leading-relaxed text-faint; }
+  .project-links { @apply mt-auto flex flex-wrap gap-2 pt-7; }
+
+  /* Private tooling: a faint hatch says "not for download" without a word. */
+  .project-private { @apply p-6 sm:p-8; background-image: repeating-linear-gradient(135deg, rgb(255 255 255 / 0.014) 0 10px, transparent 10px 20px); }
+  .steps { @apply relative grid grid-cols-1 content-center gap-2.5; counter-reset: step; }
+  .steps::before { content: ""; @apply absolute top-5 bottom-5 left-[1.4rem] w-px; background: linear-gradient(180deg, rgb(214 180 119 / 0.5), rgb(255 255 255 / 0.08)); }
+  .steps > li { @apply relative flex items-center gap-3 rounded-xl border border-[rgb(255_255_255/0.07)] bg-[color-mix(in_srgb,var(--color-ink-2)_85%,transparent)] py-2.5 pr-4 pl-2.5 text-[13.5px] text-muted; counter-increment: step; }
+  .steps > li::before { content: counter(step); @apply grid size-7 shrink-0 place-items-center rounded-lg border border-[rgb(255_255_255/0.1)] bg-surface font-mono text-[11.5px] text-accent; }
+
+  /* ── Impact ── */
+  .feature { @apply p-6 sm:p-8; }
+  .feature-icon { @apply grid size-10 place-items-center rounded-xl border border-[rgb(255_255_255/0.1)] bg-[rgb(255_255_255/0.04)] text-accent; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06); }
+  .feature h3 { @apply mt-6 text-[17px] font-semibold tracking-tight; }
+  .feature p { @apply mt-2 text-[15px] leading-relaxed text-muted text-pretty; }
+
+  /* ── Benchmarks: a spec sheet ── */
+  .measure { @apply flex flex-col p-6 sm:p-8; }
+  .measure-label { @apply text-[14px] font-medium text-muted; }
+  .measure-value { @apply mt-3 font-mono text-5xl leading-none tracking-[-0.03em] text-text sm:text-6xl; }
+  .measure-value span { @apply ml-2.5 text-base tracking-normal text-faint; }
+  .measure-summary { @apply mt-4 text-[15px] leading-relaxed text-muted; }
+  .spec { @apply mt-6 border-t border-[rgb(255_255_255/0.07)]; }
+  .spec > div { @apply grid grid-cols-1 gap-1 border-b border-[rgb(255_255_255/0.07)] py-3 sm:grid-cols-[8.5rem_minmax(0,1fr)] sm:gap-4; }
+  .spec dt { @apply pt-px font-mono text-[11.5px] tracking-[0.08em] text-faint uppercase; }
+  .spec dd { @apply text-[14px] leading-relaxed text-[color-mix(in_srgb,var(--color-text)_90%,transparent)]; }
+  .measure-source { @apply mt-auto flex items-center gap-1.5 pt-6 font-mono text-[12px] text-faint; }
+  .measure-source a { @apply inline-flex items-center gap-1.5 text-muted underline decoration-[rgb(255_255_255/0.2)] underline-offset-4 transition-colors hover:text-text hover:decoration-[rgb(255_255_255/0.5)]; }
+  .callout { @apply mt-5 flex gap-4 rounded-2xl border border-[color-mix(in_srgb,var(--color-warn)_25%,transparent)] p-5 text-[#f0c75e] sm:p-6; background: linear-gradient(100deg, rgb(227 179 65 / 0.08), transparent 70%); }
+  .callout > svg { @apply mt-0.5 shrink-0; }
+  .callout-title { @apply text-[15px] font-semibold text-text; }
+  .callout-body { @apply mt-1 text-[14.5px] leading-relaxed text-muted; }
+  .gates { @apply mt-6 max-w-3xl text-[14px] leading-relaxed text-faint; }
+
+  /* ── Roadmap ── */
+  .roadmap { @apply mt-14 grid grid-cols-1 gap-5 md:grid-cols-2; }
+  .roadmap-card { @apply h-full p-6 sm:p-7; }
+  .roadmap-card h3 { @apply text-[17px] font-semibold tracking-tight; }
+  .roadmap-card p { @apply mt-3 text-[15px] leading-relaxed text-muted text-pretty; }
+  .roadmap-num { @apply font-mono text-[13px] text-accent; }
+
+  /* ── About ── */
+  .about-text { @apply mt-5 max-w-2xl text-[17px] leading-relaxed text-muted text-pretty; }
+  .tools { @apply self-start p-6 sm:p-7; }
+  .chip { @apply rounded-lg border border-[rgb(255_255_255/0.08)] bg-[rgb(255_255_255/0.03)] px-2.5 py-1.5 font-mono text-[12.5px] text-muted transition-colors duration-200 hover:border-[rgb(255_255_255/0.2)] hover:text-text; }
+
+  /* ── Contact ── */
+  .contact { @apply overflow-hidden px-6 py-14 text-center sm:px-12 sm:py-20; }
+  .contact-bg { @apply pointer-events-none absolute inset-0 -z-10; background: radial-gradient(34rem 18rem at 50% -10%, rgb(214 180 119 / 0.16), transparent 70%); }
+  .contact-bg::before {
+    content: ""; position: absolute; inset: 0;
+    background-image: radial-gradient(rgb(255 255 255 / 0.08) 1px, transparent 1.2px); background-size: 20px 20px;
+    mask-image: radial-gradient(ellipse 60% 70% at 50% 0%, #000 20%, transparent 70%);
+    -webkit-mask-image: radial-gradient(ellipse 60% 70% at 50% 0%, #000 20%, transparent 70%);
   }
-  .glow {
-    background:
-      radial-gradient(40rem 22rem at 18% -6%, color-mix(in srgb, var(--color-accent) 14%, transparent), transparent 70%),
-      radial-gradient(34rem 20rem at 92% 8%, color-mix(in srgb, var(--color-cyan) 9%, transparent), transparent 70%);
-  }
+  .contact-body { @apply mx-auto mt-5 max-w-xl text-[17px] leading-relaxed text-muted text-pretty; }
+  .contact-email { @apply mt-9 inline-flex max-w-full items-center gap-2 rounded-xl border border-[rgb(255_255_255/0.1)] bg-[color-mix(in_srgb,var(--color-ink-2)_80%,transparent)] py-1.5 pr-1.5 pl-4; }
+  .contact-email > a { @apply truncate font-mono text-[15px] text-text transition-colors hover:text-accent sm:text-lg; }
+
+  /* ── Footer ── */
+  .site-footer { @apply border-t border-[rgb(255_255_255/0.06)]; }
+  .footer-link { @apply inline-flex min-h-8 items-center text-[13px] text-muted transition-colors hover:text-text; }
+
+  /* ── Motion: the hero settles in once, in under 0.7 s. Only opacity and transform, so it stays on the compositor. ── */
+  .rise { animation: rise 0.6s var(--ease-out-soft) both; }
+  .rise-1 { animation-delay: 60ms; }
+  .rise-2 { animation-delay: 120ms; }
+  .rise-3 { animation-delay: 180ms; }
 }
 
-/* ── Ink wash behind the header logo ──
-   Static (drawn once, composited), a touch warmer than the header, never behind anything that is not the lockup. --bloom (0..1) is set
-   by the first-load cameo while Bon's hand is on the logo: the wash grows and darkens-in for about a second and settles back to rest. */
-header a[aria-label="lenhon.dev home"] { position: relative; isolation: isolate; }
-.logo-ink {
-  position: absolute; z-index: -1; left: -30px; top: 50%; width: 232px; height: 54px; margin-top: -27px; overflow: visible; pointer-events: none;
-  display: block; transform-origin: 10% 50%;
-  opacity: calc(0.94 + 0.06 * var(--bloom, 0)); transform: scale(calc(1 + 0.11 * var(--bloom, 0)));
+@media (pointer: coarse) {
+  .btn-sm, .lang-switch, .footer-link { min-height: 44px; }
+  .nav-link { min-height: 44px; }
 }
-.logo-ink img { display: block; width: 100%; height: 100%; }
-@media (max-width: 519px) { .logo-ink { left: -20px; width: 203px; } }
-@media (prefers-reduced-motion: reduce) { .logo-ink { opacity: 0.94; transform: none; } }
+
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+@keyframes ping { 0% { transform: scale(1); opacity: 0.7; } 80%, 100% { transform: scale(2.6); opacity: 0; } }
+@keyframes pop { from { transform: scale(0.6); } }

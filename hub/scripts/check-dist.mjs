@@ -3,6 +3,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
 
 const dist = new URL('../dist/', import.meta.url).pathname;
 const fail = [];
@@ -70,12 +71,19 @@ for (const [lang, html] of Object.entries(pages)) {
   if (!email || !html.includes(`data-copy="${email}"`) || html.split(`href="mailto:${email}"`).length < 3) fail.push(`${where}: contact address missing from the hero, the contact card or the Copy button`);
 
   // Honesty rules: every measurement shows its method and source, the private repository is never linked, the licences are named.
-  const measures = html.match(/<article class="measure">[\s\S]*?<\/article>/g) ?? [];
-  if (measures.length < 2) fail.push(`${where}: Evidence lost a measurement`);
+  const measures = html.match(/<article class="card measure"[\s\S]*?<\/article>/g) ?? [];
+  if (measures.length < 2) fail.push(`${where}: Benchmarks lost a measurement`);
   for (const m of measures) {
-    const method = m.match(/<p class="mt-3[^"]*">([^<]*)<\/p>/)?.[1] ?? '';
-    if (method.length < 120 || !/font-mono text-\[12px\] text-faint/.test(m)) fail.push(`${where}: a measurement without its method or source`);
+    const spec = m.match(/<dl class="spec">([\s\S]*?)<\/dl>/)?.[1] ?? '';
+    if ((spec.match(/<dt>/g) ?? []).length < 4 || visible(spec).replace(/\s+/g, ' ').length < 120 || !/class="measure-source"/.test(m)) fail.push(`${where}: a measurement without its method or source`);
   }
+  // The status the reader is owed: the VFX work is in development with a stated target, Isobaker is private tooling,
+  // and the lab-only measurement is followed by the note that real-device testing is still to come.
+  const work = html.slice(html.indexOf('<section id="work"'), html.indexOf('<section id="impact"'));
+  if (!work.includes('class="badge badge-dev"') || !work.includes('<div class="target">')) fail.push(`${where}: the VFX project must carry its development status and its zero-GC target`);
+  const baker = work.match(/<article class="card project-private"[\s\S]*?<\/article>/)?.[0] ?? '';
+  if (!baker.includes('class="badge badge-private"') || baker.includes('<a ')) fail.push(`${where}: Isobaker must be labelled private tooling and never linked`);
+  if (!/<div class="callout">/.test(html.slice(html.indexOf('<section id="evidence"'), html.indexOf('<section id="roadmap"')))) fail.push(`${where}: Benchmarks must say real-device testing is still to come`);
   if (!/headless Chromium [\d.]+|Chromium [\d.]+ headless/.test(visible(html))) fail.push(`${where}: the allocation figure must name the browser it was measured in`);
   if (/iso-prop-tile-baker|isobaker\.pages\.dev/.test(html)) fail.push(`${where}: links the private Isobaker repository or its sandbox host`);
   if (!html.includes('Isobaker Asset License v1.0') || !/>MIT</.test(html)) fail.push(`${where}: the project licences must be named`);
@@ -94,7 +102,9 @@ for (const [lang, html] of Object.entries(pages)) {
 
   // What the two pages must share: outbound links, figures and the number of roadmap items.
   const links = [...html.matchAll(/<a [^>]*href="(https?:[^"]+)"/g)].map(m => m[1].replace(/\?lang=en$/, ''));
-  const figures = [...html.matchAll(/<dd>([^<]+)<\/dd>/g)].map(m => m[1].replace(/(\d)[.,](?=\d{3}\b)/g, '$1').replace(',', '.'));
+  // Figures are the values in the hero stats and the project fact rows (the spec sheets are prose, worded per language).
+  const figureLists = (html.match(/<ul class="(?:stats|facts)[^"]*">[\s\S]*?<\/ul>/g) ?? []).join('');
+  const figures = [...figureLists.matchAll(/<span class="fig">([^<]+)<\/span>/g)].map(m => m[1].replace(/(\d)[.,](?=\d{3}\b)/g, '$1').replace(',', '.'));
   shape[lang] = {
     links: [...new Set(links)].sort().join(' '), figures: figures.join(' | '),
     roadmap: (html.match(/<ol class="roadmap[\s\S]*?<\/ol>/)?.[0].match(/<li>/g) ?? []).length,
@@ -119,26 +129,27 @@ const sitemap = existsSync(join(dist, 'sitemap.xml')) ? read('sitemap.xml') : ''
 for (const u of [`${origin}/`, `${origin}/vi/`]) if (!sitemap.includes(`<loc>${u}</loc>`)) fail.push(`sitemap.xml lacks ${u}`);
 if (!read('robots.txt').includes(`Sitemap: ${origin}/sitemap.xml`)) fail.push('robots.txt does not name the sitemap');
 
-// Header ink texture: present and small (it is behind the logo on every visit).
-for (const name of ['logo-ink-v2.webp', 'logo-ink-v2-mobile.webp']) {
-  if (!existsSync(join(dist, name)) || statSync(join(dist, name)).size > 20_000) fail.push(`missing or oversized header ink texture ${name}`);
+// The page opens straight on the hero: no intro animation, no replay control, no leftover assets from it.
+for (const [lang, html] of Object.entries(pages)) {
+  if (/data-replay-intro|#hello|logo-ink/.test(html)) fail.push(`${lang}: a trace of the retired intro`);
 }
+for (const name of ['logo-ink-v2.webp', 'logo-ink-v2-mobile.webp']) if (existsSync(join(dist, name))) fail.push(`${name} is no longer used`);
 
-// Budget: the page is HTML and CSS. Its script adds the menu, Copy and the gate for the cameo, which loads on its own.
+// Budget: the page is HTML and CSS. Its one script adds the menu, Copy and the card spotlight.
 const assets = readdirSync(join(dist, 'assets'));
 const size = f => statSync(join(dist, 'assets', f)).size;
 const entry = pages.en.match(/<script type="module"[^>]*src="\/assets\/([^"]+\.js)"/)?.[1];
 if (entry !== pages.vi.match(/<script type="module"[^>]*src="\/assets\/([^"]+\.js)"/)?.[1]) fail.push('the two pages load different scripts');
 const css = assets.filter(f => f.endsWith('.css')).reduce((n, f) => n + size(f), 0);
-const cameo = assets.find(f => f.endsWith('.js') && readFileSync(join(dist, 'assets', f), 'utf8').includes('Welcome to lenhon.dev'));
-if (!entry || size(entry) > 6_000) fail.push(`entry script ${entry ?? '(none)'} is ${entry ? size(entry) : 0} B (budget 6 kB)`);
-// The cameo is one chunk with the stick figure it draws (showcase/src/stick-core.ts), fetched only when it plays: 23.6 kB, 10.3 kB gzipped, on 8 Dec 2026.
-if (!cameo || cameo === entry || size(cameo) > 26_000) fail.push(`cameo chunk ${cameo ?? '(none)'} must load on its own and stay under 26 kB`);
-if (css > 45_000) fail.push(`CSS is ${css} B (budget 45 kB)`);
-for (const f of assets.filter(f => f.endsWith('.js'))) if (f !== entry && f !== cameo) fail.push(`unexpected script chunk ${f}`);
+if (!entry || size(entry) > 4_000) fail.push(`entry script ${entry ?? '(none)'} is ${entry ? size(entry) : 0} B (budget 4 kB)`);
+// What travels is the gzipped file: 53.9 kB raw, 9.5 kB gzipped on 8 Dec 2026, most of it the expanded component classes and the
+// @font-face rules for Inter and JetBrains Mono (Latin, Latin Extended and Vietnamese subsets).
+const cssGzip = assets.filter(f => f.endsWith('.css')).reduce((n, f) => n + gzipSync(readFileSync(join(dist, 'assets', f))).length, 0);
+if (css > 60_000 || cssGzip > 11_000) fail.push(`CSS is ${css} B, ${cssGzip} B gzipped (budget 60 kB, 11 kB gzipped)`);
+for (const f of assets.filter(f => f.endsWith('.js'))) if (f !== entry) fail.push(`unexpected script chunk ${f}`);
 
 if (fail.length) {
   console.error('Hub dist check failed:\n- ' + fail.join('\n- '));
   process.exit(1);
 }
-console.log(`Hub dist OK: / and /vi/ share ${shape.en.links.split(' ').length} outbound links and ${shape.en.figures.split(' | ').length} figures, entry JS ${size(entry)} B, cameo ${size(cameo)} B, CSS ${css} B, HTML ${Buffer.byteLength(pages.en)} + ${Buffer.byteLength(pages.vi)} B`);
+console.log(`Hub dist OK: / and /vi/ share ${shape.en.links.split(' ').length} outbound links and ${shape.en.figures.split(' | ').length} figures, entry JS ${size(entry)} B, CSS ${css} B (${cssGzip} B gzipped), HTML ${Buffer.byteLength(pages.en)} + ${Buffer.byteLength(pages.vi)} B`);

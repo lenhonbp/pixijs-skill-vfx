@@ -22,7 +22,7 @@
     "check:prerender": "node --test showcase/test/prerender.test.mjs",
     "check:instanced": "node --test runtime/test/instanced.test.mjs",
     "check:fetch": "node --test skills/lenhon-vfx/scripts/fetch-packs.test.mjs",
-    "check:stick": "node --test showcase/test/stick-core.test.mjs hub/test/intro-script.test.mjs",
+    "check:stick": "node --test showcase/test/stick-core.test.mjs",
     "check:hub": "node --test hub/test/page.test.mjs",
     "typecheck": "npm --prefix runtime run typecheck && tsc -p showcase",
     "check:docs": "node scripts/check-docs.mjs",

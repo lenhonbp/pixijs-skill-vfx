@@ -11,7 +11,7 @@ import vramCheck from './data/vram-check.json' with { type: 'json' };
 export interface Facts {
   vfx: { effects: number };
   props: { packs: number; models: number; collections: number; checked: string };
-  gc: { gate: number; worst: number; rows: number; runs: number; packs: number; casts: number[]; frames: number; date: string; runtime: string; browser: string };
+  gc: { gate: number; worst: number; rows: number; runs: number; packs: number; casts: number[]; frames: number; date: string; runtime: string; pixi: string; browser: string };
   vram: { budgetBytes: number; checked: number; under: number; exceptions: number; date: string };
 }
 
@@ -24,7 +24,7 @@ const match = (text: string, pattern: RegExp, what: string) => {
 
 /** Reads benchmarks/zero-gc.md: the gate, the worst row, what was run, and where. Fails on anything but a PASS. */
 export function zeroGc(markdown: string): Facts['gc'] {
-  const head = match(markdown, /on (\d{4}-\d{2}-\d{2}), commit `[^`]+`, runtime ([\d.]+), Pixi [\d.]+, (Chromium [\d.]+) \(headless, SwiftShader WebGL\)/, 'the run header');
+  const head = match(markdown, /on (\d{4}-\d{2}-\d{2}), commit `[^`]+`, runtime ([\d.]+), Pixi ([\d.]+), (Chromium [\d.]+) \(headless, SwiftShader WebGL\)/, 'the run header');
   const frames = Number(match(markdown, /then (\d+) measured frames/, 'the measured frame count')[1]);
   const gate = Number(match(markdown, /< ([\d.]+) B\/frame, with a positive control/, 'the gate')[1]);
   const result = match(markdown, /\*\*Result: (PASS|FAIL) \((\d+) rows\)\*\*/, 'the result');
@@ -34,7 +34,7 @@ export function zeroGc(markdown: string): Facts['gc'] {
   const worst = Math.max(...rows.map(r => Number(r[4])));
   if (!(worst < gate)) throw new Error('benchmarks/zero-gc.md: a row is over the gate');
   return {
-    gate, worst, rows: rows.length, frames, date: head[1], runtime: head[2], browser: head[3],
+    gate, worst, rows: rows.length, frames, date: head[1], runtime: head[2], pixi: head[3], browser: head[4],
     runs: new Set(rows.map(r => r[1])).size, packs: new Set(rows.map(r => r[2])).size,
     casts: [...new Set(rows.map(r => Number(r[3])))].sort((a, b) => a - b),
   };
