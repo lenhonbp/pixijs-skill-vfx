@@ -153,6 +153,37 @@ for (const entry of catalog.packs) {
   });
 }
 
+// Cự Kiếm authoring contract (Factory assets/ultimate-sword-domain/src/stream.ts, verified-6s): the caster seal is centred
+// on the caster feet, the Greatsword tip lands on the target feet at the impact frame, and the FRONT-band orbit blades
+// and tracers draw after the actors. Release 2026-12-04-cu-kiem-43e34a69 was baked from staging-crown-phone-v1/raw, whose
+// rows are scaled 0.9 about the viewport centre while its anchors are not, and whose v2 rows carry no actor band, so it
+// fails every clause; it stays a TODO until the catalog names a rebaked release (docs/showcase-migration.md).
+const CU_KIEM_OFF_ANCHOR = '2026-12-04-cu-kiem-43e34a69';
+for (const entry of catalog.packs.filter(p => p.id === 'cu-kiem')) {
+  const todo = entry.release === CU_KIEM_OFF_ANCHOR && 'published geometry is off-anchor and has no after-actor band; needs a Factory rebake';
+  test('cu-kiem: seal, sword tip and orbit band follow the authored anchors', { todo }, async () => {
+    const errors = [];
+    for (const d of [0, ...Object.keys(entry.directions).map(Number)]) {
+      const v = d ? entry.directions[d] : entry, { manifest: m, sheets } = rt.readInstancedContainer(buffer(await fetchFile(entry, v.file)));
+      const track = rt.decodeTrack(sheets.get(m.track.sheet)), part = track.local, cell = id => m.cells.findIndex(c => c.id === id);
+      const seal = cell('seal'), steel = cell('steel');
+      let sealAt, frontBlades = 0;
+      for (let r = 0; r < part.rows; r++) {
+        const b = r * rt.QUAD_BYTES, q = part.floats.subarray(r * rt.QUAD_FLOATS);
+        if (part.bytes[b] !== 0) continue;
+        if (!sealAt && part.bytes[b + 3] === seal) sealAt = [q[0] + (q[2] + q[4]) / 2, q[1] + (q[3] + q[5]) / 2];
+        if (part.bytes[b + 3] === steel && part.bytes[b + 2] & rt.FLAG_AFTER_ACTORS) frontBlades++;
+      }
+      const rig = stage.swordStageOf({ manifest: m, track }), i = (m.impact.contactFrame - rig.first) * 2, tip = [rig.tips[i], rig.tips[i + 1]];
+      const off = ([x, y]) => `(${x.toFixed(2)}, ${y.toFixed(2)})`;
+      if (!sealAt || Math.hypot(...sealAt) > .5) errors.push(`${d}°: seal centre ${sealAt && off(sealAt)} from caster feet`);
+      if (Math.hypot(...tip) > 1) errors.push(`${d}°: contact sword tip ${off(tip)} from target feet`);
+      if (!frontBlades) errors.push(`${d}°: no orbit blade row draws after the actors (rowsAfterActors ${m.local.rowsAfterActors})`);
+    }
+    assert.deepEqual(errors, []);
+  });
+}
+
 test('the published audio stems match the catalog and the pack clock', async () => {
   for (const entry of catalog.packs) {
     const meta = JSON.parse(Buffer.from(await fetchFile(entry, entry.audio.metadata)).toString('utf8'));
