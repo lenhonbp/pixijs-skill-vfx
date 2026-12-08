@@ -1,239 +1,41 @@
-// Progressive enhancement only: every card, link and number is already in the HTML.
-// This adds the two tabs over the curated selection, hover previews, the quick inspector, copy, and keeps only the active tab's grid
-// in the document. The full collections and every download live on the stores (vfx.lenhon.dev, props.lenhon.dev).
+// Progressive enhancement only: every word, number and link is already in the HTML (src/page.ts renders it at build time).
+// This adds the mobile menu's closing rules, the Copy button beside the email address, and the first-load cameo.
 import './style.css';
 
-type Kind = 'vfx' | 'props';
-const $ = <T extends Element = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector<T>(sel)!;
-const $$ = <T extends Element = HTMLElement>(sel: string, root: ParentNode = document) => [...root.querySelectorAll<T>(sel)];
+const $ = <T extends Element = HTMLElement>(sel: string) => document.querySelector<T>(sel);
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
-// ───────────── Showcase: two tabs over a curated selection ─────────────
-const tabs = $$<HTMLButtonElement>('[data-tab]');
-const panels = new Map($$('[data-panel]').map(p => [p.dataset.panel as Kind, p]));
-const catalogLink = $<HTMLAnchorElement>('[data-catalog-link]');
-const state = { tab: 'vfx' as Kind };
-
-// ───────────── Lazy mount ─────────────
-// Only the active tab's grid stays in the document. An inactive grid is moved into a fragment, its previews are
-// stopped and its videos release their media buffers, so the browser does no layout, paint or decode for it.
-// The grid is re-attached when its tab is selected. Cards keep their listeners while detached.
-const stash = new Map<Kind, DocumentFragment>();
-function unmount(kind: Kind) {
-  const panel = panels.get(kind);
-  if (!panel || stash.has(kind)) return;
-  for (const card of $$('[data-card]', panel)) stopPreview(card.querySelector<HTMLElement>('[data-preview]'));
-  for (const video of $$<HTMLVideoElement>('video', panel)) {
-    video.pause();
-    if (video.getAttribute('src')) { video.removeAttribute('src'); video.load(); }
-  }
-  const fragment = document.createDocumentFragment();
-  while (panel.firstChild) fragment.appendChild(panel.firstChild);
-  stash.set(kind, fragment);
-}
-function mount(kind: Kind) {
-  const panel = panels.get(kind);
-  const fragment = stash.get(kind);
-  if (!panel || !fragment) return;
-  panel.appendChild(fragment);
-  stash.delete(kind);
-}
-
-function apply() {
-  const kind = state.tab;
-  for (const [k, p] of panels) p.hidden = k !== kind;
-  for (const tab of tabs) {
-    const selected = tab.dataset.tab === kind;
-    tab.setAttribute('aria-selected', String(selected));
-    tab.tabIndex = selected ? 0 : -1;
-  }
-  // the toolbar's link follows the tab: the whole collection is on that tab's store
-  catalogLink.href = catalogLink.dataset[`${kind}Href`]!;
-  $('[data-label]', catalogLink).textContent = catalogLink.dataset[`${kind}Label`]!;
-}
-
-function selectTab(kind: Kind, options: { focus?: boolean; hash?: boolean } = {}) {
-  const previous = state.tab;
-  state.tab = kind;
-  if (previous !== kind) unmount(previous);
-  mount(kind);
-  apply();
-  if (options.focus) $(`[data-tab="${kind}"]`).focus();
-  if (options.hash !== false) history.replaceState(null, '', `#${kind}`);
-}
-
-for (const tab of tabs) {
-  tab.addEventListener('click', () => selectTab(tab.dataset.tab as Kind));
-  tab.addEventListener('keydown', e => {
-    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' && e.key !== 'Home' && e.key !== 'End') return;
-    e.preventDefault();
-    const i = tabs.indexOf(tab);
-    const next = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : (i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
-    selectTab(tabs[next].dataset.tab as Kind, { focus: true });
-  });
-}
-
-// ───────────── Hover previews ─────────────
-// VFX cards swap the poster for a looping capture; props cards run an 8-facing turntable.
-// Media loads only on intent (hover or keyboard focus), so the grid costs just its posters.
-function startPreview(preview: HTMLElement | null) {
-  if (!preview || preview.classList.contains('is-playing')) return;
-  const video = preview.querySelector<HTMLVideoElement>('video[data-src]');
-  if (video) {
-    if (!video.src) video.src = video.dataset.src!;
-    preview.classList.add('is-playing');
-    video.play().catch(() => preview.classList.remove('is-playing'));
-    return;
-  }
-  const strip = preview.querySelector<HTMLElement>('[data-spin]');
-  if (strip) {
-    if (!strip.style.backgroundImage) strip.style.backgroundImage = `url("${strip.dataset.spin}")`;
-    preview.classList.add('is-playing');
-  }
-}
-function stopPreview(preview: HTMLElement | null) {
-  if (!preview || !preview.classList.contains('is-playing')) return;
-  preview.classList.remove('is-playing');
-  const video = preview.querySelector('video');
-  if (video) { video.pause(); video.currentTime = 0; }
-}
-
-let modal: Promise<typeof import('./preview/modal.ts')> | null = null;
-const loadModal = () => (modal ??= import('./preview/modal.ts'));
-
-for (const card of $$('[data-card]')) {
-  const preview = card.querySelector<HTMLElement>('[data-preview][data-hover]');
-  card.addEventListener('pointerenter', e => {
-    if (e.pointerType !== 'mouse') return;
-    startPreview(preview);
-    void loadModal(); // warm the small inspector chunk before the click
-  });
-  card.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') stopPreview(preview); });
-  // Keyboard focus previews too; a tap's focus does not.
-  card.addEventListener('focusin', e => { if ((e.target as Element).matches(':focus-visible')) startPreview(preview); });
-  card.addEventListener('focusout', e => { if (!card.contains(e.relatedTarget as Node)) stopPreview(preview); });
-}
-
-// ───────────── Inspector, copy ─────────────
-async function inspect(id: string, from: HTMLElement | null) {
-  (await loadModal()).open(id, from);
-}
-
-async function copy(button: HTMLButtonElement) {
-  const label = button.querySelector('[data-label]') ?? button;
-  try {
-    await navigator.clipboard.writeText(button.dataset.copy!);
-    label.textContent = 'Copied';
-  } catch {
-    // No clipboard permission: select the command so it can be copied by hand.
-    const source = button.parentElement?.querySelector('code');
-    if (source) getSelection()?.selectAllChildren(source);
-    label.textContent = 'Selected';
-  }
-  setTimeout(() => { label.textContent = 'Copy'; }, 1800);
-}
-
-const phone = matchMedia('(max-width: 639px), (orientation: landscape) and (max-height: 520px)'); // same query as the compact tiles in style.css
-
+// ───────────── Copy the email address ─────────────
 document.addEventListener('click', e => {
-  const target = e.target as Element;
-  const open = target.closest<HTMLElement>('[data-open-preview]');
-  if (open) { void inspect(open.dataset.openPreview!, open); return; }
-  // Phone tiles show only a poster, a name and the VRAM tier: the whole tile is the way into the inspector.
-  const tile = target.closest<HTMLElement>('[data-card]');
-  if (tile && phone.matches && !target.closest('a, button')) { tile.querySelector<HTMLElement>('[data-open-preview]')?.click(); return; }
-  const copier = target.closest<HTMLButtonElement>('button[data-copy]');
-  if (copier) void copy(copier);
+  const button = (e.target as Element).closest<HTMLButtonElement>('button[data-copy]');
+  if (!button) return;
+  const label = button.querySelector('[data-label]') ?? button;
+  const idle = label.textContent;
+  navigator.clipboard.writeText(button.dataset.copy!).then(
+    () => { label.textContent = button.dataset.copied ?? idle; },
+    () => { /* no clipboard permission: the address is a mailto link and plain text right beside the button */ },
+  );
+  setTimeout(() => { label.textContent = idle; }, 1800);
 });
 
-// ───────────── Deep links ─────────────
-// /#vfx or /#props opens the explorer on that tab; /#inspect/<id> opens that asset's inspector.
-// The opener may sit in a detached grid, so it is looked up in the document first, then in the stash.
-function findOpener(id: string): HTMLElement | null {
-  // the card's own opener: the hero's "Inspect live" button carries the same id but is not a card
-  const selector = `[data-card] [data-open-preview="${CSS.escape(id)}"]`;
-  const live = document.querySelector<HTMLElement>(selector);
-  if (live) return live;
-  for (const fragment of stash.values()) {
-    const hit = fragment.querySelector<HTMLElement>(selector);
-    if (hit) return hit;
-  }
-  return null;
-}
-
-function fromHash() {
-  const h = location.hash.slice(1);
-  if (h === 'vfx' || h === 'props') {
-    selectTab(h);
-    $('#assets').scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth' });
-  } else if (h === 'pho-co') {
-    selectTab('props', { hash: false });
-    $('#pho-co').scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth' });
-  } else if (h.startsWith('inspect/')) {
-    const id = h.slice(8);
-    const opener = findOpener(id);
-    const kind = opener?.closest<HTMLElement>('[data-card]')?.dataset.kind as Kind | undefined;
-    if (opener && kind) {
-      selectTab(kind, { hash: false });
-      void inspect(id, findOpener(id));
-    } else {
-      // Not in the curated selection: the hero's effect opens here; anything else opens on its store.
-      const data = JSON.parse(document.getElementById('hub-data')!.textContent!) as { previews: Record<string, unknown>; live: Record<string, string> };
-      if (data.previews[id]) void inspect(id, document.querySelector<HTMLElement>(`[data-open-preview="${CSS.escape(id)}"]`));
-      else if (data.live[id]) location.replace(data.live[id]);
-    }
-  }
-}
-
-// Start with only the active grid mounted, then apply filters and read the deep link.
-for (const kind of panels.keys()) if (kind !== state.tab) unmount(kind);
-apply();
-addEventListener('hashchange', fromHash);
-fromHash();
-
-// ───────────── Hero console ─────────────
-// Loops automatically unless the visitor prefers reduced motion.
-const hero = $('[data-hero]');
-const heroToggle = $<HTMLButtonElement>('[data-hero-toggle]');
-function setHero(playing: boolean) {
-  if (playing) startPreview(hero); else stopPreview(hero);
-  heroToggle.setAttribute('aria-pressed', String(playing));
-  $('[data-label]', heroToggle).textContent = playing ? 'Pause loop' : 'Play loop';
-}
-heroToggle.addEventListener('click', () => setHero(!hero.classList.contains('is-playing')));
-if (!reducedMotion.matches) {
-  const start = () => setHero(true);
-  if ('requestIdleCallback' in window) requestIdleCallback(start, { timeout: 2500 }); else setTimeout(start, 1200);
-}
-// Pause the hero loop while it is off-screen.
-new IntersectionObserver(([entry]) => {
-  const video = hero.querySelector('video');
-  if (!video || !hero.classList.contains('is-playing')) return;
-  if (entry.isIntersecting) void video.play().catch(() => {}); else video.pause();
-}).observe(hero);
-
-// Mobile menu: closes after choosing a link, on Escape (focus returns to the button), on a tap outside it, and when
-// the window grows to the desktop layout.
+// ───────────── Mobile menu ─────────────
+// Closes after choosing a link, on Escape (focus returns to the button), on a tap outside it, and when the window grows to the desktop layout.
 const menu = $<HTMLDetailsElement>('[data-menu]');
-menu.addEventListener('click', e => { if ((e.target as Element).closest('a')) menu.open = false; });
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary')?.focus(); }
-});
-document.addEventListener('pointerdown', e => { if (menu.open && !menu.contains(e.target as Node)) menu.open = false; });
-// Same rule as the `desk` variant in style.css.
-matchMedia('(min-width: 1280px), (min-width: 1024px) and (pointer: fine)').addEventListener('change', e => { if (e.matches) menu.open = false; });
-
-// Back to top: shown once the Explorer heading has scrolled off the top, so the long phone grid is easy to leave.
-// An IntersectionObserver, not a scroll listener, so scrolling does no work in script.
-const toTop = $<HTMLButtonElement>('[data-to-top]');
-new IntersectionObserver(([entry]) => { toTop.hidden = entry.isIntersecting || entry.boundingClientRect.top > 0; }).observe($('#assets-title'));
-toTop.addEventListener('click', () => scrollTo({ top: 0, behavior: reducedMotion.matches ? 'auto' : 'smooth' }));
+if (menu) {
+  menu.addEventListener('click', e => { if ((e.target as Element).closest('a')) menu.open = false; });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary')?.focus(); }
+  });
+  document.addEventListener('pointerdown', e => { if (menu.open && !menu.contains(e.target as Node)) menu.open = false; });
+  // Same rule as the `desk` variant in style.css.
+  matchMedia('(min-width: 1280px), (min-width: 1024px) and (pointer: fine)').addEventListener('change', e => { if (e.matches) menu.open = false; });
+}
 
 // ───────────── First-load cameo (src/intro/) ─────────────
-// Bon, the dummy, tears the space open beside the logo, says hello, introduces the site and goes back in (about 15 s, a decoration over the header;
+// Bon, the dummy, opens a door beside the logo, says hello, introduces the site and goes back in (about 15 s, a decoration over the header;
 // it keeps playing while the page is scrolled). It plays once per browser session, on the first load only, and never with reduced motion,
-// Save-Data, a deep link (#section or #inspect/...), back/forward navigation or browser automation. `#hello` and the footer button play it on
-// demand. The chunk is fetched only when it is about to play, so the page itself carries just this gate.
+// Save-Data, a deep link (#section), back/forward navigation or browser automation. `#hello` and the footer button play it on demand.
+// The chunk is fetched only when it is about to play, so the page itself carries just this gate.
 const INTRO_KEY = 'lenhon.intro';
 function playIntro() {
   const go = () => void import('./intro/index.ts').then(m => m.playIntro()).catch(() => {});
@@ -251,4 +53,4 @@ function firstLoadIntro() {
 function replayIntro() { requestAnimationFrame(playIntro); }
 if (location.hash === '#hello') { history.replaceState(null, '', location.pathname + location.search); replayIntro(); }
 else firstLoadIntro();
-$('[data-replay-intro]').addEventListener('click', replayIntro);
+$('[data-replay-intro]')?.addEventListener('click', replayIntro);

@@ -1,4 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://lenhon.dev/</loc></url>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://lenhon.dev/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://lenhon.dev/"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://lenhon.dev/vi/"/>
+  </url>
+  <url>
+    <loc>https://lenhon.dev/vi/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://lenhon.dev/"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://lenhon.dev/vi/"/>
+  </url>
 </urlset>

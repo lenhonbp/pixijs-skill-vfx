@@ -1,0 +1,8 @@
+{
+  "source": "npm run qa:vram in the Isobaker repository (private), run on every release",
+  "date": "2026-12-08",
+  "budgetBytes": 47185920,
+  "checked": 79,
+  "under": 65,
+  "exceptions": 14
+}

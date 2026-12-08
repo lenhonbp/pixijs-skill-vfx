@@ -1,6 +1,6 @@
 // Copyright (c) 2026 lenhonbp <lenhonbp@gmail.com> — MIT
-// The page as it is built: narrative order, a curated showcase that sends visitors to the stores, glanceable cards, a quick inspector.
-// This runs the same template + fill() + Phố Cổ injection the Vite plugin runs (no browser, no network); check-dist gates the real dist.
+// The profile as it is built: the same renderPage(lang, facts()) the Vite plugin runs for / and /vi/, with no browser and no
+// network. check-dist gates the real dist (head tags, media, budgets); this file holds the words and numbers to their rules.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -8,86 +8,123 @@ import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 
 const src = p => new URL(p, import.meta.url).pathname;
-// catalog.ts finds public/ from import.meta.url, so the bundle keeps that file's real location
+// facts.ts finds the catalogue and the benchmark from import.meta.url, so the bundle keeps that file's real location
 const load = async entry => {
-  const out = await build({ entryPoints: [src(entry)], bundle: true, format: 'esm', write: false, platform: 'node', logLevel: 'silent', define: { 'import.meta.url': JSON.stringify(pathToFileURL(src('../src/data/catalog.ts')).href) } });
+  const out = await build({ entryPoints: [src(entry)], bundle: true, format: 'esm', write: false, platform: 'node', logLevel: 'silent', define: { 'import.meta.url': JSON.stringify(pathToFileURL(src('../src/facts.ts')).href) } });
   return import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
 };
-const { facts, fill } = await load('../src/render.ts');
-const { addPropsFeature } = await load('../src/data/props-feature.ts');
+const { renderPage, sections } = await load('../src/page.ts');
+const { facts, zeroGc } = await load('../src/facts.ts');
+const { copy } = await load('../src/content.ts');
 
-const release = { base: 'https://cdn.example.test/packs', release: '2026-01-01-test' };
-const extra = { heroPoster: '/media/vfx/x.webp', heroReel: '/media/vfx/reel.mp4', heroName: 'Fire Dragon Crossing', heroId: 'hoa-fire-dragon-crossing', cdnMB: 100, cdnFiles: 10, analyticsUrl: '', isoAssets: 1 };
-const data = facts(release);
-const html = fill(addPropsFeature(readFileSync(src('../index.html'), 'utf8')), data, extra);
-const cards = [...html.matchAll(/<article class="card[\s\S]*?<\/article>/g)].map(m => m[0]);
+const f = facts();
+const html = { en: renderPage('en', f), vi: renderPage('vi', f) };
+const benchmark = readFileSync(src('../../benchmarks/zero-gc.md'), 'utf8');
 
-test('the page tells one story: hero, showcase, deep-dive, proof, footer', () => {
-  const order = ['id="hero-title"', '<section id="assets"', '<section id="pipeline"', '<section id="proof"', '<footer id="contact"'].map(k => html.indexOf(k));
-  assert.ok(order.every(i => i >= 0), 'a section is missing');
-  assert.deepEqual([...order].sort((a, z) => a - z), order, 'sections are out of order');
-  assert.match(html, /<h1 id="hero-title"[\s\S]*2\.5D isometric VFX[\s\S]*toolchains for mobile and web/);
-  assert.ok(!html.includes('principles-title'), 'the old philosophy section is gone');
-});
+/** What a reader sees: the body without scripts, tags or entities. */
+const visible = page => page.slice(page.indexOf('<body'))
+  .replace(/<(script|style)[\s\S]*?<\/\1>/g, ' ').replace(/<[^>]+>/g, ' ')
+  .replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+  .replace(/\s+/g, ' ');
+/** Links that leave the page, with the language query and path folded so the two pages compare. */
+const outbound = page => [...new Set([...page.slice(page.indexOf('<body')).matchAll(/href="(https?:\/\/[^"]+|mailto:[^"]+)"/g)]
+  .map(m => m[1].replace(/\?lang=en$/, '')))].sort();
+/** The figures in the fact lists, written the English way: 6.000 and 6,000 both read 6000, 0,5 reads 0.5. */
+const figures = page => [...page.matchAll(/<dd>([^<]+)<\/dd>/g)].map(m => m[1].replace(/(\d)[.,](?=\d{3}\b)/g, '$1').replace(',', '.'));
+/** Every string in the copy object, so a rule on the words covers text the template does not happen to show. */
+const strings = (v, out = []) => (typeof v === 'string' ? out.push(v) : v && typeof v === 'object' && Object.values(v).forEach(x => strings(x, out)), out);
+const links = { props: 'p', vfx: 'v', repo: 'r', npm: 'n', licence: 'l' };
+const between = (page, from, to) => page.slice(page.indexOf(from), page.indexOf(to, page.indexOf(from)));
 
-test('Phố Cổ leads the Iso Props tab and is not in the VFX hero', () => {
-  const props = html.slice(html.indexOf('id="panel-props"'), html.indexOf('<section id="pipeline"'));
-  const at = props.indexOf('<section id="pho-co"');
-  assert.ok(at > 0 && at < props.indexOf('<article class="card'), 'the feature must come first in the Iso Props grid');
-  assert.match(props, /<section id="pho-co"[^>]*col-span-full/);
-  const hero = html.slice(html.indexOf('id="hero-title"'), html.indexOf('</section>', html.indexOf('id="hero-title"')));
-  assert.ok(!hero.includes('props.lenhon.dev/pho-co'), 'Phố Cổ is back in the hero');
-  assert.ok(!html.slice(html.indexOf('id="panel-vfx"'), html.indexOf('id="panel-props"')).includes('pho-co'), 'Phố Cổ leaked into the VFX grid');
-});
+for (const lang of ['en', 'vi']) {
+  const page = html[lang];
 
-test('the hero offers the showcase and the live demo, and a live capture that opens the inspector', () => {
-  const hero = html.slice(html.indexOf('id="hero-title"'), html.indexOf('</section>', html.indexOf('id="hero-title"')));
-  assert.match(hero, /href="#assets"[^>]*>\s*Explore the showcase/);
-  assert.match(hero, /Live demo/);
-  assert.match(hero, /data-open-preview="hoa-fire-dragon-crossing"/);
-  for (const stat of ['60–120', '≤65 B', '&lt;45']) assert.ok(hero.includes(stat), `the hero lost ${stat}`);
-});
+  test(`${lang}: the sections come in order, each once, after a skip link`, () => {
+    const at = sections.map(id => page.indexOf(`<section id="${id}"`));
+    assert.ok(at.every(i => i > 0), `missing: ${sections.filter((_, i) => at[i] < 0)}`);
+    assert.deepEqual([...at].sort((a, b) => a - b), at, 'sections are out of order');
+    for (const id of sections) assert.equal(page.split(`id="${id}"`).length, 2, `#${id} is not unique`);
+    assert.match(page, /<a href="#main" class="skip-link">/);
+    assert.match(page, /<main id="main">/);
+    assert.match(page, new RegExp(`<html lang="${lang}">`));
+  });
 
-test('the showcase is a curated selection that ends in the way to each store', () => {
-  const vfx = cards.filter(c => c.includes('data-kind="vfx"')), props = cards.filter(c => c.includes('data-kind="props"'));
-  assert.equal(vfx.length, data.shown.vfx.length);
-  assert.equal(props.length, data.shown.props.length);
-  assert.ok(vfx.length < data.vfx.length && props.length < data.props.length, 'the Hub shows a selection, not the whole collection');
-  assert.match(html, /<a class="catalog-more" href="https:\/\/vfx\.lenhon\.dev[^"]*" data-more="vfx">[\s\S]*?Browse all 28 on VFX Store/);
-  assert.match(html, /<a class="catalog-more" href="https:\/\/props\.lenhon\.dev\/packs\/" data-more="props">[\s\S]*?Browse the full Iso Props library/);
-  const giangHo = html.match(/<a href="https:\/\/props\.lenhon\.dev\/giang-ho-thuy-mach\/"[^>]*>([\s\S]*?)<\/a>/);
-  assert.ok(giangHo, 'the Giang Hồ Thủy Mạch link is gone');
-  assert.match(giangHo[1], /Giang Hồ Thủy Mạch[\s\S]*?Isometric waterways, terrain and buildings/);
-  assert.doesNotMatch(giangHo[1], /\d+\s+(?:packs|isometric assets)/, 'the Giang Hồ link carries a count that will drift from its release');
-  assert.ok(html.includes('https://props.lenhon.dev/bo-suu-tap/') && html.includes('100 game props'));
-  assert.match(html, /role="tablist"[\s\S]*?data-catalog-link/);
-  for (const gone of ['data-search', 'data-chips=', 'data-toolbar', 'data-pv-aim=', 'data-pv-dummy', 'data-pv-packs']) assert.ok(!html.includes(gone), `${gone} is back`);
-  const hub = JSON.parse(html.match(/id="hub-data">([\s\S]*?)<\/script>/)[1]);
-  assert.equal(Object.keys(hub.live).length + Object.keys(hub.previews).length, data.vfx.length + data.props.length, 'every asset either previews here or links to its store');
-});
+  test(`${lang}: the site copy has no semicolons`, () => {
+    for (const s of strings(copy(lang, f, links))) assert.ok(!s.includes(';'), `semicolon in: ${s}`);
+    assert.ok(!visible(page).includes(';'), 'a semicolon reached the page');
+  });
 
-test('every card is a glance: tier, 60–120 FPS, Zero-GC and Test Live, no downloads', () => {
-  for (const card of cards) {
-    const id = card.match(/data-open-preview="([^"]+)"/)[1];
-    const perf = [...card.match(/<ul class="card-perf[^>]*>([\s\S]*?)<\/ul>/)[1].matchAll(/<li class="badge[^>]*>([^<]+)</g)].map(m => m[1]);
-    assert.ok(['A15 Verified', 'Desktop Tier'].includes(perf[0]), `${id}: tier badge ${perf[0]}`);
-    assert.deepEqual(perf.slice(1), ['60–120 FPS', 'Zero-GC'], id);
-    assert.match(card, /class="card-live[^"]*"[\s\S]*?data-live/);
-    assert.ok(!/<a\b(?:[^>"]|"[^"]*")*?\sdownload(?=[\s>=])|data-export|<details/.test(card), `${id}: downloads belong to the store`);
+  test(`${lang}: contact is the public address, with a copy button`, () => {
+    assert.ok((page.match(/href="mailto:contact@lenhon\.dev"/g) ?? []).length >= 2, 'the address is not offered twice');
+    assert.match(page, /data-copy="contact@lenhon\.dev"/);
+    assert.ok(!/lenhonbp@gmail|lenhon\.vfx@gmail/.test(page), 'a personal address is on the page');
+  });
+
+  test(`${lang}: Isobaker is named but never linked`, () => {
+    assert.ok(!/iso-prop-tile-baker|isobaker\.pages\.dev/.test(page), 'the private repository or its preview is linked');
+    const card = between(page, 'class="project-private', '</article>');
+    assert.match(card, /Isobaker/);
+    assert.ok(!card.includes('<a '), 'the private project card links somewhere');
+  });
+
+  test(`${lang}: licences are stated as they are`, () => {
+    const text = visible(page);
+    assert.match(text, /Isobaker Asset License v1\.0/);
+    assert.match(between(text, 'VFX Store', 'Isobaker '), /MIT/);
+    const props = between(text, 'Iso Props', 'VFX Store').replace(/Not open source|Không phải mã nguồn mở/gi, '');
+    assert.ok(!/open[- ]source|mã nguồn mở/i.test(props), 'Iso Props is called open source');
+  });
+
+  test(`${lang}: every measure says how, where and when it was measured`, () => {
+    const measures = [...page.matchAll(/<article class="measure">([\s\S]*?)<\/article>/g)].map(m => visible('<body>' + m[1]));
+    assert.equal(measures.length, 2);
+    for (const m of measures) {
+      assert.ok(m.length > 200, `a measure is missing its method: ${m}`);
+      assert.match(m, /2026/, 'a measure has no date');
+    }
+    const n = x => x.toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US');
+    for (const part of [f.gc.browser, f.gc.runtime, n(f.gc.frames), n(f.gc.rows)]) assert.ok(measures[0].includes(part), `the allocation measure lost ${part}`);
+    assert.match(measures[0], /[Hh]eadless/);
+    assert.match(measures[1], /Isobaker/);
+    for (const part of [f.vram.under, f.vram.checked, f.vram.exceptions]) assert.ok(measures[1].includes(n(part)), `the memory measure lost ${part}`);
+  });
+
+  test(`${lang}: the roadmap is a plan, each item marked planned`, () => {
+    const items = between(page, '<ol class="roadmap', '</ol>').match(/<li>[\s\S]*?<\/li>/g) ?? [];
+    assert.equal(items.length, 4);
+    for (const li of items) assert.match(li, /<span class="badge">(Planned|Dự kiến)<\/span>/);
+  });
+}
+
+test('the two pages carry the same links, figures and structure', () => {
+  assert.deepEqual(outbound(html.vi), outbound(html.en));
+  assert.ok(figures(html.en).length >= 10, 'the fact lists are missing figures');
+  assert.deepEqual(figures(html.vi), figures(html.en));
+  for (const tag of ['<article class="project"', '<article class="measure"', 'data-copy=', 'data-replay-intro', 'class="chip']) {
+    assert.equal(html.vi.split(tag).length, html.en.split(tag).length, `${tag} differs`);
   }
 });
 
-test('the glance tier agrees with the measured VRAM', () => {
-  for (const c of [...data.shown.vfx, ...data.shown.props]) {
-    const card = cards.find(x => x.includes(`data-open-preview="${c.id}"`));
-    const first = card.match(/<ul class="card-perf[^>]*>\s*<li class="badge[^>]*>([^<]+)</)[1];
-    assert.equal(first, c.vram.bytes <= 45_000_000 ? 'A15 Verified' : 'Desktop Tier', c.id);
-  }
+test('numbers follow the reader’s language', () => {
+  assert.match(visible(html.en), /< 0\.5 B/);
+  assert.match(visible(html.vi), /< 0,5 B/);
+  assert.ok(visible(html.en).includes(f.gc.frames.toLocaleString('en-US')));
+  assert.ok(visible(html.vi).includes(f.gc.frames.toLocaleString('vi-VN')));
 });
 
-test('the header logo carries one decorative ink wash and stays a plain accessible link', () => {
-  const link = html.match(/<a href="\/"[^>]*aria-label="lenhon\.dev home">[\s\S]*?<\/a>/)[0];
-  assert.equal((link.match(/class="logo-ink"/g) ?? []).length, 1);
-  assert.match(link, /class="logo-ink"[^>]*aria-hidden="true"/);
-  assert.match(link, /lenhon<span class="text-accent">\.dev<\/span>/);
+test('the facts come from their records', () => {
+  assert.equal(f.gc.rows, 30);
+  assert.ok(f.gc.worst < f.gc.gate && f.gc.gate === 0.5);
+  assert.equal(f.vram.under + f.vram.exceptions, f.vram.checked);
+  assert.equal(f.vram.budgetBytes, 47185920);
+  assert.ok(f.vfx.effects > 0 && f.props.models >= f.props.packs);
+});
+
+test('zeroGc refuses a benchmark that did not pass', () => {
+  assert.equal(zeroGc(benchmark).rows, f.gc.rows);
+  assert.throws(() => zeroGc(benchmark.replace('**Result: PASS', '**Result: FAIL')), /does not record a PASS/);
+  assert.throws(() => zeroGc(benchmark.replace(/\*\*Result: PASS \((\d+) rows\)\*\*/, (_, n) => `**Result: PASS (${Number(n) + 1} rows)**`)), /PASS rows/);
+  const row = benchmark.match(/^\| \d+ \| [\w@.-]+\.vfxb \| \d+ \| ([\d.]+) B\/frame \|.*\| PASS \|$/m);
+  assert.throws(() => zeroGc(benchmark.replace(row[0], row[0].replace(`${row[1]} B/frame`, '0.9 B/frame'))), /over the gate/);
+  assert.throws(() => zeroGc(benchmark.replace('(headless, SwiftShader WebGL)', '')), /run header/);
 });

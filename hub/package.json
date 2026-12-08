@@ -2,12 +2,12 @@
   "name": "lenhon-hub",
   "version": "1.0.0",
   "private": true,
-  "description": "lenhon.dev hub: landing page and asset explorer for the VFX and Isometric Props stores",
+  "description": "lenhon.dev: the profile of Le Nhon, Technical Artist & Graphics Engineer (Iso Props, VFX Store, Isobaker)",
   "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "prebuild": "node scripts/sync-props-feature.mjs",
+    "prebuild": "node scripts/sync-props-facts.mjs",
     "build": "tsc --noEmit && vite build && node scripts/check-dist.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit"
@@ -17,7 +17,6 @@
     "@fontsource-variable/jetbrains-mono": "5.3.0",
     "@tailwindcss/vite": "4.3.4",
     "@types/node": "22.20.6",
-    "pixi.js": "8.23.0",
     "tailwindcss": "4.3.4",
     "typescript": "5.9.3",
     "vite": "8.3.8"

@@ -15,7 +15,7 @@ One source for the look shared by **lenhon.dev** (`hub/`), **vfx.lenhon.dev** (`
 - Each product site stands alone. There is no cross-site strip, and vfx.lenhon.dev and props.lenhon.dev do not link to each other: someone who arrives at props.lenhon.dev sees an asset library, not a network of sites. The page starts with the site's own 56px header. lenhon.dev is the maker's profile and the one place that presents both as projects.
 - Footer is `footer()`. Its last link is the maker credit, "A project by Le Nhon" (pass `credit` for another language), pointing to lenhon.dev, which introduces the person and the projects. That is the only shared link.
 - Colour: gold `--lh-gold` is the brand colour every site keeps for brand moments. Text never goes dimmer than `--lh-faint` (AA on ink).
-- A site sets `--lh-frame` and `--lh-gutter` to match its own content column (hub does this in `hub/src/style.css`).
+- A site may set `--lh-frame` and `--lh-gutter` to match its own content column.
 
 ## Using it
 
