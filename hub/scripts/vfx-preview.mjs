@@ -10,7 +10,12 @@
 // hub/test check against the files and the catalogue.
 //
 //   npm run build   (the showcase, from the repository root)
-//   node hub/scripts/vfx-preview.mjs [--skill van-kiem-tram-ma] [--out vfx-van-kiem-tram-ma] [--poster-ms MS] [--gap-ms 600]
+//   node hub/scripts/vfx-preview.mjs [--skill van-kiem-tram-ma] [--out vfx-van-kiem-tram-ma] [--aim 45] [--poster-ms MS] [--gap-ms 600]
+//
+// --aim is the store's cast direction, in degrees as its aim buttons use them, passed as ?aim= on the page address. The default,
+// 45 (down-right), is the stage's canonical 45° yaw: the caster, the receiver and the two bystanders the ground wave throws all
+// stand clear of one another, where at 0 the near bystander stands right in front of the receiver. The record keeps it, and
+// lenhon.dev's runner button opens the store on it.
 //
 // The clip runs from the cast's first frame through its end and the store's silent gap before the next loop (--gap-ms, the
 // showcase's LOOP_GAP_MS), so the video loops on the store's own period. The poster is the first hit-stop frame (the impact,
@@ -33,6 +38,8 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const args = process.argv.slice(2), opt = k => { const i = args.indexOf(k); return i < 0 ? undefined : args[i + 1]; };
 const skill = opt('--skill') ?? 'van-kiem-tram-ma', out = opt('--out') ?? `vfx-${skill}`, gapMs = Number(opt('--gap-ms') ?? 600);
 const posterAt = opt('--poster-ms') === undefined ? null : Number(opt('--poster-ms'));
+const aim = Number(opt('--aim') ?? 45);
+if (!(Number.isInteger(aim) && aim % 45 === 0 && aim > -180 && aim <= 180)) throw Error(`--aim ${opt('--aim')}: one of the store's eight aims, -135 to 180 in steps of 45`);
 const dist = resolve(root, 'showcase/dist'), W = 960, H = 600, SIM_FPS = 60, KEEP = 2;
 // Each video file's ceiling, the one hub/scripts/check-dist.mjs holds the build to.
 const MEDIA_BUDGET = 400_000;
@@ -65,7 +72,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 });
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   await page.clock.install({ time: 0 });
-  await page.goto(`http://127.0.0.1:${server.address().port}/${skill}/`);
+  await page.goto(`http://127.0.0.1:${server.address().port}/${skill}/${aim ? `?aim=${aim}` : ''}`);
   const pump = async (until, what) => {
     for (let i = 0; i < 600; i++) {
       if (await page.evaluate(until).catch(() => false)) return;
@@ -74,6 +81,9 @@ try {
     throw Error(`the store page never got to: ${what}`);
   };
   await pump(() => !!window.__showcase?.preview, 'its test hooks');
+  // The store must have taken the aim: the caster-to-target line, on the ground, points that way.
+  const placed = await page.evaluate(() => { const { from, to } = window.__showcase; return Math.round(Math.atan2((to.y - from.y) * Math.sqrt(3), to.x - from.x) * 180 / Math.PI); });
+  if (placed !== aim && !(aim === 180 && placed === -180)) throw Error(`the store aims at ${placed}°, not the ${aim}° asked for: does it read ?aim=?`);
   // Sound off (the page's clock is then performance.now()), loop off, shake as the store ships it.
   await page.evaluate(() => { for (const id of ['sound', 'loop']) document.getElementById(id).checked = false; });
   // The page casts the skill once when it opens: let that cast run out, so the one recorded below is the Replay's own.
@@ -158,7 +168,7 @@ const record = {
   version: 2, skill, name: { vi: bare(staged.name.vi), en: bare(staged.name.en) }, width: W, height: H, fps: SIM_FPS / KEEP, frames,
   durationMs: Math.round(frames * 1000 * KEEP / SIM_FPS), castMs, posterMs: Math.round(posterFrame * 1000 * KEEP / SIM_FPS),
   // Hit-stop as measured on the store's preview at 1 ms steps, and how many of the 60 FPS steps showed it held.
-  hitStopMs, hitStopSteps: frozenFrames, heading,
+  hitStopMs, hitStopSteps: frozenFrames, aim, heading,
   store: { page: `/${skill}/`, format: staged.format, catalog: { file: 'showcase/src/staged-catalog.json', sha256: sha(catalogBytes) }, commit: sh('rev-parse --short HEAD') + dirty },
   recordedWith: { runtime: version('runtime/package.json'), pixi: version('node_modules/pixi.js/package.json'), browser: `Chromium ${browser.version()} headless, SwiftShader WebGL`,
     stage: `${canvas.width} x ${canvas.height} canvas, centre ${cropW} x ${canvas.height} crop scaled to ${W} x ${H}`, clock: 'Playwright fake clock, ticker stepped at 60 FPS, every second frame kept' },
@@ -166,4 +176,4 @@ const record = {
   files: { mp4: file(files.mp4), webm: file(files.webm), poster: file(files.poster) },
 };
 writeFileSync(resolve(root, 'hub/src/data/vfx-preview.json'), JSON.stringify(record, null, 2) + '\n');
-console.log(JSON.stringify({ frames, durationMs: record.durationMs, castMs, posterMs: record.posterMs, hitStopMs, hitStopSteps: frozenFrames, kbps, heading, canvas, mp4: record.files.mp4.bytes, webm: record.files.webm.bytes, poster: record.files.poster.bytes }));
+console.log(JSON.stringify({ frames, durationMs: record.durationMs, castMs, posterMs: record.posterMs, hitStopMs, hitStopSteps: frozenFrames, kbps, aim, heading, canvas, mp4: record.files.mp4.bytes, webm: record.files.webm.bytes, poster: record.files.poster.bytes }));

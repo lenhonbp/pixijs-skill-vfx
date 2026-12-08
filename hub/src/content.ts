@@ -88,7 +88,7 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
   // Zero-GC joins the badge only while the clip's own code path passes its gate (benchmarks/zero-gc-van-kiem.md).
   const pv = f.preview, pg = pv.gc, hs = n(pv.hitStopMs), pvBadge = `⭐ ${pv.badge.chip} Verified · ${n(pv.badge.fps)} FPS${pg.pass ? ' · Zero-GC' : ''}`;
   // The Showcase Runner is the store opened on the skill's own page, or HUB_SHOWCASE_RUNNER when that names another direct address.
-  const runner: [string, string][] = [[lang === 'vi' ? 'Mở Showcase Runner' : 'Launch Showcase Runner', links.runner ? `${links.runner}?skill=${pv.skill}` : `${links.vfx}${pv.skill}/`]];
+  const runner: [string, string][] = [[lang === 'vi' ? 'Mở Showcase Runner' : 'Launch Showcase Runner', links.runner ? `${links.runner}?skill=${pv.skill}` : `${links.vfx}${pv.skill}/${pv.aim ? `?aim=${pv.aim}` : ''}`]];
   const name = names[lang];
   // The one wording of the Iso Props numbers: "45 packs, 308+ samples across 7 collections". The sample count is a floor (the catalogue grows).
   const propsLine = lang === 'vi' ? `${n(p.packs)} pack, ${samples} mẫu trong ${n(p.collections)} bộ sưu tập` : `${n(p.packs)} packs, ${samples} samples across ${n(p.collections)} collections`;

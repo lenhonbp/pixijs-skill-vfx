@@ -105,6 +105,7 @@ export function facts(): Facts {
   // The clip is the store's preview: the skill must still be one, under the same name, or the card would show what the store no longer does.
   const shown = staged.packs.find(p => p.id === preview.skill);
   if (!shown || shown.format !== preview.store.format || !shown.name.vi.includes(preview.name.vi) || !shown.name.en.includes(preview.name.en)) throw new Error(`src/data/vfx-preview.json: ${preview.skill} is not the store's staged preview any more, record the clip again`);
+  if (!(Number.isInteger(preview.aim) && preview.aim % 45 === 0 && preview.aim > -180 && preview.aim <= 180)) throw new Error(`src/data/vfx-preview.json: aim ${preview.aim} is not one of the store's eight aims`);
   const pgc = previewGc(readFileSync(new URL('../../benchmarks/zero-gc-van-kiem.md', import.meta.url), 'utf8'));
   if (!device.latestRun.passed || !device.latestRun.skills.vi.includes(preview.name.vi)) throw new Error(`src/data/vfx-preview.json: ${preview.name.vi} is not in the device pass`);
   const chip = /\((A\d+)\)/.exec(device.device)?.[1];

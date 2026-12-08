@@ -203,10 +203,10 @@ for (const lang of ['en', 'vi']) {
     assert.ok(card.includes(`<button type="button" class="clip-toggle" data-clip-toggle data-pause="${pause}" data-play="${play}" aria-label="${pause}" hidden>`), 'the clip has no pause button');
   });
 
-  test(`${lang}: the Showcase Runner opens the store on the clip's skill, or another direct address when one is set`, () => {
-    const label = lang === 'vi' ? 'Mở Showcase Runner' : 'Launch Showcase Runner';
-    assert.ok(vfxCard(page).includes(`<a href="https://vfx.lenhon.dev/${f.preview.skill}/" class="btn btn-primary" target="_blank" rel="noopener">${label}`), 'the runner is not the first button, on the skill\'s store page');
-    assert.deepEqual(copy(lang, f, links).work.vfx.links[0], [label, `v${f.preview.skill}/`]);
+  test(`${lang}: the Showcase Runner opens the store on the clip's skill and aim, or another direct address when one is set`, () => {
+    const label = lang === 'vi' ? 'Mở Showcase Runner' : 'Launch Showcase Runner', aim = f.preview.aim ? `?aim=${f.preview.aim}` : '';
+    assert.ok(vfxCard(page).includes(`<a href="https://vfx.lenhon.dev/${f.preview.skill}/${aim}" class="btn btn-primary" target="_blank" rel="noopener">${label}`), 'the runner is not the first button, on the skill\'s store page');
+    assert.deepEqual(copy(lang, f, links).work.vfx.links[0], [label, `v${f.preview.skill}/${aim}`]);
     assert.deepEqual(copy(lang, f, { ...links, runner: 'https://runner.example' }).work.vfx.links[0], [label, `https://runner.example?skill=${f.preview.skill}`]);
   });
 

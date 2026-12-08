@@ -14,7 +14,8 @@
   "posterMs": 3967,
   "hitStopMs": 133,
   "hitStopSteps": 7,
-  "heading": 0,
+  "aim": 45,
+  "heading": 45,
   "store": {
     "page": "/van-kiem-tram-ma/",
     "format": "lenhon-vfx-staged-preview",
@@ -22,7 +23,7 @@
       "file": "showcase/src/staged-catalog.json",
       "sha256": "70245f2900b841fe743b11e198d0b309d1058bad312a8e98d7a299a057f2a245"
     },
-    "commit": "ab4f4cd-dirty"
+    "commit": "21382da-dirty"
   },
   "recordedWith": {
     "runtime": "2.4.0",
@@ -35,18 +36,18 @@
   "files": {
     "mp4": {
       "path": "/media/vfx-van-kiem-tram-ma.mp4",
-      "bytes": 355195,
-      "sha256": "de95ee94f09799218fa5be845a14de8a41b645194abe074a661b6baf0e376d5f"
+      "bytes": 355959,
+      "sha256": "307df922647bbfd2120cca7c8dc35c92943d8a0e54e04146e3a5a4439953b390"
     },
     "webm": {
       "path": "/media/vfx-van-kiem-tram-ma.webm",
-      "bytes": 334214,
-      "sha256": "6e5d3542c4355f7b839d6367a68912fb77cb9e0becb92d507ad766b490e4b693"
+      "bytes": 335738,
+      "sha256": "4023f2c4d3d60d273112ad17a8a2f78e310e5180ff225f33ce919d0b07b930c7"
     },
     "poster": {
       "path": "/media/vfx-van-kiem-tram-ma.webp",
-      "bytes": 14064,
-      "sha256": "0141a33e7a86ca23b161fbfae84bef195b2e9d9ee52114ed86949e7eb3ea2218"
+      "bytes": 15558,
+      "sha256": "5b7e04c3e8cbbb5386cfddf2bcfaf42a3f2aae47ea86385be15626c93fd0acdf"
     }
   }
 }

@@ -262,7 +262,9 @@ const world = new Container(); app.stage.addChild(world);
 // packs are baked with (1/√3, pitch 35.264°, yaw 45°), so ground layers play 1:1 and the arena, compass and decals share one projection.
 const SQUASH = ISO_GROUND_SQUASH, RANGE = 360, CENTRE = { x: 480, y: 350 };
 const from = { x: 0, y: 0 }, to = { x: 0, y: 0 };
-let aim = 0;
+// The aim, in degrees as the aim buttons use them (0 right, 45 down-right, ...). A link can open the stage on one of the eight with
+// ?aim=<deg>: lenhon.dev does, so its runner button shows the direction its clip of the skill was recorded in. Anything else is 0.
+let aim = ((deg: number) => Number.isInteger(deg) && deg % 45 === 0 && deg > -180 && deg <= 180 ? deg : 0)(Number(new URLSearchParams(location.search).get('aim') ?? 0));
 const ground = { centre: CENTRE, range: RANGE, squash: SQUASH };
 function placeActors() {
   const a = aim * Math.PI / 180, vx = Math.cos(a) * ground.range, vy = Math.sin(a) * ground.range * SQUASH;

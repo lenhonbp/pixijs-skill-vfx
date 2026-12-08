@@ -4,6 +4,9 @@ import type { PointData } from 'pixi.js';
 import { VanKiemTramMa, tramMaWaveArrival, VK_GROUND_Y } from '../../runtime/src/van-kiem';
 import { climaxHeadingFile, decodeClimaxHeading, type ClimaxHeading } from '../../runtime/src/climax';
 import type { PreviewSkill } from './preview-skill';
+import { createStick, type StickRig } from './stick';
+import { N, NX } from './stick-core';
+import { sampleTramMaReceiver } from './tram-ma-receiver';
 
 type Atlas = { meta: { image: string; related_multi_packs?: string[] }; frames: Record<string, Cell> };
 type Cell = { frame: { x: number; y: number; w: number; h: number }; pivot?: PointData };
@@ -26,22 +29,25 @@ async function json<T>(url: string, signal: AbortSignal): Promise<T> {
   return response.json();
 }
 
-function sideDummy(i: number) {
-  const shadow = new Graphics().ellipse(0, 2, 17, 17 / Math.sqrt(3)).fill({ color: 0x000000, alpha: 0.35 });
-  const g = new Graphics({ label: 'tram-ma-side-body-' + i });
-  g.roundRect(-6, -87, 12, 87, 4).fill(0x8e724f);
-  g.roundRect(-22, -70, 44, 8, 4).fill(0xbca07b);
-  g.circle(0, -97, 10).fill(0xbca07b);
-  return new Container({ label: 'tram-ma-side-' + i, children: [shadow, g] });
+// The two bystanders the ground wave throws: the stage's own stick figure (stick.ts), like the caster and the main receiver, on a
+// soft contact shadow in the stage's ground projection. The rig and its textures are made once; posing them allocates nothing.
+function sideActor(i: number) {
+  const shadow = new Graphics();
+  for (const [rx, alpha] of [[30, 0.1], [21, 0.14], [12, 0.18]]) shadow.ellipse(0, 0, rx, rx * VK_GROUND_Y * 0.62).fill({ color: 0x000000, alpha });
+  const root = new Container({ label: 'tram-ma-side-' + i, children: [shadow] });
+  const rig = createStick(root, VK_GROUND_Y);
+  rig.root.label = 'tram-ma-side-body-' + i;
+  return { root, shadow, rig, pose: new Float64Array(N), face: new Float64Array(NX) };
 }
 
 export class TramMaPreview implements PreviewSkill {
   private readonly under = new Container({ label: 'tram-ma-ground' });
   private readonly over = new Container({ label: 'tram-ma-air' });
-  private readonly sides = [sideDummy(0), sideDummy(1)];
+  private readonly actors = [sideActor(0), sideActor(1)];
+  private readonly sides = this.actors.map(a => a.root);
   private readonly targets: Container[];
-  // x/y at rest, outward projected vector, and wave arrival. Actors in downloads
-  // are supplied by the game; this reaction belongs to the stage placeholders only.
+  // x/y at rest, the ground direction each bystander faces (toward the impact) as cos/sin, and the wave's arrival after the
+  // release. Actors in downloads are supplied by the game; this reaction belongs to the stage placeholders only.
   private readonly sidePose = new Float64Array(10);
   private readonly textures: Record<string, Texture> = {};
   private readonly art: Record<string, Texture> = {};
@@ -77,7 +83,7 @@ export class TramMaPreview implements PreviewSkill {
     });
   }
   constructor(private readonly host: Host) {
-    this.targets = [host.dummy, this.sides[0].children[1], this.sides[1].children[1]];
+    this.targets = [host.dummy, this.actors[0].rig.root, this.actors[1].rig.root];
     host.under.addChild(this.under); host.over.addChild(this.over);
     for (const side of this.sides) {
       side.visible = false;
@@ -165,11 +171,12 @@ export class TramMaPreview implements PreviewSkill {
       const host = this.host;
       for (let i = 0; i < this.sides.length; i++) {
         const side = this.sides[i], offset = data.sides[i];
-        const p = i * 5, radius = Math.hypot(offset[0], offset[1] / VK_GROUND_Y);
-        const recoil = radius > 0 ? (i === 0 ? 19 : 14) / radius : 0;
+        // Facing the impact, so the stagger's step back carries the bystander away from it, with the wave.
+        const p = i * 5, facing = Math.atan2(-offset[1] / VK_GROUND_Y, -offset[0]);
         this.sidePose[p] = host.impact.x + offset[0]; this.sidePose[p + 1] = host.impact.y + offset[1];
-        this.sidePose[p + 2] = offset[0] * recoil; this.sidePose[p + 3] = offset[1] * recoil;
+        this.sidePose[p + 2] = Math.cos(facing); this.sidePose[p + 3] = Math.sin(facing);
         this.sidePose[p + 4] = tramMaWaveArrival(offset[0], offset[1]);
+        this.actors[i].rig.setFacing(facing * 180 / Math.PI);
         side.position.set(this.sidePose[p], this.sidePose[p + 1]);
         const index = host.world.getChildIndex(host.dummy);
         host.world.setChildIndex(side, Math.min(host.world.children.length - 2, index + (side.y >= host.impact.y ? 1 : 0)));
@@ -250,20 +257,25 @@ export class TramMaPreview implements PreviewSkill {
       return -1;
     }
     this.under.visible = this.over.visible = true;
-    this.drawSideRecoil(t - skill.timeline[3]);
+    this.drawSideRecoil(t);
     const shake = this.host.shake.checked;
     this.host.world.position.set(shake ? skill.shake[0] : 0, shake ? skill.shake[1] : 0);
     return t;
   }
 
-  private drawSideRecoil(sinceRelease: number): void {
-    const pose = this.sidePose;
-    for (let i = 0; i < this.sides.length; i++) {
-      const p = i * 5, side = this.sides[i], age = sinceRelease - pose[p + 4];
-      const a = Math.min(1, Math.max(0, age / 148)), b = Math.min(1, Math.max(0, (age - 163) / 320));
-      const distance = (1 - (1 - a) * (1 - a) * (1 - a)) * (1 - .39 * b * b * (3 - 2 * b));
-      side.position.set(pose[p] + pose[p + 2] * distance, pose[p + 1] + pose[p + 3] * distance);
-      this.targets[i + 1].rotation = Math.sign(pose[p + 2]) * .135 * a * (1 - b);
+  /** Poses the bystanders at `t` ms into the cast (negative: at rest, before a cast). Each one braces in a guard until the ground
+   * wave reaches it, then takes the main receiver's stagger (tram-ma-receiver.ts): the step back, the pain, the settle. The feet
+   * stay where the pose puts them (a planted foot never slides), and the shadow follows the pelvis. Hair, like the receiver's,
+   * holds still through the hit-stop. */
+  private drawSideRecoil(t: number): void {
+    const pose = this.sidePose, contact = this.fx?.timeline[2] ?? 0, release = this.fx?.timeline[3] ?? 0;
+    const hair = t < contact ? Math.max(0, t) : contact + Math.max(0, t - release);
+    for (let i = 0; i < this.actors.length; i++) {
+      const p = i * 5, actor = this.actors[i], age = t < 0 ? -1 : t - release - pose[p + 4];
+      this.sides[i].position.set(pose[p], pose[p + 1]);
+      const shift = sampleTramMaReceiver(actor.pose, actor.face, age, 0, 0);
+      actor.rig.drawPose(0, 0, actor.pose, actor.face, hair);
+      actor.shadow.position.set(shift * pose[p + 2], 2 + shift * pose[p + 3] * VK_GROUND_Y);
     }
   }
 
@@ -303,7 +315,7 @@ export class TramMaPreview implements PreviewSkill {
     this.stop();
     this.fx?.destroy(); this.fx = undefined;
     this.under.destroy({ children: true }); this.over.destroy({ children: true });
-    for (const side of this.sides) side.destroy({ children: true });
+    for (const actor of this.actors) { actor.rig.destroy(); actor.root.destroy({ children: true }); }
     return this.disposal = this.releaseAssets();
   }
 
