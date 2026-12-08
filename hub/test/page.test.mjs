@@ -59,6 +59,25 @@ for (const lang of ['en', 'vi']) {
     assert.equal((page.match(/<script type="module"/g) ?? []).length, 1);
   });
 
+  test(`${lang}: the maker is named as the language writes it, with no job title the work does not back`, () => {
+    const name = { en: 'Le Nhon', vi: 'Lê Nhơn' }[lang], other = { en: 'Lê Nhơn', vi: 'Le Nhon' }[lang];
+    const body = visible(page);
+    assert.ok(new RegExp(`<title>${name} · `).test(page), 'the title does not open with the name');
+    assert.ok(page.includes(`<meta name="author" content="${name}">`));
+    assert.ok(page.includes(`<h2 id="about-title" class="section-title">${name}</h2>`), 'the About heading is not the name');
+    assert.ok(body.includes(`© 2026 ${name}`), 'the footer does not credit the name');
+    assert.ok(!body.includes(other), `the visible page uses the other language's spelling, ${other}`);
+    const ld = JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(page)[1])['@graph'][0];
+    assert.equal(ld.name, name); assert.equal(ld.alternateName, other); assert.equal(ld.jobTitle, undefined);
+    assert.ok(!/graphics engineer|technical artist|kỹ sư đồ họa|kỹ sư đồ hoạ/i.test(page), 'a job title came back');
+  });
+
+  test(`${lang}: the page says the work is made with AI tools and reviewed by the maker`, () => {
+    const c = copy(lang, f, links);
+    assert.match(c.hero.lede, /AI/); assert.match(c.description, /AI/);
+    assert.match(c.about.paragraphs.join(' '), lang === 'en' ? /build with AI[\s\S]*decide what ships/ : /làm cùng AI[\s\S]*quyết định cái gì được phát hành/);
+  });
+
   test(`${lang}: the site copy has no semicolons`, () => {
     for (const s of strings(copy(lang, f, links))) assert.ok(!s.includes(';'), `semicolon in: ${s}`);
     assert.ok(!visible(page).includes(';'), 'a semicolon reached the page');

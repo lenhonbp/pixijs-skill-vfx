@@ -50,9 +50,9 @@ function head(lang: Lang, c: Copy, media: (p: string) => string) {
   const url = site.url + href(lang);
   const og = site.url + media(images.og.path);
   const person = {
-    '@type': 'Person', '@id': `${site.url}/#person`, name: site.name, url: `${site.url}/`,
-    jobTitle: 'Technical Artist & Graphics Engineer', email: `mailto:${site.email}`, sameAs: [site.github],
-    knowsAbout: ['Technical art', 'Isometric game art', 'Visual effects', 'PixiJS', 'Blender', 'WebGL'],
+    '@type': 'Person', '@id': `${site.url}/#person`, name: c.name, alternateName: c.name === site.names.en ? site.names.vi : site.names.en,
+    url: `${site.url}/`, email: `mailto:${site.email}`, sameAs: [site.github],
+    knowsAbout: ['Isometric game art', 'Visual effects', 'PixiJS', 'Blender', 'WebGL', 'AI-assisted development'],
   };
   const graph = {
     '@context': 'https://schema.org',
@@ -70,7 +70,7 @@ function head(lang: Lang, c: Copy, media: (p: string) => string) {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${t(c.title)}</title>
   <meta name="description" content="${t(c.description)}">
-  <meta name="author" content="${esc(site.name)}">
+  <meta name="author" content="${esc(c.name)}">
   <meta name="theme-color" content="#0a0d12">
   <meta name="color-scheme" content="dark">
   <link rel="canonical" href="${url}">
@@ -270,7 +270,7 @@ function about(c: Copy) {
       <div class="shell grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:gap-16">
         <div>
           <p class="kicker">${t(c.about.kicker)}</p>
-          <h2 id="about-title" class="section-title">${esc(site.name)}</h2>
+          <h2 id="about-title" class="section-title">${esc(c.name)}</h2>
           ${c.about.paragraphs.map(p => `<p class="about-text">${t(p)}</p>`).join('')}
         </div>
         <div class="card tools lg:mt-14" data-spot>
@@ -309,7 +309,7 @@ function footer(lang: Lang, c: Copy) {
     <div class="shell flex flex-col gap-6 py-10 sm:flex-row sm:items-center sm:justify-between">
       <div>
         <a href="${href(lang)}" class="brand">${mark}<span>lenhon<span class="text-accent">.dev</span></span></a>
-        <p class="mt-2 text-[13px] text-faint">${t(c.footer.tagline)} © 2026 ${esc(site.name)}</p>
+        <p class="mt-2 text-[13px] text-faint">${t(c.footer.tagline)} © 2026 ${esc(c.name)}</p>
       </div>
       <nav class="flex flex-wrap items-center gap-x-6 gap-y-1" aria-label="${t(c.footerNav)}">
         <a href="${site.props}/" class="footer-link">Iso Props</a>

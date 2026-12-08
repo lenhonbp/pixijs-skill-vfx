@@ -31,7 +31,7 @@ figcaption b{font-size:19px;font-weight:600}
 figcaption span{font:15px "JetBrains Mono",monospace;color:#7d8590}
 </style></head><body><main>
 <section><p class="brand">${mark}<span>lenhon<i>.dev</i></span></p>
-<h1>Le Nhon</h1><p class="role">Technical Artist &amp; Graphics Engineer</p>
+<h1>Le Nhon</h1><p class="role">Independent game art &amp; tools</p>
 <p class="line">2.5D game art, and the tools that ship it, for web and mobile games.</p></section>
 <aside>${tile('../public/media/props-street.webp', 'Iso Props', 'props.lenhon.dev')}${tile('../public/media/vfx-fire-dragon.webp', 'VFX Store', 'vfx.lenhon.dev')}</aside>
 </main></body></html>`;

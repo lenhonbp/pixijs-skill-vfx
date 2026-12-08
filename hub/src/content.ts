@@ -30,6 +30,8 @@ export interface SplitRow { name: string; meta: string; badge: Badge; href?: str
 export interface Measure { value: string; unit: string; label: string; summary: string; rows: [string, string][]; source: string; sourceHref?: string }
 
 export interface Copy {
+  /** The maker's name as this language writes it: Lê Nhơn in Vietnamese, Le Nhon in English. */
+  name: string;
   locale: string; title: string; description: string; ogAlt: string; skip: string; menu: string; home: string; primaryNav: string; footerNav: string;
   other: { label: string; name: string };
   nav: Record<'work' | 'impact' | 'evidence' | 'roadmap' | 'about' | 'contact', string>;
@@ -56,16 +58,17 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
   const propsLine = lang === 'vi' ? `${n(p.packs)} pack, ${samples} mẫu trong ${n(p.collections)} bộ sưu tập` : `${n(p.packs)} packs, ${samples} samples across ${n(p.collections)} collections`;
   if (lang === 'vi') return {
     locale: 'vi_VN',
-    title: 'Le Nhon · Technical Artist và kỹ sư đồ họa',
-    description: `Le Nhon làm đồ họa game 2.5D cho web và điện thoại. Asset isometric miễn phí (${propsLine}), ${n(f.vfx.effects)} hiệu ứng PixiJS theo giấy phép MIT, và quy trình nội bộ để bake và kiểm tra chúng.`,
-    ogAlt: 'Le Nhon, Technical Artist và kỹ sư đồ họa: Iso Props và VFX Store',
+    name: 'Lê Nhơn',
+    title: 'Lê Nhơn · Đồ họa game 2.5D và công cụ',
+    description: `Lê Nhơn làm đồ họa game 2.5D cho web và điện thoại cùng các công cụ AI. Asset isometric miễn phí (${propsLine}), ${n(f.vfx.effects)} hiệu ứng PixiJS theo giấy phép MIT, và quy trình nội bộ để bake và kiểm tra chúng.`,
+    ogAlt: 'Lê Nhơn: Iso Props và VFX Store, đồ họa game 2.5D miễn phí',
     skip: 'Đến nội dung', menu: 'Mở menu', home: 'Trang chủ lenhon.dev', primaryNav: 'Điều hướng chính', footerNav: 'Chân trang',
     other: { label: 'English', name: 'Read in English' },
     nav: { work: 'Dự án', impact: 'Tác động', evidence: 'Benchmark', roadmap: 'Lộ trình', about: 'Giới thiệu', contact: 'Liên hệ' },
     hero: {
       pill: 'Đang tìm tài trợ và đối tác',
       title: ['Đồ họa game 2.5D,', 'và bộ công cụ để phát hành.'],
-      lede: 'Tôi là Le Nhon, technical artist và kỹ sư đồ họa. Tôi làm asset isometric và hiệu ứng thời gian thực cho game web và điện thoại, cùng quy trình bake, đóng gói và kiểm tra chúng. Asset và runtime đều miễn phí cho cộng đồng làm game.',
+      lede: 'Tôi là Lê Nhơn. Tôi làm asset isometric và hiệu ứng thời gian thực cho game web và điện thoại, cùng quy trình bake, đóng gói và kiểm tra chúng. Tôi làm cùng các công cụ AI và tự duyệt từng bản phát hành. Asset và runtime đều miễn phí cho cộng đồng làm game.',
       primary: 'Xem dự án',
       stats: [
         { value: n(p.packs), label: `pack, ${samples} mẫu trong ${n(p.collections)} bộ sưu tập` },
@@ -170,8 +173,8 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
     about: {
       kicker: 'Giới thiệu',
       paragraphs: [
-        'Tôi là technical artist và kỹ sư đồ họa. Tôi làm trọn con đường của một asset game: dựng hình và ánh sáng trong Blender, bake và đóng gói, viết runtime bằng TypeScript và PixiJS, kiểm tra tự động, và cả trang web phát hành nó.',
-        'Tôi ưu tiên web và điện thoại. Tôi chọn công bố một con số nhỏ hơn kèm cách đo, hơn là một con số lớn không ai kiểm lại được.',
+        'Tôi làm độc lập, và tôi làm cùng AI. Các công cụ AI đảm nhận nhiều phần viết code và sản xuất. Tôi đặt hướng đi và tiêu chuẩn chất lượng, xem lại kết quả và quyết định cái gì được phát hành, trên cả con đường của một asset game: cảnh Blender, bake và đóng gói, runtime TypeScript và PixiJS, kiểm tra tự động, và các trang web phát hành nó.',
+        'Tôi ưu tiên web và điện thoại. Tôi chọn công bố một con số nhỏ hơn kèm cách đo, hơn là một con số lớn không ai kiểm lại được. Nói rõ sản phẩm được làm ra thế nào, kể cả phần dùng AI, cũng theo nguyên tắc đó.',
       ],
       tools: 'Công cụ',
     },
@@ -184,16 +187,17 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
   };
   return {
     locale: 'en_US',
-    title: 'Le Nhon · Technical Artist & Graphics Engineer',
-    description: `Le Nhon makes 2.5D game art for web and mobile. Free isometric art (${propsLine}), ${n(f.vfx.effects)} MIT-licensed PixiJS effects, and the in-house pipeline that bakes and tests them.`,
-    ogAlt: 'Le Nhon, Technical Artist & Graphics Engineer: Iso Props and the VFX Store',
+    name: 'Le Nhon',
+    title: 'Le Nhon · 2.5D game art and tools',
+    description: `Le Nhon makes 2.5D game art for web and mobile, working with AI tools. Free isometric art (${propsLine}), ${n(f.vfx.effects)} MIT-licensed PixiJS effects, and the in-house pipeline that bakes and tests them.`,
+    ogAlt: 'Le Nhon: Iso Props and the VFX Store, free 2.5D game art',
     skip: 'Skip to content', menu: 'Open menu', home: 'lenhon.dev home', primaryNav: 'Primary', footerNav: 'Footer',
     other: { label: 'Tiếng Việt', name: 'Đọc bằng tiếng Việt' },
     nav: { work: 'Projects', impact: 'Impact', evidence: 'Benchmarks', roadmap: 'Roadmap', about: 'About', contact: 'Contact' },
     hero: {
       pill: 'Open to grants and partnerships',
       title: ['2.5D game art,', 'and the tools that ship it.'],
-      lede: "I'm Le Nhon, a technical artist and graphics engineer. I make isometric assets and real-time effects for web and mobile games, and the pipeline that bakes, packs and tests them. The assets and the runtime are free for the game dev community.",
+      lede: "I'm Le Nhon. I make isometric assets and real-time effects for web and mobile games, and the pipeline that bakes, packs and tests them. I build with AI tools and review every release myself. The assets and the runtime are free for the game dev community.",
       primary: 'See the work',
       stats: [
         { value: n(p.packs), label: `packs, ${samples} samples across ${n(p.collections)} collections` },
@@ -298,8 +302,8 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
     about: {
       kicker: 'About',
       paragraphs: [
-        "I'm a technical artist and graphics engineer. I work across the whole path of a game asset: modelling and lighting in Blender, baking and packing, runtime code in TypeScript and PixiJS, automated checks, and the websites that deliver it.",
-        'I build for the web and for phones first. I would rather publish a smaller number with its method than a bigger one nobody can check.',
+        "I work independently, and I build with AI. AI tools do much of the coding and production. I set the direction and the quality bar, review the results and decide what ships, across the whole path of a game asset: Blender scenes, baking and packing, runtime code in TypeScript and PixiJS, automated checks, and the websites that deliver it.",
+        'I build for the web and for phones first. I would rather publish a smaller number with its method than a bigger one nobody can check. Saying how the work is made, AI included, follows the same rule.',
       ],
       tools: 'Tools',
     },

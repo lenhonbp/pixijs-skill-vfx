@@ -1,14 +1,13 @@
 # lenhon.dev
 
-The profile page of Le Nhon, Technical Artist & Graphics Engineer, at **lenhon.dev**: English at `/`, Vietnamese at
-`/vi/`. It introduces the work for grant applications, partners and studios, and links out to the two public libraries,
+The profile page of Le Nhon (Lê Nhơn on the Vietnamese page) at **lenhon.dev**: English at `/`, Vietnamese at `/vi/`. It introduces the work for grant applications, partners and studios, and links out to the two public libraries,
 **Iso Props** ([props.lenhon.dev](https://props.lenhon.dev)) and the **VFX Store** ([vfx.lenhon.dev](https://vfx.lenhon.dev)).
 Those sites stand alone. The page does not embed or preview them, and Isobaker, the private baking pipeline, is described
 but never linked.
 
 Vite + TypeScript + Tailwind CSS v4. Both pages are rendered to plain HTML at build time, so the hero is in the first
 response and paints without waiting for any script. The entry script (under 4 kB) only adds the mobile menu, the copy buttons
-and the card light. Fonts are self-hosted and the page calls no outside origin.
+and the card light. Fonts are self-hosted and the page's own code calls no outside origin.
 
 ```sh
 cd hub
@@ -124,7 +123,10 @@ Project **`lenhon-hub`**, connected to this repository:
 Other branches build a preview, which is how a change is reviewed before it reaches `main`. There is deliberately no
 `wrangler.toml`, so dashboard environment variables stay in effect. `.node-version` pins Node 22 for the build image.
 
-The build writes `dist/_headers` (a self-only CSP and a one-year immutable cache for `/assets` and `/media`).
+The build writes `dist/_headers`: a one-year immutable cache for `/assets` and `/media`, and a CSP that allows this site
+plus Cloudflare Web Analytics, whose beacon the lenhon.dev zone injects into every HTML page (script from
+`static.cloudflareinsights.com`, reports to `cloudflareinsights.com`, no cookies). `scripts/check-dist.mjs` fails on any other
+outside origin. The VFX store allows the same two origins.
 `public/_redirects` keeps the short links `/vfx`, `/props`, `/github` and `/docs`.
 
 `HUB_CONTACT_EMAIL` overrides the contact address (default `contact@lenhon.dev`).

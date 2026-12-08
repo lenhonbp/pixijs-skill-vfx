@@ -5,7 +5,8 @@ const env = (name: string, fallback = ''): string => (process.env[name] ?? fallb
 export const site = {
   domain: 'lenhon.dev',
   url: 'https://lenhon.dev',
-  name: 'Le Nhon',
+  /** The maker's name as each language writes it. */
+  names: { en: 'Le Nhon', vi: 'Lê Nhơn' },
   /** Iso Props, Cloudflare Pages project `isobaker`. Its catalogue (`/packs/catalog.json`) gives the counts on the page. */
   props: 'https://props.lenhon.dev',
   /** VFX Store, Cloudflare Pages project `vfx-store` (this repository's showcase). */
