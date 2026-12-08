@@ -1,5 +1,6 @@
 // Progressive enhancement only: every word, number and link is already in the HTML (src/page.ts renders it at build time).
-// This adds the mobile menu's closing rules, the Copy buttons beside the email address, the VFX clip and the card spotlight.
+// This adds the mobile menu's closing rules, the Copy buttons beside the email address, the VFX clip, the card spotlight and
+// the scroll reveal.
 import './style.css';
 
 const $ = <T extends Element = HTMLElement>(sel: string) => document.querySelector<T>(sel);
@@ -85,4 +86,31 @@ if (matchMedia('(hover: hover) and (pointer: fine)').matches && !matchMedia('(pr
     x = e.clientX; y = e.clientY;
     if (!queued) { queued = true; requestAnimationFrame(paint); }
   }, { passive: true });
+}
+
+// ───────────── Scroll reveal ─────────────
+// Below the first screen, each block of a section (its heading, every card or list item, its notes) fades in and rises 14 px as
+// it comes into view: once, a few at a time in reading order, with the hero's own easing. What is on screen when the page opens
+// is never hidden, and without the script, without IntersectionObserver or with reduced motion nothing is. Print shows all.
+if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const io = new IntersectionObserver(entries => {
+    let n = 0;
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      const el = e.target as HTMLElement;
+      io.unobserve(el);
+      el.style.transitionDelay = `${Math.min(n++, 4) * 70}ms`;
+      el.dataset.reveal = 'in';
+      // Once in, the block gets its own transitions back (a card's hover lift).
+      const done = (t: TransitionEvent) => {
+        if (t.target !== el || t.propertyName !== 'opacity') return;
+        el.removeEventListener('transitionend', done); el.removeAttribute('data-reveal'); el.style.transitionDelay = '';
+      };
+      el.addEventListener('transitionend', done);
+    }
+  }, { rootMargin: '0px 0px -8% 0px' });
+  for (const shell of document.querySelectorAll('.section > .shell'))
+    for (const block of shell.children)
+      for (const el of (block.matches('ul, ol, .grid') ? [...block.children] : [block]) as HTMLElement[])
+        if (el.getBoundingClientRect().top > innerHeight) { el.dataset.reveal = ''; io.observe(el); }
 }

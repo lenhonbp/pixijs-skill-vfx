@@ -9,12 +9,13 @@ cloud compute would change. Those sites stand alone. The page does not embed the
 from the VFX Store's own preview of one skill instead (see Media). The two private repositories,
 Isobaker (`iso-prop-tile-baker`) and `pixijs-vfx-factory`, are named and described but never linked. The page offers
 evaluation committees read-only access to them on request, through Contact. The page links no
-link-shortener address. The Showcase Runner button opens the VFX Store on the clip's skill (`HUB_SHOWCASE_RUNNER` can point
-it at another direct address).
+link-shortener address. The Showcase Runner button opens the VFX Store on the clip's skill and direction
+(`HUB_SHOWCASE_RUNNER` can point it at another direct address).
 
 Vite + TypeScript + Tailwind CSS v4. Both pages are rendered to plain HTML at build time, so the hero is in the first
 response and paints without waiting for any script. The entry script (under 4 kB) only adds the mobile menu, the copy buttons,
-the card light and the clip, which it loads and plays only while it is on screen and never with reduced motion. Fonts are self-hosted and the page's own code calls no outside origin.
+the card light, the scroll reveal and the clip, which it loads and plays only while it is on screen and never with reduced
+motion. Fonts are self-hosted and the page's own code calls no outside origin.
 
 ```sh
 cd hub
@@ -115,7 +116,10 @@ ribbon trails, the hit-stop) at full frame rate whatever the machine's speed. It
 the store's loop point, crops the 1000 × 580 stage to 1.6:1, and encodes H.264 and VP9 in two passes at the bitrate that fills
 90% of the 400 kB media budget, with a WebP poster at the impact. The hit-stop the page states is measured: the skill is cast
 again and stepped 1 ms at a time across the freeze. It writes `src/data/vfx-preview.json`: the page and catalogue it came
-from, the commit, the measured hold and how many 60 FPS steps showed it, the heading, and every output file's size and hash. `src/facts.ts` refuses to build when a file no longer matches its record, when
+from, the commit, the measured hold and how many 60 FPS steps showed it, the aim and the heading, and every output file's
+size and hash. It records at aim 45 (`--aim`, the store's `?aim=`) by default: the stage's canonical 45° yaw, where the caster,
+the receiver and the two bystanders the ground wave throws all stand clear of one another (at 0 the near bystander stands right
+in front of the receiver). `src/facts.ts` refuses to build when a file no longer matches its record, when
 the skill is no longer a staged preview in `showcase/src/staged-catalog.json` under the same name, or when the device run does
 not name it.
 
@@ -126,7 +130,7 @@ The badge is put together from those records: the chip from the device string, t
 `npm run build`):
 
 ```sh
-node hub/scripts/vfx-preview.mjs --skill van-kiem-tram-ma --out vfx-van-kiem-tram-ma
+node hub/scripts/vfx-preview.mjs --skill van-kiem-tram-ma --out vfx-van-kiem-tram-ma --aim 45
 ```
 
 ## Design and motion
@@ -140,6 +144,11 @@ gold accent and Inter at tight tracking. There is no intro: the hero is the firs
   this runs.
 - **Buttons and badges** move by a few pixels or fade: transforms and opacity only. "Live", "In active development" and "Next"
   carry a small pulsing dot.
+- **Scroll reveal.** Below the first screen, each block of a section (its heading, every card or list item, its notes) fades in
+  and rises 14 px as it comes into view, once, with the hero's easing, up to five at a time 70 ms apart in reading order. Only
+  `opacity` and the `translate` property move, so a card's own hover lift is untouched, and the script hands each block its own
+  transitions back once it is in. Nothing on the first screen is ever hidden, and without the script, IntersectionObserver or
+  with reduced motion nothing is. Print shows every block.
 - **Reduced motion** (`prefers-reduced-motion`) turns every animation and transition off.
 - **Copy buttons** use the Clipboard API with a textarea fallback, show "Copied" for 1.8 s and announce it in a polite live
   region. Every address is also a plain `mailto:` link.
@@ -179,5 +188,5 @@ outside origin. The VFX store allows the same two origins.
 `public/_redirects` keeps the short links `/vfx`, `/props`, `/github` and `/docs`.
 
 `HUB_CONTACT_EMAIL` overrides the contact address (default `contact@lenhon.dev`). The Showcase Runner button opens
-`https://vfx.lenhon.dev/<skill>/` by default. `HUB_SHOWCASE_RUNNER` replaces it with another runner's own address, which the
+`https://vfx.lenhon.dev/<skill>/?aim=<aim>` by default, the store page on the direction the clip was recorded in. `HUB_SHOWCASE_RUNNER` replaces it with another runner's own address, which the
 button opens with `?skill=<skill>`. It must be the runner itself, never a link shortener (hub/test refuses view-link.cx).
