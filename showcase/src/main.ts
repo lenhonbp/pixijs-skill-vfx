@@ -12,7 +12,7 @@ import { createStage } from './stage';
 import { sampleSwordStage, swordStageOf, swordStagePose, type SwordStage } from './sword-stage';
 import { playSwordSound } from './sword-sound';
 import { timelineOf } from './stick';
-import { productDefinitions, resolveCatalog } from './catalog';
+import { productDefinitions, resolveCatalog, splitSeal } from './catalog';
 import type { CatalogProduct, ProductDefinition } from './catalog';
 import instancedCatalog from './instanced-catalog.json';
 import stagedCatalog from './staged-catalog.json';
@@ -162,7 +162,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
     </aside>
     <div class="viewer">
       <div class="dock">
-      <div class="arena-header"><div class="effect-heading"><p class="eyebrow" id="category">LIVE PREVIEW</p><h2><span id="selected-name">Loading collection…</span><span id="product-badge" class="product-badge"></span></h2><p id="selected-vi"></p></div><div class="effect-step" role="group" aria-label="Previous and next effect"><button id="prev-effect" type="button" aria-label="Previous effect" aria-keyshortcuts="[" title="Previous effect ( [ )">${arrowIcon(180, 14)}</button><button id="next-effect" type="button" aria-label="Next effect" aria-keyshortcuts="]" title="Next effect ( ] )">${arrowIcon(0, 14)}</button></div></div>
+      <div class="arena-header"><div class="effect-heading"><p class="eyebrow" id="category">LIVE PREVIEW</p><h2><span id="selected-name">Loading collection…</span><span id="selected-seal" class="seal" hidden></span><span id="product-badge" class="product-badge"></span></h2><p id="selected-vi"></p></div><div class="effect-step" role="group" aria-label="Previous and next effect"><button id="prev-effect" type="button" aria-label="Previous effect" aria-keyshortcuts="[" title="Previous effect ( [ )">${arrowIcon(180, 14)}</button><button id="next-effect" type="button" aria-label="Next effect" aria-keyshortcuts="]" title="Next effect ( ] )">${arrowIcon(0, 14)}</button></div></div>
       <div class="stage-wrap">
         <div id="stage" data-bg="stage" tabindex="0" role="group" aria-label="Effect preview arena"></div>
         <div class="stage-bar"><p class="arena-tip"><span class="tip-mouse">Click</span><span class="tip-touch">Tap</span> the floor to aim and cast<span class="tip-keys"> <span aria-hidden="true">·</span> <kbd>SPACE</kbd> to replay <span aria-hidden="true">·</span> <kbd>ARROWS</kbd> to aim <span aria-hidden="true">·</span> <kbd>[</kbd> <kbd>]</kbd> to switch effect</span></p><span id="status" role="status" aria-live="polite">Loading…</span></div>
@@ -450,8 +450,11 @@ function syncUrl() {
 }
 function renderSelection() {
   catalogView.renderProduct(activeProduct);
-  el('selected-name').textContent = activeProduct.name.en;
-  el('selected-vi').textContent = activeProduct.name.vi === activeProduct.name.en ? '' : activeProduct.name.vi;
+  // A seal in the catalog name ("⭐ Giant Sword [A15 Verified · Zero-GC]") is shown as a badge after the name, not as bracketed text.
+  const shown = splitSeal(activeProduct.name.en), vi = splitSeal(activeProduct.name.vi).name;
+  el('selected-name').textContent = shown.name;
+  el('selected-seal').textContent = shown.seal; el('selected-seal').hidden = !shown.seal;
+  el('selected-vi').textContent = vi === shown.name ? '' : vi;
   el('selected-vi').lang = 'vi';
   el('description').textContent = activeProduct.description;
   syncUrl();
@@ -923,9 +926,6 @@ syncLayout = placePreviewControls;
 placePreviewControls();
 phone.addEventListener('change', placePreviewControls);
 studioQuery.addEventListener('change', placePreviewControls);
-const dock = document.querySelector<HTMLElement>('.dock')!;
-const updateDockHeight = () => document.documentElement.style.setProperty('--dock-h', phone.matches ? dock.getBoundingClientRect().height + 'px' : '0px');
-new ResizeObserver(updateDockHeight).observe(dock); phone.addEventListener('change', updateDockHeight);
 window.addEventListener('pagehide', event => {
   if (event.persisted) return;
   leaveTramMa(); releaseInstanced(); resize.disconnect(); vfx.destroy(); stopSwordAudio(); void audio?.close(); app.destroy(true, { children: true });
@@ -939,6 +939,7 @@ void startShowcase().catch(error => {
   el('status').textContent = 'Preview unavailable';
   el('catalog-count').textContent = 'Catalog unavailable';
   el('selected-name').textContent = 'Preview unavailable';
+  el('selected-seal').hidden = true;
   el('category').textContent = '';
   for (const selector of ['.stage-tools', '.controls', '.actions', '#open-details', '.effect-step', '.search-field', '#preview-link', '#stage']) {
     document.querySelector<HTMLElement>(selector)?.setAttribute('hidden', '');

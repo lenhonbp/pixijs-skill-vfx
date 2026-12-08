@@ -71,13 +71,15 @@ async function expectPreviewInViewport(page) {
 }
 
 async function browseMobile(page) {
-  // The library sits right under the pinned preview and flows with the page: one scroll, not two.
-  await page.locator('#search').scrollIntoViewIfNeeded();
+  // The library sits right under the preview controls, its effects a rail that scrolls sideways: with the rail in view, the stage is too.
+  await page.locator('#list').evaluate(node => scrollTo({ top: scrollY + node.getBoundingClientRect().bottom - innerHeight, behavior: 'instant' }));
   await page.waitForFunction(() => {
-    const dock = document.querySelector('.dock').getBoundingClientRect(), search = document.getElementById('search').getBoundingClientRect(), list = document.getElementById('list').getBoundingClientRect();
-    return dock.top >= -1 && search.top >= dock.bottom - 1 && search.bottom <= innerHeight && list.top < innerHeight;
+    const stage = document.getElementById('stage').getBoundingClientRect(), search = document.getElementById('search').getBoundingClientRect(), list = document.getElementById('list').getBoundingClientRect();
+    return stage.top > -stage.height / 4 && search.top >= stage.bottom && list.bottom <= innerHeight + 1;
   });
-  assert.equal(await page.locator('#list').evaluate(node => node.scrollHeight <= node.clientHeight + 1), true, 'the library flows with the page on mobile instead of scrolling inside itself');
+  assert.deepEqual(await page.locator('#list').evaluate(node => [node.scrollHeight <= node.clientHeight + 1, node.scrollWidth > node.clientWidth, getComputedStyle(node).gridTemplateRows.split(' ').length]),
+    [true, true, 3], 'the phone library is a three-row rail that scrolls sideways, never down inside itself');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollHeight) < 1700, 'the phone page stays short (it was 2,750 px with a two-column list)');
 }
 
 export async function catalogSmoke({ browser, url, collection }) {
@@ -91,11 +93,12 @@ export async function catalogSmoke({ browser, url, collection }) {
     assert.deepEqual(desktop.packs.map(p => p.split('/').pop()), ['cu-kiem.vfxb']);
     assert.equal(await page.locator('#list .skill').first().getAttribute('data-product-id'), 'cu-kiem');
     assert.equal(await product(page, 'cu-kiem').getAttribute('aria-pressed'), 'true');
-    assert.equal(await page.locator('#selected-name').textContent(), '⭐ Giant Sword [A15 Verified · Zero-GC]');
-    assert.equal(await page.locator('#selected-vi').textContent(), '⭐ Cự Kiếm [A15 Verified · Zero-GC]');
+    // The catalog name "⭐ Giant Sword [A15 Verified · Zero-GC]" shows as the name and a seal badge, word for word.
+    assert.deepEqual(await page.evaluate(() => ['selected-name', 'selected-seal', 'selected-vi'].map(id => document.getElementById(id).textContent)), ['Giant Sword', '⭐ A15 Verified · Zero-GC', 'Cự Kiếm']);
     await expectFreeCatalog(page, collection);
     assert.deepEqual(await page.locator('#list .skill').evaluateAll(nodes => nodes.slice(0, 2).map(node => node.dataset.productId)), ['cu-kiem', 'van-kiem-tram-ma'], 'Vạn Kiếm Trảm Ma is the second featured effect, under Cự Kiếm');
-    assert.match(await product(page, 'van-kiem-tram-ma').textContent(), /⭐ Myriad Swords \[A15 Verified · 60FPS\]/);
+    assert.deepEqual(await product(page, 'van-kiem-tram-ma').evaluate(node => ['strong', 'small', '.seal'].map(s => node.querySelector(s).textContent)), ['Myriad Swords', 'Vạn Kiếm Trảm Ma', '⭐ A15 Verified · 60FPS']);
+    assert.equal(await product(page, 'kim-sword-rain').locator('.seal').count(), 0, 'only a sealed name gets a badge');
 
     const fire = collection.filter(pack => pack.element === 'hoa');
     await page.locator('#filters [data-element="hoa"]').click();
@@ -164,8 +167,8 @@ export async function catalogSmoke({ browser, url, collection }) {
     const packsBefore = desktop.packs.length;
     await product(page, 'van-kiem-tram-ma').click(); await playing(page, 'van-kiem-tram-ma');
     assert.equal(new URL(page.url()).pathname, '/collection/van-kiem-tram-ma/');
-    assert.equal(await page.locator('#selected-name').textContent(), '⭐ Myriad Swords [A15 Verified · 60FPS]');
-    assert.equal(await page.locator('#selected-vi').textContent(), '⭐ Vạn Kiếm Trảm Ma [A15 Verified · 60FPS]');
+    assert.deepEqual(await page.evaluate(() => ['selected-name', 'selected-seal', 'selected-vi'].map(id => document.getElementById(id).textContent)), ['Myriad Swords', '⭐ A15 Verified · 60FPS', 'Vạn Kiếm Trảm Ma']);
+    assert.equal(await page.title(), '⭐ Myriad Swords [A15 Verified · 60FPS] • VFX Store', 'the tab title keeps the full catalog name');
     assert.equal(await product(page, 'van-kiem-tram-ma').getAttribute('aria-pressed'), 'true');
     const noDownload = async () => {
       for (const selector of ['#download-kit', '#copy-url', '#copy', '#integration']) assert.equal(await page.locator(selector).isVisible(), false, `${selector}: the staged preview has no download`);
@@ -219,18 +222,19 @@ export async function catalogSmoke({ browser, url, collection }) {
     await mobile.locator('#search').fill('zz-no-such-vfx');
     await mobile.getByRole('button', { name: 'Reset filters', exact: true }).click();
     await expectFreeCatalog(mobile, collection);
-    // The preview is pinned to the top: choosing an entry near the end of the list leaves the page where it is, and the chosen effect plays in view.
+    // Choosing the last entry, at the far end of the rail, leaves the page where it is: the rail scrolls, and the chosen effect plays in view.
     await product(mobile, 'curse-weaken').scrollIntoViewIfNeeded();
     const scrolledTo = await mobile.evaluate(() => scrollY);
     await product(mobile, 'curse-weaken').click(); await playing(mobile, 'curse-weaken');
     await expectPreviewInViewport(mobile);
     assert.ok(Math.abs(await mobile.evaluate(() => scrollY) - scrolledTo) < 40, 'choosing an entry does not move the page');
-    assert.equal(await mobile.evaluate(() => getComputedStyle(document.querySelector('.dock')).position), 'sticky');
+    assert.ok(await mobile.evaluate(() => document.getElementById('list').scrollLeft) > 0, 'the rail, not the page, brought the entry into view');
+    assert.equal(await mobile.evaluate(() => getComputedStyle(document.querySelector('.dock')).position), 'static', 'nothing is pinned over the page');
     assert.deepEqual(await stageIsClean(mobile), { children: ['CANVAS'], covers: [], barBelow: true, tip: true, status: true }, 'phone stage is canvas-only (the backdrop swatches are in the header row)');
     assert.equal(await mobile.evaluate(() => document.querySelector('.arena-header .background-group') !== null), true);
     assert.equal(await mobile.locator('#selected-name').textContent(), collection.find(pack => pack.id === 'curse-weaken').name.en);
 
-    // Two-column cards and the compact preview toolbar must also work on a narrow phone.
+    // The rail and the compact preview toolbar must also work on a narrow phone.
     await mobile.setViewportSize({ width: 360, height: 740 });
     await browseMobile(mobile);
     await product(mobile, 'hoa-fireball').click(); await playing(mobile, 'hoa-fireball');
@@ -365,5 +369,5 @@ export async function catalogSmoke({ browser, url, collection }) {
     assert.ok(external.every(request => new URL(request).hostname === 'media.test'), 'store links never trigger requests before purchase');
     assert.deepEqual(fixturePacks, []); assert.deepEqual(fixtureErrors, []);
   } finally { await fixture.close(); }
-  console.log('Storefront catalog: PASS (Free effects, search/filters/reset, eight directions/downloads, history, cancelled loads, mobile browse/selection at 390 and 360, short landscape controls, no public Premium requests, synthetic purchase/video/error/cleanup gates)');
+  console.log('Storefront catalog: PASS (Free effects, search/filters/reset, eight directions/downloads, history, cancelled loads, mobile rail browse/selection at 390 and 360 without moving the page, short landscape controls, no public Premium requests, synthetic purchase/video/error/cleanup gates)');
 }

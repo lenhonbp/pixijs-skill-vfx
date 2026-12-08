@@ -88,8 +88,9 @@ implementation is included. The runtime and showcase remain MIT.
 
 The showcase pairs a searchable effect library with a live stage. Preview all
 eight cast directions against Stage, Dark, Light or Alpha backgrounds, then
-download the complete effect kit or copy its integration code. The mobile layout
-keeps browsing and playback together, with technical details below the library.
+download the complete effect kit or copy its integration code. On phones the
+effects sit in a three-row rail that scrolls sideways right under the stage, so
+browsing and playback share one screen, and the technical details open in a sheet.
 
 ## Collection size and loading
 

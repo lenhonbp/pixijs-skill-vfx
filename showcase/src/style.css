@@ -108,6 +108,10 @@ input[type="search"]:focus-visible { outline-offset: 2px; }
 #selected-vi:empty { display: none; }
 .product-badge { display: inline-block; vertical-align: middle; margin-left: 12px; padding: 4px 6px; border: 1px solid #adc8993b; border-radius: 4px; color: #b1c69d; background: #adc89908; font: 550 11px/1.2 ui-sans-serif, system-ui, sans-serif; letter-spacing: 1px; text-transform: uppercase; }
 .product-badge:empty { display: none; }
+/* A seal from the catalog name ("⭐ A15 Verified · Zero-GC"), set as a quiet gold badge instead of bracketed text (see splitSeal). */
+.seal { display: inline-block; vertical-align: middle; padding: 1px 6px; border: 1px solid #d6b47745; border-radius: 4px; color: var(--gold); background: #d6b4770d; font: 550 11px/1.45 var(--lh-font-sans); letter-spacing: 0.1px; white-space: nowrap; }
+.arena-header .seal { margin-left: 10px; }
+.product-name .seal { max-width: 100%; margin-top: 5px; white-space: normal; } /* a narrow list (phone landscape) wraps it */
 .stage-wrap { background: #0e1118; border-top: 1px solid var(--line); }
 #stage { position: relative; width: min(100%, max(320px, calc((100dvh - var(--viewer-chrome)) * 1000 / 580))); aspect-ratio: 1000 / 580; margin-inline: auto; overflow: hidden; cursor: crosshair; touch-action: manipulation; }
 #stage canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
@@ -133,7 +137,9 @@ input[type="search"]:focus-visible { outline-offset: 2px; }
 #replay:hover { border-color: #d6b47760; color: var(--gold); }
 .controls label { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; color: var(--muted); font-size: 11px; cursor: pointer; }
 .controls input { width: 13px; height: 13px; margin: 0; accent-color: var(--gold); }
-#status { display: inline-flex; flex: 0 1 auto; align-items: center; justify-content: flex-end; gap: 7px; margin-left: auto; min-width: 0; color: var(--quiet); font-size: 11px; line-height: 1.5; }
+/* The status ("Playing · 689 KB") stays on one line: the hint before it gives way first. */
+#status { white-space: nowrap; }
+#status { display: inline-flex; flex: none; align-items: center; justify-content: flex-end; gap: 7px; margin-left: auto; min-width: 0; color: var(--quiet); font-size: 11px; line-height: 1.5; }
 .preview-error { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px; color: var(--text); background: var(--surface); border-top: 1px solid var(--line-strong); font-size: 13px; }
 .preview-error p { margin: 0; }
 .preview-error button { min-height: 44px; padding-inline: 12px; color: var(--gold); border: 1px solid var(--line-strong); border-radius: 6px; background: var(--surface-raised); }
@@ -244,27 +250,53 @@ input[type="search"]:focus-visible { outline-offset: 2px; }
   .lede { font-size: 12px; line-height: 1.75; }
   .library { display: flex; flex-direction: column; border-radius: 7px; }
   .viewer { position: static; order: 0; width: 100%; scroll-margin-top: 12px; }
-  aside { position: static; order: 1; width: 100%; height: auto; min-height: 0; padding: 20px 14px 0; border-right: 0; border-top: 1px solid var(--line-strong); scroll-margin-top: 12px; }
+  aside { position: static; order: 1; width: 100%; height: auto; min-height: 0; padding: 12px 14px 0; border-right: 0; border-top: 1px solid var(--line-strong); scroll-margin-top: 12px; }
   .details { order: 2; width: 100%; padding: 22px 16px; border-top: 1px solid var(--line); }
   .catalog-heading { flex-direction: row; }
   .catalog-heading h2 { font-size: 14px; }
   #catalog-count { font-size: 11px; }
-  .search-field { margin-top: 14px; }
-  input[type="search"] { min-height: 44px; font-size: 13px; }
-  /* The element filters are one swipeable line that snaps chip by chip (it was two wrapped rows), so the list starts higher under the pinned stage. */
-  #filters { flex-wrap: nowrap; gap: 5px; margin-inline: -14px; padding: 11px 14px 14px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: 14px; scrollbar-width: none; }
+  /* The library is three rows: the heading, then search and element filters on one line, then the effects as a rail of cards that
+     scrolls sideways. The whole library is about a third of a phone screen, right under the controls, instead of a list as long as the page. */
+  aside { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; column-gap: 8px; }
+  aside > * { grid-column: 1 / -1; }
+  /* The search is a 44px field with its magnifier until it is used: focused or holding text, it takes the whole line in place of the
+     filters (which come back when it is cleared). The line keeps its height either way, so nothing under it moves: a tap that ends the
+     search on a card below still lands on that card. */
+  .search-field { grid-column: 1; margin-top: 8px; }
+  .search-field > svg { left: 13px; }
+  input[type="search"] { min-height: 44px; padding-right: 8px; font-size: 13px; }
+  .search-field:not(:focus-within) input:placeholder-shown { padding-right: 0; cursor: pointer; }
+  .search-field:not(:focus-within) input:placeholder-shown::placeholder { color: transparent; }
+  .search-field:focus-within { grid-column: 1 / -1; }
+  .search-field:has(input:not(:placeholder-shown)) { grid-column: 1 / -1; } /* apart, so a browser without :has() still opens it on focus */
+  aside:has(.search-field:focus-within) #filters, aside:has(#search:not(:placeholder-shown)) #filters { display: none; }
+  /* The element filters are one swipeable line that snaps chip by chip, bleeding to the frame's right edge. */
+  #filters { grid-column: 2; flex-wrap: nowrap; gap: 5px; margin: 8px -14px 0 0; padding: 0 14px 0 0; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: 0 14px; scrollbar-width: none; }
   #filters::-webkit-scrollbar { display: none; }
   #filters button { flex-shrink: 0; min-height: 32px; padding-inline: 9px; font-size: 11px; scroll-snap-align: start; }
-  .skill-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; flex: none; gap: 5px; min-height: 170px; max-height: min(48svh, 380px); padding-bottom: 10px; }
-  .group { grid-column: 1 / -1; margin: 15px 6px 2px; }
-  .skill, .product-entry { gap: 7px; min-height: 74px; padding: 9px 6px; }
-  .skill-icon { flex-basis: 25px; }
-  .skill-icon svg { width: 21px; height: 21px; }
-  .skill strong, .product-entry strong { font-size: 11px; }
-  .skill small, .product-entry small { margin-top: 3px; font-size: 11px; line-height: 1.45; }
+  /* Cards fill three rows, column by column; a column is 80% of the frame, so the next one shows at the edge and says the rail goes on.
+     The rows keep their height whatever the filter, so the controls below never jump. The element chips stand in for the group headings. */
+  .skill-list { display: grid; grid-auto-flow: column; grid-template-rows: repeat(3, 62px); grid-template-columns: none; grid-auto-columns: min(80%, 290px); align-content: start; flex: none; gap: 5px 8px; min-height: 0; max-height: none; margin: 10px -14px 0; padding: 0 14px 12px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: 14px; scrollbar-width: none; }
+  .skill-list::-webkit-scrollbar { display: none; }
+  /* The rail's edges fade: the sliver of a column scrolled past disappears on the left, and the column waiting on the right fades out. */
+  .skill-list { -webkit-mask-image: linear-gradient(90deg, transparent, #000 12px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, transparent, #000 12px, #000 calc(100% - 28px), transparent); }
+  .skill-list:has(.catalog-empty) { display: block; overflow: visible; }
+  .group { display: none; }
+  .skill, .product-entry { gap: 11px; min-height: 0; height: 62px; padding: 6px 10px 6px 7px; border-color: var(--line); background: #e6edf304; scroll-snap-align: start; }
+  .skill.selected, .product-entry.selected { border-color: #d6b47766; }
+  /* The element glyph sits on a soft tile of its own colour (currentColor at low opacity, so no colour-mix is needed). */
+  .skill-icon { position: relative; flex: 0 0 38px; height: 38px; }
+  .skill-icon::before { content: ""; position: absolute; inset: 0; border-radius: 9px; background: currentColor; opacity: 0.11; }
+  .skill-icon svg { position: relative; width: 19px; height: 19px; }
+  .product-name { flex: 1; }
+  .skill strong, .product-entry strong, .skill small, .product-entry small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .skill strong, .product-entry strong { font-size: 12px; line-height: 1.35; }
+  .skill small, .product-entry small { margin-top: 1px; font-size: 11px; line-height: 1.4; }
+  .product-name .seal { margin-top: 3px; padding-block: 0; line-height: 1.35; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .arrow { display: none; }
-  .catalog-footnote { padding-block: 12px 16px; }
-  .catalog-empty { margin-top: 0; }
+  /* The count already says every effect is free. */
+  .catalog-footnote { display: none; }
+  .catalog-empty { margin: 0; }
   .arena-header { align-items: start; gap: 8px; padding: 16px; }
   .arena-header .eyebrow { max-width: 28ch; margin-bottom: 7px; font-size: 11px; line-height: 1.6; letter-spacing: 1px; }
   .arena-header h2 { font-size: 24px; line-height: 1.15; }
@@ -297,8 +329,7 @@ input[type="search"]:focus-visible { outline-offset: 2px; }
   .downloads { grid-template-columns: 1fr; gap: 6px; }
   .downloads a { min-height: 44px; }
   .documentation-links { gap: 10px 20px; font-size: 11px; }
-  .collection-note { padding: 23px 12px; font-size: 11px; }
-  .collection-note > span { display: block; }
+  .collection-note { padding: 18px 12px; font-size: 11px; }
   .premium-preview { margin: 0 16px 16px; min-height: 220px; padding: 22px; }
   .premium-preview h3 { font-size: 24px; }
   .premium-actions { padding: 0 16px 20px; }
@@ -342,17 +373,27 @@ h1 { margin-bottom: 10px; font-size: clamp(34px, 2.9vw, 44px); line-height: 1.1;
   .aim-toolbar button { min-height: 44px; }
 }
 
-/* ---- Phones: the preview is pinned to the top and the effect list scrolls underneath it ---- */
+/* ---- Phones: one column that reads as a player. The preview and its controls, the library rail right under them, then the kit download.
+   The stage and the whole rail fit one phone screen together, so choosing an effect never needs the page to move. ---- */
 .tip-touch { display: none; }
 @media (pointer: coarse) { .tip-mouse { display: none; } .tip-touch { display: inline; } }
 @media (max-width: 720px) {
-  html { scroll-padding-top: var(--dock-h, 0px); }
   .viewer { display: contents; }
-  .dock { position: sticky; top: 0; z-index: 12; background: var(--surface); border-bottom: 1px solid var(--line-strong); box-shadow: 0 12px 22px -14px #000d; }
+  .dock { background: var(--surface); }
   /* Keep the selected effect visible even on short portrait screens. */
-  .dock .arena-header .eyebrow, .dock #selected-vi { display: none; }
+  .dock .arena-header .eyebrow { display: none; }
   .dock .arena-header { align-items: center; padding: 4px 10px; }
-  .dock .arena-header h2 { font-size: 19px; line-height: 1.2; }
+  .dock .arena-header h2 { font-size: 18px; line-height: 1.25; }
+  /* The title is always two lines high, so choosing another effect never moves what is under it: the name (one line, cut short only
+     if it cannot fit), then its seal, or else its Vietnamese name. Every effect here is free (the intro and the library count say so),
+     so the Free badge stays out of the title. */
+  .dock .effect-heading { display: flex; flex-direction: column; justify-content: center; min-height: 48px; }
+  .dock .arena-header h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+  .dock #selected-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .dock .arena-header .seal { flex: none; margin-left: 0; }
+  .dock .product-badge[data-access="free"] { display: none; }
+  .dock #selected-vi { margin-top: 4px; font-size: 11px; line-height: 20px; }
+  .dock h2:has(#selected-seal:not([hidden])) + #selected-vi { display: none; }
   /* The backdrop choice: four swatches at the right of the header row, never over the canvas. */
   .dock .arena-header > .background-group { width: auto; gap: 0; padding: 0; }
   .dock .background-group .tool-label { display: none; }
@@ -374,21 +415,19 @@ h1 { margin-bottom: 10px; font-size: clamp(34px, 2.9vw, 44px); line-height: 1.1;
   .dock #replay { min-height: 40px; }
   .dock .controls label { min-height: 40px; }
   .dock .stage-wrap { position: relative; }
-  /* The list flows with the page under the pinned preview, in one scroll instead of two. */
   aside { order: 1; }
-  .skill-list { max-height: none; overflow: visible; }
-  /* The download row sits right under the pinned preview, above the list, and holds only the kit button; the copy buttons live in the details sheet. */
-  .actions { order: 0; align-self: stretch; display: block; padding: 8px 14px; }
+  /* The download row follows the rail, so it sits under the effect just chosen. It holds only the kit button (the copy buttons live in the details sheet). */
+  .actions { order: 2; align-self: stretch; display: block; padding: 0 14px 14px; border-bottom: 0; }
   .actions .kit { width: 100%; min-height: 40px; }
-  .premium-preview, .premium-actions { order: 2; }
-  .details { order: 3; }
+  .premium-preview, .premium-actions { order: 3; }
+  .details { order: 4; }
+}
+@media (max-width: 720px) and (max-height: 700px), (max-width: 380px) {
+  .dock .arena-header h2 { font-size: 16px; }
 }
 @media (max-width: 720px) and (max-height: 700px) {
-  .dock { position: static; }
   .intro { padding-block: 7px; }
-  .dock .arena-header h2 { font-size: 16px; }
   .intro .lede { display: none; }
-  html { scroll-padding-top: 0; }
 }
 .arena-tip .tip-mouse, .arena-tip .tip-touch { margin: 0; color: inherit; }
 
@@ -413,7 +452,7 @@ h1 { margin-bottom: 10px; font-size: clamp(34px, 2.9vw, 44px); line-height: 1.1;
 .effect-step button:hover { color: var(--gold); border-color: #d6b47760; }
 @media (max-width: 720px) { .effect-step { display: none; } }
 
-/* Phone bottom sheet (src/sheet.ts). The trigger sits in the slim bar under the pinned stage, so nothing is fixed over the list. */
+/* Phone bottom sheet (src/sheet.ts). The trigger sits in the slim bar under the stage, so nothing is fixed over the page. */
 .sheet-open { display: none; }
 .sheet { display: none; }
 @media (max-width: 720px) {

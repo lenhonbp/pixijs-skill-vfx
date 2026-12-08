@@ -13,7 +13,7 @@ async function loadCatalog(data) {
   });
   return import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].contents).toString('base64')}`);
 }
-const { collections, productDefinitions, resolveCatalog, getProductAction, filterProducts, validateCatalogData } = await loadCatalog();
+const { collections, productDefinitions, resolveCatalog, getProductAction, filterProducts, validateCatalogData, splitSeal } = await loadCatalog();
 const catalogData = JSON.parse(readFileSync('showcase/src/catalog-data.json', 'utf8'));
 const packs = JSON.parse(readFileSync('showcase/public/packs/free/index.json', 'utf8'));
 const fresh = () => structuredClone(productDefinitions);
@@ -199,4 +199,14 @@ test('the staged Vạn Kiếm Trảm Ma preview lists exactly the QA assets it p
   const products = resolveCatalog([...packs, ...JSON.parse(readFileSync('showcase/src/instanced-catalog.json', 'utf8')).packs, pack],
     [...productDefinitions, ...JSON.parse(readFileSync('showcase/src/instanced-catalog.json', 'utf8')).products, ...staged.products]);
   assert.equal(products.find(p => p.id === pack.id).name.en, pack.name.en);
+});
+
+test('a bracketed seal is shown apart from the name, with the star, and plain names pass through', () => {
+  assert.deepEqual(splitSeal('⭐ Giant Sword [A15 Verified · Zero-GC]'), { name: 'Giant Sword', seal: '⭐ A15 Verified · Zero-GC' });
+  assert.deepEqual(splitSeal('⭐ Vạn Kiếm Trảm Ma [A15 Verified · 60FPS]'), { name: 'Vạn Kiếm Trảm Ma', seal: '⭐ A15 Verified · 60FPS' });
+  assert.deepEqual(splitSeal('Sword Rain [Beta]'), { name: 'Sword Rain', seal: 'Beta' });
+  for (const plain of ['Frost Nova', 'Băng Phong Tỏa', '⭐ Star Fall']) assert.deepEqual(splitSeal(plain), { name: plain, seal: '' });
+  // Every published name splits into a non-empty name, so no card or title is ever left blank.
+  for (const file of ['instanced-catalog.json', 'staged-catalog.json']) for (const pack of JSON.parse(readFileSync(`showcase/src/${file}`, 'utf8')).packs)
+    for (const name of [pack.name.en, pack.name.vi]) assert.ok(splitSeal(name).name.length > 0, name);
 });

@@ -1,9 +1,9 @@
 // Copyright (c) 2026 Le Nhon Studio <contact@lenhon.dev> — https://github.com/lenhonbp/pixijs-skill-vfx
 // SPDX-License-Identifier: MIT
 
-// Phone layout: the effect description, product info and integration snippet sit after the 29-effect list, a long scroll
-// away from the download row. On phones they live in a bottom sheet (a modal <dialog>) opened from a "Details" button
-// in the slim bar under the pinned stage, so it is reachable without scrolling the list. Like studio.ts the node is moved, never cloned, so ids and listeners keep working, and it goes
+// Phone layout: the effect description, product info and integration snippet would sit after the library, away from the
+// preview they describe. On phones they live in a bottom sheet (a modal <dialog>) opened from a "Details" button
+// in the slim bar under the stage, so they are one tap from the effect without lengthening the page. Like studio.ts the node is moved, never cloned, so ids and listeners keep working, and it goes
 // back to its place above the breakpoint. A native dialog gives the focus trap, Escape and inert background for free.
 
 export const SHEET_QUERY = '(max-width: 720px)';

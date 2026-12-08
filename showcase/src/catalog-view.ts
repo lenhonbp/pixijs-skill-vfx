@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Le Nhon Studio <contact@lenhon.dev> — MIT
-import { filterProducts, getProductAction } from './catalog';
+import { filterProducts, getProductAction, splitSeal } from './catalog';
 import type { CatalogProduct } from './catalog';
 
 interface Theme {
@@ -33,10 +33,11 @@ function lineIcon(paths: string[], size = 24) {
   return svg;
 }
 function scrollToPreview() {
-  // On phones the preview dock is pinned to the top of the screen, so the chosen effect is already in view: leave the page where it is.
-  const dock = document.querySelector<HTMLElement>('.dock');
-  if (dock && getComputedStyle(dock).position === 'sticky') return;
-  (dock ?? document.querySelector<HTMLElement>('.viewer')!).scrollIntoView({
+  // Phones keep the effect list right under the stage, so a choice from it normally leaves the stage in view: then the page stays where
+  // it is. Only when most of the stage is off screen is the preview brought back.
+  const stage = document.getElementById('stage')?.getBoundingClientRect();
+  if (stage?.height && stage.top > -stage.height / 4 && stage.bottom < innerHeight + stage.height / 4) return;
+  (document.querySelector<HTMLElement>('.dock') ?? document.querySelector<HTMLElement>('.viewer')!).scrollIntoView({
     behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start',
   });
 }
@@ -77,8 +78,9 @@ export function createCatalogView(products: CatalogProduct[], theme: Theme, sele
     button.dataset.productId = product.id;
     button.style.setProperty('--element', free ? theme.colors[product.element] : product.collection.accent);
     button.setAttribute('aria-pressed', String(product.id === active.id));
-    const name = text('span', '', 'product-name');
-    name.append(text('strong', product.name.en), text('small', free ? product.name.vi : product.status === 'available' ? 'Premium collection' : 'Premium · Coming soon'));
+    const name = text('span', '', 'product-name'), en = splitSeal(product.name.en);
+    name.append(text('strong', en.name), text('small', free ? splitSeal(product.name.vi).name : product.status === 'available' ? 'Premium collection' : 'Premium · Coming soon'));
+    if (en.seal) name.append(text('span', en.seal, 'seal'));
     const icon = text('span', '', 'skill-icon'), arrow = text('span', '', 'arrow');
     icon.append(lineIcon(elementPaths[product.element] ?? ['M12 3 15 9l6 3-6 3-3 6-3-6-6-3 6-3Z']));
     arrow.append(lineIcon(['M6 12h12M13 7l5 5-5 5'], 16));
@@ -98,7 +100,18 @@ export function createCatalogView(products: CatalogProduct[], theme: Theme, sele
       const selected = button.dataset.productId === active.id;
       button.classList.toggle('selected', selected);
       button.setAttribute('aria-pressed', String(selected));
+      if (selected) keepInRail(button);
     });
+  }
+  // On phones the list is a rail that scrolls sideways. Bring the chosen card fully into it (a half-shown card at the edge, or the
+  // effect a link opened) by scrolling the rail alone: scrollIntoView would move the page too.
+  function keepInRail(card: HTMLElement) {
+    const rail = el('list');
+    if (rail.scrollWidth <= rail.clientWidth + 1) return;
+    const pad = parseFloat(getComputedStyle(rail).scrollPaddingLeft) || 0, box = card.getBoundingClientRect(), view = rail.getBoundingClientRect();
+    // Cards snap by their column's start, so a card that is not wholly in view is brought to that start.
+    if (box.left >= view.left + pad - 1 && box.right <= view.right + 1) return;
+    rail.scrollBy({ left: box.left - view.left - pad, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }
 
   function renderList(product: CatalogProduct) {
@@ -116,6 +129,7 @@ export function createCatalogView(products: CatalogProduct[], theme: Theme, sele
     });
     if (premium.length) nodes.push(heading('Premium collections', premium.length, '#d6b477'), ...premium.map(productButton));
     el('list').replaceChildren(...nodes);
+    el('list').scrollLeft = 0; // a new filter starts the phone rail from its first card
     if (!visible.length) {
       const empty = text('div', '', 'catalog-empty');
       const reset = text('button', 'Reset filters', 'catalog-reset'); reset.type = 'button';
