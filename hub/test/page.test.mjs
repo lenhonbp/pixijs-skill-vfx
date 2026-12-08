@@ -14,12 +14,13 @@ const load = async entry => {
   return import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
 };
 const { renderPage, sections } = await load('../src/page.ts');
-const { facts, zeroGc } = await load('../src/facts.ts');
+const { facts, zeroGc, previewGc } = await load('../src/facts.ts');
 const { copy } = await load('../src/content.ts');
 
 const f = facts();
 const html = { en: renderPage('en', f), vi: renderPage('vi', f) };
 const benchmark = readFileSync(src('../../benchmarks/zero-gc.md'), 'utf8');
+const vkBenchmark = readFileSync(src('../../benchmarks/zero-gc-van-kiem.md'), 'utf8');
 const locale = { en: 'en-US', vi: 'vi-VN' };
 
 /** What a reader sees: the body (or the fragment) without scripts, tags or entities. */
@@ -177,26 +178,36 @@ for (const lang of ['en', 'vi']) {
     const sources = [...video[2].matchAll(/<source src="([^"]+)" type="([^"]+)">/g)].map(m => [m[1], m[2]]);
     assert.deepEqual(sources, [[pv.files.mp4.path, 'video/mp4'], [pv.files.webm.path, 'video/webm']], 'H.264 first, then VP9');
     assert.ok(video[1].includes(`aria-label="${pv.name[lang]}:`), 'the clip has no description for screen readers');
-    // the badge is built from the records: the chip from the device string, the frame rate from the device run, zero-GC from the lab rows
+    // the clip is the store's own page for the skill, recorded as the store serves it
+    assert.equal(pv.store.page, `/${pv.skill}/`); assert.equal(pv.store.format, 'lenhon-vfx-staged-preview');
+    // the badge is built from the records: the chip from the device string, the frame rate from the device run, and Zero-GC only
+    // while the run of the clip's own code (benchmarks/zero-gc-van-kiem.md) is a PASS
     assert.equal(pv.badge.chip, 'A15'); assert.equal(pv.badge.fps, f.factory.device.latestRun.fps);
-    assert.ok(f.gc.effectIds.includes(pv.skill), 'the clip skill has no zero-GC row');
-    assert.ok(card.includes(`<a class="badge badge-free clip-badge" href="#standards">⭐ A15 Verified · ${n(pv.badge.fps)} FPS · Zero-GC</a>`), 'the badge lost its text or its link to the evidence');
+    assert.equal(pv.gc.pass, /\*\*Result: PASS/.test(vkBenchmark));
+    assert.ok(card.includes(`<a class="badge badge-free clip-badge" href="#standards">⭐ A15 Verified · ${n(pv.badge.fps)} FPS${pv.gc.pass ? ' · Zero-GC' : ''}</a>`), 'the badge lost its text or its link to the evidence');
+    if (!pv.gc.pass) assert.ok(!card.includes('Zero-GC'), 'the clip claims zero-GC while its own run does not pass');
+    // The card's zero-GC target speaks for the .vfxb packs it measures, and says where the clip's own skill stands.
+    const note = between(card, '<p class="target-note">', '</p>');
+    assert.ok(note.includes('.vfxb') && note.includes(lang === 'vi' ? pv.name.vi : pv.name.en), 'the target note no longer says what it measures');
+    assert.ok(note.includes(pv.gc.pass ? (lang === 'vi' ? 'dưới ngưỡng' : 'under the gate') : (lang === 'vi' ? 'chưa đạt' : 'not there yet')), 'the target note hides how the clip\'s skill measures');
+    // and the evidence the badge links to says how the clip's code did, either way
+    assert.ok(visible(section(page, 'standards')).includes(pv.gc.source), "Standards lost the zero-GC run of the clip's code");
     const caption = visible(between(card, '<figcaption', '</figcaption>'));
     assert.ok(caption.includes(pv.name.vi), 'the caption lost the skill name');
     if (lang === 'en') assert.ok(caption.includes(pv.name.en));
     assert.ok(caption.includes(`${n(pv.hitStopMs)} ms`), 'the caption lost the hit-stop');
-    assert.ok(caption.includes(lang === 'vi' ? 'chưa có trong store miễn phí' : 'not in the free store yet'), 'the clip reads as a free-store effect');
+    assert.ok(caption.includes(lang === 'vi' ? 'chưa có bản tải về' : 'not a download yet'), 'the clip reads as a downloadable effect');
+    assert.ok(caption.includes('vfx.lenhon.dev'), 'the caption does not say where the clip was recorded');
     // motion over 5 s can be stopped (WCAG 2.2.2): the script shows a button that pauses and plays it, named in the page's language
     const [pause, play] = lang === 'vi' ? ['Tạm dừng clip', 'Phát clip'] : ['Pause the clip', 'Play the clip'];
     assert.ok(card.includes(`<button type="button" class="clip-toggle" data-clip-toggle data-pause="${pause}" data-play="${play}" aria-label="${pause}" hidden>`), 'the clip has no pause button');
   });
 
-  test(`${lang}: the Showcase Runner button appears only with a direct address, and opens on the clip skill`, () => {
-    assert.ok(!/Showcase Runner/.test(page), 'a runner button without an address');
-    assert.ok(!copy(lang, f, links).work.vfx.links.some(([label]) => /Showcase Runner/.test(label)));
-    const [label, href] = copy(lang, f, { ...links, runner: 'https://runner.example' }).work.vfx.links[0];
-    assert.equal(label, lang === 'vi' ? 'Mở Showcase Runner' : 'Launch Showcase Runner');
-    assert.equal(href, `https://runner.example?skill=${f.preview.skill}`);
+  test(`${lang}: the Showcase Runner opens the store on the clip's skill, or another direct address when one is set`, () => {
+    const label = lang === 'vi' ? 'Mở Showcase Runner' : 'Launch Showcase Runner';
+    assert.ok(vfxCard(page).includes(`<a href="https://vfx.lenhon.dev/${f.preview.skill}/" class="btn btn-primary" target="_blank" rel="noopener">${label}`), 'the runner is not the first button, on the skill\'s store page');
+    assert.deepEqual(copy(lang, f, links).work.vfx.links[0], [label, `v${f.preview.skill}/`]);
+    assert.deepEqual(copy(lang, f, { ...links, runner: 'https://runner.example' }).work.vfx.links[0], [label, `https://runner.example?skill=${f.preview.skill}`]);
   });
 
   test(`${lang}: licences are stated as they are`, () => {
@@ -300,6 +311,15 @@ test('the facts come from their records', () => {
   assert.equal(f.factory.hitStop.bytesPerFrame, 0);
   assert.ok(f.factory.device.firstRun.spikesMs.every(ms => ms >= f.factory.device.spikeGateMs), 'a recorded spike under the gate would not explain the failed run');
   assert.ok(f.factory.device.latestRun.date > f.factory.device.firstRun.date);
+});
+
+test('previewGc reads the clip code\'s run as it is, and refuses one whose rows and result disagree', () => {
+  const pg = previewGc(vkBenchmark);
+  assert.equal(pg.casts.length, Number(/of (\d+) rows/.exec(vkBenchmark)[1]));
+  assert.ok(pg.best <= pg.worst && pg.frames > 0 && /^\d{4}-\d{2}-\d{2}$/.test(pg.date));
+  assert.throws(() => previewGc(vkBenchmark.replace(/\*\*Result: (PASS|FAIL)/, (_, r) => `**Result: ${r === 'PASS' ? 'FAIL' : 'PASS'}`)), /disagree/);
+  assert.throws(() => previewGc(vkBenchmark.replace(/\| (PASS|FAIL) \|$/m, (_, r) => `| ${r === 'PASS' ? 'FAIL' : 'PASS'} |`)), /disagree/);
+  assert.throws(() => previewGc(vkBenchmark.replace(/worst [\d.]+ B\/frame/, 'worst 0.001 B/frame')), /worst row/);
 });
 
 test('zeroGc refuses a benchmark that did not pass', () => {

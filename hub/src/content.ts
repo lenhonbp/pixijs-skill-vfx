@@ -84,9 +84,11 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
   const spikes = list(lang, first.spikesMs.map(ms => n(ms)));
   const skills = list(lang, latest.skills[lang]);
   const os = dev.os ?? (lang === 'vi' ? 'iOS, chưa ghi lại phiên bản' : 'iOS, version not recorded');
-  // The VFX card's clip and badge. facts() has checked that the skill passed on the device and has zero-GC rows.
-  const pv = f.preview, pvBadge = `⭐ ${pv.badge.chip} Verified · ${n(pv.badge.fps)} FPS · Zero-GC`;
-  const runner: [string, string][] = links.runner ? [[lang === 'vi' ? 'Mở Showcase Runner' : 'Launch Showcase Runner', `${links.runner}?skill=${pv.skill}`]] : [];
+  // The VFX card's clip and badge. facts() has checked that the clip is the store's preview and that the skill passed on the device.
+  // Zero-GC joins the badge only while the clip's own code path passes its gate (benchmarks/zero-gc-van-kiem.md).
+  const pv = f.preview, pg = pv.gc, hs = n(pv.hitStopMs), pvBadge = `⭐ ${pv.badge.chip} Verified · ${n(pv.badge.fps)} FPS${pg.pass ? ' · Zero-GC' : ''}`;
+  // The Showcase Runner is the store opened on the skill's own page, or HUB_SHOWCASE_RUNNER when that names another direct address.
+  const runner: [string, string][] = [[lang === 'vi' ? 'Mở Showcase Runner' : 'Launch Showcase Runner', links.runner ? `${links.runner}?skill=${pv.skill}` : `${links.vfx}${pv.skill}/`]];
   const name = names[lang];
   // The one wording of the Iso Props numbers: "45 packs, 308+ samples across 7 collections". The sample count is a floor (the catalogue grows).
   const propsLine = lang === 'vi' ? `${n(p.packs)} pack, ${samples} mẫu trong ${n(p.collections)} bộ sưu tập` : `${n(p.packs)} packs, ${samples} samples across ${n(p.collections)} collections`;
@@ -108,7 +110,7 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
       lede: `${studioName} làm asset, runtime và dây chuyền sản xuất cho game 2.5D trên trình duyệt. AI agent làm phần sản xuất. Một bản chỉ được phát hành khi qua cả năm cổng kiểm tra tự động và được tôi duyệt. Mọi thứ đã phát hành đều miễn phí cho người làm game, và runtime là mã nguồn mở theo giấy phép MIT.`,
       primary: 'Xem dự án',
       stats: [
-        { value: `${worst} B`, label: `cấp phát tệ nhất của runtime mỗi khung hình trong lab V8, ngưỡng ${gate} B` },
+        { value: `${worst} B`, label: `cấp phát tệ nhất của runtime mỗi khung hình khi phát gói .vfxb trong lab V8, ngưỡng ${gate} B` },
         { value: `${mib} MiB`, label: 'trần bộ nhớ giải nén cho mỗi bản bake mới' },
         { value: n(p.packs), label: `pack, ${samples} mẫu trong ${n(p.collections)} bộ sưu tập` },
         { value: n(f.vfx.effects), label: 'hiệu ứng MIT cho PixiJS 7 và 8' },
@@ -156,13 +158,13 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
         name: 'VFX Store và runtime', host: 'vfx.lenhon.dev', badges: [{ kind: 'dev', label: 'Đang phát triển' }, { kind: 'free', label: 'Miễn phí' }, { kind: 'mit', label: 'MIT' }],
         body: 'Hiệu ứng kỹ năng cho game hành động 2.5D, từ quả cầu lửa đến sét đánh, chạy bằng một runtime nhỏ cho PixiJS. Mỗi hiệu ứng có thể thử theo tám hướng ngay trên trình duyệt trước khi tải về.',
         facts: [{ value: n(f.vfx.effects), label: 'hiệu ứng' }, { value: '8', label: 'hướng mỗi hiệu ứng' }, { value: '7 + 8', label: 'phiên bản PixiJS' }],
-        target: { label: 'Mục tiêu: chạy zero-GC trên PixiJS 7 và 8', note: `Hiện tại tệ nhất ${worst} B mỗi khung hình trên ${gc.browser} headless. Xem phần Tiêu chuẩn.` },
+        target: { label: 'Mục tiêu: chạy zero-GC trên PixiJS 7 và 8', note: `Gói .vfxb hiện tệ nhất ${worst} B mỗi khung hình trên ${gc.browser} headless. ${pg.pass ? `Bản xem trước ${pv.name.vi} cũng dưới ngưỡng.` : `Bản xem trước ${pv.name.vi} trong clip chưa đạt.`} Xem phần Tiêu chuẩn.` },
         licence: 'MIT cho hiệu ứng và runtime. Hình nhân vật trong trang trình diễn không thuộc phạm vi MIT.',
         image: { alt: 'Hiệu ứng rồng lửa trong VFX Store, chụp từ bản xem trước PixiJS trực tiếp' },
         preview: {
           title: pv.name.vi, badge: pvBadge,
-          label: `${pv.name.vi}: trận pháp vàng mở dưới chân, mảng kiếm phóng lên, cự kiếm từ mây giông giáng xuống mục tiêu và khựng lại ${n(pv.hitStopMs)} ms lúc va chạm`,
-          note: `Kỹ năng của studio, chưa có trong store miễn phí. Gói mobile phát bằng runtime MIT, hit-stop ${n(pv.hitStopMs)} ms lúc va chạm.`,
+          label: `${pv.name.vi}: bát quái xoay và khí tụ quanh người thi triển, vòng phi kiếm bay rồi lao xuống kéo theo dải sáng, cự kiếm từ mây giông giáng xuống mục tiêu và khựng lại ${hs} ms lúc va chạm, sóng nền đánh bật hai bên`,
+          note: `Ghi lại từ bản xem trước trên vfx.lenhon.dev, chạy bằng runtime MIT, hit-stop ${hs} ms lúc va chạm. Bản xem trước, chưa có bản tải về.`,
           pause: 'Tạm dừng clip', play: 'Phát clip',
         },
         links: [...runner, ['Mở vfx.lenhon.dev', links.vfx], ['GitHub', links.repo], ['npm', links.npm]],
@@ -192,7 +194,7 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
       intro: 'Kết quả lab và kết quả trên thiết bị được tách riêng. Số lab đo trên Chromium headless và ghi rõ như vậy. Số trên thiết bị đo trên điện thoại thật, có ghi tên máy.',
       measures: [
         {
-          value: worst, unit: 'B / khung hình', label: 'Zero-GC: cấp phát bộ nhớ của runtime khi hiệu ứng chạy',
+          value: worst, unit: 'B / khung hình', label: 'Zero-GC: cấp phát bộ nhớ của runtime khi phát gói .vfxb',
           summary: `Lần đo tệ nhất trong ${n(gc.rows)} lần, dưới ngưỡng ${gate} B mỗi khung hình. Cả ${n(gc.rows)} lần đều đạt.`,
           rows: [
             ['Môi trường', `${gc.browser} headless, SwiftShader WebGL (lab)`],
@@ -202,6 +204,7 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
             ['Khoảng đo', `${best} đến ${worst} B mỗi khung hình, ${n(gc.zeroRows)} trên ${n(gc.rows)} lần đo ở mức 0`],
             ['Kỹ thuật', 'Bộ đệm typed-array cấp phát sẵn để tái dùng, cùng pool cho bản ghi phát, sprite và filter'],
             ['Thành phần', `Đồng hồ hit-stop: ${n(hit.bytesPerFrame)} B mỗi khung hình, đo trong Node với --expose-gc`],
+            [pv.name.vi, `Mã của bản xem trước trên store (VanKiemTramMa), ${list(lang, pg.casts)} lần cast cùng lúc, ${n(pg.frames)} khung hình: ${pg.pass ? `tệ nhất ${n(pg.worst, 3)} B mỗi khung hình, đạt ngưỡng` : `${n(pg.best, 3)} đến ${n(pg.worst, 3)} B mỗi khung hình, vượt ngưỡng ${gate} B, chưa zero-GC`} (${pg.source}, ${day(lang, pg.date)})`],
             ['Ngày đo', day(lang, gc.date)],
           ],
           source: 'benchmarks/zero-gc.md', sourceHref: `${links.repo}/blob/main/benchmarks/zero-gc.md`,
@@ -301,7 +304,7 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
       lede: `${studioName} builds the assets, the runtime and the production line for 2.5D games in the browser. AI agents do the production work. A release ships only when five automated gates pass and I sign off. Everything released so far is free for game developers, and the runtime is open source under MIT.`,
       primary: 'See the work',
       stats: [
-        { value: `${worst} B`, label: `worst runtime allocation per frame in the V8 lab run, gate ${gate} B` },
+        { value: `${worst} B`, label: `worst runtime allocation per frame playing .vfxb packs in the V8 lab, gate ${gate} B` },
         { value: `${mib} MiB`, label: 'decoded-memory ceiling for every new bake' },
         { value: n(p.packs), label: `packs, ${samples} samples across ${n(p.collections)} collections` },
         { value: n(f.vfx.effects), label: 'MIT effects for PixiJS 7 and 8' },
@@ -349,13 +352,13 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
         name: 'VFX Store and runtime', host: 'vfx.lenhon.dev', badges: [{ kind: 'dev', label: 'In active development' }, { kind: 'free', label: 'Free' }, { kind: 'mit', label: 'MIT' }],
         body: 'Skill effects for 2.5D action games, from fireballs to lightning strikes, played by a small runtime for PixiJS. Every effect can be cast in eight directions in the browser before it is downloaded.',
         facts: [{ value: n(f.vfx.effects), label: 'effects' }, { value: '8', label: 'directions each' }, { value: '7 + 8', label: 'PixiJS versions' }],
-        target: { label: 'Target: zero-GC execution on PixiJS 7 and 8', note: `So far ${worst} B per frame at worst in headless ${gc.browser}. See Standards.` },
+        target: { label: 'Target: zero-GC execution on PixiJS 7 and 8', note: `.vfxb packs so far ${worst} B per frame at worst in headless ${gc.browser}. ${pg.pass ? `The ${pv.name.en} preview is under the gate too.` : `The ${pv.name.en} preview in the clip is not there yet.`} See Standards.` },
         licence: 'MIT for the effects and the runtime. The character artwork in the showcase is not part of the MIT grant.',
         image: { alt: 'A fire dragon effect from the VFX Store, captured from the live PixiJS preview' },
         preview: {
           title: `${pv.name.en} (${pv.name.vi})`, badge: pvBadge,
-          label: `${pv.name.en}: a golden seal opens under the caster, a sword array launches, a giant sword falls from a storm cloud onto the target and holds ${n(pv.hitStopMs)} ms on impact`,
-          note: `A studio skill, not in the free store yet. The mobile pack played by the MIT runtime, with a ${n(pv.hitStopMs)} ms hit-stop on impact.`,
+          label: `${pv.name.en}: a Bagua seal turns and qi gathers over the caster, a ring of flying swords circles and dives trailing ribbons of light, a giant sword falls from a storm cloud onto the target and holds ${hs} ms on impact, and the ground wave throws the bodies beside it`,
+          note: `Recorded from the live preview on vfx.lenhon.dev, played by the MIT runtime, with a ${hs} ms hit-stop on impact. A preview, not a download yet.`,
           pause: 'Pause the clip', play: 'Play the clip',
         },
         links: [...runner, ['Visit vfx.lenhon.dev', links.vfx], ['GitHub', links.repo], ['npm', links.npm]],
@@ -385,7 +388,7 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
       intro: 'Lab results and device results are kept apart. Lab numbers come from headless Chromium and say so. Device numbers come from a physical phone, with the device named.',
       measures: [
         {
-          value: worst, unit: 'B / frame', label: 'Zero-GC: runtime allocation while effects play',
+          value: worst, unit: 'B / frame', label: 'Zero-GC: runtime allocation while .vfxb packs play',
           summary: `Worst of ${n(gc.rows)} rows, under the ${gate} B per frame gate. All ${n(gc.rows)} rows pass.`,
           rows: [
             ['Environment', `Headless ${gc.browser}, SwiftShader WebGL (lab)`],
@@ -395,6 +398,7 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
             ['Range', `${best} to ${worst} B per frame, ${n(gc.zeroRows)} of ${n(gc.rows)} rows at zero`],
             ['Technique', 'Preallocated typed-array scratch buffers, reused every frame, and pools for playback records, sprites and filters'],
             ['Subsystem', `Hit-stop clock: ${n(hit.bytesPerFrame)} B per frame, measured in Node with --expose-gc`],
+            [pv.name.en, `The store preview's code (VanKiemTramMa), ${list(lang, pg.casts)} casts at once, ${n(pg.frames)} frames: ${pg.pass ? `worst ${n(pg.worst, 3)} B per frame, under the gate` : `${n(pg.best, 3)} to ${n(pg.worst, 3)} B per frame, over the ${gate} B gate, not zero-GC yet`} (${pg.source}, ${day(lang, pg.date)})`],
             ['Date', day(lang, gc.date)],
           ],
           source: 'benchmarks/zero-gc.md', sourceHref: `${links.repo}/blob/main/benchmarks/zero-gc.md`,

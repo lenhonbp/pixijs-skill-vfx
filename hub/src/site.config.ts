@@ -14,8 +14,9 @@ export const site = {
   repo: 'https://github.com/lenhonbp/pixijs-skill-vfx',
   npm: 'https://www.npmjs.com/package/@lenhonbp/pixijs-vfx-runtime',
   /**
-   * The Showcase Runner. Empty: the VFX card shows no runner button. Set it to the runner's own address (the card adds
-   * `?skill=<id>`), never a link shortener: hub/test refuses view-link.cx and the like, since a reviewer cannot see where they lead.
+   * The Showcase Runner. Empty (the default): the VFX card's runner button opens the VFX Store on the clip's skill,
+   * https://vfx.lenhon.dev/<skill>/. Set it to another runner's own address (the card adds `?skill=<id>`), never a link
+   * shortener: hub/test refuses view-link.cx and the like, since a reviewer cannot see where they lead.
    */
   runner: env('HUB_SHOWCASE_RUNNER', ''),
   /** The address grant reviewers and partners write to. Cloudflare Email Routing forwards it. */

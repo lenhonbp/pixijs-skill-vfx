@@ -196,7 +196,9 @@ Zero-GC: every pool, typed array and texture is built in the constructor; show/h
 rebuilds the render group), tints never change per frame (hot/cold copies cross-fade), and loop-free transforms go through a
 `Float64Array` table applied in one loop. `update(tMs)` is a one-line shim over `advance()`, which reads `climax.now[0]`.
 `npm run check:van-kiem` tests the beat map, counts, freeze and atlas checksums; `npm run bench:van-kiem -- [--pixi 7] [--capture sheet.png]`
-gates 1, 3 and 8 concurrent casts at < 0.5 B/frame of runtime allocation and writes an 8-heading x 5-beat contact sheet.
+gates 1, 3 and 8 concurrent casts at < 0.5 B/frame of runtime allocation and writes an 8-heading x 5-beat contact sheet;
+`--out benchmarks/zero-gc-van-kiem.md` records the run, which lenhon.dev reads. That file is the current measurement: read it
+before calling this path zero-GC.
 Sheet 4 of the Dot sources (lightning, embers, smoke) is missing upstream; those parts are procedural (see `staging/van-kiem-tram-ma/README.md`).
 
 ## Cues, shake and hit-stop

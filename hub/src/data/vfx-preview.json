@@ -1,46 +1,52 @@
 {
-  "version": 1,
+  "version": 2,
   "skill": "van-kiem-tram-ma",
   "name": {
     "vi": "Vạn Kiếm Trảm Ma",
-    "en": "Myriad Swords Demon Slayer"
+    "en": "Myriad Swords"
   },
   "width": 960,
   "height": 600,
   "fps": 30,
   "frames": 198,
   "durationMs": 6600,
-  "posterMs": 2733,
-  "hitStopMs": 150,
-  "packHitStopCueMs": 150,
-  "pack": {
-    "file": "van-kiem-tram-ma.vfxb",
-    "bytes": 3570654,
-    "sha256": "5474bee8008d7e425d674a27a2e5fff003568e4a7d56f8de0eb5159b3e765feb"
+  "castMs": 6000,
+  "posterMs": 3967,
+  "hitStopMs": 133,
+  "hitStopSteps": 7,
+  "heading": 0,
+  "store": {
+    "page": "/van-kiem-tram-ma/",
+    "format": "lenhon-vfx-staged-preview",
+    "catalog": {
+      "file": "showcase/src/staged-catalog.json",
+      "sha256": "70245f2900b841fe743b11e198d0b309d1058bad312a8e98d7a299a057f2a245"
+    },
+    "commit": "ab4f4cd-dirty"
   },
-  "source": "pixijs-vfx-factory ab3649e (clean tree): npm run bake -- --skills van-kiem-tram-ma --preset mobile --directions 0",
-  "groundDissolve": false,
   "recordedWith": {
     "runtime": "2.4.0",
     "pixi": "8.23.0",
-    "browser": "Chromium headless, SwiftShader WebGL"
+    "browser": "Chromium 158.0.8127.88 headless, SwiftShader WebGL",
+    "stage": "1800 x 1044 canvas, centre 1670 x 1044 crop scaled to 960 x 600",
+    "clock": "Playwright fake clock, ticker stepped at 60 FPS, every second frame kept"
   },
   "date": "2026-12-08",
   "files": {
     "mp4": {
       "path": "/media/vfx-van-kiem-tram-ma.mp4",
-      "bytes": 167702,
-      "sha256": "4c63bef134a13a6cd0abe6c98fbda293c784c125cb123c4f3ee5a6d1338cd09d"
+      "bytes": 355195,
+      "sha256": "de95ee94f09799218fa5be845a14de8a41b645194abe074a661b6baf0e376d5f"
     },
     "webm": {
       "path": "/media/vfx-van-kiem-tram-ma.webm",
-      "bytes": 201293,
-      "sha256": "f681ed73ed03b446eb09a9405285eac674e81b2e022e3badd862e3b075086f85"
+      "bytes": 334214,
+      "sha256": "6e5d3542c4355f7b839d6367a68912fb77cb9e0becb92d507ad766b490e4b693"
     },
     "poster": {
       "path": "/media/vfx-van-kiem-tram-ma.webp",
-      "bytes": 11302,
-      "sha256": "d2a6f39f83789eb63ec0586a5c6be8fdbb3122265438ebcc8edd028c47eb8e54"
+      "bytes": 14064,
+      "sha256": "0141a33e7a86ca23b161fbfae84bef195b2e9d9ee52114ed86949e7eb3ea2218"
     }
   }
 }

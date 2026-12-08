@@ -6,8 +6,10 @@
 //   - VRAM: src/data/vram-check.json, copied from the Isobaker release check (that repository is private).
 //   - Device, audio and hit-stop: src/data/factory-facts.json, copied from the VFX factory (also private). Each value names the
 //     file it was read from, and the date says when it was copied.
-//   - The VFX card's clip: src/data/vfx-preview.json, written with the clip by scripts/vfx-preview.mjs. Its files must match it,
-//     and its skill must be in both the device pass and the zero-GC rows: that is where the card's badge comes from.
+//   - The VFX card's clip: src/data/vfx-preview.json, written with the clip by scripts/vfx-preview.mjs from the store's own page.
+//     Its files must match it, and its skill must still be a staged preview in the store and in the device pass. The card's badge
+//     says Zero-GC only while benchmarks/zero-gc-van-kiem.md (`npm run bench:van-kiem -- --out …`), the run of the clip's own
+//     code, records a PASS.
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import factoryFacts from './data/factory-facts.json' with { type: 'json' };
@@ -22,8 +24,11 @@ export interface Facts {
   vram: { budgetBytes: number; checked: number; under: number; exceptions: number; date: string };
   factory: typeof factoryFacts;
   /** The clip on the VFX card, and its badge: chip, frame rate and zero-GC, each read from its record. */
-  preview: typeof vfxPreview & { badge: { chip: string; fps: number } };
+  preview: typeof vfxPreview & { badge: { chip: string; fps: number }; gc: PreviewGc };
 }
+
+/** The zero-GC run of the clip's own code path (VanKiemTramMa, what the store preview plays). */
+export interface PreviewGc { pass: boolean; gate: number; best: number; worst: number; casts: number[]; frames: number; date: string; source: string }
 
 const readJson = (url: URL) => JSON.parse(readFileSync(url, 'utf8'));
 const match = (text: string, pattern: RegExp, what: string) => {
@@ -53,10 +58,24 @@ export function zeroGc(markdown: string): Facts['gc'] {
   };
 }
 
+/** Reads benchmarks/zero-gc-van-kiem.md: the result, the gate, the cast counts, the window and the range. A PASS must hold in every row. */
+export function previewGc(markdown: string, source = 'benchmarks/zero-gc-van-kiem.md'): PreviewGc {
+  const result = match(markdown, /\*\*Result: (PASS|FAIL) \((\d+) of (\d+) rows\)\*\*; worst ([\d.]+) B\/frame/, 'the result line');
+  const gate = Number(match(markdown, /Gate: .*? < ([\d.]+) B\/frame/, 'the gate')[1]);
+  const rows = [...markdown.matchAll(/^\| (\d+) \| ([\d.]+) B\/frame \| \d+ B \| [\d.]+ B\/frame \| [\d.]+ ms \| (PASS|FAIL) \|$/gm)];
+  if (rows.length !== Number(result[3])) throw new Error(`${source}: ${rows.length} rows, the result says ${result[3]}`);
+  const pass = result[1] === 'PASS', passed = rows.filter(r => r[3] === 'PASS' && Number(r[2]) < gate).length;
+  if (rows.some(r => (r[3] === 'PASS') !== Number(r[2]) < gate) || passed !== Number(result[2]) || pass !== (passed === rows.length)) throw new Error(`${source}: the rows and the result disagree`);
+  const worst = Math.max(...rows.map(r => Number(r[2]))), best = Math.min(...rows.map(r => Number(r[2])));
+  if (worst.toFixed(3) !== result[4]) throw new Error(`${source}: the worst row is not the one the result names`);
+  return { pass, gate, best, worst, casts: rows.map(r => Number(r[1])), frames: Number(match(markdown, /then (\d+) measured frames/, 'the window')[1]),
+    date: match(markdown, / on (\d{4}-\d{2}-\d{2}), commit/, 'the date')[1], source };
+}
+
 export function facts(): Facts {
   const catalog = readJson(new URL('../../showcase/src/catalog-data.json', import.meta.url)) as { products: { tier: string }[] };
   const instanced = readJson(new URL('../../showcase/src/instanced-catalog.json', import.meta.url)) as { products: unknown[] };
-  const staged = readJson(new URL('../../showcase/src/staged-catalog.json', import.meta.url)) as { products: unknown[] };
+  const staged = readJson(new URL('../../showcase/src/staged-catalog.json', import.meta.url)) as { products: unknown[]; packs: { id: string; format: string; name: { en: string; vi: string } }[] };
   const effects = catalog.products.filter(p => p.tier === 'free').length + instanced.products.length + staged.products.length;
   if (!(effects > 0)) throw new Error('No free effects in the showcase catalogue');
   const gc = zeroGc(readFileSync(new URL('../../benchmarks/zero-gc.md', import.meta.url), 'utf8'));
@@ -83,7 +102,10 @@ export function facts(): Facts {
     const bytes = readFileSync(url);
     if (bytes.length !== f.bytes || createHash('sha256').update(bytes).digest('hex') !== f.sha256) throw new Error(`src/data/vfx-preview.json: public${f.path} is not the recorded file`);
   }
-  if (!gc.effectIds.includes(preview.skill)) throw new Error(`src/data/vfx-preview.json: ${preview.skill} has no zero-GC rows in benchmarks/zero-gc.md`);
+  // The clip is the store's preview: the skill must still be one, under the same name, or the card would show what the store no longer does.
+  const shown = staged.packs.find(p => p.id === preview.skill);
+  if (!shown || shown.format !== preview.store.format || !shown.name.vi.includes(preview.name.vi) || !shown.name.en.includes(preview.name.en)) throw new Error(`src/data/vfx-preview.json: ${preview.skill} is not the store's staged preview any more, record the clip again`);
+  const pgc = previewGc(readFileSync(new URL('../../benchmarks/zero-gc-van-kiem.md', import.meta.url), 'utf8'));
   if (!device.latestRun.passed || !device.latestRun.skills.vi.includes(preview.name.vi)) throw new Error(`src/data/vfx-preview.json: ${preview.name.vi} is not in the device pass`);
   const chip = /\((A\d+)\)/.exec(device.device)?.[1];
   if (!chip) throw new Error('src/data/factory-facts.json: the device must name its chip, e.g. "iPhone 13 mini (A15)"');
@@ -95,6 +117,6 @@ export function facts(): Facts {
     gc,
     vram: { budgetBytes, checked: atlases, under, exceptions, date },
     factory: factoryFacts,
-    preview: { ...preview, badge: { chip, fps: device.latestRun.fps } },
+    preview: { ...preview, badge: { chip, fps: device.latestRun.fps }, gc: pgc },
   };
 }
