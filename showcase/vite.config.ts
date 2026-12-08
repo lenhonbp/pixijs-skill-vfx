@@ -24,16 +24,19 @@ const instancedOrigins = (JSON.parse(readFileSync(fileURLToPath(new URL('./src/i
   .map(p => new URL(p.base).origin);
 
 // Response headers for Cloudflare Pages, in step with lenhon.dev. The CSP allows only the R2 CDN origins
-// the Free and instanced packs load from (taken from the same release pointer, so it follows a factory release). Pixi runs from the
-// `pixi.js/unsafe-eval` build, which is what lets script-src stay at 'self'. Everything under /assets is content-hashed.
+// the Free and instanced packs load from (taken from the same release pointer, so it follows a factory release), plus
+// Cloudflare Web Analytics: the lenhon.dev zone injects its beacon into every HTML response, which loads from
+// static.cloudflareinsights.com and reports to cloudflareinsights.com (no cookies). Pixi runs from the `pixi.js/unsafe-eval`
+// build, which is what lets script-src stay at 'self' plus that one origin. Everything under /assets is content-hashed.
+const analytics = { script: 'https://static.cloudflareinsights.com', connect: 'https://cloudflareinsights.com' } as const;
 function headers(): Plugin {
   return {
     name: 'vfx-store-headers',
     generateBundle() {
       const cdn = [...new Set([...(packs && /^https:\/\//.test(packs) ? [new URL(packs).origin] : []), ...instancedOrigins])];
       const csp = [
-        "default-src 'self'", "script-src 'self'", "style-src 'self'", "style-src-attr 'unsafe-inline'",
-        "img-src 'self' data: blob:", "media-src 'self' blob:", "font-src 'self'", `connect-src ${["'self'", ...cdn].join(' ')}`,
+        "default-src 'self'", `script-src 'self' ${analytics.script}`, "style-src 'self'", "style-src-attr 'unsafe-inline'",
+        "img-src 'self' data: blob:", "media-src 'self' blob:", "font-src 'self'", `connect-src ${["'self'", ...cdn, analytics.connect].join(' ')}`,
         "worker-src 'self' blob:", "object-src 'none'", "base-uri 'self'", "form-action 'none'", "frame-ancestors 'none'",
       ].join('; ');
       this.emitFile({ type: 'asset', fileName: '_headers', source: `/*

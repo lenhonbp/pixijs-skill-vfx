@@ -121,9 +121,15 @@ for (let i = 2; i < og.length - 9; i++) if (og[i] === 0xff && (og[i + 1] === 0xc
 if (og[0] !== 0xff || og[1] !== 0xd8 || sof < 0 || og.readUInt16BE(sof + 5) !== 630 || og.readUInt16BE(sof + 7) !== 1200) fail.push('og.jpg must be a 1200 × 630 JPEG');
 if (og.length > 300_000) fail.push(`og.jpg is ${og.length} B (budget 300 kB)`);
 
-// Cloudflare headers: no outside origin in the CSP, a year of cache only for hashed paths. Sitemap and robots name both pages.
+// Cloudflare headers: the CSP allows this site plus the Cloudflare Web Analytics beacon the zone injects, and no other origin.
+// A year of cache only for hashed paths. Sitemap and robots name both pages.
 const headers = existsSync(join(dist, '_headers')) ? read('_headers') : '';
-if (!headers.includes("default-src 'self'") || !headers.includes("connect-src 'self';") || !headers.includes("frame-ancestors 'none'")) fail.push('_headers: CSP must keep every request on this site');
+const csp = /Content-Security-Policy: (.+)/.exec(headers)?.[1] ?? '';
+const directive = name => (new RegExp(`(?:^|; )${name} ([^;]+)`).exec(csp)?.[1] ?? '').trim();
+const expect = { 'default-src': "'self'", 'script-src': "'self' https://static.cloudflareinsights.com", 'connect-src': "'self' https://cloudflareinsights.com", 'frame-ancestors': "'none'", 'object-src': "'none'" };
+for (const [k, v] of Object.entries(expect)) if (directive(k) !== v) fail.push(`_headers: CSP ${k} is "${directive(k)}", expected "${v}"`);
+const origins = csp.match(/https?:\/\/[^\s;]+/g) ?? [];
+if (origins.some(o => !Object.values(expect).join(' ').includes(o))) fail.push(`_headers: CSP names an outside origin other than the analytics beacon: ${origins.join(', ')}`);
 for (const p of ['/assets/*', '/media/*']) if (!headers.includes(`${p}\n  Cache-Control: public, max-age=31536000, immutable`)) fail.push(`_headers: no immutable cache for ${p}`);
 const sitemap = existsSync(join(dist, 'sitemap.xml')) ? read('sitemap.xml') : '';
 for (const u of [`${origin}/`, `${origin}/vi/`]) if (!sitemap.includes(`<loc>${u}</loc>`)) fail.push(`sitemap.xml lacks ${u}`);
