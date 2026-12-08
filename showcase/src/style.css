@@ -146,6 +146,9 @@ input[type="search"]:focus-visible { outline-offset: 2px; }
 .actions .kit:hover { color: #0d1117; border-color: #e2c48a; background: #e2c48a; }
 .actions .kit span { margin-left: 4px; font-size: 11px; font-weight: 400; color: #30363d; }
 .actions button[aria-busy="true"] { opacity: 0.65; cursor: progress; }
+/* A preview-only effect has no download; at midsize widths Replay lives in this row and stays. */
+.actions.preview-only > :not(#replay) { display: none; }
+.actions.preview-only:not(:has(#replay)) { display: none; }
 
 /* Useful handoff information follows the preview, with a lighter visual rhythm. */
 .details { padding: 24px; }

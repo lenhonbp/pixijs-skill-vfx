@@ -56,7 +56,8 @@ export function zeroGc(markdown: string): Facts['gc'] {
 export function facts(): Facts {
   const catalog = readJson(new URL('../../showcase/src/catalog-data.json', import.meta.url)) as { products: { tier: string }[] };
   const instanced = readJson(new URL('../../showcase/src/instanced-catalog.json', import.meta.url)) as { products: unknown[] };
-  const effects = catalog.products.filter(p => p.tier === 'free').length + instanced.products.length;
+  const staged = readJson(new URL('../../showcase/src/staged-catalog.json', import.meta.url)) as { products: unknown[] };
+  const effects = catalog.products.filter(p => p.tier === 'free').length + instanced.products.length + staged.products.length;
   if (!(effects > 0)) throw new Error('No free effects in the showcase catalogue');
   const gc = zeroGc(readFileSync(new URL('../../benchmarks/zero-gc.md', import.meta.url), 'utf8'));
   const { packs, models, collections, checked } = propsFacts;

@@ -1207,3 +1207,9 @@ export class VfxPlayer {
 }
 export { FLAG_AFTER_ACTORS, FLAG_FLASH, INSTANCED_ANCHORS, INSTANCED_FORMAT, INSTANCED_VERSION, InstancedPack, InstancedPlayback, MAX_HIT_STOP_MS, VIEWPORT_ANCHOR, contactFrameOf, decodeTrack, frameAtOrBefore, hitStopFrameAt, isInstancedManifest, readInstancedContainer, resolveInstancedHitStop, instancedDecodedTextureBytes, validateInstanced } from './instanced.js';
 export type { InstancedCell, InstancedImpact, InstancedManifest, InstancedPart, InstancedPlayOptions, InstancedPoint, InstancedTexture, InstancedTrack } from './instanced.js';
+export { CLIMAX_FLASH_MS, CLIMAX_FRAGMENTS_UNDER_FROM, CLIMAX_LAYERS, CLIMAX_TARGETS, ClimaxClock, ClimaxPlayback, ClimaxRibbon, ClimaxTrail, RIBBON_CORE, RIBBON_RIM, VK_HIT_STOP_MS, climaxHeadingFile, ribbonGradient, climaxSfxEvents, decodeClimaxHeading, loadClimaxAtlas } from './climax.js';
+export type { ClimaxCellRef, ClimaxEvent, ClimaxHeading, ClimaxHeadingJson, ClimaxPlayOptions, ClimaxRibbonOptions, ClimaxTrailOptions } from './climax.js';
+export { VK_BEATS, VK_BLADES, VK_CELLS, VK_EMBERS, VK_GROUND_Y, VK_HIT_MS, VK_HIT_STOP, VK_MOTES, VK_TELEGRAPH_MS, VK_TRAIL_AGE_MS, VK_TRAIL_ALPHA, VK_TRAIL_POINTS, VK_TRAIL_WIDTH, VanKiemTramMa, loadVanKiemAtlas, vanKiemSfxEvents } from './van-kiem.js';
+export type { VanKiemBeat, VanKiemEvent, VanKiemOptions } from './van-kiem.js';
+export { INK_A15_SUBMIT_AFTER_OUTPUT_MS, SFX_FORMAT, SFX_MAX_ONSET_TOLERANCE_MS, SFX_TARGET_LUFS, SFX_TRUE_PEAK_LIMIT, SfxBufferPool, SfxVoices, isWebKitAudioClock, pickSfxFormat, triggerAudioTimestampMs, validateSfxManifest } from './sfx-pool.js';
+export type { SfxCue, SfxFile, SfxManifest } from './sfx-pool.js';

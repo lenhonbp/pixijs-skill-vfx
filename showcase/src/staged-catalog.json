@@ -1,0 +1,165 @@
+{
+  "version": 1,
+  "packs": [
+    {
+      "id": "van-kiem-tram-ma",
+      "name": {
+        "en": "⭐ Myriad Swords [A15 Verified · 60FPS]",
+        "vi": "⭐ Vạn Kiếm Trảm Ma [A15 Verified · 60FPS]"
+      },
+      "element": "kim",
+      "category": "aoe",
+      "format": "lenhon-vfx-staged-preview",
+      "base": "fx",
+      "stageRange": 260,
+      "bytes": 3683663,
+      "sound": {
+        "file": "van-kiem-tram-ma/tram-ma-vang-nhe-d437d084deda.wav",
+        "metadata": "staging/van-kiem-tram-ma/tram-ma-vang-nhe.json",
+        "sha256": "d437d084dedacefb7be77c88c0eda7ef7c17e9a3d982a0262dadda988c31ddf5",
+        "bytes": 950502,
+        "sampleRate": 48000,
+        "loopGapMs": 600
+      },
+      "files": [
+        {
+          "file": "climax-sword-impact/atlas-climax-sword-01.json",
+          "bytes": 3303,
+          "sha256": "99e90e565120fb665c28738c03809f68c54e0f37828c5402c6f8a11145d0796c"
+        },
+        {
+          "file": "climax-sword-impact/atlas-climax-sword-02.json",
+          "bytes": 3683,
+          "sha256": "2db31cc2d3f2d78968dbf416d793ce3620fc0f2ea0d7f39177a88af7e268d358"
+        },
+        {
+          "file": "climax-sword-impact/atlas-climax-sword-03.json",
+          "bytes": 3319,
+          "sha256": "c1dd4b098abe2a80e4b967b6711a4cf66271075249b93ab7b44ab308df6657c6"
+        },
+        {
+          "file": "climax-sword-impact/atlas-climax-sword-04.json",
+          "bytes": 7042,
+          "sha256": "7e02b39f342072f85ddddf0d4147f090302e4e25b35b29613d0f57a1562b2ff9"
+        },
+        {
+          "file": "climax-sword-impact/atlas-climax-sword-05.json",
+          "bytes": 2542,
+          "sha256": "79656a06ba2ba73cebc2f02ee6a529cf6a5464214ac505a01107b38b9ead60e7"
+        },
+        {
+          "file": "climax-sword-impact/atlas-climax-sword.json",
+          "bytes": 2912,
+          "sha256": "191b47c258a0fccc66c5fdbb081a339371e6393755c3b6da13f91af9ed31d469"
+        },
+        {
+          "file": "climax-sword-impact/climax-sword-00.webp",
+          "bytes": 213598,
+          "sha256": "fcdcc1c886354620415e8dc1d37a253e02ccf41884bbf3f74e6627ca8cdd4330"
+        },
+        {
+          "file": "climax-sword-impact/climax-sword-01.webp",
+          "bytes": 337962,
+          "sha256": "d861efd4b2eee04f4c76755b15d7f1a92627ff154eac27d2a5981614fbec4c3e"
+        },
+        {
+          "file": "climax-sword-impact/climax-sword-02.webp",
+          "bytes": 297600,
+          "sha256": "e71017bece529b0e3e239b3dfd8e018b63aeb7d1493cd2534c52cd972f558242"
+        },
+        {
+          "file": "climax-sword-impact/climax-sword-03.webp",
+          "bytes": 70052,
+          "sha256": "131fe392347032381b90b7d0167205ccd1d2ac818f21a7f562e8fd1898ee637c"
+        },
+        {
+          "file": "climax-sword-impact/climax-sword-04.webp",
+          "bytes": 469008,
+          "sha256": "bf0c8bfe76d66ba0fe3bad7cac3d10f8442383c5124e237b8dd107678922b99f"
+        },
+        {
+          "file": "climax-sword-impact/climax-sword-05.webp",
+          "bytes": 42378,
+          "sha256": "cc27ae80a240a5ac508a99efc5657ded0ff36698ac3a4c437c61302c01c8f624"
+        },
+        {
+          "file": "climax-sword-impact/heading-000.json",
+          "bytes": 21258,
+          "sha256": "83ccf9d92155572c3eb023910420feb49b93e592b547e2c25fc6cf6837b699d2"
+        },
+        {
+          "file": "climax-sword-impact/heading-045.json",
+          "bytes": 21352,
+          "sha256": "45c73bca47414fdaa8e3976e6032397e9d9dd9d93debc71fd5f6d7fba07773a0"
+        },
+        {
+          "file": "climax-sword-impact/heading-090.json",
+          "bytes": 21257,
+          "sha256": "452b6c975d7e231746532c984e48db185cc27f055f36fc36a162f3036e7eee61"
+        },
+        {
+          "file": "climax-sword-impact/heading-135.json",
+          "bytes": 21275,
+          "sha256": "af734f2de32e35dd475fe8870028713f5ccec53a5a1b8c4ba09c55548447dc80"
+        },
+        {
+          "file": "climax-sword-impact/heading-180.json",
+          "bytes": 21266,
+          "sha256": "273825532c9ab69ecea2c97b016b399709e50eaecf9194f0d7e4d9bffaa9b562"
+        },
+        {
+          "file": "climax-sword-impact/heading-225.json",
+          "bytes": 21278,
+          "sha256": "4c074bc93f71ee034e6ffd52f3ce937b4f35e02f8c28df51d5f1f6bb7a330f06"
+        },
+        {
+          "file": "climax-sword-impact/heading-270.json",
+          "bytes": 21271,
+          "sha256": "890c8c3ee7fdca0a5630ebec11a100b4855c778f4d85be11ae89c0b1e13fdc70"
+        },
+        {
+          "file": "climax-sword-impact/heading-315.json",
+          "bytes": 21260,
+          "sha256": "4f26323ba98aadd6a1112a10f58d18dbc0f769f96460b162cc9cc65c3f401b61"
+        },
+        {
+          "file": "van-kiem-tram-ma/atlas.json",
+          "bytes": 13269,
+          "sha256": "c8a9245bb3f6c773c065f98eaf6bcadc3448749ec75767d83107b3f3ed281dda"
+        },
+        {
+          "file": "van-kiem-tram-ma/tram-ma-vang-nhe-d437d084deda.wav",
+          "bytes": 950502,
+          "sha256": "d437d084dedacefb7be77c88c0eda7ef7c17e9a3d982a0262dadda988c31ddf5"
+        },
+        {
+          "file": "van-kiem-tram-ma/van-kiem-ground-marks-0.webp",
+          "bytes": 636362,
+          "sha256": "f30c8ea0804df1cdc95e7fcaa5cfdc89bbacdaaa6a918a9dd660e43a39163c0f"
+        },
+        {
+          "file": "van-kiem-tram-ma/van-kiem-metal-lightning-0.webp",
+          "bytes": 459914,
+          "sha256": "021294dad19b6efd2e77521e9658d66308242a295be9b0a4e55f3d23e21ed7ef"
+        }
+      ],
+      "source": {
+        "repo": "lenhonbp/pixijs-skill-vfx",
+        "branch": "qa/vfx",
+        "commit": "ee0a53e300b044f4d69519378a969626293c3b08",
+        "qa": "https://qa-vfx.vfx-store.pages.dev/",
+        "art": "lenhonbp/pixijs-vfx-factory handoff Van-Kiem-Tram-Ma-Factory 29a9f9d"
+      }
+    }
+  ],
+  "products": [
+    {
+      "id": "van-kiem-tram-ma",
+      "packId": "van-kiem-tram-ma",
+      "collectionId": "free-collection",
+      "tier": "free",
+      "status": "available",
+      "description": "A sword domain gathers over the caster and a single sovereign blade drives down onto the target. The contact holds for 133 ms, a ground wave cracks outward and strikes the bodies beside the target. Live preview in all eight directions, with one mastered sound stem. This preview is not available as a download."
+    }
+  ]
+}

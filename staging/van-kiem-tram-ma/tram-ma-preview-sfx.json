@@ -1,0 +1,41 @@
+{
+  "recipe": "tram-ma-five-beat-2",
+  "trace": {
+    "riseMs": 215,
+    "dispatchMs": [
+      1400,
+      1560,
+      1720
+    ],
+    "weldMs": [
+      2656.6666666666665,
+      2846.6666666666665,
+      3036.6666666666665
+    ],
+    "cloudBreakMs": 3366.6666666666665,
+    "preImpactCutMs": 3918.3333333333335,
+    "groundWaveMs": 4083.3333333333335,
+    "sideWaveMs": [
+      4142.125,
+      4239.958333333333
+    ],
+    "tailLastAccentMs": 5580
+  },
+  "mp3": {
+    "integratedLufs": -14.12,
+    "truePeakDbTP": -1.26
+  },
+  "impactBelow65HzEnergyPct": 6.77,
+  "sampleRate": 48000,
+  "frames": 317600,
+  "loopGapMs": 600,
+  "telegraphMs": 1400,
+  "contactMs": 3933.333333333333,
+  "holdMs": 150,
+  "impactOnsetErrorMs": -0.167,
+  "truePeakDbTP": -1.26,
+  "integratedLufs": -14.02,
+  "impact110to220HzEnergyPct": 46.6,
+  "preImpactQuietRmsDbfs": -92.81,
+  "bytes": 160172
+}

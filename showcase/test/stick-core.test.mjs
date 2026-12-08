@@ -126,3 +126,54 @@ test('Golden Edge V4 plants both feet and lowers its striking hand on two distin
     assert.ok(second.hand > first.hand + 10, 'deeper second strike facing ' + deg);
   }
 });
+
+test('Trảm Ma receiver takes a planted push, stays still during hit-stop, then steps back without dragging the other foot', async () => {
+  const { sampleTramMaReceiver } = await bundle('../src/tram-ma-receiver.ts');
+  const f = createFigure(SQUASH), contact = 3933.333, release = contact + 150;
+  f.setFacing(225);
+  const sample = t => {
+    sampleTramMaReceiver(f.pose, f.look, t, contact, release);
+    f.solve();
+    return [...f.JY, ...f.JX];
+  };
+  const idle = sample(contact - 1), press = sample(contact);
+  assert.ok(press[core.HEAD] - idle[core.HEAD] > 10, 'head visibly drops on contact');
+  assert.deepEqual(press, sample(release - 1));
+  for (const j of [ANR, ANL]) {
+    assert.ok(Math.hypot(idle[j] - press[j], idle[f.JY.length + j] - press[f.JY.length + j]) < .001);
+  }
+  for (let age = 0; age <= 580; age += 5) {
+    const at = sample(release + age);
+    assert.ok(f.pose[FR + 2] >= 0 && f.pose[FL + 2] >= 0);
+    const planted = age < 260 ? ANL : ANR;
+    const point = age < 260 ? press : sample(release + 250);
+    assert.ok(Math.hypot(at[planted] - point[planted], at[f.JY.length + planted] - point[f.JY.length + planted]) < .01,
+      'planted foot moved at release +' + age);
+  }
+  const end = sample(release + 580);
+  assert.ok(end[core.HEAD] < press[core.HEAD] - 10, 'the receiver rises back to stance');
+  assert.ok(end[f.JY.length + ANR] > idle[f.JY.length + ANR] + 15, 'the rear step moves away along the 45° cast');
+  assert.deepEqual(idle, sample(contact - 1), 'rewinding restores the stance');
+});
+
+test('Trảm Ma caster rises with hands spread, then guides the flying blades with both hands ahead', async () => {
+  const { sampleTramMaCaster } = await bundle('../src/tram-ma-caster.ts');
+  const { tramMaCasterLift } = await bundle('../../runtime/src/tram-ma-cadence.ts');
+  const f = createFigure(SQUASH);
+  assert.equal(tramMaCasterLift(0), 0);
+  assert.ok(tramMaCasterLift(640) > 12 && tramMaCasterLift(1110) > 35);
+  sampleTramMaCaster(f.pose, f.look, 1150);
+  const { HR, HL } = core;
+  assert.ok(f.pose[HR + 1] - f.pose[HL + 1] > 80);
+  f.setFacing(45); f.solve();
+  assert.ok(Math.abs(f.JY[HDR] - f.JY[core.HDL]) < 16, "the spread reads level at 45 degrees");
+  sampleTramMaCaster(f.pose, f.look, 1770);
+  assert.ok(f.pose[HR] > 34 && f.pose[HL] > 34 && f.pose[HR + 1] - f.pose[HL + 1] < 24);
+  assert.ok(tramMaCasterLift(3933) === 0 && tramMaCasterLift(1630) === tramMaCasterLift(1770));
+  for (const angle of DIRS) {
+    f.setFacing(angle); f.solve();
+    assert.ok([...f.JX, ...f.JY].every(Number.isFinite));
+  }
+  sampleTramMaCaster(f.pose, f.look, 3500);
+  assert.deepEqual(f.pose, core.IDLE);
+});

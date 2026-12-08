@@ -1,0 +1,656 @@
+{
+  "approvedAtlasSource": "Cu-Kiem-Climax-Atlas-8-Huong.zip",
+  "rgba8Bytes": 11534336,
+  "rgba8MiB": 11.0,
+  "rgba8DecimalMB": 11.534336,
+  "oldRGBA8Bytes": 13380800,
+  "sheetCount": 6,
+  "sheets": [
+    {
+      "sheet": "climax-sword-00.webp",
+      "manifest": "atlas-climax-sword.json",
+      "width": 512,
+      "height": 1024,
+      "bytes": 213598,
+      "sha256": "fcdcc1c886354620415e8dc1d37a253e02ccf41884bbf3f74e6627ca8cdd4330",
+      "frames": 14,
+      "rgba8Bytes": 2097152,
+      "gutterPx": 2
+    },
+    {
+      "sheet": "climax-sword-01.webp",
+      "manifest": "atlas-climax-sword-01.json",
+      "width": 512,
+      "height": 1024,
+      "bytes": 337962,
+      "sha256": "d861efd4b2eee04f4c76755b15d7f1a92627ff154eac27d2a5981614fbec4c3e",
+      "frames": 17,
+      "rgba8Bytes": 2097152,
+      "gutterPx": 2
+    },
+    {
+      "sheet": "climax-sword-02.webp",
+      "manifest": "atlas-climax-sword-02.json",
+      "width": 512,
+      "height": 1024,
+      "bytes": 297600,
+      "sha256": "e71017bece529b0e3e239b3dfd8e018b63aeb7d1493cd2534c52cd972f558242",
+      "frames": 19,
+      "rgba8Bytes": 2097152,
+      "gutterPx": 2
+    },
+    {
+      "sheet": "climax-sword-03.webp",
+      "manifest": "atlas-climax-sword-03.json",
+      "width": 512,
+      "height": 1024,
+      "bytes": 70052,
+      "sha256": "131fe392347032381b90b7d0167205ccd1d2ac818f21a7f562e8fd1898ee637c",
+      "frames": 17,
+      "rgba8Bytes": 2097152,
+      "gutterPx": 2
+    },
+    {
+      "sheet": "climax-sword-04.webp",
+      "manifest": "atlas-climax-sword-04.json",
+      "width": 512,
+      "height": 1024,
+      "bytes": 469008,
+      "sha256": "bf0c8bfe76d66ba0fe3bad7cac3d10f8442383c5124e237b8dd107678922b99f",
+      "frames": 37,
+      "rgba8Bytes": 2097152,
+      "gutterPx": 2
+    },
+    {
+      "sheet": "climax-sword-05.webp",
+      "manifest": "atlas-climax-sword-05.json",
+      "width": 512,
+      "height": 512,
+      "bytes": 42378,
+      "sha256": "cc27ae80a240a5ac508a99efc5657ded0ff36698ac3a4c437c61302c01c8f624",
+      "frames": 13,
+      "rgba8Bytes": 1048576,
+      "gutterPx": 2
+    }
+  ],
+  "artCellCount": 117,
+  "framesPerHeading": 180,
+  "fpsAuthored": 30,
+  "headingCount": 8,
+  "alpha": {
+    "clipThrough": 8,
+    "discardedEmptyCells": [
+      "D-111"
+    ],
+    "removedTinyIslands": 347,
+    "periodicHaloWindowsTested": 12403,
+    "peakCoherentCheckerAmplitudeOn255": 5.828095797634878,
+    "flaggedPatches": 0,
+    "zeroTransparentRGB": true
+  },
+  "geometry": {
+    "projection": {
+      "pitchDeg": 35.264389682754654,
+      "yawDeg": 45,
+      "groundYCompression": 0.5773502691896258
+    },
+    "fitting": [
+      {
+        "frame": 124,
+        "pixels": 81.09599258198688,
+        "fittedYCompression": 0.5784651679137708,
+        "centerErrorPx": 0.3735039385019858,
+        "angularBins": 48
+      },
+      {
+        "frame": 125,
+        "pixels": 114.94645857795265,
+        "fittedYCompression": 0.5799972843868808,
+        "centerErrorPx": 0.32799435084515627,
+        "angularBins": 48
+      },
+      {
+        "frame": 126,
+        "pixels": 142.4771743558306,
+        "fittedYCompression": 0.5798503412258544,
+        "centerErrorPx": 0.3938735096492845,
+        "angularBins": 48
+      },
+      {
+        "frame": 127,
+        "pixels": 164.29129604505826,
+        "fittedYCompression": 0.5785038679612238,
+        "centerErrorPx": 0.3505361205959342,
+        "angularBins": 48
+      },
+      {
+        "frame": 128,
+        "pixels": 180.5503957072902,
+        "fittedYCompression": 0.5788567562271163,
+        "centerErrorPx": 0.3296405696552059,
+        "angularBins": 48
+      },
+      {
+        "frame": 129,
+        "pixels": 192.35185319983324,
+        "fittedYCompression": 0.5786533912247848,
+        "centerErrorPx": 0.3237354278379553,
+        "angularBins": 48
+      },
+      {
+        "frame": 130,
+        "pixels": 200.38484236098506,
+        "fittedYCompression": 0.5781065040179854,
+        "centerErrorPx": 0.3482603370697873,
+        "angularBins": 48
+      },
+      {
+        "frame": 131,
+        "pixels": 205.6135456942323,
+        "fittedYCompression": 0.575708100002172,
+        "centerErrorPx": 0.3217735830389266,
+        "angularBins": 48
+      }
+    ],
+    "actorOcclusionPriorQA": [
+      {
+        "directionDeg": 0,
+        "aimErrorDeg": 0.0,
+        "impactFrame": 119,
+        "swordContactErrorPx": 1.072,
+        "holdFrames": [
+          119,
+          120,
+          121,
+          122
+        ],
+        "secondaryFrames": [
+          125,
+          127
+        ],
+        "flashFramesByTarget": [
+          [
+            119,
+            0
+          ],
+          [
+            125,
+            1
+          ],
+          [
+            126,
+            1
+          ],
+          [
+            127,
+            1
+          ],
+          [
+            127,
+            2
+          ],
+          [
+            128,
+            1
+          ],
+          [
+            128,
+            2
+          ],
+          [
+            129,
+            2
+          ],
+          [
+            130,
+            2
+          ]
+        ],
+        "groundFramesChecked": 58,
+        "groundOverpaintPixelsOnOpaqueActors": 0,
+        "clippedClimaxCells": 0,
+        "outerTargetHits": 0,
+        "sharedClimaxAtlasRGBA8Bytes": 13380800,
+        "frameCount": 180,
+        "fps": 30,
+        "hardwareMeasured": false
+      },
+      {
+        "directionDeg": 45,
+        "aimErrorDeg": 0.0,
+        "impactFrame": 119,
+        "swordContactErrorPx": 1.072,
+        "holdFrames": [
+          119,
+          120,
+          121,
+          122
+        ],
+        "secondaryFrames": [
+          125,
+          127
+        ],
+        "flashFramesByTarget": [
+          [
+            119,
+            0
+          ],
+          [
+            125,
+            1
+          ],
+          [
+            126,
+            1
+          ],
+          [
+            127,
+            1
+          ],
+          [
+            127,
+            2
+          ],
+          [
+            128,
+            1
+          ],
+          [
+            128,
+            2
+          ],
+          [
+            129,
+            2
+          ],
+          [
+            130,
+            2
+          ]
+        ],
+        "groundFramesChecked": 58,
+        "groundOverpaintPixelsOnOpaqueActors": 0,
+        "clippedClimaxCells": 0,
+        "outerTargetHits": 0,
+        "sharedClimaxAtlasRGBA8Bytes": 13380800,
+        "frameCount": 180,
+        "fps": 30,
+        "hardwareMeasured": false
+      },
+      {
+        "directionDeg": 90,
+        "aimErrorDeg": 0.0,
+        "impactFrame": 119,
+        "swordContactErrorPx": 1.072,
+        "holdFrames": [
+          119,
+          120,
+          121,
+          122
+        ],
+        "secondaryFrames": [
+          125,
+          127
+        ],
+        "flashFramesByTarget": [
+          [
+            119,
+            0
+          ],
+          [
+            125,
+            1
+          ],
+          [
+            126,
+            1
+          ],
+          [
+            127,
+            1
+          ],
+          [
+            127,
+            2
+          ],
+          [
+            128,
+            1
+          ],
+          [
+            128,
+            2
+          ],
+          [
+            129,
+            2
+          ],
+          [
+            130,
+            2
+          ]
+        ],
+        "groundFramesChecked": 58,
+        "groundOverpaintPixelsOnOpaqueActors": 0,
+        "clippedClimaxCells": 0,
+        "outerTargetHits": 0,
+        "sharedClimaxAtlasRGBA8Bytes": 13380800,
+        "frameCount": 180,
+        "fps": 30,
+        "hardwareMeasured": false
+      },
+      {
+        "directionDeg": 135,
+        "aimErrorDeg": 0.0,
+        "impactFrame": 119,
+        "swordContactErrorPx": 1.072,
+        "holdFrames": [
+          119,
+          120,
+          121,
+          122
+        ],
+        "secondaryFrames": [
+          125,
+          127
+        ],
+        "flashFramesByTarget": [
+          [
+            119,
+            0
+          ],
+          [
+            125,
+            1
+          ],
+          [
+            126,
+            1
+          ],
+          [
+            127,
+            1
+          ],
+          [
+            127,
+            2
+          ],
+          [
+            128,
+            1
+          ],
+          [
+            128,
+            2
+          ],
+          [
+            129,
+            2
+          ],
+          [
+            130,
+            2
+          ]
+        ],
+        "groundFramesChecked": 58,
+        "groundOverpaintPixelsOnOpaqueActors": 0,
+        "clippedClimaxCells": 0,
+        "outerTargetHits": 0,
+        "sharedClimaxAtlasRGBA8Bytes": 13380800,
+        "frameCount": 180,
+        "fps": 30,
+        "hardwareMeasured": false
+      },
+      {
+        "directionDeg": 180,
+        "aimErrorDeg": 0.0,
+        "impactFrame": 119,
+        "swordContactErrorPx": 1.072,
+        "holdFrames": [
+          119,
+          120,
+          121,
+          122
+        ],
+        "secondaryFrames": [
+          125,
+          127
+        ],
+        "flashFramesByTarget": [
+          [
+            119,
+            0
+          ],
+          [
+            125,
+            1
+          ],
+          [
+            126,
+            1
+          ],
+          [
+            127,
+            1
+          ],
+          [
+            127,
+            2
+          ],
+          [
+            128,
+            1
+          ],
+          [
+            128,
+            2
+          ],
+          [
+            129,
+            2
+          ],
+          [
+            130,
+            2
+          ]
+        ],
+        "groundFramesChecked": 58,
+        "groundOverpaintPixelsOnOpaqueActors": 0,
+        "clippedClimaxCells": 0,
+        "outerTargetHits": 0,
+        "sharedClimaxAtlasRGBA8Bytes": 13380800,
+        "frameCount": 180,
+        "fps": 30,
+        "hardwareMeasured": false
+      },
+      {
+        "directionDeg": 225,
+        "aimErrorDeg": 0.0,
+        "impactFrame": 119,
+        "swordContactErrorPx": 1.072,
+        "holdFrames": [
+          119,
+          120,
+          121,
+          122
+        ],
+        "secondaryFrames": [
+          125,
+          127
+        ],
+        "flashFramesByTarget": [
+          [
+            119,
+            0
+          ],
+          [
+            125,
+            1
+          ],
+          [
+            126,
+            1
+          ],
+          [
+            127,
+            1
+          ],
+          [
+            127,
+            2
+          ],
+          [
+            128,
+            1
+          ],
+          [
+            128,
+            2
+          ],
+          [
+            129,
+            2
+          ],
+          [
+            130,
+            2
+          ]
+        ],
+        "groundFramesChecked": 58,
+        "groundOverpaintPixelsOnOpaqueActors": 0,
+        "clippedClimaxCells": 0,
+        "outerTargetHits": 0,
+        "sharedClimaxAtlasRGBA8Bytes": 13380800,
+        "frameCount": 180,
+        "fps": 30,
+        "hardwareMeasured": false
+      },
+      {
+        "directionDeg": 270,
+        "aimErrorDeg": 0.0,
+        "impactFrame": 119,
+        "swordContactErrorPx": 1.072,
+        "holdFrames": [
+          119,
+          120,
+          121,
+          122
+        ],
+        "secondaryFrames": [
+          125,
+          127
+        ],
+        "flashFramesByTarget": [
+          [
+            119,
+            0
+          ],
+          [
+            125,
+            1
+          ],
+          [
+            126,
+            1
+          ],
+          [
+            127,
+            1
+          ],
+          [
+            127,
+            2
+          ],
+          [
+            128,
+            1
+          ],
+          [
+            128,
+            2
+          ],
+          [
+            129,
+            2
+          ],
+          [
+            130,
+            2
+          ]
+        ],
+        "groundFramesChecked": 58,
+        "groundOverpaintPixelsOnOpaqueActors": 0,
+        "clippedClimaxCells": 0,
+        "outerTargetHits": 0,
+        "sharedClimaxAtlasRGBA8Bytes": 13380800,
+        "frameCount": 180,
+        "fps": 30,
+        "hardwareMeasured": false
+      },
+      {
+        "directionDeg": 315,
+        "aimErrorDeg": 0.0,
+        "impactFrame": 119,
+        "swordContactErrorPx": 1.072,
+        "holdFrames": [
+          119,
+          120,
+          121,
+          122
+        ],
+        "secondaryFrames": [
+          125,
+          127
+        ],
+        "flashFramesByTarget": [
+          [
+            119,
+            0
+          ],
+          [
+            125,
+            1
+          ],
+          [
+            126,
+            1
+          ],
+          [
+            127,
+            1
+          ],
+          [
+            127,
+            2
+          ],
+          [
+            128,
+            1
+          ],
+          [
+            128,
+            2
+          ],
+          [
+            129,
+            2
+          ],
+          [
+            130,
+            2
+          ]
+        ],
+        "groundFramesChecked": 58,
+        "groundOverpaintPixelsOnOpaqueActors": 0,
+        "clippedClimaxCells": 0,
+        "outerTargetHits": 0,
+        "sharedClimaxAtlasRGBA8Bytes": 13380800,
+        "frameCount": 180,
+        "fps": 30,
+        "hardwareMeasured": false
+      }
+    ],
+    "groundRules": "fixed ground anchor, base projection applied once"
+  },
+  "SafariOnDevice": false
+}

@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: MIT
 import * as PIXI from 'pixi.js';
 export const v8 = Number(PIXI.VERSION.split('.')[0]) >= 8;
-export function frameTexture(sheet: PIXI.Texture, x: number, y: number, width: number, height: number): PIXI.Texture {
+export function frameTexture(sheet: PIXI.Texture, x: number, y: number, width: number, height: number, pivot?: PIXI.PointData): PIXI.Texture {
   const rect = new PIXI.Rectangle(x, y, width, height);
   const Texture = PIXI.Texture as any;
-  return v8 ? new Texture({ source: sheet.source, frame: rect }) : new Texture((sheet as any).baseTexture, rect);
+  return v8 ? new Texture({ source: sheet.source, frame: rect, defaultAnchor: pivot }) : new Texture((sheet as any).baseTexture, rect, undefined, undefined, 0, pivot);
 }
 /** Reused for every root: nothing is allocated per frame. An optimized caller fills them and calls applyMatrix, so no
  *  float crosses a call boundary (V8 boxes a fractional argument to a call it does not inline: heap garbage per cast). */
