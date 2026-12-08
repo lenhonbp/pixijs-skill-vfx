@@ -1,4 +1,4 @@
-// Copyright (c) 2026 lenhonbp <lenhonbp@gmail.com> — https://github.com/lenhonbp/pixijs-skill-vfx
+// Copyright (c) 2026 Le Nhon Studio <contact@lenhon.dev> — https://github.com/lenhonbp/pixijs-skill-vfx
 // SPDX-License-Identifier: MIT
 // Climax Sword Impact (staging/climax-sword-impact): the hybrid split of the Le Nhon Studio Hybrid VFX Architecture Protocol.
 // Procedural: the falling sword's triangle-strip ribbon trail, hit-stop timing and the target hit-flash.

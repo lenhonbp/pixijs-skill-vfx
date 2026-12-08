@@ -1,4 +1,4 @@
-// Copyright (c) 2026 lenhonbp <lenhonbp@gmail.com> — MIT
+// Copyright (c) 2026 Le Nhon Studio <contact@lenhon.dev> — MIT
 // Vạn Kiếm Trảm Ma (runtime/src/van-kiem.ts) against staging/van-kiem-tram-ma and staging/climax-sword-impact.
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';

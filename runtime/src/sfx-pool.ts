@@ -1,4 +1,4 @@
-// Copyright (c) 2026 lenhonbp <lenhonbp@gmail.com> — https://github.com/lenhonbp/pixijs-skill-vfx
+// Copyright (c) 2026 Le Nhon Studio <contact@lenhon.dev> — https://github.com/lenhonbp/pixijs-skill-vfx
 // SPDX-License-Identifier: MIT
 // SFX Manifest Sync Protocol (lenhon-sfx/1) on the runtime side: AudioBuffers decoded once into a fixed pool indexed by
 // integer soundId, and deterministic triggering at

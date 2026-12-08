@@ -1,4 +1,4 @@
-// Copyright (c) 2026 lenhonbp <lenhonbp@gmail.com> — MIT
+// Copyright (c) 2026 Le Nhon Studio <contact@lenhon.dev> — MIT
 export interface PreviewSkill {
   init(heading: number): Promise<void>;
   start(heading: number): Promise<void>;

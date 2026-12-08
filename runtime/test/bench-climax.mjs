@@ -1,4 +1,4 @@
-// Copyright (c) 2026 lenhonbp <lenhonbp@gmail.com> — https://github.com/lenhonbp/pixijs-skill-vfx
+// Copyright (c) 2026 Le Nhon Studio <contact@lenhon.dev> — https://github.com/lenhonbp/pixijs-skill-vfx
 // SPDX-License-Identifier: MIT
 // Headless Chromium check of the Climax Sword Impact hot paths (runtime/src/climax.ts, runtime/src/sfx-pool.ts):
 //   1. ClimaxPlayback.update + render looping casts of the staged atlas: V8 sampling heap profiler, bytes per frame

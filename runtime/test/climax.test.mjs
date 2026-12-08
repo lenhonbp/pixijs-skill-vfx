@@ -1,4 +1,4 @@
-// Copyright (c) 2026 lenhonbp <lenhonbp@gmail.com> — MIT
+// Copyright (c) 2026 Le Nhon Studio <contact@lenhon.dev> — MIT
 // Climax Sword Impact integration (runtime/src/climax.ts, runtime/src/sfx-pool.ts) against staging/climax-sword-impact.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';

@@ -1,4 +1,4 @@
-// Copyright (c) 2026 lenhonbp <lenhonbp@gmail.com> — MIT
+// Copyright (c) 2026 Le Nhon Studio <contact@lenhon.dev> — MIT
 import { Assets, ColorMatrixFilter, Container, Graphics, Rectangle, Texture } from 'pixi.js';
 import type { PointData } from 'pixi.js';
 import { VanKiemTramMa, tramMaWaveArrival, VK_GROUND_Y } from '../../runtime/src/van-kiem';

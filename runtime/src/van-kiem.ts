@@ -1,4 +1,4 @@
-// Copyright (c) 2026 lenhonbp <lenhonbp@gmail.com> — https://github.com/lenhonbp/pixijs-skill-vfx
+// Copyright (c) 2026 Le Nhon Studio <contact@lenhon.dev> — https://github.com/lenhonbp/pixijs-skill-vfx
 // SPDX-License-Identifier: MIT
 // Vạn Kiếm Trảm Ma: the full five-beat skill on the Le Nhon Studio Hybrid VFX Architecture Protocol.
 // Procedural (this file): Bagua sigil motion, aura, light column, 36 qi motes, 16 flying swords on isometric orbits with
