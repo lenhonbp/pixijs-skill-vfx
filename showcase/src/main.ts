@@ -144,7 +144,6 @@ ${eco('vfx', { compact: { actionHref: '#catalog-heading', actionLabel: 'Browse',
       <div class="intro-links"><a class="intro-primary" id="preview-link" href="#stage">Try the live preview ${arrowIcon(90, 14)}</a>
       <p class="intro-facts">${freeCount} free effects <span aria-hidden="true">·</span> MIT <span aria-hidden="true">·</span> PixiJS 7 + 8</p></div>
     </div>
-    <a class="intro-art" href="${rootPath}${effectPath('hoa-fireball')}" aria-label="Open the Fireball effect"><span>Fireball ${arrowIcon(-45, 12)}</span></a>
   </section>
   <section id="library" class="library" aria-label="Interactive effect library">
     <aside aria-labelledby="catalog-heading">

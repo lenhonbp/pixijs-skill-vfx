@@ -47,15 +47,11 @@ svg { flex-shrink: 0; vertical-align: middle; }
 .site-header nav a { padding-block: 12px; }
 .site-header nav a:hover { color: var(--text); }
 .site-header nav a:last-child { color: var(--gold); }
-.intro { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 31%); align-items: center; gap: 24px; padding-block: 16px; }
 .intro-links { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px; }
 .intro-primary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 13px; border-radius: 6px; color: #151119; background: var(--gold); font-size: 13px; font-weight: 650; }
 .intro-primary:hover { background: #e2c48a; }
 .intro-facts { margin: 0; color: var(--muted); font-size: 12px; }
 .intro-facts span { margin-inline: 3px; }
-.intro-art { display: flex; justify-content: flex-end; align-items: end; min-height: 138px; padding: 8px; border: 1px solid var(--line-strong); border-radius: 8px; background: #10131b url('./fireball-cover.webp?no-inline') center 55% / cover no-repeat; }
-.intro-art span { display: flex; gap: 6px; align-items: center; padding: 6px 9px; border-radius: 4px; color: var(--text); background: #0d1117e8; font-size: 11px; }
-.intro-art:hover span { color: var(--gold); }
 .eyebrow { margin: 0 0 12px; font-size: 11px; line-height: 1.6; letter-spacing: 1.6px; color: var(--gold); font-weight: 600; }
 h1 { margin: 0 0 14px; font-size: clamp(38px, 4vw, 52px); line-height: 1.08; letter-spacing: -0.03em; font-weight: 600; text-wrap: balance; }
 h1 em { color: var(--gold); font-style: normal; font-weight: 600; }
@@ -239,7 +235,7 @@ input[type="search"]:focus-visible { outline-offset: 2px; }
   .site-header nav a:not(:last-child) { display: none; }
   main { padding-inline: 16px; }
   .intro { display: block; padding-block: 14px; }
-  .intro-art, .intro-primary { display: none; }
+  .intro-primary { display: none; }
   .intro-links { margin-top: 6px; }
   h1 { margin-bottom: 12px; font-size: clamp(38px, 9.6vw, 52px); letter-spacing: -1.3px; line-height: 1.06; }
   .lede { font-size: 12px; line-height: 1.75; }
@@ -330,7 +326,7 @@ h1 { margin-bottom: 10px; font-size: clamp(34px, 2.9vw, 44px); line-height: 1.1;
 /* Short landscape screens (phones turned sideways): the stage is the page, the intro stays available to assistive tech. */
 @media (orientation: landscape) and (max-height: 520px) {
   .intro { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
-  .intro-art, .intro-primary { display: none; }
+  .intro-primary { display: none; }
 }
 @media (pointer: coarse) {
   #filters button { min-height: 40px; padding: 8px 12px; }
@@ -463,7 +459,6 @@ h1 { margin-bottom: 10px; font-size: clamp(34px, 2.9vw, 44px); line-height: 1.1;
 
 /* At laptop/tablet widths the kit sits with the title, above the canvas. */
 @media (min-width: 721px) and (max-width: 1359px) {
-  .intro-art { min-height: 120px; }
   .intro h1 { font-size: clamp(27px, 3.25vw, 42px); }
   .arena-header + .actions { padding: 0 16px 10px; border-bottom: 0; }
   .arena-header + .actions button { min-height: 44px; }
