@@ -1,0 +1,67 @@
+{
+  "recipe": "tram-ma-vang-nhe",
+  "file": "tram-ma-vang-nhe-d437d084deda.wav",
+  "sha256": "d437d084dedacefb7be77c88c0eda7ef7c17e9a3d982a0262dadda988c31ddf5",
+  "bytes": 950502,
+  "sampleRate": 48000,
+  "frames": 316800,
+  "castFrames": 288000,
+  "contactSample": 188800,
+  "releaseSample": 195200,
+  "loopGapMs": 600,
+  "headings": [
+    0,
+    45,
+    90,
+    135,
+    180,
+    225,
+    270,
+    315
+  ],
+  "approvedMessage": "Sentinel_4432ac1bf374819193e907c62c1a8217",
+  "mastering": {
+    "method": "FFmpeg ebur128=peak=true on the approved WAV",
+    "integratedLufs": -14.3,
+    "truePeakDbtp": -2.8
+  },
+  "layout": "mono",
+  "encoding": "pcm_s24le",
+  "tail": {
+    "dryIdenticalThroughMs": 112.0,
+    "tailEndsAtMsAfterContact": 810.0,
+    "wetRmsRelativeToAttackDb": -20.54
+  },
+  "sourceProvenance": {
+    "bowed": {
+      "url": "https://freesound.org/people/ceich93/sounds/266414/",
+      "license": "CC0-1.0",
+      "sha256": "154e09e581adb73541ccf311577a73fbd92c7ccd772f9d5b84b5a63b4b36011a"
+    },
+    "cloth": {
+      "url": "https://freesound.org/people/Nox_Sound/sounds/495390/",
+      "license": "CC0-1.0",
+      "sha256": "2b00c696b8028a79084cf54a120d12840241d05963d89fa21cc8b83b5c6a9230"
+    },
+    "plate": {
+      "url": "https://freesound.org/people/alegemaate/sounds/364706/",
+      "license": "CC0-1.0",
+      "sha256": "2b4fe6f61a872419224a9274789a862d2ba9059c6c3646636e6617db872ff303"
+    },
+    "steel": {
+      "url": "https://freesound.org/people/C-V/sounds/592023/",
+      "license": "CC0-1.0",
+      "sha256": "3ee96979148ecb411be745b12e031b8cbc74dd39706e70fb091c7c086a57bd50"
+    },
+    "swing": {
+      "url": "https://freesound.org/people/SamsterBirdies/sounds/353708/",
+      "license": "CC0-1.0",
+      "sha256": "f0e7a92b09b65c0d9b1ef8506fee9305ca5b7e62dbe39e77aaf6cb21c20af2a2"
+    },
+    "thunder": {
+      "url": "https://freesound.org/people/Valerie-Vivegnis/sounds/865693/",
+      "license": "CC0-1.0",
+      "sha256": "7e0417b1219d71e345c024d7f116b11b0daa3bb871a2cdc5b57c375667181057"
+    }
+  }
+}

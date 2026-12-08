@@ -1,0 +1,46 @@
+{
+  "status": "PASS",
+  "pixiVersion": "8.23.0",
+  "sheets": 6,
+  "cells": 117,
+  "drawReferencesAcrossEightHeadings": 1354,
+  "samples": [
+    [
+      84,
+      7996
+    ],
+    [
+      119,
+      8874
+    ],
+    [
+      124,
+      14525
+    ],
+    [
+      125,
+      20862
+    ],
+    [
+      127,
+      33058
+    ],
+    [
+      130,
+      43100
+    ],
+    [
+      145,
+      6097
+    ],
+    [
+      180,
+      567
+    ],
+    [
+      181,
+      0
+    ]
+  ],
+  "gpu": "Chromium WebGL2 desktop; not A15"
+}

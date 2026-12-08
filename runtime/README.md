@@ -120,6 +120,85 @@ anchors without restarting, `fx.shake = 0` disables shake offsets in the baked r
 The 3000 ms Cự Kiếm visual contact is not a damage event. Start its mastered stem once, and dispatch
 gameplay from the game's own validated contact event, not from audio.
 
+## Climax Sword Impact
+
+`ClimaxPlayback` plays the staged Climax Sword Impact (`staging/climax-sword-impact`) on the hybrid split of the Le Nhon Studio
+Hybrid VFX Architecture Protocol: the runtime owns the falling sword's ribbon trail, the hit-stop, the hit-flash and the timing;
+the baked atlas (layer A weapon, B crater, C dust, D accents) supplies the impact imagery, placed from a heading timeline.
+
+```ts
+import { ColorMatrixFilter } from 'pixi.js';
+import { ClimaxPlayback, climaxHeadingFile, climaxSfxEvents, decodeClimaxHeading, loadClimaxAtlas,
+  INK_A15_SUBMIT_AFTER_OUTPUT_MS, SfxBufferPool, SfxVoices, isWebKitAudioClock } from '@lenhonbp/pixijs-vfx-runtime';
+
+const base = 'staging/climax-sword-impact/';
+const textures = await loadClimaxAtlas(base + 'atlas-climax-sword.json');            // entry sheet + 5 linked sheets
+const heading = decodeClimaxHeading(await (await fetch(base + climaxHeadingFile(direction))).json(), Object.keys(textures));
+const fx = new ClimaxPlayback({ textures, heading, impact: groundPoint, under: world, over: overlay,
+  targets: [enemyA, enemyB, enemyC], colorMatrixFilter: ColorMatrixFilter });
+
+// Load time: decode every cue once into a pool indexed by soundId, and build the voice node.
+const pool = await SfxBufferPool.load(audio, base + 'sfx/sfx-manifest.json');
+const voices = await SfxVoices.create(audio, pool);
+const events = climaxSfxEvents(fx.clock), offset = isWebKitAudioClock() ? INK_A15_SUBMIT_AFTER_OUTPUT_MS : 0;
+
+// Cast: one shared origin on both clocks, then every cue at visual - sync_anchor_ms + offset.
+const lead = 0.05, origin = audio.currentTime + lead, start = performance.now() + lead * 1000;
+for (const id of ['buildup', 'telegraph', 'impact', 'hold', 'embers'] as const)
+  voices.triggerAtVisual(pool.ids[id], events[id], origin, offset);
+app.ticker.add(function step() {
+  if (!fx.update(performance.now() - start)) { app.ticker.remove(step); fx.destroy(); }
+  // fx.frozen is true during the 150 ms impact freeze: hold the actors' own animation too.
+});
+```
+
+- **Hit-stop**: `VK_HIT_STOP_MS = 150`. The atlas already holds the sword for frames 119-122 (133.3 ms at 30 FPS); the clock
+  stretches that baked hold to exactly 150 ms instead of adding a second hold, so the cast lasts 6016.7 ms.
+- **Ribbon**: `ClimaxRibbon`, a triangle-strip mesh (`MeshSimple` with `topology: 'triangle-strip'` on Pixi 8, `SimpleMesh`
+  with `DRAW_MODES.TRIANGLE_STRIP` on Pixi 7) whose vertices are rewritten in place in one `Float32Array`. Additive, core `#ffffff`,
+  rim `#ffe08a`. It follows the sword tip from the top of the descent and is hidden on the impact frame.
+- **Impact**: the `impact` event carries the impact point, the freeze starts and the baked crater, dust and accents draw there
+  from their sprite pool; `release` fires when the 150 ms freeze ends.
+- **Hit-flash**: each of the three targets turns pure white for one display frame (16 ms at 60 Hz) at its staged flash cue,
+  through one preallocated `ColorMatrixFilter` per target that is only enabled and disabled. `fx.hitFlash(i)` flashes on demand.
+- **Audio** (SFX Manifest Sync Protocol, `lenhon-sfx/1`): `validateSfxManifest` rejects cues off the -14 LUFS target, over a
+  -1 dBTP true-peak limit or with an onset tolerance of 5 ms or more. `SfxVoices.trigger(id, time)` schedules one AudioParam
+  event on a worklet node that mixes the pooled PCM in fixed voice slots, from each file's measured onset.
+  `triggerAudioTimestampMs(visual, sync_anchor_ms)` is `visual - sync_anchor_ms + INK_A15_SUBMIT_AFTER_OUTPUT_MS` (19.44 ms).
+
+`npm run check:climax` tests the timeline, clock, ribbon, flash and SFX contract against the staged files.
+`npm run bench:climax` measures, in headless Chromium, the runtime's own allocation per frame while casts loop (gate < 0.5 B/frame
+after warm-up; the first casts allocate more until V8 has optimised the hot paths), the bytes per `SfxVoices.trigger` (gate 0) and
+the onset of every cue rendered by an `OfflineAudioContext` (gate < 5 ms). It is not an A15 Safari measurement: the 19.44 ms
+offset comes from the ink foley schedule and has not been re-measured for this cast.
+
+## Vạn Kiếm Trảm Ma (full skill)
+
+`VanKiemTramMa` plays the complete five-beat skill on top of `ClimaxPlayback` (same clock, pool and 150 ms hit-stop):
+
+| beat | ms (any heading) | procedural (runtime) | baked |
+| --- | --- | --- | --- |
+| 1 Buildup / Tụ khí | 0-1400 | Bagua spin and aura pulse, light column, 36 qi motes | Dot `bagua-taiji-circle/000` |
+| 2 Telegraph / Đường dẫn | 1400-3933 | 16 flying swords on orbits, then a dive, each with a `ClimaxRibbon` | Dot `flying-sword-slash-trail/000`, climax layer A sword descent |
+| 3 Hold / Hit-stop | 3933-4083 | `VK_HIT_STOP = 150` freeze (`frozen`), impact mark | climax hold frames 119-122 retimed |
+| 4 Hit / Impact | 4083-4583 | two radial shock rings, crescent slash, camera `shake` | climax A sword slam, B crater, C dust; Dot `colossal-sword-crater-shockwave/001`, `flying-sword-slash-trail/001` |
+| 5 Cooling embers / Tàn dư | 4583-6017 | 48 embers on ballistic arcs cooling gold to red, glowing ground cracks | climax C dust and sword fragments, D accents |
+
+```ts
+import { VanKiemTramMa, loadVanKiemAtlas, loadClimaxAtlas, decodeClimaxHeading, climaxHeadingFile, vanKiemSfxEvents } from '@lenhonbp/pixijs-vfx-runtime';
+const art = await loadVanKiemAtlas('staging/van-kiem-tram-ma/atlas.json');
+const fx = new VanKiemTramMa({ textures, art, heading, impact: groundPoint, under: world, over: overlay, targets, colorMatrixFilter: ColorMatrixFilter,
+  onEvent: e => { /* e.type 'beat' (e.beat 0-4), 'impact', 'release', 'flash', 'end' */ } });
+app.ticker.add(() => { if (!fx.update(performance.now() - start)) fx.restart(); world.position.set(fx.shake[0], fx.shake[1]); });
+```
+
+Zero-GC: every pool, typed array and texture is built in the constructor; show/hide is alpha only (a Pixi 8 `visible` write
+rebuilds the render group), tints never change per frame (hot/cold copies cross-fade), and loop-free transforms go through a
+`Float64Array` table applied in one loop. `update(tMs)` is a one-line shim over `advance()`, which reads `climax.now[0]`.
+`npm run check:van-kiem` tests the beat map, counts, freeze and atlas checksums; `npm run bench:van-kiem -- [--pixi 7] [--capture sheet.png]`
+gates 1, 3 and 8 concurrent casts at < 0.5 B/frame of runtime allocation and writes an 8-heading x 5-beat contact sheet.
+Sheet 4 of the Dot sources (lightning, embers, smoke) is missing upstream; those parts are procedural (see `staging/van-kiem-tram-ma/README.md`).
+
 ## Cues, shake and hit-stop
 
 ```ts

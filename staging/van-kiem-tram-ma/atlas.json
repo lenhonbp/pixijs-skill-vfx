@@ -1,0 +1,597 @@
+{
+  "format": "lenhon-spritesheet-atlas-v1",
+  "skill": "van-kiem-tram-ma",
+  "projection": {
+    "pitchDeg": 35.264,
+    "yawDeg": 45,
+    "yCompression": 0.57735
+  },
+  "inputs": [
+    {
+      "mediaId": "cb4cbdd5-dc06-42f6-b4db-dc01812b82e4",
+      "file": "bagua-gold-magic-circle.png",
+      "role": "bagua-taiji-circle",
+      "plane": "ground",
+      "sha256": "3903fffae615bc76a27900cecfcd08f116827a3565ce3d25f93fb16e2afd8783",
+      "width": 1024,
+      "height": 1024,
+      "cells": 1,
+      "matte": {
+        "mode": "checker",
+        "levels": [
+          29,
+          92
+        ],
+        "cell": 20,
+        "options": {
+          "dropShade": true
+        }
+      }
+    },
+    {
+      "mediaId": "538af875-3ea1-437a-a464-68a6c050d8dd",
+      "file": "flying-sword.png",
+      "role": "flying-sword",
+      "plane": "screen",
+      "sha256": "9d376df1eb8c89fb593c9918c37ee21e8618c2cae0e58903cb64b265c30cc9c3",
+      "width": 480,
+      "height": 451,
+      "cells": 1
+    },
+    {
+      "mediaId": "273bdf17-4538-421d-891e-be75ef5b736d",
+      "file": "divine-sword-impact-assets.png",
+      "role": "colossal-sword-crater-shockwave",
+      "plane": "mixed",
+      "sha256": "0ac66340250e552dcae85ec3ce9c5970583fe77d24064ddee0c0b68c03895d12",
+      "width": 1264,
+      "height": 848,
+      "cells": 3,
+      "matte": {
+        "mode": "checker",
+        "levels": [
+          64,
+          105
+        ],
+        "cell": 21,
+        "options": {
+          "dropShade": true
+        }
+      }
+    },
+    {
+      "mediaId": "studio-vktm-s4-20261204",
+      "file": "lightning-embers-smoke-sheet.png",
+      "role": "cyan-lightning-embers-smoke",
+      "plane": "screen",
+      "sha256": "27636ac53fd11b18a2496a3a39d0504381b81d924d5349c146a95ba37d7df8b7",
+      "width": 2048,
+      "height": 2048,
+      "cells": 15
+    }
+  ],
+  "missing": [],
+  "pages": [
+    {
+      "atlas": "van-kiem-metal-lightning",
+      "name": "van-kiem-metal-lightning-0.webp",
+      "width": 1872,
+      "height": 1444,
+      "mipmaps": true,
+      "bytes": 459914,
+      "vramBytes": 14416008
+    },
+    {
+      "atlas": "van-kiem-ground-marks",
+      "name": "van-kiem-ground-marks-0.webp",
+      "width": 832,
+      "height": 844,
+      "mipmaps": false,
+      "bytes": 636362,
+      "vramBytes": 2808832
+    }
+  ],
+  "vramBytes": 17224840,
+  "frames": {
+    "colossal-sword-crater-shockwave/000": {
+      "atlas": "van-kiem-metal-lightning",
+      "page": "van-kiem-metal-lightning-0.webp",
+      "frame": {
+        "x": 2,
+        "y": 2,
+        "w": 232,
+        "h": 748
+      },
+      "spriteSourceSize": {
+        "x": 4,
+        "y": 0,
+        "w": 232,
+        "h": 748
+      },
+      "sourceSize": {
+        "w": 246,
+        "h": 752
+      },
+      "plane": "mixed",
+      "mediaId": "273bdf17-4538-421d-891e-be75ef5b736d"
+    },
+    "cyan-lightning-embers-smoke/004": {
+      "atlas": "van-kiem-metal-lightning",
+      "page": "van-kiem-metal-lightning-0.webp",
+      "frame": {
+        "x": 236,
+        "y": 2,
+        "w": 178,
+        "h": 476
+      },
+      "spriteSourceSize": {
+        "x": 158,
+        "y": 21,
+        "w": 178,
+        "h": 476
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 512
+      },
+      "plane": "screen",
+      "mediaId": "studio-vktm-s4-20261204",
+      "pivot": {
+        "x": 0.550561797752809,
+        "y": 0.49369747899159666
+      }
+    },
+    "cyan-lightning-embers-smoke/003": {
+      "atlas": "van-kiem-metal-lightning",
+      "page": "van-kiem-metal-lightning-0.webp",
+      "frame": {
+        "x": 416,
+        "y": 2,
+        "w": 163,
+        "h": 470
+      },
+      "spriteSourceSize": {
+        "x": 174,
+        "y": 7,
+        "w": 163,
+        "h": 470
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 512
+      },
+      "plane": "screen",
+      "mediaId": "studio-vktm-s4-20261204",
+      "pivot": {
+        "x": 0.5030674846625767,
+        "y": 0.5297872340425532
+      }
+    },
+    "cyan-lightning-embers-smoke/013": {
+      "atlas": "van-kiem-metal-lightning",
+      "page": "van-kiem-metal-lightning-0.webp",
+      "frame": {
+        "x": 581,
+        "y": 2,
+        "w": 473,
+        "h": 467
+      },
+      "spriteSourceSize": {
+        "x": 19,
+        "y": 21,
+        "w": 473,
+        "h": 467
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 512
+      },
+      "plane": "screen",
+      "mediaId": "studio-vktm-s4-20261204",
+      "pivot": {
+        "x": 0.5010570824524313,
+        "y": 0.5032119914346895
+      }
+    },
+    "cyan-lightning-embers-smoke/002": {
+      "atlas": "van-kiem-metal-lightning",
+      "page": "van-kiem-metal-lightning-0.webp",
+      "frame": {
+        "x": 1056,
+        "y": 2,
+        "w": 170,
+        "h": 462
+      },
+      "spriteSourceSize": {
+        "x": 182,
+        "y": 18,
+        "w": 170,
+        "h": 462
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 512
+      },
+      "plane": "screen",
+      "mediaId": "studio-vktm-s4-20261204",
+      "pivot": {
+        "x": 0.43529411764705883,
+        "y": 0.5151515151515151
+      }
+    },
+    "cyan-lightning-embers-smoke/005": {
+      "atlas": "van-kiem-metal-lightning",
+      "page": "van-kiem-metal-lightning-0.webp",
+      "frame": {
+        "x": 1228,
+        "y": 2,
+        "w": 158,
+        "h": 456
+      },
+      "spriteSourceSize": {
+        "x": 178,
+        "y": 24,
+        "w": 158,
+        "h": 456
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 512
+      },
+      "plane": "screen",
+      "mediaId": "studio-vktm-s4-20261204",
+      "pivot": {
+        "x": 0.4936708860759494,
+        "y": 0.5087719298245614
+      }
+    },
+    "flying-sword/000": {
+      "atlas": "van-kiem-metal-lightning",
+      "page": "van-kiem-metal-lightning-0.webp",
+      "frame": {
+        "x": 1388,
+        "y": 2,
+        "w": 480,
+        "h": 451
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 480,
+        "h": 451
+      },
+      "sourceSize": {
+        "w": 480,
+        "h": 451
+      },
+      "plane": "screen",
+      "mediaId": "538af875-3ea1-437a-a464-68a6c050d8dd"
+    },
+    "colossal-sword-crater-shockwave/001": {
+      "atlas": "van-kiem-metal-lightning",
+      "page": "van-kiem-metal-lightning-0.webp",
+      "frame": {
+        "x": 2,
+        "y": 752,
+        "w": 439,
+        "h": 450
+      },
+      "spriteSourceSize": {
+        "x": 9,
+        "y": 8,
+        "w": 439,
+        "h": 450
+      },
+      "sourceSize": {
+        "w": 449,
+        "h": 465
+      },
+      "plane": "mixed",
+      "mediaId": "273bdf17-4538-421d-891e-be75ef5b736d"
+    },
+    "cyan-lightning-embers-smoke/007": {
+      "atlas": "van-kiem-metal-lightning",
+      "page": "van-kiem-metal-lightning-0.webp",
+      "frame": {
+        "x": 443,
+        "y": 752,
+        "w": 154,
+        "h": 436
+      },
+      "spriteSourceSize": {
+        "x": 179,
+        "y": 55,
+        "w": 154,
+        "h": 436
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 512
+      },
+      "plane": "screen",
+      "mediaId": "studio-vktm-s4-20261204",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.4610091743119266
+      }
+    },
+    "cyan-lightning-embers-smoke/001": {
+      "atlas": "van-kiem-metal-lightning",
+      "page": "van-kiem-metal-lightning-0.webp",
+      "frame": {
+        "x": 599,
+        "y": 752,
+        "w": 150,
+        "h": 434
+      },
+      "spriteSourceSize": {
+        "x": 181,
+        "y": 52,
+        "w": 150,
+        "h": 434
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 512
+      },
+      "plane": "screen",
+      "mediaId": "studio-vktm-s4-20261204",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.4700460829493088
+      }
+    },
+    "cyan-lightning-embers-smoke/000": {
+      "atlas": "van-kiem-metal-lightning",
+      "page": "van-kiem-metal-lightning-0.webp",
+      "frame": {
+        "x": 751,
+        "y": 752,
+        "w": 169,
+        "h": 358
+      },
+      "spriteSourceSize": {
+        "x": 176,
+        "y": 86,
+        "w": 169,
+        "h": 358
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 512
+      },
+      "plane": "screen",
+      "mediaId": "studio-vktm-s4-20261204",
+      "pivot": {
+        "x": 0.47337278106508873,
+        "y": 0.4748603351955307
+      }
+    },
+    "cyan-lightning-embers-smoke/006": {
+      "atlas": "van-kiem-metal-lightning",
+      "page": "van-kiem-metal-lightning-0.webp",
+      "frame": {
+        "x": 922,
+        "y": 752,
+        "w": 179,
+        "h": 357
+      },
+      "spriteSourceSize": {
+        "x": 158,
+        "y": 88,
+        "w": 179,
+        "h": 357
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 512
+      },
+      "plane": "screen",
+      "mediaId": "studio-vktm-s4-20261204",
+      "pivot": {
+        "x": 0.547486033519553,
+        "y": 0.47058823529411764
+      }
+    },
+    "colossal-sword-crater-shockwave/002": {
+      "atlas": "van-kiem-metal-lightning",
+      "page": "van-kiem-metal-lightning-0.webp",
+      "frame": {
+        "x": 1103,
+        "y": 752,
+        "w": 320,
+        "h": 325
+      },
+      "spriteSourceSize": {
+        "x": 9,
+        "y": 0,
+        "w": 320,
+        "h": 325
+      },
+      "sourceSize": {
+        "w": 331,
+        "h": 331
+      },
+      "plane": "mixed",
+      "mediaId": "273bdf17-4538-421d-891e-be75ef5b736d"
+    },
+    "cyan-lightning-embers-smoke/011": {
+      "atlas": "van-kiem-metal-lightning",
+      "page": "van-kiem-metal-lightning-0.webp",
+      "frame": {
+        "x": 1425,
+        "y": 752,
+        "w": 360,
+        "h": 251
+      },
+      "spriteSourceSize": {
+        "x": 101,
+        "y": 118,
+        "w": 360,
+        "h": 251
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 512
+      },
+      "plane": "screen",
+      "mediaId": "studio-vktm-s4-20261204",
+      "pivot": {
+        "x": 0.4305555555555556,
+        "y": 0.549800796812749
+      }
+    },
+    "cyan-lightning-embers-smoke/010": {
+      "atlas": "van-kiem-metal-lightning",
+      "page": "van-kiem-metal-lightning-0.webp",
+      "frame": {
+        "x": 2,
+        "y": 1204,
+        "w": 377,
+        "h": 237
+      },
+      "spriteSourceSize": {
+        "x": 55,
+        "y": 130,
+        "w": 377,
+        "h": 237
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 512
+      },
+      "plane": "screen",
+      "mediaId": "studio-vktm-s4-20261204",
+      "pivot": {
+        "x": 0.53315649867374,
+        "y": 0.5316455696202531
+      }
+    },
+    "cyan-lightning-embers-smoke/012": {
+      "atlas": "van-kiem-metal-lightning",
+      "page": "van-kiem-metal-lightning-0.webp",
+      "frame": {
+        "x": 381,
+        "y": 1204,
+        "w": 380,
+        "h": 234
+      },
+      "spriteSourceSize": {
+        "x": 78,
+        "y": 127,
+        "w": 380,
+        "h": 234
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 512
+      },
+      "plane": "screen",
+      "mediaId": "studio-vktm-s4-20261204",
+      "pivot": {
+        "x": 0.46842105263157896,
+        "y": 0.5512820512820513
+      }
+    },
+    "cyan-lightning-embers-smoke/014": {
+      "atlas": "van-kiem-metal-lightning",
+      "page": "van-kiem-metal-lightning-0.webp",
+      "frame": {
+        "x": 763,
+        "y": 1204,
+        "w": 451,
+        "h": 134
+      },
+      "spriteSourceSize": {
+        "x": 31,
+        "y": 203,
+        "w": 451,
+        "h": 134
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 512
+      },
+      "plane": "screen",
+      "mediaId": "studio-vktm-s4-20261204",
+      "pivot": {
+        "x": 0.49889135254988914,
+        "y": 0.39552238805970147
+      }
+    },
+    "cyan-lightning-embers-smoke/008": {
+      "atlas": "van-kiem-metal-lightning",
+      "page": "van-kiem-metal-lightning-0.webp",
+      "frame": {
+        "x": 1216,
+        "y": 1204,
+        "w": 44,
+        "h": 57
+      },
+      "spriteSourceSize": {
+        "x": 239,
+        "y": 228,
+        "w": 44,
+        "h": 57
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 512
+      },
+      "plane": "screen",
+      "mediaId": "studio-vktm-s4-20261204",
+      "pivot": {
+        "x": 0.38636363636363635,
+        "y": 0.49122807017543857
+      }
+    },
+    "cyan-lightning-embers-smoke/009": {
+      "atlas": "van-kiem-metal-lightning",
+      "page": "van-kiem-metal-lightning-0.webp",
+      "frame": {
+        "x": 1262,
+        "y": 1204,
+        "w": 39,
+        "h": 57
+      },
+      "spriteSourceSize": {
+        "x": 235,
+        "y": 228,
+        "w": 39,
+        "h": 57
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 512
+      },
+      "plane": "screen",
+      "mediaId": "studio-vktm-s4-20261204",
+      "pivot": {
+        "x": 0.5384615384615384,
+        "y": 0.49122807017543857
+      }
+    },
+    "bagua-taiji-circle/000": {
+      "atlas": "van-kiem-ground-marks",
+      "page": "van-kiem-ground-marks-0.webp",
+      "frame": {
+        "x": 2,
+        "y": 2,
+        "w": 827,
+        "h": 839
+      },
+      "spriteSourceSize": {
+        "x": 1,
+        "y": 0,
+        "w": 827,
+        "h": 839
+      },
+      "sourceSize": {
+        "w": 836,
+        "h": 842
+      },
+      "plane": "ground",
+      "mediaId": "cb4cbdd5-dc06-42f6-b4db-dc01812b82e4"
+    }
+  }
+}
