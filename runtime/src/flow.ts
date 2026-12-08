@@ -1,4 +1,4 @@
-// Copyright (c) 2026 lenhonbp <lenhonbp@gmail.com> — https://github.com/lenhonbp/pixijs-skill-vfx
+// Copyright (c) 2026 Le Nhon Studio <contact@lenhon.dev> — https://github.com/lenhonbp/pixijs-skill-vfx
 // SPDX-License-Identifier: MIT
 // Flowmap ribbons: high-velocity energy, flame and wind trails from ONE small energy texture and ONE 128x128 wrapping noise
 // texture, animated on the GPU instead of baked into dozens of frames. Pixi 8 + WebGL only (see FlowTrail.supported).

@@ -1,4 +1,4 @@
-// Copyright (c) 2026 lenhonbp <lenhonbp@gmail.com> — https://github.com/lenhonbp/pixijs-skill-vfx
+// Copyright (c) 2026 Le Nhon Studio <contact@lenhon.dev> — https://github.com/lenhonbp/pixijs-skill-vfx
 // SPDX-License-Identifier: MIT
 // Normalized anchor map: points on a unit as fractions of its height (x forward along its aim, y up from the feet),
 // so any sprite, billboard or skeleton can tell a pack where it casts from. See docs/pack-format.md#anchors.

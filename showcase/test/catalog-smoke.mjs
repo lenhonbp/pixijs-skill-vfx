@@ -1,4 +1,4 @@
-// Copyright (c) 2026 lenhonbp <lenhonbp@gmail.com> — MIT
+// Copyright (c) 2026 Le Nhon Studio <contact@lenhon.dev> — MIT
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 

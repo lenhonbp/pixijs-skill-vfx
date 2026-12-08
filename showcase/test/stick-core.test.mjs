@@ -1,4 +1,4 @@
-// Copyright (c) 2026 lenhonbp <lenhonbp@gmail.com> — MIT
+// Copyright (c) 2026 Le Nhon Studio <contact@lenhon.dev> — MIT
 // The stick figure's renderer-free core: walking never slides a foot, the same inputs always solve to the same joints, the limbs layer by facing,
 // the face shows only where it faces the camera, and a cast's right hand reaches the pack's anchor in all eight facings.
 import test from 'node:test';

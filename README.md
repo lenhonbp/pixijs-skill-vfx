@@ -142,7 +142,7 @@ and the Lenhon.dev hub is at [https://lenhon.dev](https://lenhon.dev). This repo
 
 ## License
 
-© 2026 lenhonbp <lenhonbp@gmail.com> · [MIT license](LICENSE).
+© 2026 Le Nhon Studio <contact@lenhon.dev> · [MIT license](LICENSE).
 The runtime, showcase code, Free collection and public format examples are MIT
 licensed. Keep the copyright and license notice when redistributing runtime code.
 Character artwork (c) 2026 lenhonbp; excluded from the MIT licence.

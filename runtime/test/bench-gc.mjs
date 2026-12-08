@@ -1,4 +1,4 @@
-// Copyright (c) 2026 lenhonbp <lenhonbp@gmail.com> — https://github.com/lenhonbp/pixijs-skill-vfx
+// Copyright (c) 2026 Le Nhon Studio <contact@lenhon.dev> — https://github.com/lenhonbp/pixijs-skill-vfx
 // SPDX-License-Identifier: MIT
 // Headless stress benchmark of the player: allocation, GC and frame time with 50-100 concurrent skill instances, gated.
 // Not part of `check:runtime` (it takes a few minutes and measures rather than tests).

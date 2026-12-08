@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Copyright (c) 2026 lenhonbp <lenhonbp@gmail.com> — https://github.com/lenhonbp/pixijs-skill-vfx
+// Copyright (c) 2026 Le Nhon Studio <contact@lenhon.dev> — https://github.com/lenhonbp/pixijs-skill-vfx
 // SPDX-License-Identifier: MIT
 // Checks that a remote copy of the Free packs (CDN/R2/other) matches index.json: every listed file
 // exists with the exact byte size, and the host answers browser requests from the showcase origin.

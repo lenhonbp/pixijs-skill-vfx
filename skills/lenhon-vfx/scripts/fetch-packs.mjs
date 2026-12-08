@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Copyright (c) 2026 lenhonbp <lenhonbp@gmail.com> — https://github.com/lenhonbp/pixijs-skill-vfx
+// Copyright (c) 2026 Le Nhon Studio <contact@lenhon.dev> — https://github.com/lenhonbp/pixijs-skill-vfx
 // SPDX-License-Identifier: MIT
 // Downloads free Lenhon VFX packs into a project. Node 18+, no dependencies.
 import { mkdir, writeFile } from 'node:fs/promises';

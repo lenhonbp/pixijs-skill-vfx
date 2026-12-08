@@ -1,4 +1,4 @@
-// Copyright (c) 2026 lenhonbp <lenhonbp@gmail.com> — https://github.com/lenhonbp/pixijs-skill-vfx
+// Copyright (c) 2026 Le Nhon Studio <contact@lenhon.dev> — https://github.com/lenhonbp/pixijs-skill-vfx
 // SPDX-License-Identifier: MIT
 // Batched ramp quads: every ramp (energy) layer of every active playback that shares an atlas sheet, a blend and a parent is
 // written into ONE dynamic mesh, so N playbacks cost one draw call per sheet instead of one per playback. Quads carry their

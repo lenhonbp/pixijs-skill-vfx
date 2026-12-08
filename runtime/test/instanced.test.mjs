@@ -1,4 +1,4 @@
-// Copyright (c) 2026 lenhonbp <lenhonbp@gmail.com> — MIT
+// Copyright (c) 2026 Le Nhon Studio <contact@lenhon.dev> — MIT
 // Compatibility of the published instanced packs (showcase/src/instanced-catalog.json) with runtime/src/instanced.ts.
 // Reads the containers from INSTANCED_DIR when set (an unpacked release), else from the immutable CDN release itself.
 import assert from 'node:assert/strict';

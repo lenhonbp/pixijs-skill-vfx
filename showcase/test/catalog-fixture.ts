@@ -1,4 +1,4 @@
-// Copyright (c) 2026 lenhonbp <lenhonbp@gmail.com> — MIT
+// Copyright (c) 2026 Le Nhon Studio <contact@lenhon.dev> — MIT
 // Test-only view fixture. Never imported by the production showcase.
 import { resolveCatalog } from '../src/catalog';
 import type { CatalogCollection, CatalogProduct, PremiumProductDefinition } from '../src/catalog';

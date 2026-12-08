@@ -1,4 +1,4 @@
-// Copyright (c) 2026 lenhonbp <lenhonbp@gmail.com> — MIT
+// Copyright (c) 2026 Le Nhon Studio <contact@lenhon.dev> — MIT
 // Storefront metadata only. Playback manifests remain in packs/free/index.json.
 import importedCatalog from './catalog-data.json';
 

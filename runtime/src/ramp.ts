@@ -1,4 +1,4 @@
-// Copyright (c) 2026 lenhonbp <lenhonbp@gmail.com> — https://github.com/lenhonbp/pixijs-skill-vfx
+// Copyright (c) 2026 Le Nhon Studio <contact@lenhon.dev> — https://github.com/lenhonbp/pixijs-skill-vfx
 // SPDX-License-Identifier: MIT
 // 1D gradient ramps (look-up tables). A pack baked with `--mono` stores its energy layers as a luminance mask; the shader reads
 // the mask as a position along a ramp, so one atlas plays as any element. All ramps live as rows of ONE 256 x 64 texture, so
