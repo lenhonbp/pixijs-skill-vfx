@@ -1,0 +1,31 @@
+{
+  "source": "lenhonbp/pixijs-vfx-factory (private), commit ab3649e, copied by hand",
+  "date": "2026-12-08",
+  "hitStop": {
+    "bytesPerFrame": 0,
+    "method": "Node with --expose-gc, the hit-stop clock in VfxWorld.update with a freeze every 23 frames",
+    "file": "tests/hit-stop-refresh-rates.test.mjs"
+  },
+  "device": {
+    "device": "iPhone 13 mini (A15)",
+    "browser": "Safari",
+    "runSeconds": 300,
+    "spikeGateMs": 24,
+    "driftGateMs": 5,
+    "firstRun": "2026-12-02",
+    "passed": false,
+    "spikesMs": [33, 34, 50],
+    "audioOffsetMs": 19.44,
+    "file": "docs/ink-a15-device-audit.md, review/ink-frame-driver.test.mjs, review/ink-foley-schedule.ts"
+  },
+  "audio": {
+    "asset": "Ultimate Sword Domain",
+    "targetLufs": -14,
+    "lufs": [-14, -13.9892, -13.9892, -13.9982],
+    "truePeakDbtp": [-2.0498, -1.1711, -1.1711, -1.8085],
+    "formats": ["WAV", "WebM", "Opus", "MP3"],
+    "peakGateDbtp": -1,
+    "preRollMs": 250,
+    "file": "assets/ultimate-sword-domain/staging-crown-phone-v1/audio/sword-domain-audio.json"
+  }
+}

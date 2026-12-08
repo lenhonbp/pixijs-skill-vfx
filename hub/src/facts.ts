@@ -4,15 +4,19 @@
 //   - Zero-GC: benchmarks/zero-gc.md, written by `npm run bench:zero-gc`.
 //   - Iso Props: src/data/props-facts.json, refreshed from the live catalogue by scripts/sync-props-facts.mjs before each build.
 //   - VRAM: src/data/vram-check.json, copied from the Isobaker release check (that repository is private).
+//   - Device, audio and hit-stop: src/data/factory-facts.json, copied from the VFX factory (also private). Each value names the
+//     file it was read from, and the date says when it was copied.
 import { readFileSync } from 'node:fs';
+import factoryFacts from './data/factory-facts.json' with { type: 'json' };
 import propsFacts from './data/props-facts.json' with { type: 'json' };
 import vramCheck from './data/vram-check.json' with { type: 'json' };
 
 export interface Facts {
   vfx: { effects: number };
   props: { packs: number; models: number; collections: number; checked: string };
-  gc: { gate: number; worst: number; rows: number; runs: number; packs: number; casts: number[]; frames: number; date: string; runtime: string; pixi: string; browser: string };
+  gc: { gate: number; worst: number; best: number; zeroRows: number; rows: number; runs: number; packs: number; casts: number[]; frames: number; date: string; runtime: string; pixi: string; browser: string };
   vram: { budgetBytes: number; checked: number; under: number; exceptions: number; date: string };
+  factory: typeof factoryFacts;
 }
 
 const readJson = (url: URL) => JSON.parse(readFileSync(url, 'utf8'));
@@ -31,10 +35,11 @@ export function zeroGc(markdown: string): Facts['gc'] {
   if (result[1] !== 'PASS') throw new Error('benchmarks/zero-gc.md does not record a PASS');
   const rows = [...markdown.matchAll(/^\| (\d+) \| ([\w@.-]+\.vfxb) \| (\d+) \| ([\d.]+) B\/frame \|.*\| PASS \|$/gm)];
   if (rows.length !== Number(result[2])) throw new Error(`benchmarks/zero-gc.md: ${rows.length} PASS rows, the result says ${result[2]}`);
-  const worst = Math.max(...rows.map(r => Number(r[4])));
+  const values = rows.map(r => Number(r[4]));
+  const worst = Math.max(...values);
   if (!(worst < gate)) throw new Error('benchmarks/zero-gc.md: a row is over the gate');
   return {
-    gate, worst, rows: rows.length, frames, date: head[1], runtime: head[2], pixi: head[3], browser: head[4],
+    gate, worst, best: Math.min(...values), zeroRows: values.filter(v => v === 0).length, rows: rows.length, frames, date: head[1], runtime: head[2], pixi: head[3], browser: head[4],
     runs: new Set(rows.map(r => r[1])).size, packs: new Set(rows.map(r => r[2])).size,
     casts: [...new Set(rows.map(r => Number(r[3])))].sort((a, b) => a - b),
   };
@@ -50,10 +55,17 @@ export function facts(): Facts {
   if (!(packs > 0 && models >= packs && collections > 0)) throw new Error('src/data/props-facts.json is not a usable snapshot');
   const { budgetBytes, checked: atlases, under, exceptions, date } = vramCheck;
   if (under + exceptions !== atlases || budgetBytes !== 45 * 1024 * 1024) throw new Error('src/data/vram-check.json does not add up');
+  const { device, audio } = factoryFacts;
+  // The device gate is reported as it stands: a pass may only be claimed by changing `passed`, and a failed run must name its spikes.
+  if (device.passed !== false && device.passed !== true) throw new Error('src/data/factory-facts.json: device.passed must be true or false');
+  if (!device.passed && !device.spikesMs.every(ms => ms >= device.spikeGateMs)) throw new Error('src/data/factory-facts.json: recorded spikes must be at or over the gate');
+  if (audio.lufs.length !== audio.formats.length || audio.truePeakDbtp.length !== audio.formats.length) throw new Error('src/data/factory-facts.json: one loudness reading per format');
+  if (!audio.truePeakDbtp.every(db => db < audio.peakGateDbtp)) throw new Error('src/data/factory-facts.json: a format is over the true-peak gate');
   return {
     vfx: { effects },
     props: { packs, models, collections, checked },
     gc,
     vram: { budgetBytes, checked: atlases, under, exceptions, date },
+    factory: factoryFacts,
   };
 }

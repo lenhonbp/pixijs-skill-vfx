@@ -1,7 +1,7 @@
 // The profile page, rendered at build time for each language: index.html is English, vi/index.html Vietnamese. Every word
 // comes from content.ts and every number from facts.ts, so the two pages carry the same sections, links and figures.
 // The output is plain HTML and CSS: src/main.ts only adds the menu, the copy buttons and the card spotlight.
-import { copy, tools, type Badge, type Copy, type Fact, type Lang, type Project, type SplitRow } from './content.ts';
+import { copy, names, sections, studioName, tools, type Badge, type Copy, type Fact, type Lang, type Project, type SplitRow, type Standard } from './content.ts';
 import type { Facts } from './facts.ts';
 import { site } from './site.config.ts';
 
@@ -28,6 +28,15 @@ const paths = {
   pin: '<path d="M8 14.5s4.75-4.1 4.75-7.75a4.75 4.75 0 0 0-9.5 0C3.25 10.4 8 14.5 8 14.5Z"/><circle cx="8" cy="6.75" r="1.75"/>',
   open: '<rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 4.85-.85"/>',
   menu: '<path d="M2.5 5h11M2.5 11h11"/>',
+  bot: '<rect x="2.5" y="5" width="11" height="8" rx="2"/><path d="M8 5V2.5M5.75 9h.01M10.25 9h.01"/>',
+  user: '<circle cx="8" cy="5.5" r="2.75"/><path d="M2.75 14a5.25 5.25 0 0 1 10.5 0"/>',
+  repo: '<path d="M4 2.5h8.5v11H4A1.5 1.5 0 0 1 2.5 12V4A1.5 1.5 0 0 1 4 2.5Z"/><path d="M2.5 12A1.5 1.5 0 0 1 4 10.5h8.5"/>',
+  gpu: '<rect x="3.5" y="3.5" width="9" height="9" rx="1.5"/><rect x="6" y="6" width="4" height="4" rx=".5"/><path d="M6 1.5v2M10 1.5v2M6 12.5v2M10 12.5v2M1.5 6h2M1.5 10h2M12.5 6h2M12.5 10h2"/>',
+  globe: '<circle cx="8" cy="8" r="6.25"/><path d="M1.75 8h12.5M8 1.75c1.75 1.75 2.5 3.9 2.5 6.25S9.75 12.5 8 14.25C6.25 12.5 5.5 10.35 5.5 8S6.25 3.5 8 1.75Z"/>',
+  heart: '<path d="M8 13.5S2 10 2 5.9A3.1 3.1 0 0 1 8 4.4a3.1 3.1 0 0 1 6 1.5C14 10 8 13.5 8 13.5Z"/>',
+  gauge: '<path d="M2.5 11a5.5 5.5 0 1 1 11 0"/><path d="m8 11 2.5-3.5"/>',
+  wave: '<path d="M1.5 8h1.5l1.5-4 2 8 2-10 2 9 1.5-3h2.5"/>',
+  layers: '<path d="m8 2 6 3.25L8 8.5 2 5.25Z"/><path d="m2 8 6 3.25L14 8M2 10.75 8 14l6-3.25"/>',
 } as const;
 const icon = (name: keyof typeof paths, size = 16, cls = '') =>
   `<svg viewBox="0 0 16 16" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${cls ? ` class="${cls}"` : ''}>${paths[name]}</svg>`;
@@ -41,23 +50,24 @@ export const images = {
   og: { path: '/og.jpg', width: 1200, height: 630 },
 } as const;
 
-/** The section anchors, in page order. check-dist and the tests hold both pages to it. */
-export const sections = ['work', 'impact', 'evidence', 'roadmap', 'about', 'contact'] as const;
+export { sections };
 /** The header carries the main stops only. The menu on phones lists every section. */
-const headerNav = ['work', 'evidence', 'roadmap', 'about'] as const;
+const headerNav = ['studio', 'work', 'pipeline', 'standards', 'infrastructure'] as const;
 
 function head(lang: Lang, c: Copy, media: (p: string) => string) {
   const url = site.url + href(lang);
   const og = site.url + media(images.og.path);
   const person = {
-    '@type': 'Person', '@id': `${site.url}/#person`, name: c.name, alternateName: c.name === site.names.en ? site.names.vi : site.names.en,
+    '@type': 'Person', '@id': `${site.url}/#person`, name: c.name, alternateName: names[lang === 'en' ? 'vi' : 'en'],
+    jobTitle: 'Technical Founder & Lead Architect', worksFor: { '@id': `${site.url}/#studio` },
     url: `${site.url}/`, email: `mailto:${site.email}`, sameAs: [site.github],
-    knowsAbout: ['Isometric game art', 'Visual effects', 'PixiJS', 'Blender', 'WebGL', 'AI-assisted development'],
+    knowsAbout: ['Real-time graphics', 'Isometric game art', 'Visual effects', 'PixiJS', 'WebGL', 'WebGPU', 'Blender', 'AI agent orchestration'],
   };
   const graph = {
     '@context': 'https://schema.org',
     '@graph': [
       person,
+      { '@type': 'Organization', '@id': `${site.url}/#studio`, name: studioName, url: `${site.url}/`, founder: { '@id': `${site.url}/#person` }, email: `mailto:${site.email}` },
       { '@type': 'ProfilePage', '@id': `${url}#page`, url, name: c.title, description: c.description, inLanguage: lang, mainEntity: { '@id': `${site.url}/#person` } },
       { '@type': 'WebSite', name: 'Iso Props', url: `${site.props}/`, creator: { '@id': `${site.url}/#person` }, license: `${site.props}/giay-phep/` },
       { '@type': 'WebSite', name: 'VFX Store', url: `${site.vfx}/`, creator: { '@id': `${site.url}/#person` } },
@@ -156,6 +166,7 @@ function hero(c: Copy) {
             <a href="#contact" class="pill rise">
               <span class="pill-dot" aria-hidden="true"></span>${t(h.pill)}${icon('arrow', 13, 'arrow')}
             </a>
+            <p class="byline rise"><span class="byline-name">${esc(c.name)}</span><span class="byline-role">${t(h.role)}</span></p>
             <h1 id="hero-title" class="hero-title"><span>${t(h.title[0])}</span> <span class="hero-accent">${t(h.title[1])}</span></h1>
             <p class="hero-lede rise rise-1">${t(h.lede)}</p>
             <div class="rise rise-2 mt-9 flex flex-wrap items-center gap-3">
@@ -182,62 +193,97 @@ function hero(c: Copy) {
 
 function project(p: Project, image: string, size: { width: number; height: number }) {
   return `<article class="card card-lift project" data-spot>
-            <div class="project-media"><img src="${image}" width="${size.width}" height="${size.height}" alt="${t(p.image!.alt)}" loading="lazy" decoding="async"></div>
+            <div class="project-media"><img src="${image}" width="${size.width}" height="${size.height}" alt="${t(p.image.alt)}" loading="lazy" decoding="async"></div>
             <div class="project-body">
               <div class="flex flex-wrap items-center gap-2">${p.badges.map(badge).join('')}</div>
               <h3 class="project-title">${t(p.name)}</h3>
-              <p class="project-host">${t(p.host!)}</p>
+              <p class="project-host">${t(p.host)}</p>
               <p class="project-text">${t(p.body)}</p>${p.target ? `
               <div class="target">${icon('target', 18)}<div><p class="target-label">${t(p.target.label)}</p><p class="target-note">${t(p.target.note)}</p></div></div>` : ''}
               ${facts(p.facts, 'facts')}
-              <p class="licence">${t(p.licence!)}</p>
+              <p class="licence">${t(p.licence)}</p>
               <p class="project-links">${p.links.map(([label, url], i) => `<a href="${esc(url)}" class="btn ${i ? 'btn-ghost' : 'btn-primary'}" ${ext}>${t(label)}${icon('out', 13, 'arrow')}</a>`).join('')}</p>
             </div>
           </article>`;
 }
 
+function studio(c: Copy) {
+  const s = c.studio;
+  return `<section id="studio" class="section" aria-labelledby="studio-title">
+      <div class="shell">
+        ${heading('studio', s.kicker, s.title, s.intro)}
+        <ul class="mt-14 grid grid-cols-1 gap-5 lg:grid-cols-3">${s.agents.map(a => `
+          <li class="card agent${a.human ? ' agent-human' : ''}" data-spot>
+            <div class="flex items-center gap-3"><span class="feature-icon">${icon(a.human ? 'user' : 'bot', 18)}</span><div><h3 class="agent-name">${esc(a.name)}</h3><p class="agent-role">${t(a.role)}</p></div></div>
+            <p class="agent-body">${t(a.body)}</p>
+          </li>`).join('')}
+        </ul>
+        <ol class="flow">${s.flow.map(x => `<li>${t(x)}</li>`).join('')}</ol>
+        <p class="flow-rule">${icon('lock', 14)}${t(s.rule)}</p>
+      </div>
+    </section>`;
+}
+
 function work(c: Copy, media: (p: string) => string) {
-  const w = c.work, b = w.baker;
+  const w = c.work;
   return `<section id="work" class="section" aria-labelledby="work-title">
       <div class="shell">
         ${heading('work', w.kicker, w.title, w.intro)}
-        <p class="group-label"><span class="split-swatch free" aria-hidden="true"></span>${t(w.freeGroup)}</p>
+        <p class="group-label"><span class="split-swatch free" aria-hidden="true"></span>${t(w.productsGroup)}</p>
         <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
           ${project(w.props, media(images.props.path), images.props)}
           ${project(w.vfx, media(images.vfx.path), images.vfx)}
         </div>
-        <p class="group-label">${icon('lock', 13)}${t(w.privateGroup)}</p>
-        <article class="card project-private" data-spot>
-          <div class="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-12">
-            <div>
-              <div class="flex flex-wrap items-center gap-3"><h3 class="project-title mt-0">${t(b.name)}</h3>${b.badges.map(badge).join('')}</div>
-              <p class="project-text">${t(b.body)}</p>
-              ${facts(b.facts, 'facts')}
-            </div>
-            <ol class="steps">${b.steps!.map(s => `<li>${t(s)}</li>`).join('')}</ol>
-          </div>
-        </article>
-      </div>
-    </section>`;
-}
-
-function impact(c: Copy) {
-  const glyphs = ['coin', 'phone', 'pin', 'open'] as const;
-  return `<section id="impact" class="section" aria-labelledby="impact-title">
-      <div class="shell">
-        ${heading('impact', c.impact.kicker, c.impact.title)}
-        <ul class="mt-14 grid grid-cols-1 gap-5 sm:grid-cols-2">${c.impact.points.map((p, i) => `
-          <li class="card feature" data-spot><span class="feature-icon">${icon(glyphs[i] ?? 'open', 18)}</span><h3>${t(p.title)}</h3><p>${t(p.body)}</p></li>`).join('')}
+        <p class="group-label">${icon('repo', 13)}${t(w.reposGroup)}</p>
+        <ul class="repos">${w.repos.map(r => {
+          const inner = `<span class="repo-icon">${icon(r.href ? 'repo' : 'lock', 15)}</span><span class="min-w-0 flex-1"><span class="flex flex-wrap items-center gap-2"><span class="repo-name">${esc(r.name)}</span>${badge(r.badge)}</span><span class="repo-meta">${t(r.meta)}</span><span class="repo-body">${t(r.body)}</span></span>`;
+          return `
+          <li>${r.href ? `<a href="${esc(r.href)}" class="card repo" data-spot ${ext}>${inner}${icon('out', 14, 'repo-out')}</a>` : `<div class="card repo repo-private" data-spot>${inner}</div>`}</li>`;
+        }).join('')}
         </ul>
+        <p class="gates">${t(w.reposNote)}</p>
       </div>
     </section>`;
 }
 
-function evidence(c: Copy) {
-  const e = c.evidence;
-  return `<section id="evidence" class="section" aria-labelledby="evidence-title">
+function pipeline(c: Copy) {
+  const p = c.pipeline;
+  return `<section id="pipeline" class="section" aria-labelledby="pipeline-title">
       <div class="shell">
-        ${heading('evidence', e.kicker, e.title, e.intro)}
+        ${heading('pipeline', p.kicker, p.title, p.intro)}
+        <ol class="stage-gates">${p.gates.map((g, i) => `
+          <li class="card stage" data-spot>
+            <div>
+              <p class="stage-num">${t(p.gate)} ${String(i + 1).padStart(2, '0')}</p>
+              <h3 class="stage-name">${t(g.name)}</h3>
+              <p class="stage-label">${t(g.label)}</p>
+            </div>
+            <div>
+              <p class="stage-body">${t(g.body)}</p>
+              <ul class="stage-checks">${g.checks.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+            </div>
+          </li>`).join('')}
+        </ol>
+        <p class="gates">${t(p.note)}</p>
+      </div>
+    </section>`;
+}
+
+function standard(s: Standard, glyph: keyof typeof paths) {
+  return `<article class="card standard" data-spot>
+            <div class="flex flex-wrap items-center justify-between gap-3"><span class="feature-icon">${icon(glyph, 18)}</span>${badge(s.badge)}</div>
+            <h3 class="standard-title">${t(s.title)}</h3>
+            <p class="standard-body">${t(s.body)}</p>
+            <dl class="spec spec-compact">${s.rows.map(([k, v]) => `<div><dt>${t(k)}</dt><dd>${t(v)}</dd></div>`).join('')}</dl>
+            <p class="measure-source">${icon(s.source.includes('MIT') ? 'code' : 'lock', 12)}${t(s.source)}</p>
+          </article>`;
+}
+
+function standards(c: Copy) {
+  const e = c.standards;
+  return `<section id="standards" class="section" aria-labelledby="standards-title">
+      <div class="shell">
+        ${heading('standards', e.kicker, e.title, e.intro)}
         <div class="mt-14 grid grid-cols-1 gap-5 lg:grid-cols-2">${e.measures.map(m => `
           <article class="card measure" data-spot>
             <h3 class="measure-label">${t(m.label)}</h3>
@@ -247,8 +293,27 @@ function evidence(c: Copy) {
             <p class="measure-source">${m.sourceHref ? `<a href="${esc(m.sourceHref)}" ${ext}>${t(m.source)}${icon('out', 12)}</a>` : `${icon('lock', 12)}${t(m.source)}`}</p>
           </article>`).join('')}
         </div>
+        <div class="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-3">
+          ${e.items.map((s, i) => standard(s, (['gauge', 'wave', 'layers'] as const)[i] ?? 'gauge')).join('\n          ')}
+        </div>
         <div class="callout">${icon('phone', 20)}<div><p class="callout-title">${t(e.callout.title)}</p><p class="callout-body">${t(e.callout.body)}</p></div></div>
-        <p class="gates">${t(e.gates)}</p>
+      </div>
+    </section>`;
+}
+
+function infrastructure(c: Copy) {
+  const x = c.infrastructure;
+  const glyphs = ['gpu', 'globe', 'heart'] as const;
+  return `<section id="infrastructure" class="section" aria-labelledby="infrastructure-title">
+      <div class="shell">
+        ${heading('infrastructure', x.kicker, x.title, x.intro)}
+        <ul class="mt-14 grid grid-cols-1 gap-5 lg:grid-cols-3">${x.needs.map((p, i) => `
+          <li class="card feature${i ? '' : ' feature-lead'}" data-spot><span class="feature-icon">${icon(glyphs[i] ?? 'globe', 18)}</span><h3>${t(p.title)}</h3><p>${t(p.body)}</p></li>`).join('')}
+        </ul>
+        <div class="card deliverables" data-spot>
+          <h3 class="split-title">${t(x.deliverables.title)}</h3>
+          <ul class="deliverables-list">${x.deliverables.items.map(i => `<li>${icon('check', 15)}<span>${t(i)}</span></li>`).join('')}</ul>
+        </div>
       </div>
     </section>`;
 }
@@ -327,9 +392,11 @@ function body(lang: Lang, c: Copy, media: (p: string) => string) {
   ${header(lang, c)}
   <main id="main">
     ${hero(c)}
+    ${studio(c)}
     ${work(c, media)}
-    ${impact(c)}
-    ${evidence(c)}
+    ${pipeline(c)}
+    ${standards(c)}
+    ${infrastructure(c)}
     ${roadmap(c)}
     ${about(c)}
     ${contact(c)}

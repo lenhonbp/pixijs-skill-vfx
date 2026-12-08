@@ -59,23 +59,42 @@ for (const lang of ['en', 'vi']) {
     assert.equal((page.match(/<script type="module"/g) ?? []).length, 1);
   });
 
-  test(`${lang}: the maker is named as the language writes it, with no job title the work does not back`, () => {
-    const name = { en: 'Le Nhon', vi: 'Lê Nhơn' }[lang], other = { en: 'Lê Nhơn', vi: 'Le Nhon' }[lang];
+  test(`${lang}: the founder is named as the language writes it, with the role the studio backs`, () => {
+    const name = { en: 'Le Thanh Nhon', vi: 'Lê Thanh Nhơn' }[lang], other = { en: 'Lê Thanh Nhơn', vi: 'Le Thanh Nhon' }[lang];
     const body = visible(page);
     assert.ok(new RegExp(`<title>${name} · `).test(page), 'the title does not open with the name');
     assert.ok(page.includes(`<meta name="author" content="${name}">`));
+    assert.ok(page.includes(`<span class="byline-name">${name}</span>`), 'the hero does not name the founder');
     assert.ok(page.includes(`<h2 id="about-title" class="section-title">${name}</h2>`), 'the About heading is not the name');
     assert.ok(body.includes(`© 2026 ${name}`), 'the footer does not credit the name');
     assert.ok(!body.includes(other), `the visible page uses the other language's spelling, ${other}`);
-    const ld = JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(page)[1])['@graph'][0];
-    assert.equal(ld.name, name); assert.equal(ld.alternateName, other); assert.equal(ld.jobTitle, undefined);
-    assert.ok(!/graphics engineer|technical artist|kỹ sư đồ họa|kỹ sư đồ hoạ/i.test(page), 'a job title came back');
+    const graph = JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(page)[1])['@graph'];
+    const person = graph.find(n => n['@type'] === 'Person'), studio = graph.find(n => n['@type'] === 'Organization');
+    assert.equal(person.name, name); assert.equal(person.alternateName, other);
+    assert.equal(person.jobTitle, 'Technical Founder & Lead Architect');
+    assert.equal(studio.name, 'Le Nhon Studio'); assert.equal(person.worksFor['@id'], studio['@id']); assert.equal(studio.founder['@id'], person['@id']);
+    assert.ok(!/graphics engineer|technical artist|kỹ sư đồ họa|kỹ sư đồ hoạ/i.test(page), 'a job title the work does not back came back');
   });
 
-  test(`${lang}: the page says the work is made with AI tools and reviewed by the maker`, () => {
+  test(`${lang}: the page says AI agents do the production work and the founder signs off`, () => {
     const c = copy(lang, f, links);
-    assert.match(c.hero.lede, /AI/); assert.match(c.description, /AI/);
-    assert.match(c.about.paragraphs.join(' '), lang === 'en' ? /build with AI[\s\S]*decide what ships/ : /làm cùng AI[\s\S]*quyết định cái gì được phát hành/);
+    assert.match(c.hero.lede, /AI agent/); assert.match(c.description, /AI agent/);
+    assert.match(c.about.paragraphs.join(' '), lang === 'en' ? /AI agents write the code[\s\S]*nothing ships without passing the gates and my review/ : /AI agent viết code[\s\S]*không gì được phát hành nếu chưa qua các cổng và chưa được tôi duyệt/);
+    const studio = section(page, 'studio');
+    assert.equal((studio.match(/<li class="card agent/g) ?? []).length, 3);
+    assert.equal((studio.match(/class="card agent agent-human"/g) ?? []).length, 1, 'one human architect');
+    for (const agent of ['Devin', 'Dot']) assert.ok(visible(studio).includes(agent), `${agent} is missing`);
+    assert.equal((between(studio, '<ol class="flow">', '</ol>').match(/<li>/g) ?? []).length, 4);
+  });
+
+  test(`${lang}: no claim the code does not back`, () => {
+    const text = visible(page);
+    // 8 view directions, not 16. No audio buffer pool or named sync protocol exists. Preflight checks footing and seams, not watertightness.
+    assert.ok(!/\b16 (directions|views|hướng)|AAA|SFX Sync Protocol|buffer pool|watertight|kín nước/i.test(text), 'a claim without code behind it');
+    // Zero bytes per frame is claimed only for the hit-stop clock: the whole runtime is reported as its measured range.
+    const zero = [...text.matchAll(/(?<![\d.,])0 B (per frame|mỗi khung hình)/g)];
+    assert.equal(zero.length, 1, 'a zero-allocation claim outside the hit-stop row');
+    assert.ok(text.includes(lang === 'en' ? 'Hit-stop clock: 0 B per frame' : 'Đồng hồ hit-stop: 0 B mỗi khung hình'));
   });
 
   test(`${lang}: the site copy has no semicolons`, () => {
@@ -89,9 +108,8 @@ for (const lang of ['en', 'vi']) {
       : `${n(f.props.packs)} packs, ${n(f.props.models)}+ samples across ${n(f.props.collections)} collections`;
     assert.ok(visible(section(page, 'work')).includes(line), `the Iso Props card lost "${line}"`);
     assert.ok(page.match(/<meta name="description" content="([^"]+)"/)[1].includes(line), 'the description lost the standard wording');
-    // value before label in the markup too, so the hero reads "45 packs, 308+ samples across 7 collections"
-    const hero = visible(between(page, '<ul class="stats', '</ul>'));
-    assert.ok(hero.startsWith(` ${line}`) || hero.startsWith(line), `the hero does not open with "${line}": ${hero.slice(0, 80)}`);
+    // value before label in the markup too, so the hero stat reads "45 packs, 308+ samples across 7 collections"
+    assert.ok(visible(between(page, '<ul class="stats', '</ul>')).includes(line), `the hero stats lost "${line}"`);
     const models = n(f.props.models);
     assert.ok(!new RegExp(`${models}\\+? (collections|bộ sưu tập|models)`).test(visible(page)), 'the sample count is called collections or models');
   });
@@ -112,13 +130,20 @@ for (const lang of ['en', 'vi']) {
     assert.match(priv, /class="badge badge-private"/);
   });
 
-  test(`${lang}: Isobaker is private tooling, named but never linked`, () => {
-    assert.ok(!/iso-prop-tile-baker|isobaker\.pages\.dev/.test(page), 'the private repository or its preview is linked');
-    const card = between(page, 'class="card project-private', '</article>');
-    assert.match(card, /Isobaker/);
-    assert.match(card, lang === 'vi' ? /badge-private">[\s\S]*?Công cụ nội bộ</ : /badge-private">[\s\S]*?Private tooling</);
-    assert.match(visible(card), lang === 'vi' ? /nội bộ độc quyền/ : /proprietary, in-house/);
-    assert.ok(!card.includes('<a '), 'the private project card links somewhere');
+  test(`${lang}: private repositories are named, labelled and never linked`, () => {
+    assert.ok(!/href="[^"]*(?:iso-prop-tile-baker|pixijs-vfx-factory|isobaker\.pages\.dev)/.test(page), 'a private repository or its preview is linked');
+    const repos = between(section(page, 'work'), '<ul class="repos">', '</ul>\n');
+    const rows = repos.match(/<li>[\s\S]*?<\/li>/g) ?? [];
+    assert.equal(rows.length, 3);
+    const byName = name => rows.find(r => r.includes(`<span class="repo-name">${name}`)) ?? '';
+    assert.match(byName('pixijs-skill-vfx'), /<a href="https:\/\/github\.com\/lenhonbp\/pixijs-skill-vfx" class="card repo"/);
+    assert.match(byName('pixijs-skill-vfx'), /badge-mit/);
+    for (const name of ['pixijs-vfx-factory', 'iso-prop-tile-baker']) {
+      const row = byName(name);
+      assert.match(row, /class="card repo repo-private"/, `${name} is not shown as private`);
+      assert.match(row, /class="badge badge-private"/);
+      assert.ok(!row.includes('<a '), `${name} links somewhere`);
+    }
   });
 
   test(`${lang}: the VFX work says it is in development and what it aims for`, () => {
@@ -131,7 +156,7 @@ for (const lang of ['en', 'vi']) {
   test(`${lang}: licences are stated as they are`, () => {
     const text = visible(page);
     assert.match(text, /Isobaker Asset License v1\.0/);
-    assert.match(between(visible(section(page, 'work')), 'VFX Store', 'Isobaker '), /MIT/);
+    assert.match(visible(between(section(page, 'work'), 'VFX Store', '<ul class="repos">')), /MIT/);
     const props = between(text, 'Iso Props', 'VFX Store').replace(/Not open source|Không phải mã nguồn mở/gi, '');
     assert.ok(!/open[- ]source|mã nguồn mở/i.test(props), 'Iso Props is called open source');
   });
@@ -147,26 +172,58 @@ for (const lang of ['en', 'vi']) {
     assert.match(measures[0], /[Hh]eadless/);
     assert.match(measures[1], /Isobaker/);
     for (const part of [f.vram.under, f.vram.checked, f.vram.exceptions]) assert.ok(measures[1].includes(n(part)), `the memory measure lost ${part}`);
-    // the lab-only caveat, next to the numbers and under the hero figures
-    assert.match(section(page, 'evidence'), /<div class="callout">/);
+    // what is not measured yet, next to the numbers, and the lab caveat under the hero figures
+    assert.match(section(page, 'standards'), /<div class="callout">/);
     const note = visible(between(page, '<p class="stats-note">', '</p>'));
     assert.ok(note.includes(f.gc.browser) && note.includes('SwiftShader'), 'the hero note must name the lab environment');
-    assert.match(note, lang === 'vi' ? /thiết bị thật nằm trong lộ trình/ : /Real-device testing is on the roadmap/);
+    assert.ok(note.includes(f.factory.device.device), 'the hero note must name the test phone');
+    assert.match(note, lang === 'vi' ? /chưa qua cổng/ : /has not passed its gate yet/);
   });
 
-  test(`${lang}: the roadmap is a plan, real-device testing first`, () => {
+  test(`${lang}: device results are labelled apart from lab results, and the gate not yet passed says so`, () => {
+    const cards = section(page, 'standards').match(/<article class="card standard"[\s\S]*?<\/article>/g) ?? [];
+    assert.equal(cards.length, 3);
+    const [device, audio, hybrid] = cards;
+    const dev = f.factory.device;
+    assert.equal(dev.passed, false);
+    assert.match(device, /class="badge badge-dev"/);
+    for (const part of [dev.device, dev.browser, n(dev.runSeconds), n(dev.spikeGateMs), ...dev.spikesMs.map(n)]) assert.ok(visible(device).includes(part), `the device card lost ${part}`);
+    assert.match(visible(device), lang === 'vi' ? /Trạng thái Chưa đạt/ : /Status Not passed/);
+    assert.match(audio, /class="badge badge-lab"/);
+    for (const part of ['LUFS', 'dBTP', n(f.factory.audio.preRollMs), n(dev.audioOffsetMs, 2)]) assert.ok(visible(audio).includes(part), `the audio card lost ${part}`);
+    assert.ok(f.factory.audio.truePeakDbtp.every(x => x <= f.factory.audio.peakGateDbtp));
+    assert.match(hybrid, /class="badge badge-live"/);
+  });
+
+  test(`${lang}: the pipeline shows five gates on the canonical camera, with the codes that enforce them`, () => {
+    const stages = section(page, 'pipeline').match(/<li class="card stage"[\s\S]*?<\/ul>\s*<\/div>\s*<\/li>/g) ?? [];
+    assert.equal(stages.length, 5);
+    for (const g of stages) assert.ok((between(g, '<ul class="stage-checks">', '</ul>').match(/<li>/g) ?? []).length >= 2, 'a gate without its checks');
+    assert.ok(visible(stages[2]).includes(n(35.264)) && /45°/.test(visible(stages[2])), 'gate 3 lost the camera pitch or yaw');
+    assert.match(stages[3], /VRAM_BUDGET/);
+    assert.ok(visible(stages[3]).includes(n(f.vram.budgetBytes)), 'gate 4 lost the byte budget');
+    assert.match(stages[4], /bench:zero-gc/);
+  });
+
+  test(`${lang}: infrastructure names the compute it asks for and what it would deliver`, () => {
+    const text = visible(section(page, 'infrastructure'));
+    for (const part of ['Cloud Run', 'Compute Engine', 'T4', 'L4', 'A100', 'WebGPU', 'WGSL']) assert.ok(text.includes(part), `infrastructure lost ${part}`);
+    assert.equal((between(section(page, 'infrastructure'), '<ul class="deliverables-list">', '</ul>').match(/<li>/g) ?? []).length, 4);
+  });
+
+  test(`${lang}: the roadmap is a plan, the device gate first`, () => {
     const items = between(page, '<ol class="roadmap', '</ol>').match(/<li>[\s\S]*?<\/li>/g) ?? [];
-    assert.equal(items.length, 4);
-    assert.match(items[0], lang === 'vi' ? /Kiểm thử trên thiết bị thật[\s\S]*badge-next/ : /Real-device testing[\s\S]*badge-next/);
+    assert.equal(items.length, 5);
+    assert.match(items[0], lang === 'vi' ? /Vượt cổng trên thiết bị[\s\S]*badge-next/ : /Pass the device gate[\s\S]*badge-next/);
     for (const li of items.slice(1)) assert.match(li, /<span class="badge badge-planned">(Planned|Dự kiến)<\/span>/);
   });
 }
 
 test('the two pages carry the same links, figures and structure', () => {
   assert.deepEqual(outbound(html.vi), outbound(html.en));
-  assert.ok(figures(html.en).length >= 13, 'the fact lists are missing figures');
+  assert.ok(figures(html.en).length >= 10, 'the fact lists are missing figures');
   assert.deepEqual(figures(html.vi), figures(html.en));
-  for (const tag of ['<article class="card card-lift project"', '<article class="card measure"', 'data-copy=', 'data-spot', 'class="chip', 'class="badge ', '<li>']) {
+  for (const tag of ['<article class="card card-lift project"', '<article class="card measure"', '<article class="card standard"', 'class="card stage"', 'class="card repo', 'class="card agent', 'data-copy=', 'data-spot', 'class="chip', 'class="badge ', '<li>']) {
     assert.equal(html.vi.split(tag).length, html.en.split(tag).length, `${tag} differs`);
   }
 });
@@ -185,6 +242,9 @@ test('the facts come from their records', () => {
   assert.equal(f.vram.under + f.vram.exceptions, f.vram.checked);
   assert.equal(f.vram.budgetBytes, 47185920);
   assert.ok(f.vfx.effects > 0 && f.props.models >= f.props.packs);
+  assert.ok(f.gc.best <= f.gc.worst && f.gc.zeroRows <= f.gc.rows);
+  assert.equal(f.factory.hitStop.bytesPerFrame, 0);
+  assert.ok(f.factory.device.spikesMs.every(ms => ms >= f.factory.device.spikeGateMs), 'a recorded spike under the gate would not explain the failed run');
 });
 
 test('zeroGc refuses a benchmark that did not pass', () => {

@@ -1,9 +1,13 @@
 // The words on the profile, in English (/) and Vietnamese (/vi/). Both pages are built from this one file, so they always
 // carry the same sections, links and numbers. Site copy uses no semicolons: write two sentences, or a colon.
-// Numbers come in through `Facts` (src/facts.ts), never typed here.
+// Numbers come in through `Facts` (src/facts.ts), never typed here. Lab results and device results are worded apart: a lab
+// figure names its browser, a device figure names its device, and what is not yet measured says so.
 import type { Facts } from './facts.ts';
 
 export type Lang = 'en' | 'vi';
+/** The section anchors, in page order. */
+export const sections = ['studio', 'work', 'pipeline', 'standards', 'infrastructure', 'roadmap', 'about', 'contact'] as const;
+export type Section = (typeof sections)[number];
 
 const num = (lang: Lang, n: number, digits = 0) =>
   n.toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -14,69 +18,90 @@ const day = (lang: Lang, iso: string) => {
 const list = (lang: Lang, items: (string | number)[]) =>
   items.length < 2 ? String(items[0] ?? '') : `${items.slice(0, -1).join(', ')} ${lang === 'vi' ? 'và' : 'and'} ${items.at(-1)}`;
 
-/** How a status reads: `live`, `dev` and `next` carry a coloured dot, `private` a lock. */
-export type BadgeKind = 'live' | 'dev' | 'free' | 'mit' | 'private' | 'next' | 'planned';
+/** How a status reads: `live`, `dev` and `next` carry a coloured dot, `private` a lock. `lab` marks a lab measurement. */
+export type BadgeKind = 'live' | 'dev' | 'free' | 'mit' | 'private' | 'next' | 'planned' | 'lab';
 export interface Badge { kind: BadgeKind; label: string }
 export interface Fact { value: string; label: string }
 export interface Project {
-  name: string; host?: string; badges: Badge[]; body: string; facts: Fact[]; licence?: string; image?: { alt: string }; links: [string, string][];
+  name: string; host: string; badges: Badge[]; body: string; facts: Fact[]; licence: string; image: { alt: string }; links: [string, string][];
   /** VFX: the engineering target, and where the measurement so far stands. */
   target?: { label: string; note: string };
-  /** Isobaker: the stages of the bake, in order. */
-  steps?: string[];
 }
 export interface Point { title: string; body: string }
 export interface SplitRow { name: string; meta: string; badge: Badge; href?: string }
 export interface Measure { value: string; unit: string; label: string; summary: string; rows: [string, string][]; source: string; sourceHref?: string }
+/** A member of the studio: an AI agent, or the human architect who signs off. */
+export interface Agent { name: string; role: string; body: string; human?: boolean }
+/** A repository. Only a public one carries a link. */
+export interface Repo { name: string; badge: Badge; meta: string; body: string; href?: string }
+/** One gate of the production line, with the codes its tool prints when the gate fails. */
+export interface Gate { name: string; label: string; body: string; checks: string[] }
+/** An engineering standard with its status: shipped, measured in the lab, or a device test still in progress. */
+export interface Standard { title: string; badge: Badge; body: string; rows: [string, string][]; source: string }
 
 export interface Copy {
-  /** The maker's name as this language writes it: Lê Nhơn in Vietnamese, Le Nhon in English. */
+  /** The founder's name as this language writes it. */
   name: string;
   locale: string; title: string; description: string; ogAlt: string; skip: string; menu: string; home: string; primaryNav: string; footerNav: string;
   other: { label: string; name: string };
-  nav: Record<'work' | 'impact' | 'evidence' | 'roadmap' | 'about' | 'contact', string>;
+  nav: Record<Section, string>;
   hero: {
-    pill: string; title: [string, string]; lede: string; primary: string; stats: Fact[]; note: string;
+    pill: string; role: string; title: [string, string]; lede: string; primary: string; stats: Fact[]; note: string;
     split: { title: string; free: string; private: string; rows: SplitRow[]; privateRows: SplitRow[] };
   };
-  work: { kicker: string; title: string; intro: string; freeGroup: string; privateGroup: string; props: Project; vfx: Project; baker: Project };
-  impact: { kicker: string; title: string; points: Point[] };
-  evidence: { kicker: string; title: string; intro: string; measures: Measure[]; callout: { title: string; body: string }; gates: string };
+  studio: { kicker: string; title: string; intro: string; agents: Agent[]; flow: string[]; rule: string };
+  work: { kicker: string; title: string; intro: string; productsGroup: string; reposGroup: string; props: Project; vfx: Project; repos: Repo[]; reposNote: string };
+  pipeline: { kicker: string; title: string; intro: string; gate: string; gates: Gate[]; note: string };
+  standards: { kicker: string; title: string; intro: string; measures: Measure[]; items: Standard[]; callout: { title: string; body: string } };
+  infrastructure: { kicker: string; title: string; intro: string; needs: Point[]; deliverables: { title: string; items: string[] } };
   roadmap: { kicker: string; title: string; note: string; next: string; planned: string; items: Point[] };
   about: { kicker: string; paragraphs: string[]; tools: string };
   contact: { kicker: string; title: string; body: string; copy: string; copied: string; copyLabel: string; mail: string; github: string };
   footer: { tagline: string };
 }
 
+/** The founder's name in each language. */
+export const names: Record<Lang, string> = { en: 'Le Thanh Nhon', vi: 'Lê Thanh Nhơn' };
+export const studioName = 'Le Nhon Studio';
+
 export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; repo: string; npm: string; licence: string }): Copy {
   const n = (x: number, digits = 0) => num(lang, x, digits);
-  const gc = f.gc, vram = f.vram, p = f.props;
-  const mib = vram.budgetBytes / 1024 / 1024;
+  const gc = f.gc, vram = f.vram, p = f.props, dev = f.factory.device, audio = f.factory.audio, hit = f.factory.hitStop;
+  const mib = n(vram.budgetBytes / 1024 / 1024);
+  const bytes = n(vram.budgetBytes);
   const samples = `${n(p.models)}+`;
-  const worst = n(gc.worst, 3);
+  const worst = n(gc.worst, 3), best = n(gc.best, 3), gate = n(gc.gate, 1);
+  const pitch = n(Math.atan(1 / Math.SQRT2) * 180 / Math.PI, 3);
+  const loud = { min: n(Math.min(...audio.lufs), 2), max: n(Math.max(...audio.lufs), 2) };
+  const peak = { min: n(Math.min(...audio.truePeakDbtp), 2), max: n(Math.max(...audio.truePeakDbtp), 2) };
+  const spikes = list(lang, dev.spikesMs.map(ms => n(ms)));
+  const name = names[lang];
   // The one wording of the Iso Props numbers: "45 packs, 308+ samples across 7 collections". The sample count is a floor (the catalogue grows).
   const propsLine = lang === 'vi' ? `${n(p.packs)} pack, ${samples} mẫu trong ${n(p.collections)} bộ sưu tập` : `${n(p.packs)} packs, ${samples} samples across ${n(p.collections)} collections`;
+  const repoNames = { open: 'pixijs-skill-vfx', factory: 'pixijs-vfx-factory', baker: 'iso-prop-tile-baker (Isobaker)' };
+
   if (lang === 'vi') return {
     locale: 'vi_VN',
-    name: 'Lê Nhơn',
-    title: 'Lê Nhơn · Đồ họa game 2.5D và công cụ',
-    description: `Lê Nhơn làm đồ họa game 2.5D cho web và điện thoại cùng các công cụ AI. Asset isometric miễn phí (${propsLine}), ${n(f.vfx.effects)} hiệu ứng PixiJS theo giấy phép MIT, và quy trình nội bộ để bake và kiểm tra chúng.`,
-    ogAlt: 'Lê Nhơn: Iso Props và VFX Store, đồ họa game 2.5D miễn phí',
+    name,
+    title: `${name} · Nhà sáng lập kỹ thuật, ${studioName}`,
+    description: `${name}, nhà sáng lập kỹ thuật của ${studioName}. Asset isometric miễn phí (${propsLine}) và ${n(f.vfx.effects)} hiệu ứng thời gian thực MIT cho web mở và điện thoại, do AI agent làm ra qua năm cổng kiểm tra tự động.`,
+    ogAlt: `${name}, ${studioName}: Iso Props và VFX Store`,
     skip: 'Đến nội dung', menu: 'Mở menu', home: 'Trang chủ lenhon.dev', primaryNav: 'Điều hướng chính', footerNav: 'Chân trang',
     other: { label: 'English', name: 'Read in English' },
-    nav: { work: 'Dự án', impact: 'Tác động', evidence: 'Benchmark', roadmap: 'Lộ trình', about: 'Giới thiệu', contact: 'Liên hệ' },
+    nav: { studio: 'Studio', work: 'Dự án', pipeline: 'Quy trình', standards: 'Tiêu chuẩn', infrastructure: 'Hạ tầng', roadmap: 'Lộ trình', about: 'Giới thiệu', contact: 'Liên hệ' },
     hero: {
       pill: 'Đang tìm tài trợ và đối tác',
-      title: ['Đồ họa game 2.5D,', 'và bộ công cụ để phát hành.'],
-      lede: 'Tôi là Lê Nhơn. Tôi làm asset isometric và hiệu ứng thời gian thực cho game web và điện thoại, cùng quy trình bake, đóng gói và kiểm tra chúng. Tôi làm cùng các công cụ AI và tự duyệt từng bản phát hành. Asset và runtime đều miễn phí cho cộng đồng làm game.',
+      role: `Nhà sáng lập kỹ thuật và kiến trúc sư trưởng, ${studioName}`,
+      title: ['Asset isometric và VFX thời gian thực', 'cho web mở và điện thoại.'],
+      lede: `${studioName} làm asset, runtime và dây chuyền sản xuất cho game 2.5D trên trình duyệt. AI agent làm phần sản xuất. Một bản chỉ được phát hành khi qua cả năm cổng kiểm tra tự động và được tôi duyệt. Mọi thứ đã phát hành đều miễn phí cho người làm game, và runtime là mã nguồn mở theo giấy phép MIT.`,
       primary: 'Xem dự án',
       stats: [
+        { value: `${worst} B`, label: `cấp phát tệ nhất của runtime mỗi khung hình trong lab V8, ngưỡng ${gate} B` },
+        { value: `${mib} MiB`, label: 'trần bộ nhớ giải nén cho mỗi bản bake mới' },
         { value: n(p.packs), label: `pack, ${samples} mẫu trong ${n(p.collections)} bộ sưu tập` },
         { value: n(f.vfx.effects), label: 'hiệu ứng MIT cho PixiJS 7 và 8' },
-        { value: `${worst} B`, label: 'cấp phát mỗi khung hình, đo trong phòng lab' },
-        { value: `${n(mib)} MiB`, label: 'ngân sách bộ nhớ giải nén mỗi bản bake' },
       ],
-      note: `Số pack và hiệu ứng đọc từ danh mục đang phát hành khi build. Số cấp phát đo trên ${gc.browser} headless với SwiftShader WebGL, chưa phải trên điện thoại thật. Kiểm thử trên thiết bị thật nằm trong lộ trình.`,
+      note: `Số đo lab lấy từ ${gc.browser} headless với SwiftShader WebGL. Kiểm thử trên ${dev.device} thật đã bắt đầu nhưng chưa qua cổng. Số pack và hiệu ứng đọc từ danh mục đang phát hành khi build.`,
       split: {
         title: 'Cái gì miễn phí, cái gì nội bộ',
         free: 'Miễn phí cho người làm game',
@@ -87,14 +112,26 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
           { name: 'Runtime VFX', meta: 'npm · PixiJS 7 và 8', badge: { kind: 'mit', label: 'MIT' }, href: links.npm },
         ],
         privateRows: [
-          { name: 'Isobaker', meta: '8 hướng × 4 lớp · cổng bộ nhớ', badge: { kind: 'private', label: 'Riêng tư' } },
+          { name: 'Isobaker', meta: '8 hướng × 4 lớp', badge: { kind: 'private', label: 'Riêng tư' } },
+          { name: 'VFX Factory', meta: 'công thức · kiểm thử', badge: { kind: 'private', label: 'Riêng tư' } },
         ],
       },
     },
+    studio: {
+      kicker: 'Studio', title: 'Kiến trúc studio tự vận hành',
+      intro: 'Không có khâu sản xuất thủ công. AI agent viết code và làm asset. Kiến trúc sư là con người nắm kiến trúc, ngân sách hiệu năng và quyết định cuối cùng. Mỗi agent làm việc trong một hợp đồng rõ ràng, và mọi đầu ra phải qua các cổng kiểm tra mới được phát hành.',
+      agents: [
+        { name: 'Devin', role: 'Kỹ sư phần mềm AI', body: 'Kỹ thuật phần mềm: runtime WebGL và PixiJS, toán và logic zero-GC, test và pipeline CI/CD.' },
+        { name: 'Dot', role: 'Tổng hợp hình ảnh AI', body: 'Asset hình ảnh: tổng hợp ảnh, bake Blender Cycles headless, cắt alpha và đóng gói texture.' },
+        { name, role: 'Kiến trúc sư và người gác cổng', body: 'Đặt kiến trúc kỹ thuật và tiêu chuẩn hiệu năng, xem xét bằng chứng ở từng cổng và quyết định cái gì được phát hành.', human: true },
+      ],
+      flow: ['Agent sản xuất', 'Cổng tự động kiểm tra', 'Kiến trúc sư duyệt', 'Phát hành'],
+      rule: 'Không agent nào tự phát hành được. Một bản phát hành cần mọi cổng tự động đều đạt và được kiến trúc sư duyệt.',
+    },
     work: {
-      kicker: 'Dự án', title: 'Hai thư viện miễn phí, một quy trình riêng',
-      intro: 'Asset và runtime miễn phí cho cộng đồng làm game, kể cả game thương mại. Isobaker, quy trình nội bộ của studio dùng để bake chúng, được giữ riêng.',
-      freeGroup: 'Miễn phí cho người làm game', privateGroup: 'Công cụ nội bộ',
+      kicker: 'Dự án', title: 'Thư viện miễn phí, runtime mở, công cụ sản xuất riêng',
+      intro: 'Hai thư viện công khai đưa sản phẩm đến người làm game. Bộ công cụ sản xuất phía sau được giữ riêng.',
+      productsGroup: 'Sản phẩm đang chạy', reposGroup: 'Repository',
       props: {
         name: 'Iso Props', host: 'props.lenhon.dev', badges: [{ kind: 'live', label: 'Đang hoạt động' }, { kind: 'free', label: 'Miễn phí' }],
         body: `${propsLine}. Prop và công trình isometric cho game 2.5D, phần lớn lấy cảm hứng từ Việt Nam: phố buôn cổ, bến sông, đình chùa và môn phái võ hiệp. Mỗi mẫu được bake theo tám hướng nhìn và phát hành dưới dạng atlas WebP kèm JSON, dùng được với PixiJS hay engine khác. Studio trên trình duyệt cho phép xếp bản đồ từ các pack.`,
@@ -105,107 +142,152 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
       },
       vfx: {
         name: 'VFX Store và runtime', host: 'vfx.lenhon.dev', badges: [{ kind: 'dev', label: 'Đang phát triển' }, { kind: 'free', label: 'Miễn phí' }, { kind: 'mit', label: 'MIT' }],
-        body: 'Hiệu ứng kỹ năng cho game hành động 2.5D, từ quả cầu lửa đến sét đánh, được bake thành atlas sprite và chạy bằng một runtime nhỏ cho PixiJS. Mỗi hiệu ứng có thể thử theo tám hướng ngay trên trình duyệt trước khi tải về.',
+        body: 'Hiệu ứng kỹ năng cho game hành động 2.5D, từ quả cầu lửa đến sét đánh, chạy bằng một runtime nhỏ cho PixiJS. Mỗi hiệu ứng có thể thử theo tám hướng ngay trên trình duyệt trước khi tải về.',
         facts: [{ value: n(f.vfx.effects), label: 'hiệu ứng' }, { value: '8', label: 'hướng mỗi hiệu ứng' }, { value: '7 + 8', label: 'phiên bản PixiJS' }],
-        target: { label: 'Mục tiêu: chạy zero-GC trên PixiJS 7 và 8', note: `Hiện đo được ${worst} B mỗi khung hình trên ${gc.browser} headless. Xem phần Benchmark.` },
+        target: { label: 'Mục tiêu: chạy zero-GC trên PixiJS 7 và 8', note: `Hiện tại tệ nhất ${worst} B mỗi khung hình trên ${gc.browser} headless. Xem phần Tiêu chuẩn.` },
         licence: 'MIT cho hiệu ứng và runtime. Hình nhân vật trong trang trình diễn không thuộc phạm vi MIT.',
         image: { alt: 'Hiệu ứng rồng lửa trong VFX Store, chụp từ bản xem trước PixiJS trực tiếp' },
         links: [['Mở vfx.lenhon.dev', links.vfx], ['GitHub', links.repo], ['npm', links.npm]],
       },
-      baker: {
-        name: 'Isobaker', badges: [{ kind: 'private', label: 'Công cụ nội bộ' }],
-        body: 'Quy trình nội bộ độc quyền của studio, đứng sau Iso Props. Nó render cảnh Blender bằng một camera isometric cố định theo tám hướng nhìn, xuất các lớp albedo, bóng đổ, normal và độ sâu cho từng hướng, đóng gói thành atlas và kiểm tra mỗi bản bake theo ngân sách bộ nhớ trước khi phát hành. Mã nguồn không công khai.',
-        steps: ['Cảnh Blender', '8 hướng nhìn', 'Albedo, bóng, normal, độ sâu', 'Đóng gói atlas', `Cổng ${n(mib)} MiB`],
-        facts: [{ value: '8', label: 'hướng nhìn' }, { value: '4', label: 'lớp mỗi hướng' }, { value: `${n(mib)} MiB`, label: 'ngân sách mỗi bản bake' }],
-        links: [],
-      },
-    },
-    impact: {
-      kicker: 'Tác động', title: 'Vì sao công việc này có ý nghĩa',
-      points: [
-        { title: 'Giảm chi phí để bắt đầu làm game', body: 'Asset miễn phí, sẵn sàng dùng thật giúp sinh viên và studio nhỏ phát hành game trên trình duyệt hay điện thoại mà không phải mua hay tự vẽ từng asset.' },
-        { title: 'Làm cho điện thoại', body: `Atlas mới phải nằm trong ngân sách ${n(mib)} MiB bộ nhớ giải nén, chọn cho những máy như iPhone 13 mini, còn runtime hiệu ứng nhắm tới việc gần như không cấp phát bộ nhớ khi chạy.` },
-        { title: 'Bối cảnh Việt Nam', body: 'Nhiều pack lấy cảm hứng từ phố thị, đời sống sông nước và truyện võ hiệp Việt Nam, có tên tiếng Việt và tiếng Anh, giúp người làm game Việt có bối cảnh từ chính văn hóa của mình.' },
-        { title: 'Mở ở nơi có ích', body: 'Hiệu ứng và runtime theo giấy phép MIT, có tài liệu định dạng pack và một skill cho trợ lý lập trình AI, để người khác đọc, dùng lại và phát triển tiếp.' },
+      repos: [
+        { name: repoNames.open, badge: { kind: 'mit', label: 'Công khai · MIT' }, meta: 'TypeScript · PixiJS 7 và 8', body: 'Runtime VFX mở (npm @lenhonbp/pixijs-vfx-runtime), trang trình diễn VFX Store, benchmark zero-GC và một skill cho trợ lý lập trình AI. Trang này cũng được build từ đây.', href: links.repo },
+        { name: repoNames.factory, badge: { kind: 'private', label: 'Riêng tư' }, meta: 'TypeScript · Web Audio · WebGL2 và WebGPU', body: 'Bộ công cụ sản xuất đứng sau các hiệu ứng: công thức skill, trình bake atlas offline, căn thời gian âm thanh và bộ kiểm thử trên thiết bị.' },
+        { name: repoNames.baker, badge: { kind: 'private', label: 'Riêng tư' }, meta: 'Python · Blender Cycles · TypeScript', body: 'Tự động hóa Blender headless cho prop: 8 hướng nhìn isometric, mỗi hướng 4 lớp (albedo, bóng, normal, độ sâu), đóng gói atlas và các cổng kiểm tra trong phần Quy trình.' },
       ],
+      reposNote: 'Repository riêng tư chỉ được nêu tên, không có link.',
     },
-    evidence: {
-      kicker: 'Benchmark', title: 'Có số, có cách đo',
-      intro: 'Mỗi con số đều ghi rõ môi trường và phương pháp. Đây là số đo trong phòng lab, chưa phải trên điện thoại thật.',
+    pipeline: {
+      kicker: 'Quy trình', title: 'Dây chuyền sản xuất năm cổng', gate: 'Cổng',
+      intro: 'Mỗi asset đi qua năm cổng kiểm tra tự động. Một lỗi sẽ dừng dây chuyền và báo mã lỗi, nên không gì hỏng đến được bản phát hành. Cổng 1 đến 4 chạy trong Isobaker cho mỗi lần bake prop. Cổng 5 chạy cho mỗi pack VFX.',
+      gates: [
+        { name: 'Tiếp nhận', label: 'Hợp đồng asset', body: 'Đặc tả có kiểm tra schema cho mỗi asset: ID, diện tích chiếm theo ô thế giới, điểm neo mặt đất và socket. Trường lạ và ID trùng bị từ chối.', checks: ['ASSET_SCHEMA', 'FOOTPRINT', 'SOCKET_OFFSETS'] },
+        { name: 'Kiểm tra trước', label: 'Blender headless, chỉ đọc', body: 'Trước khi render: độ lệch mặt phẳng chân (ΔZ), lưới chìm dưới đất quá phần váy móng, chân đỡ lơ lửng, khoảng trống cổng và bậc lệch ở mối nối giữa các module.', checks: ['feet-plane-offset', 'mesh-below-ground', 'seam-height-step'] },
+        { name: 'Toàn vẹn bản bake', label: '8 hướng × 4 lớp', body: `Albedo, bóng, normal và độ sâu được render bằng Blender Cycles cho cả 8 hướng, trên camera chuẩn: góc nghiêng ${pitch}° (atan 1/√2), góc xoay 45°. Thiếu lớp, lớp rỗng, lớp tràn biên hay sai góc nghiêng đều bị đánh trượt.`, checks: ['PASS_MISSING', 'PASS_EMPTY', 'TILE_SCALE'] },
+        { name: 'Đóng gói và bộ nhớ', label: `Dưới ${mib} MiB giải nén`, body: `Các lớp được đóng gói thành trang atlas WebP. Kích thước giải nén là rộng × cao × 4 byte, cộng mọi trang và lớp RGBA8. Bản bake mới chạm hoặc vượt ${mib} MiB (${bytes} B) bị đánh trượt. Ngoại lệ duy nhất là ${n(vram.exceptions)} bản bake đã phát hành trước đó, được ghim theo tên.`, checks: ['VRAM_BUDGET', 'BYTE_BUDGET', 'PAGE_DIMENSIONS'] },
+        { name: 'Kiểm tra runtime', label: `Zero-GC, dưới ${gate} B mỗi khung hình`, body: `Mỗi pack VFX được chạy dưới V8 sampling heap profiler: ${n(gc.rows)} lần đo, mỗi lần ${n(gc.frames)} khung hình. Lần nào chạm hoặc vượt ${gate} B mỗi khung hình thì bản phát hành bị chặn.`, checks: ['bench:zero-gc', 'positive control'] },
+      ],
+      note: 'Mã lỗi là mã mà công cụ in ra khi một bước kiểm tra trượt.',
+    },
+    standards: {
+      kicker: 'Tiêu chuẩn', title: 'Tiêu chuẩn kỹ thuật, kèm bằng chứng',
+      intro: 'Kết quả lab và kết quả trên thiết bị được tách riêng. Số lab đo trên Chromium headless và ghi rõ như vậy. Số trên thiết bị đo trên điện thoại thật, có ghi tên máy.',
       measures: [
         {
-          value: worst, unit: 'B / khung hình', label: 'Cấp phát bộ nhớ của runtime khi hiệu ứng chạy',
-          summary: `Lần đo cao nhất trong ${n(gc.rows)} lần, dưới ngưỡng ${n(gc.gate, 1)} B mỗi khung hình. Cả ${n(gc.rows)} lần đều đạt.`,
+          value: worst, unit: 'B / khung hình', label: 'Zero-GC: cấp phát bộ nhớ của runtime khi hiệu ứng chạy',
+          summary: `Lần đo tệ nhất trong ${n(gc.rows)} lần, dưới ngưỡng ${gate} B mỗi khung hình. Cả ${n(gc.rows)} lần đều đạt.`,
           rows: [
-            ['Môi trường', `${gc.browser} headless, SwiftShader WebGL`],
+            ['Môi trường', `${gc.browser} headless, SwiftShader WebGL (lab)`],
             ['Phần mềm', `Runtime ${gc.runtime}, PixiJS ${gc.pixi}`],
             ['Khối lượng', `${n(gc.runs)} lượt, mỗi lượt một hiệu ứng theo ${n(gc.packs)} hướng, ${list(lang, gc.casts)} lần cast cùng lúc`],
             ['Phương pháp', `${n(gc.frames)} khung hình mỗi lần đo ở 60 FPS sau khi khởi động, V8 sampling heap profiler, chỉ tính mã của runtime`],
+            ['Khoảng đo', `${best} đến ${worst} B mỗi khung hình, ${n(gc.zeroRows)} trên ${n(gc.rows)} lần đo ở mức 0`],
+            ['Kỹ thuật', 'Bộ đệm typed-array cấp phát sẵn để tái dùng, cùng pool cho bản ghi phát, sprite và filter'],
+            ['Thành phần', `Đồng hồ hit-stop: ${n(hit.bytesPerFrame)} B mỗi khung hình, đo trong Node với --expose-gc`],
             ['Ngày đo', day(lang, gc.date)],
           ],
           source: 'benchmarks/zero-gc.md', sourceHref: `${links.repo}/blob/main/benchmarks/zero-gc.md`,
         },
         {
-          value: n(mib), unit: 'MiB / bản bake', label: 'Ngân sách bộ nhớ giải nén cho atlas prop',
+          value: mib, unit: 'MiB / bản bake', label: 'Ngân sách bộ nhớ giải nén cho atlas',
           summary: `Lần kiểm tra gần nhất: ${n(vram.under)} trên ${n(vram.checked)} atlas nằm dưới ngân sách, ${n(vram.exceptions)} bản bake trước đó là ngoại lệ đã ghi nhận.`,
           rows: [
             ['Công thức', 'Rộng × cao × 4 byte, cộng mọi trang và lớp RGBA8'],
-            ['Quy tắc', 'Bản bake mới phải nằm dưới ngân sách trước khi phát hành'],
-            ['Dữ liệu', 'Atlas đã phát hành, tính lại ở mỗi lần phát hành'],
+            ['Quy tắc', `Bản bake mới phải dưới ${bytes} B trước khi phát hành`],
+            ['Lý do', `Chọn cho điện thoại như ${dev.device}`],
             ['Ngày kiểm tra', day(lang, vram.date)],
           ],
           source: 'Kiểm tra khi phát hành trong Isobaker (riêng tư)',
         },
       ],
-      callout: { title: 'Kiểm thử trên thiết bị thật là bước tiếp theo', body: 'Chưa có số nào đo trên điện thoại thật. Chạy trên iPhone 13 mini (A15) và một máy Android tầm trung là việc đầu tiên trong lộ trình.' },
-      gates: 'Mỗi lần đẩy mã đều chạy bộ test, và mỗi lần phát hành Iso Props đều chạy bước kiểm tra bộ nhớ. Mỗi trang được build rồi mở trong trình duyệt trước khi lên production.',
+      items: [
+        {
+          title: 'Nhịp khung hình trên điện thoại thật', badge: { kind: 'dev', label: 'Đang kiểm thử trên máy' },
+          body: `Cổng: chạy ${n(dev.runSeconds)} giây trên ${dev.device} thật bằng ${dev.browser}, không có khoảng khung hình nào từ ${n(dev.spikeGateMs)} ms trở lên, và độ lệch hình-tiếng dưới ${n(dev.driftGateMs)} ms. Chưa đạt: các lần chạy đã ghi vẫn có vài khoảng trễ đơn lẻ ${spikes} ms. Mỗi bản sửa được phát lại trên thời gian đo từ máy trước khi chạy lại trên điện thoại.`,
+          rows: [['Thiết bị', `${dev.device}, ${dev.browser}`], ['Lần chạy đầu', day(lang, dev.firstRun)], ['Trạng thái', 'Chưa đạt']],
+          source: 'VFX Factory (riêng tư)',
+        },
+        {
+          title: 'Đồng bộ âm thanh và độ lớn', badge: { kind: 'lab', label: 'Đã đo' },
+          body: `Âm thanh và hình được lên lịch theo đồng hồ Web Audio (thời gian AudioContext) với ${n(audio.preRollMs)} ms chạy trước. Hình được đưa sớm hơn theo độ trễ đo trên lần chạy A15 (trung vị ${n(dev.audioOffsetMs, 2)} ms). ${audio.asset} được phát hành ở ${n(audio.targetLufs)} LUFS, đỉnh thật (true peak) không quá ${peak.max} dBTP ở cả ${n(audio.formats.length)} định dạng, dưới ngưỡng ${n(audio.peakGateDbtp)} dBTP.`,
+          rows: [['Độ lớn', `${loud.min} đến ${loud.max} LUFS`], ['Đỉnh thật', `${peak.min} đến ${peak.max} dBTP`], ['Định dạng', list(lang, audio.formats)]],
+          source: 'VFX Factory (riêng tư)',
+        },
+        {
+          title: 'Kiến trúc VFX lai', badge: { kind: 'live', label: 'Đã phát hành' },
+          body: 'Procedural ở chỗ chuyển động cần phản ứng, bake sẵn ở chỗ cần chi tiết. Dải flowmap chạy trên GPU với lưới rope (triangle strip) vẽ vệt chuyển động nhanh từ một texture nhỏ, còn runtime thêm hit-stop, giật camera và chớp mục tiêu lúc va chạm. Atlas sprite bake sẵn đảm nhận các khung chi tiết: va chạm và cao trào.',
+          rows: [['Procedural', 'Dải flowmap, hit-stop, giật camera'], ['Bake sẵn', 'Atlas sprite theo 8 hướng'], ['Trình render', 'Dải flowmap trên Pixi 8 WebGL, sprite thay thế trên Pixi 7 và WebGPU']],
+          source: 'pixijs-skill-vfx (MIT)',
+        },
+      ],
+      callout: { title: 'Chưa đo', body: 'Cấp phát bộ nhớ trên WebKit (Safari không mở sampling heap profiler cho tự động hóa), bộ nhớ GPU, độ trễ hiển thị và một máy Android tầm trung. Các mục này nằm trong lộ trình, và trang này không khẳng định chúng.' },
+    },
+    infrastructure: {
+      kicker: 'Hạ tầng', title: 'Hạ tầng, điện toán đám mây và hợp tác hệ sinh thái',
+      intro: 'Dây chuyền sản xuất đang chạy. Để phục vụ cộng đồng ở quy mô lớn, nó cần năng lực GPU, và web mở đang chuyển sang WebGPU.',
+      needs: [
+        { title: 'GPU cho khâu bake', body: 'Mỗi prop được render headless bằng Blender Cycles: 8 hướng × 4 lớp, 32 lần render mỗi asset, hiện chạy trên CPU. Với GPU của Google Cloud (Cloud Run có GPU, hoặc Compute Engine với T4, L4 hay A100), mỗi lần bake chạy như một job container không trạng thái. Khi đó cả bộ sưu tập được bake song song, và hàng nghìn asset có thể bake lại khi một quy tắc chất liệu thay đổi. Cùng năng lực đó chạy khâu tổng hợp hình ảnh bằng AI.' },
+        { title: 'WebGPU trên Chromium', body: 'Runtime hiện render qua PixiJS trên WebGL. Pixi 8 đã chạy được trên WebGPU, nơi dải flowmap dùng sprite thay thế, và bộ kit trong factory đã có backend WebGPU. Bước tiếp: chuyển shader dải flowmap và dissolve sang WGSL, rồi chạy cổng zero-GC và cổng nhịp khung hình trên WebGPU trong Chromium, cả desktop lẫn Android.' },
+        { title: 'Tác động cộng đồng', body: 'Mọi thứ đã phát hành đều miễn phí cho người làm game độc lập: asset theo Isobaker Asset License, runtime theo MIT. Nhiều pack lấy cảm hứng từ phố thị, đời sống sông nước và truyện võ hiệp Việt Nam, có tên tiếng Việt và tiếng Anh, để người làm game trong nước xây dựng trên chính văn hóa của mình.' },
+      ],
+      deliverables: {
+        title: 'Một gói tài trợ điện toán sẽ tạo ra gì',
+        items: [
+          'Tốc độ bake và chi phí mỗi asset trên từng loại GPU, công bố kèm phương pháp',
+          'Bake lại song song mọi bộ sưu tập đã phát hành theo các cổng hiện tại',
+          'Nhánh runtime WebGPU, với kết quả zero-GC và trên thiết bị báo cáo theo cùng cách như trang này',
+          'Thêm bộ sưu tập miễn phí mới, theo cùng giấy phép',
+        ],
+      },
     },
     roadmap: {
       kicker: 'Lộ trình', title: 'Việc tiếp theo', next: 'Tiếp theo', planned: 'Dự kiến',
       note: 'Đây là kế hoạch, chưa phải cam kết. Thứ tự và thời gian tùy vào nguồn hỗ trợ.',
       items: [
-        { title: 'Kiểm thử trên thiết bị thật', body: 'Chạy hiệu ứng và cảnh prop trên iPhone 13 mini (A15) và một máy Android tầm trung, rồi công bố thời gian khung hình và bộ nhớ kèm thiết bị, hệ điều hành và cách đo.' },
+        { title: 'Vượt cổng trên thiết bị', body: `Vượt cổng nhịp khung hình ${n(dev.runSeconds)} giây trên ${dev.device}, rồi chạy lại trên một máy Android tầm trung và công bố cả hai kèm thiết bị, hệ điều hành và cách đo.` },
+        { title: 'Bake bằng GPU trên Google Cloud', body: 'Đưa khâu bake Cycles vào container trên máy GPU và đo tốc độ cùng chi phí mỗi asset.' },
+        { title: 'Nhánh runtime WebGPU', body: 'Chuyển shader dải flowmap và dissolve sang WGSL, giữ nguyên cổng zero-GC.' },
         { title: 'Mở rộng thư viện prop', body: 'Thêm bối cảnh và đồ vật đời thường Việt Nam, kèm hướng dẫn chất liệu bằng văn bản để mọi pack giữ cùng chất lượng.' },
         { title: 'Tài liệu công khai', body: 'Một trang tài liệu chung cho định dạng pack, runtime và cách dùng asset trong PixiJS và engine khác.' },
-        { title: 'Bộ sưu tập trả phí', body: 'Sau này có thêm bộ hiệu ứng trả phí để thư viện miễn phí tiếp tục phát triển. Những gì đang miễn phí giữ nguyên giấy phép.' },
       ],
     },
     about: {
       kicker: 'Giới thiệu',
       paragraphs: [
-        'Tôi làm độc lập, và tôi làm cùng AI. Các công cụ AI đảm nhận nhiều phần viết code và sản xuất. Tôi đặt hướng đi và tiêu chuẩn chất lượng, xem lại kết quả và quyết định cái gì được phát hành, trên cả con đường của một asset game: cảnh Blender, bake và đóng gói, runtime TypeScript và PixiJS, kiểm tra tự động, và các trang web phát hành nó.',
-        'Tôi ưu tiên web và điện thoại. Tôi chọn công bố một con số nhỏ hơn kèm cách đo, hơn là một con số lớn không ai kiểm lại được. Nói rõ sản phẩm được làm ra thế nào, kể cả phần dùng AI, cũng theo nguyên tắc đó.',
+        `Tôi lập ${studioName} để xây hạ tầng game 2.5D cho web mở. Tôi là kiến trúc sư kỹ thuật của studio: thiết kế hệ thống, đặt ngân sách hiệu năng và vận hành các cổng kiểm tra. AI agent viết code và làm asset, và không gì được phát hành nếu chưa qua các cổng và chưa được tôi duyệt.`,
+        'Tôi ưu tiên web và điện thoại, và công bố con số kèm cách đo. Trang này tách kết quả lab khỏi kết quả trên thiết bị, và tách cái đã đo khỏi cái đang lên kế hoạch.',
       ],
-      tools: 'Công cụ',
+      tools: 'Công nghệ',
     },
     contact: {
-      kicker: 'Liên hệ', title: 'Hợp tác hoặc hỗ trợ các thư viện',
-      body: 'Tôi đang tìm tài trợ, đối tác và cộng sự để giữ hai thư viện miễn phí và tiếp tục mở rộng chúng. Tôi cũng nhận làm pack asset riêng và xây quy trình cho game 2.5D.',
+      kicker: 'Liên hệ', title: `Hợp tác cùng ${studioName}`,
+      body: 'Tôi đang tìm tài trợ, đối tác hạ tầng đám mây và cộng sự để mở rộng dây chuyền sản xuất và giữ các thư viện miễn phí. Studio cũng nhận làm pack asset riêng và xây quy trình cho game 2.5D.',
       copy: 'Sao chép', copied: 'Đã sao chép', copyLabel: 'Sao chép địa chỉ email', mail: 'Gửi email', github: 'Mã nguồn công khai',
     },
-    footer: { tagline: 'Đồ họa game 2.5D cho web và điện thoại.' },
+    footer: { tagline: `${studioName} · Hạ tầng game 2.5D cho web mở.` },
   };
+
   return {
     locale: 'en_US',
-    name: 'Le Nhon',
-    title: 'Le Nhon · 2.5D game art and tools',
-    description: `Le Nhon makes 2.5D game art for web and mobile, working with AI tools. Free isometric art (${propsLine}), ${n(f.vfx.effects)} MIT-licensed PixiJS effects, and the in-house pipeline that bakes and tests them.`,
-    ogAlt: 'Le Nhon: Iso Props and the VFX Store, free 2.5D game art',
+    name,
+    title: `${name} · Technical Founder, ${studioName}`,
+    description: `${name}, technical founder of ${studioName}. Free isometric art (${propsLine}) and ${n(f.vfx.effects)} MIT real-time effects for the open web and mobile, made by AI agents behind five automated gates.`,
+    ogAlt: `${name}, ${studioName}: Iso Props and the VFX Store`,
     skip: 'Skip to content', menu: 'Open menu', home: 'lenhon.dev home', primaryNav: 'Primary', footerNav: 'Footer',
     other: { label: 'Tiếng Việt', name: 'Đọc bằng tiếng Việt' },
-    nav: { work: 'Projects', impact: 'Impact', evidence: 'Benchmarks', roadmap: 'Roadmap', about: 'About', contact: 'Contact' },
+    nav: { studio: 'Studio', work: 'Projects', pipeline: 'Pipeline', standards: 'Standards', infrastructure: 'Infrastructure', roadmap: 'Roadmap', about: 'About', contact: 'Contact' },
     hero: {
       pill: 'Open to grants and partnerships',
-      title: ['2.5D game art,', 'and the tools that ship it.'],
-      lede: "I'm Le Nhon. I make isometric assets and real-time effects for web and mobile games, and the pipeline that bakes, packs and tests them. I build with AI tools and review every release myself. The assets and the runtime are free for the game dev community.",
+      role: `Technical Founder & Lead Architect, ${studioName}`,
+      title: ['Isometric art and real-time VFX', 'for the open web and mobile.'],
+      lede: `${studioName} builds the assets, the runtime and the production line for 2.5D games in the browser. AI agents do the production work. A release ships only when five automated gates pass and I sign off. Everything released so far is free for game developers, and the runtime is open source under MIT.`,
       primary: 'See the work',
       stats: [
+        { value: `${worst} B`, label: `worst runtime allocation per frame in the V8 lab run, gate ${gate} B` },
+        { value: `${mib} MiB`, label: 'decoded-memory ceiling for every new bake' },
         { value: n(p.packs), label: `packs, ${samples} samples across ${n(p.collections)} collections` },
         { value: n(f.vfx.effects), label: 'MIT effects for PixiJS 7 and 8' },
-        { value: `${worst} B`, label: 'allocated per frame, lab measurement' },
-        { value: `${n(mib)} MiB`, label: 'decoded-memory budget per bake' },
       ],
-      note: `Pack and effect counts are read from the live catalogues at build time. The allocation figure was measured in headless ${gc.browser} with SwiftShader WebGL, not on a real phone. Real-device testing is on the roadmap.`,
+      note: `Lab figures come from headless ${gc.browser} with SwiftShader WebGL. Testing on a physical ${dev.device} has started and has not passed its gate yet. Pack and effect counts are read from the live catalogues at build time.`,
       split: {
         title: "What's free, what's in-house",
         free: 'Free for game developers',
@@ -216,14 +298,26 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
           { name: 'VFX runtime', meta: 'npm · PixiJS 7 and 8', badge: { kind: 'mit', label: 'MIT' }, href: links.npm },
         ],
         privateRows: [
-          { name: 'Isobaker', meta: '8 views × 4 passes · memory gate', badge: { kind: 'private', label: 'Private' } },
+          { name: 'Isobaker', meta: '8 views × 4 passes', badge: { kind: 'private', label: 'Private' } },
+          { name: 'VFX Factory', meta: 'recipes · test kit', badge: { kind: 'private', label: 'Private' } },
         ],
       },
     },
+    studio: {
+      kicker: 'Studio', title: 'Autonomous studio architecture',
+      intro: 'Zero manual production work. AI agents write the code and produce the assets. A human architect owns the architecture, the performance budgets and the final call. Each agent works to a written contract, and every output has to clear the gates before it can ship.',
+      agents: [
+        { name: 'Devin', role: 'AI software engineer', body: 'Software engineering: the WebGL and PixiJS runtime, zero-GC math and logic, tests and the CI/CD pipeline.' },
+        { name: 'Dot', role: 'AI visual synthesis', body: 'Visual assets: image synthesis, headless Blender Cycles baking, alpha clipping and texture packing.' },
+        { name, role: 'Human architect and gatekeeper', body: 'Sets the technical architecture and the performance standards, reviews the evidence at each stage gate and decides what ships.', human: true },
+      ],
+      flow: ['Agents produce', 'Automated gates verify', 'Architect signs off', 'Release'],
+      rule: "No agent can release on its own. A release needs every automated gate to pass and the architect's sign-off.",
+    },
     work: {
-      kicker: 'Projects', title: 'Two free libraries, one private pipeline',
-      intro: "The assets and the runtime are free for the game dev community, commercial games included. Isobaker, the studio's in-house pipeline that bakes them, stays private.",
-      freeGroup: 'Free for game developers', privateGroup: 'Private tooling',
+      kicker: 'Projects', title: 'Free libraries, an open runtime, private production tools',
+      intro: 'Two public libraries carry the work to game developers. The production tools behind them stay private.',
+      productsGroup: 'Live products', reposGroup: 'Repositories',
       props: {
         name: 'Iso Props', host: 'props.lenhon.dev', badges: [{ kind: 'live', label: 'Live' }, { kind: 'free', label: 'Free' }],
         body: `${propsLine}. Isometric props and buildings for 2.5D games, much of it drawn from Vietnamese settings: old trading streets, river docks, temples and martial-arts sects. Every sample is baked in eight view directions and ships as WebP atlases with JSON, ready for PixiJS or any other engine. A browser Studio lays out maps from the packs.`,
@@ -234,86 +328,129 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
       },
       vfx: {
         name: 'VFX Store and runtime', host: 'vfx.lenhon.dev', badges: [{ kind: 'dev', label: 'In active development' }, { kind: 'free', label: 'Free' }, { kind: 'mit', label: 'MIT' }],
-        body: 'Skill effects for 2.5D action games, from fireballs to lightning strikes, baked to sprite atlases and played by a small runtime for PixiJS. Every effect can be cast in eight directions in the browser before it is downloaded.',
+        body: 'Skill effects for 2.5D action games, from fireballs to lightning strikes, played by a small runtime for PixiJS. Every effect can be cast in eight directions in the browser before it is downloaded.',
         facts: [{ value: n(f.vfx.effects), label: 'effects' }, { value: '8', label: 'directions each' }, { value: '7 + 8', label: 'PixiJS versions' }],
-        target: { label: 'Target: zero-GC execution on PixiJS 7 and 8', note: `So far ${worst} B per frame in headless ${gc.browser}. See Benchmarks.` },
+        target: { label: 'Target: zero-GC execution on PixiJS 7 and 8', note: `So far ${worst} B per frame at worst in headless ${gc.browser}. See Standards.` },
         licence: 'MIT for the effects and the runtime. The character artwork in the showcase is not part of the MIT grant.',
         image: { alt: 'A fire dragon effect from the VFX Store, captured from the live PixiJS preview' },
         links: [['Visit vfx.lenhon.dev', links.vfx], ['GitHub', links.repo], ['npm', links.npm]],
       },
-      baker: {
-        name: 'Isobaker', badges: [{ kind: 'private', label: 'Private tooling' }],
-        body: "The studio's proprietary, in-house pipeline behind Iso Props. It renders Blender scenes on a fixed isometric camera in eight view directions, writes albedo, shadow, normal and depth passes for each, packs them into atlases and checks every bake against a memory budget before release. The source is not public.",
-        steps: ['Blender scene', '8 view directions', 'Albedo, shadow, normal, depth', 'Atlas packing', `${n(mib)} MiB gate`],
-        facts: [{ value: '8', label: 'view directions' }, { value: '4', label: 'passes per view' }, { value: `${n(mib)} MiB`, label: 'budget per bake' }],
-        links: [],
-      },
-    },
-    impact: {
-      kicker: 'Impact', title: 'Why this work matters',
-      points: [
-        { title: 'A lower cost to start a game', body: 'Free, production-ready art lets students and small studios ship a browser or mobile game without buying or drawing every asset.' },
-        { title: 'Made for phones', body: `New atlases must fit a ${n(mib)} MiB decoded-memory budget chosen for phones like the iPhone 13 mini, and the effects runtime targets allocating almost nothing while it plays.` },
-        { title: 'Vietnamese settings', body: 'Many packs draw on Vietnamese towns, river life and martial-arts stories, named in Vietnamese and English, giving Vietnamese game makers settings from their own culture.' },
-        { title: 'Open where it helps', body: 'The effects and their runtime are MIT, with a documented pack format and an agent skill for AI coding assistants, so others can read, reuse and build on them.' },
+      repos: [
+        { name: repoNames.open, badge: { kind: 'mit', label: 'Public · MIT' }, meta: 'TypeScript · PixiJS 7 and 8', body: 'The open VFX runtime (npm @lenhonbp/pixijs-vfx-runtime), the VFX Store showcase, the zero-GC benchmarks and an agent skill for AI coding assistants. This page is built from it too.', href: links.repo },
+        { name: repoNames.factory, badge: { kind: 'private', label: 'Private' }, meta: 'TypeScript · Web Audio · WebGL2 and WebGPU', body: 'The production kit behind the effects: skill recipes, the offline atlas baker, audio cue timing and the device test harnesses.' },
+        { name: repoNames.baker, badge: { kind: 'private', label: 'Private' }, meta: 'Python · Blender Cycles · TypeScript', body: 'Headless Blender automation for props: 8 isometric view directions, 4 passes each (albedo, shadow, normal, depth), atlas packing and the gates under Pipeline.' },
       ],
+      reposNote: 'Private repositories are named here, not linked.',
     },
-    evidence: {
-      kicker: 'Benchmarks', title: 'Measured, with the method',
-      intro: 'Every number states its environment and method. These are lab measurements, not phone measurements.',
+    pipeline: {
+      kicker: 'Pipeline', title: 'Five-stage-gate production line', gate: 'Gate',
+      intro: 'Every asset moves through five automated gates. A failed check stops the line and prints its error code, so nothing broken reaches a release. Gates 1 to 4 run in Isobaker on every prop bake. Gate 5 runs on every VFX pack.',
+      gates: [
+        { name: 'Intake', label: 'Asset contract', body: 'A schema-checked spec for each asset: its ID, footprint in world tiles, ground anchor and sockets. Unknown fields and duplicate IDs are rejected.', checks: ['ASSET_SCHEMA', 'FOOTPRINT', 'SOCKET_OFFSETS'] },
+        { name: 'Preflight', label: 'Headless Blender, read-only', body: 'Before any render: feet-plane offset (ΔZ), mesh below ground beyond the footing skirt, floating supports, gate clearance and seam steps between modules.', checks: ['feet-plane-offset', 'mesh-below-ground', 'seam-height-step'] },
+        { name: 'Bake integrity', label: '8 directions × 4 passes', body: `Albedo, shadow, normal and depth rendered in Blender Cycles for all 8 directions on the canonical camera: ${pitch}° pitch (atan 1/√2), 45° yaw. A missing, empty or out-of-bounds pass, or a wrong pitch, fails.`, checks: ['PASS_MISSING', 'PASS_EMPTY', 'TILE_SCALE'] },
+        { name: 'Packing and memory', label: `Under ${mib} MiB decoded`, body: `Passes are packed into WebP atlas pages. Decoded size is width × height × 4 bytes over every RGBA8 page and pass. A new bake at or over ${mib} MiB (${bytes} B) fails. The only exceptions are ${n(vram.exceptions)} earlier released bakes, pinned by name.`, checks: ['VRAM_BUDGET', 'BYTE_BUDGET', 'PAGE_DIMENSIONS'] },
+        { name: 'Runtime harness', label: `Zero-GC, under ${gate} B per frame`, body: `Each VFX pack plays under V8's sampling heap profiler: ${n(gc.rows)} rows of ${n(gc.frames)} measured frames. Any row at or over ${gate} B per frame blocks the release.`, checks: ['bench:zero-gc', 'positive control'] },
+      ],
+      note: 'The codes are the ones the tools print when a check fails.',
+    },
+    standards: {
+      kicker: 'Standards', title: 'Engineering standards, with the evidence',
+      intro: 'Lab results and device results are kept apart. Lab numbers come from headless Chromium and say so. Device numbers come from a physical phone, with the device named.',
       measures: [
         {
-          value: worst, unit: 'B / frame', label: 'Runtime allocation while effects play',
-          summary: `Highest of ${n(gc.rows)} rows, under the ${n(gc.gate, 1)} B per frame gate. All ${n(gc.rows)} rows pass.`,
+          value: worst, unit: 'B / frame', label: 'Zero-GC: runtime allocation while effects play',
+          summary: `Worst of ${n(gc.rows)} rows, under the ${gate} B per frame gate. All ${n(gc.rows)} rows pass.`,
           rows: [
-            ['Environment', `Headless ${gc.browser}, SwiftShader WebGL`],
+            ['Environment', `Headless ${gc.browser}, SwiftShader WebGL (lab)`],
             ['Stack', `Runtime ${gc.runtime}, PixiJS ${gc.pixi}`],
             ['Workload', `${n(gc.runs)} runs, each playing one effect in ${n(gc.packs)} directions with ${list(lang, gc.casts)} casts at once`],
             ['Method', `${n(gc.frames)} frames per row at 60 FPS after warm-up, V8's sampling heap profiler, counting only the runtime's own code`],
+            ['Range', `${best} to ${worst} B per frame, ${n(gc.zeroRows)} of ${n(gc.rows)} rows at zero`],
+            ['Technique', 'Preallocated typed-array scratch buffers, reused every frame, and pools for playback records, sprites and filters'],
+            ['Subsystem', `Hit-stop clock: ${n(hit.bytesPerFrame)} B per frame, measured in Node with --expose-gc`],
             ['Date', day(lang, gc.date)],
           ],
           source: 'benchmarks/zero-gc.md', sourceHref: `${links.repo}/blob/main/benchmarks/zero-gc.md`,
         },
         {
-          value: n(mib), unit: 'MiB / bake', label: 'Decoded-memory budget for prop atlases',
+          value: mib, unit: 'MiB / bake', label: 'Decoded-memory budget for atlases',
           summary: `At the last check, ${n(vram.under)} of ${n(vram.checked)} atlases were under it and ${n(vram.exceptions)} earlier bakes are recorded exceptions.`,
           rows: [
             ['Formula', 'Width × height × 4 bytes, summed over every RGBA8 page and pass'],
-            ['Rule', 'A new bake must stay under the budget before it is released'],
-            ['Data', 'The shipped atlases, recomputed on every release'],
+            ['Rule', `A new bake must stay under ${bytes} B before it is released`],
+            ['Why', `Chosen for phones like the ${dev.device}`],
             ['Checked', day(lang, vram.date)],
           ],
           source: 'Release check in Isobaker (private)',
         },
       ],
-      callout: { title: 'Real-device testing is next', body: 'None of these numbers comes from a real phone yet. Runs on an iPhone 13 mini (A15) and a mid-range Android phone are the first item on the roadmap.' },
-      gates: 'Every push runs the test suite, and every Iso Props release runs the memory check. Each site is built and opened in a browser before it goes live.',
+      items: [
+        {
+          title: 'Frame pacing on a real phone', badge: { kind: 'dev', label: 'Device test in progress' },
+          body: `Gate: a ${n(dev.runSeconds)} s run on a physical ${dev.device} in ${dev.browser} with no frame interval of ${n(dev.spikeGateMs)} ms or more, and audio-visual drift under ${n(dev.driftGateMs)} ms. Not passed yet: recorded runs still show isolated ${spikes} ms gaps. Each fix is replayed against the recorded device timings before the next run on the phone.`,
+          rows: [['Device', `${dev.device}, ${dev.browser}`], ['First run', day(lang, dev.firstRun)], ['Status', 'Not passed']],
+          source: 'VFX Factory (private)',
+        },
+        {
+          title: 'Audio sync and loudness', badge: { kind: 'lab', label: 'Measured' },
+          body: `Sound and visuals are scheduled on the Web Audio clock (AudioContext time) with a ${n(audio.preRollMs)} ms pre-roll. Visuals are brought forward by the latency measured on the A15 run (${n(dev.audioOffsetMs, 2)} ms median). ${audio.asset} ships at ${n(audio.targetLufs)} LUFS with true peak at or below ${peak.max} dBTP in all ${n(audio.formats.length)} formats, under the ${n(audio.peakGateDbtp)} dBTP gate.`,
+          rows: [['Loudness', `${loud.min} to ${loud.max} LUFS`], ['True peak', `${peak.min} to ${peak.max} dBTP`], ['Formats', list(lang, audio.formats)]],
+          source: 'VFX Factory (private)',
+        },
+        {
+          title: 'Hybrid VFX architecture', badge: { kind: 'live', label: 'Shipped' },
+          body: 'Procedural where motion has to react, baked where detail matters. GPU flowmap ribbons on rope meshes (triangle strips) draw fast trails from one small texture, and the runtime adds hit-stop, camera impulse and target flash on impact. Baked sprite atlases carry the detailed frames: impacts and climaxes.',
+          rows: [['Procedural', 'Flowmap ribbons, hit-stop, camera impulse'], ['Baked', 'Sprite atlases in 8 directions'], ['Renderer', 'Ribbons on Pixi 8 WebGL, sprite fallback on Pixi 7 and WebGPU']],
+          source: 'pixijs-skill-vfx (MIT)',
+        },
+      ],
+      callout: { title: 'Not measured yet', body: 'Allocation on WebKit (Safari exposes no sampling heap profiler to automation), GPU memory, display latency and a mid-range Android phone. These are on the roadmap, and nothing on this page claims them.' },
+    },
+    infrastructure: {
+      kicker: 'Infrastructure', title: 'Infrastructure, cloud compute and ecosystem collaboration',
+      intro: 'The production line runs today. Serving the community at scale needs GPU compute, and the open web is moving to WebGPU.',
+      needs: [
+        { title: 'GPU compute for the bake', body: 'Every prop is rendered headless in Blender Cycles: 8 directions × 4 passes, 32 renders per asset, on CPU today. On Google Cloud GPUs (Cloud Run with GPUs, or Compute Engine with T4, L4 or A100), each bake runs as a stateless container job. Whole collections then bake in parallel, and thousands of assets can be re-baked when a material rule changes. The same capacity runs the AI image-synthesis stage.' },
+        { title: 'WebGPU on Chromium', body: 'The runtime renders through PixiJS on WebGL today. Pixi 8 already runs on WebGPU, where the flowmap ribbons fall back to sprites, and the factory kit has a WebGPU backend. Next: port the ribbon and dissolve shaders to WGSL, then run the zero-GC and frame-pacing gates on WebGPU in Chromium, desktop and Android.' },
+        { title: 'Community impact', body: 'Everything released so far is free for independent game developers: the art under the Isobaker Asset License, the runtime under MIT. Many packs draw on Vietnamese towns, river life and martial-arts stories, named in Vietnamese and English, so local game makers can build on their own culture.' },
+      ],
+      deliverables: {
+        title: 'What a compute grant would produce',
+        items: [
+          'Bake throughput and cost per asset for each GPU type, published with the method',
+          'A parallel re-bake of every released collection under the current gates',
+          'The WebGPU runtime path, with zero-GC and device results reported the same way as on this page',
+          'New free collections, under the same licences',
+        ],
+      },
     },
     roadmap: {
       kicker: 'Roadmap', title: 'What comes next', next: 'Next', planned: 'Planned',
       note: 'A plan, not a promise. Order and timing depend on support.',
       items: [
-        { title: 'Real-device testing', body: 'Run the effects and prop scenes on an iPhone 13 mini (A15) and a mid-range Android phone, and publish frame time and memory with the device, OS and method.' },
+        { title: 'Pass the device gate', body: `Pass the ${n(dev.runSeconds)} s frame-pacing gate on the ${dev.device}, then repeat the runs on a mid-range Android phone and publish both with the device, OS and method.` },
+        { title: 'GPU bake on Google Cloud', body: 'Move the Cycles bake into containers on GPU instances, and measure throughput and cost per asset.' },
+        { title: 'WebGPU runtime path', body: 'WGSL ports of the ribbon and dissolve shaders, held to the same zero-GC gate.' },
         { title: 'Grow the prop library', body: 'More Vietnamese settings and everyday objects, with written material guidelines so every pack keeps the same finish.' },
         { title: 'Public documentation', body: 'One documentation site for the pack formats, the runtime and how to use the assets in PixiJS and other engines.' },
-        { title: 'Premium collections', body: 'Paid effect collections later, so the free libraries can keep growing. What is free today keeps its licence.' },
       ],
     },
     about: {
       kicker: 'About',
       paragraphs: [
-        "I work independently, and I build with AI. AI tools do much of the coding and production. I set the direction and the quality bar, review the results and decide what ships, across the whole path of a game asset: Blender scenes, baking and packing, runtime code in TypeScript and PixiJS, automated checks, and the websites that deliver it.",
-        'I build for the web and for phones first. I would rather publish a smaller number with its method than a bigger one nobody can check. Saying how the work is made, AI included, follows the same rule.',
+        `I founded ${studioName} to build 2.5D game infrastructure for the open web. I am its technical architect: I design the systems, set the performance budgets and run the gates. AI agents write the code and produce the assets, and nothing ships without passing the gates and my review.`,
+        'I build for the web and phones first, and I publish numbers with their method. This page keeps lab results apart from device results, and what is measured apart from what is planned.',
       ],
-      tools: 'Tools',
+      tools: 'Stack',
     },
     contact: {
-      kicker: 'Contact', title: 'Work with me, or support the libraries',
-      body: "I'm looking for grants, partners and collaborators to keep both libraries free and to grow them. I also take on custom asset packs and pipeline work for 2.5D games.",
+      kicker: 'Contact', title: `Partner with ${studioName}`,
+      body: "I'm looking for grants, cloud compute partners and collaborators to scale the production line and keep the libraries free. The studio also takes on custom asset packs and pipeline work for 2.5D games.",
       copy: 'Copy', copied: 'Copied', copyLabel: 'Copy the email address', mail: 'Send an email', github: 'Public source',
     },
-    footer: { tagline: '2.5D game art for web and mobile.' },
+    footer: { tagline: `${studioName} · 2.5D game infrastructure for the open web.` },
   };
 }
 
-export const tools = ['Blender', 'PixiJS 7 + 8', 'TypeScript', 'Node.js', 'WebP atlases', 'Playwright', 'GitHub Actions', 'Cloudflare Pages + R2'];
+export const tools = ['Blender Cycles (headless)', 'PixiJS 7 + 8', 'TypeScript', 'WebGL · WebGPU', 'Web Audio API', 'V8 heap profiler', 'Node.js', 'Playwright', 'GitHub Actions', 'Cloudflare Pages + R2'];

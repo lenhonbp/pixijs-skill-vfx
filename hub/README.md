@@ -1,9 +1,12 @@
 # lenhon.dev
 
-The profile page of Le Nhon (Lê Nhơn on the Vietnamese page) at **lenhon.dev**: English at `/`, Vietnamese at `/vi/`. It introduces the work for grant applications, partners and studios, and links out to the two public libraries,
-**Iso Props** ([props.lenhon.dev](https://props.lenhon.dev)) and the **VFX Store** ([vfx.lenhon.dev](https://vfx.lenhon.dev)).
-Those sites stand alone. The page does not embed or preview them, and Isobaker, the private baking pipeline, is described
-but never linked.
+The profile page of Le Thanh Nhon (Lê Thanh Nhơn on the Vietnamese page), technical founder of Le Nhon Studio, at
+**lenhon.dev**: English at `/`, Vietnamese at `/vi/`. It is written for grant reviewers (cloud and web-platform programmes),
+partners and studios: how the studio works (AI agents produce, automated gates verify, the founder signs off), the two
+public libraries, **Iso Props** ([props.lenhon.dev](https://props.lenhon.dev)) and the **VFX Store**
+([vfx.lenhon.dev](https://vfx.lenhon.dev)), the production line, the engineering standards with their evidence, and what
+cloud compute would change. Those sites stand alone. The page does not embed or preview them. The two private repositories,
+Isobaker (`iso-prop-tile-baker`) and `pixijs-vfx-factory`, are named and described but never linked.
 
 Vite + TypeScript + Tailwind CSS v4. Both pages are rendered to plain HTML at build time, so the hero is in the first
 response and paints without waiting for any script. The entry script (under 4 kB) only adds the mobile menu, the copy buttons
@@ -24,13 +27,18 @@ From the repository root, `npm run check:hub` runs `hub/test/page.test.mjs` (no 
 | --- | --- |
 | `index.html`, `vi/index.html` | Markers only (`<!--profile:en-->`, `<!--profile:vi-->`). A `pre` plugin in `vite.config.ts` replaces each with the rendered page |
 | `src/content.ts` | Every word, in English and Vietnamese, from one function, so the two pages always carry the same sections and links |
-| `src/facts.ts` | Every number, read at build time from the record it comes from. The build fails when a record cannot be read |
-| `src/page.ts` | The template: head (canonical, hreflang, Open Graph, Twitter, JSON-LD Person and ProfilePage), header, sections, footer |
+| `src/facts.ts` | Every number, read at build time from the record it comes from. The build fails when a record cannot be read or contradicts itself |
+| `src/page.ts` | The template: head (canonical, hreflang, Open Graph, Twitter, JSON-LD Person, Organization and ProfilePage), header, sections, footer |
 | `src/main.ts`, `src/style.css` | Menu, copy buttons, card light, and the styles (design notes below) |
+| `src/fonts.css` | Inter and JetBrains Mono, Latin, Latin Extended and Vietnamese subsets only |
 | `src/site.config.ts` | Every outbound link and the contact address |
 
-The sections, in order: hero (with the free-and-private split and the headline figures), **Projects** (`#work`: the two free
-libraries, then Isobaker as private tooling), **Impact**, **Benchmarks** (`#evidence`), **Roadmap**, **About**, **Contact**.
+The sections, in order: hero (name and role, the free-and-private split and the headline figures), **Studio** (`#studio`:
+the two AI agents, the human architect and the release rule), **Projects** (`#work`: the two live libraries, then the three
+repositories, the public one linked and the two private ones not), **Pipeline** (`#pipeline`: the five gates with the error
+codes their tools print), **Standards** (`#standards`: the zero-GC and memory measurements, then device frame pacing, audio
+and the hybrid VFX design, each with its status), **Infrastructure** (`#infrastructure`: GPU compute, WebGPU, community
+impact, and what a compute grant would produce), **Roadmap**, **About**, **Contact**.
 
 ### Where the numbers come from
 
@@ -42,13 +50,19 @@ None is typed into the copy. Each is read from a file that is the record of a re
 | Runtime allocation (< 0.5 B/frame) | `benchmarks/zero-gc.md`, written by `npm run bench:zero-gc`. `zeroGc()` refuses a FAIL, a row over the gate or a row count that disagrees with the result line |
 | Iso Props packs, samples, collections | `src/data/props-facts.json`, refreshed from `https://props.lenhon.dev/packs/catalog.json` by `scripts/sync-props-facts.mjs` before each build. Without the network the committed snapshot is used. `--fetch` makes a failed fetch an error |
 | Atlas memory budget | `src/data/vram-check.json`, copied by hand from the Isobaker release check, because that repository is private. Update its date with the numbers |
+| Device frame pacing, audio loudness and sync, hit-stop allocation | `src/data/factory-facts.json`, copied by hand from the private `pixijs-vfx-factory` repository (the commit and the source file of each figure are in the record). `facts()` refuses a run marked failed whose spikes are under the gate, a true peak over its gate, and audio arrays of different lengths |
 
 ### Writing rules
 
-- **Honest by construction**: every measurement states its method, the browser or device and the date. Nothing is a phone
-  measurement yet, and the page says so. The roadmap is labelled a plan, not a promise.
+- **Honest by construction**: every measurement states its method, the browser or device and the date. Lab results (headless
+  Chromium) and device results (a named phone) carry different badges. The device frame-pacing gate has not been passed, and
+  the page says so with the recorded spikes. Zero bytes per frame is claimed only for the hit-stop clock, the runtime as a
+  whole is reported as its measured range. What is not measured yet is listed. The roadmap is labelled a plan, not a promise.
+- **Only what the code does**: 8 view directions (not 16), the preflight checks the tools really run (footing, seams,
+  supports, not watertightness), Web Audio clock scheduling and measured loudness (no audio buffer pool or named sync protocol
+  is claimed). The tests reject those claims if they come back.
 - **Licences as they are**: Iso Props is free under the Isobaker Asset License v1.0 and is not open source. The VFX effects and
-  runtime are MIT. Isobaker is the studio's proprietary in-house pipeline, labelled "Private tooling", and is never linked.
+  runtime are MIT. Isobaker and the VFX factory are private, labelled so, and never linked.
 - **One way to count Iso Props**: "45 packs, 308+ samples across 7 collections", from one string in `content.ts`. Samples and
   collections are different counts and are never swapped.
 - **Status is visible**: the VFX Store carries "In active development" and its target, zero-GC execution on PixiJS 7 and 8,
@@ -63,10 +77,12 @@ None is typed into the copy. Each is read from a file that is the record of a re
 
 `scripts/check-dist.mjs` gates the built `dist/` on both pages: head and social tags, hreflang, JSON-LD, section order and
 unique ids, the skip link, the contact address and copy button, every measure carrying its method and source, licences named,
-no link to the private repository, no semicolon in visible text, local references that exist, versioned media, the same
-outbound links, figures and roadmap length in English and Vietnamese, the VFX status badge and target, Isobaker as an
-unlinked private card, no intro code or intro media, `og.jpg` at 1200 × 630 and under 300 kB, the `_headers` CSP and cache
-rules, sitemap and robots, and size budgets: one JS chunk, entry JS 4 kB, CSS 60 kB raw and 11 kB gzipped.
+no link to either private repository, no semicolon in visible text, local references that exist, versioned media, the same
+outbound links, figures and roadmap length in English and Vietnamese, the VFX status badge and target, the two private
+repositories unlinked, five pipeline gates with their checks, device and lab standards kept apart with the not-yet-measured
+callout, the GPU types under Infrastructure, no intro code or intro media, `og.jpg` at 1200 × 630 and under 300 kB, the
+`_headers` CSP and cache rules, sitemap and robots, and size budgets: one JS chunk, entry JS 4 kB, CSS 64 kB raw and 11 kB
+gzipped, no Cyrillic or Greek font files.
 
 `test/page.test.mjs` renders both pages from the sources and holds the words and numbers to the rules above.
 

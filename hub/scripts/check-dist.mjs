@@ -10,7 +10,9 @@ const fail = [];
 const read = p => readFileSync(join(dist, p), 'utf8');
 const pages = { en: read('index.html'), vi: read('vi/index.html') };
 const origin = 'https://lenhon.dev';
-const sections = ['work', 'impact', 'evidence', 'roadmap', 'about', 'contact'];
+const sections = ['studio', 'work', 'pipeline', 'standards', 'infrastructure', 'roadmap', 'about', 'contact'];
+/** The markup of one section, from its opening tag to the next section. */
+const section = (html, id) => { const from = html.indexOf(`<section id="${id}"`); const to = html.indexOf('<section id=', from + 1); return from < 0 ? '' : html.slice(from, to < 0 ? undefined : to); };
 /** The words a visitor reads: no scripts, styles, tags or entities. */
 const visible = html => html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&[#\w]+;/g, ' ');
 const attr = (html, name, key = 'property') => html.match(new RegExp(`<meta ${key}="${name}" content="([^"]*)"`))?.[1];
@@ -55,6 +57,8 @@ for (const [lang, html] of Object.entries(pages)) {
     const graph = JSON.parse(ld[0].replace(/^<script[^>]*>|<\/script>$/g, ''))['@graph'] ?? [];
     const person = graph.find(n => n['@type'] === 'Person');
     if (!person?.name || !/^mailto:[^@\s]+@[^@\s]+$/.test(person.email ?? '') || !person.sameAs?.length) fail.push(`${where}: JSON-LD Person needs a name, an email and sameAs`);
+    const studio = graph.find(n => n['@type'] === 'Organization');
+    if (!studio?.name || person?.worksFor?.['@id'] !== studio['@id']) fail.push(`${where}: JSON-LD Person must work for the studio Organization`);
     if (!graph.some(n => n['@type'] === 'ProfilePage' && n.url === self)) fail.push(`${where}: JSON-LD ProfilePage must name ${self}`);
   }
 
@@ -70,22 +74,28 @@ for (const [lang, html] of Object.entries(pages)) {
   const email = html.match(/href="mailto:([^"]+)"/)?.[1];
   if (!email || !html.includes(`data-copy="${email}"`) || html.split(`href="mailto:${email}"`).length < 3) fail.push(`${where}: contact address missing from the hero, the contact card or the Copy button`);
 
-  // Honesty rules: every measurement shows its method and source, the private repository is never linked, the licences are named.
+  // Honesty rules: every measurement shows its method and source, private repositories are named but never linked,
+  // lab and device results carry different labels, and the device gate that has not been passed says so.
   const measures = html.match(/<article class="card measure"[\s\S]*?<\/article>/g) ?? [];
-  if (measures.length < 2) fail.push(`${where}: Benchmarks lost a measurement`);
+  if (measures.length < 2) fail.push(`${where}: Standards lost a measurement`);
   for (const m of measures) {
     const spec = m.match(/<dl class="spec">([\s\S]*?)<\/dl>/)?.[1] ?? '';
     if ((spec.match(/<dt>/g) ?? []).length < 4 || visible(spec).replace(/\s+/g, ' ').length < 120 || !/class="measure-source"/.test(m)) fail.push(`${where}: a measurement without its method or source`);
   }
-  // The status the reader is owed: the VFX work is in development with a stated target, Isobaker is private tooling,
-  // and the lab-only measurement is followed by the note that real-device testing is still to come.
-  const work = html.slice(html.indexOf('<section id="work"'), html.indexOf('<section id="impact"'));
+  const work = section(html, 'work');
   if (!work.includes('class="badge badge-dev"') || !work.includes('<div class="target">')) fail.push(`${where}: the VFX project must carry its development status and its zero-GC target`);
-  const baker = work.match(/<article class="card project-private"[\s\S]*?<\/article>/)?.[0] ?? '';
-  if (!baker.includes('class="badge badge-private"') || baker.includes('<a ')) fail.push(`${where}: Isobaker must be labelled private tooling and never linked`);
-  if (!/<div class="callout">/.test(html.slice(html.indexOf('<section id="evidence"'), html.indexOf('<section id="roadmap"')))) fail.push(`${where}: Benchmarks must say real-device testing is still to come`);
+  const repos = work.match(/<ul class="repos">[\s\S]*?<\/ul>/)?.[0] ?? '';
+  const privateRepos = repos.match(/<div class="card repo repo-private"[\s\S]*?<\/li>/g) ?? [];
+  if (privateRepos.length !== 2 || privateRepos.some(r => !r.includes('class="badge badge-private"') || r.includes('<a '))) fail.push(`${where}: the two private repositories must be labelled private and never linked`);
+  if (/href="[^"]*(?:iso-prop-tile-baker|pixijs-vfx-factory|isobaker\.pages\.dev)/.test(html)) fail.push(`${where}: links a private repository or its sandbox host`);
+  const stages = section(html, 'pipeline').match(/<li class="card stage"[\s\S]*?<\/ul>\s*<\/div>\s*<\/li>/g) ?? [];
+  if (stages.length !== 5 || stages.some(g => (g.match(/<ul class="stage-checks">([\s\S]*?)<\/ul>/)?.[1].match(/<li>/g) ?? []).length < 2)) fail.push(`${where}: the pipeline must show five gates, each with the checks that enforce it`);
+  const standardsHtml = section(html, 'standards');
+  const cards = standardsHtml.match(/<article class="card standard"[\s\S]*?<\/article>/g) ?? [];
+  if (cards.length !== 3 || !cards.some(c => c.includes('class="badge badge-dev"')) || !cards.some(c => c.includes('class="badge badge-lab"'))) fail.push(`${where}: Standards must keep the device test (in progress) apart from the lab measurements`);
+  if (!/<div class="callout">/.test(standardsHtml)) fail.push(`${where}: Standards must say what is not measured yet`);
   if (!/headless Chromium [\d.]+|Chromium [\d.]+ headless/.test(visible(html))) fail.push(`${where}: the allocation figure must name the browser it was measured in`);
-  if (/iso-prop-tile-baker|isobaker\.pages\.dev/.test(html)) fail.push(`${where}: links the private Isobaker repository or its sandbox host`);
+  if (!/T4|L4|A100/.test(section(html, 'infrastructure'))) fail.push(`${where}: Infrastructure must say which GPUs the bake would use`);
   if (!html.includes('Isobaker Asset License v1.0') || !/>MIT</.test(html)) fail.push(`${where}: the project licences must be named`);
   const text = visible(html);
   if (text.includes(';')) fail.push(`${where}: a semicolon in the copy: …${text.slice(Math.max(0, text.indexOf(';') - 60), text.indexOf(';') + 10).replace(/\s+/g, ' ')}…`);
@@ -148,10 +158,12 @@ const entry = pages.en.match(/<script type="module"[^>]*src="\/assets\/([^"]+\.j
 if (entry !== pages.vi.match(/<script type="module"[^>]*src="\/assets\/([^"]+\.js)"/)?.[1]) fail.push('the two pages load different scripts');
 const css = assets.filter(f => f.endsWith('.css')).reduce((n, f) => n + size(f), 0);
 if (!entry || size(entry) > 4_000) fail.push(`entry script ${entry ?? '(none)'} is ${entry ? size(entry) : 0} B (budget 4 kB)`);
-// What travels is the gzipped file: 53.9 kB raw, 9.5 kB gzipped on 8 Dec 2026, most of it the expanded component classes and the
-// @font-face rules for Inter and JetBrains Mono (Latin, Latin Extended and Vietnamese subsets).
+// What travels is the gzipped file. On 8 Dec 2026, with the studio, pipeline, standards and infrastructure sections, 60.4 kB raw and
+// 10.2 kB gzipped: mostly the expanded component classes, about 200 B for each colour-mix fallback, and six @font-face rules
+// (src/fonts.css: Latin, Latin Extended and Vietnamese only). The raw ceiling went from 60 to 64 kB with those sections, the gzip one stays.
 const cssGzip = assets.filter(f => f.endsWith('.css')).reduce((n, f) => n + gzipSync(readFileSync(join(dist, 'assets', f))).length, 0);
-if (css > 60_000 || cssGzip > 11_000) fail.push(`CSS is ${css} B, ${cssGzip} B gzipped (budget 60 kB, 11 kB gzipped)`);
+if (css > 64_000 || cssGzip > 11_000) fail.push(`CSS is ${css} B, ${cssGzip} B gzipped (budget 64 kB, 11 kB gzipped)`);
+for (const f of assets.filter(f => /cyrillic|greek/.test(f))) fail.push(`${f}: a font subset neither page uses`);
 for (const f of assets.filter(f => f.endsWith('.js'))) if (f !== entry) fail.push(`unexpected script chunk ${f}`);
 
 if (fail.length) {
