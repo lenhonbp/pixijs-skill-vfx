@@ -5,14 +5,15 @@ The profile page of Le Nhon (Lê Nhơn on the Vietnamese page, Nhon Le in the st
 partners and studios: how the studio works (AI agents produce, automated gates verify, the founder signs off), the two
 public libraries, **Iso Props** ([props.lenhon.dev](https://props.lenhon.dev)) and the **VFX Store**
 ([vfx.lenhon.dev](https://vfx.lenhon.dev)), the production line, the engineering standards with their evidence, and what
-cloud compute would change. Those sites stand alone. The page does not embed or preview them. The two private repositories,
+cloud compute would change. Those sites stand alone. The page does not embed them. The VFX card plays a short recorded clip of
+one studio skill instead (see Media). The two private repositories,
 Isobaker (`iso-prop-tile-baker`) and `pixijs-vfx-factory`, are named and described but never linked. The page offers
-evaluation committees read-only access to them on request, through Contact. The VFX card also links the Showcase Runner at
-its canonical address (`site.runner`), never the staging/QA copy.
+evaluation committees read-only access to them on request, through Contact. The page links no
+link-shortener address. The Showcase Runner button appears only when `HUB_SHOWCASE_RUNNER` holds the runner's own address.
 
 Vite + TypeScript + Tailwind CSS v4. Both pages are rendered to plain HTML at build time, so the hero is in the first
-response and paints without waiting for any script. The entry script (under 4 kB) only adds the mobile menu, the copy buttons
-and the card light. Fonts are self-hosted and the page's own code calls no outside origin.
+response and paints without waiting for any script. The entry script (under 4 kB) only adds the mobile menu, the copy buttons,
+the card light and the clip, which it loads and plays only while it is on screen and never with reduced motion. Fonts are self-hosted and the page's own code calls no outside origin.
 
 ```sh
 cd hub
@@ -33,7 +34,7 @@ From the repository root, `npm run check:hub` runs `hub/test/page.test.mjs` (no 
 | `src/page.ts` | The template: head (canonical, hreflang, Open Graph, Twitter, JSON-LD Person, Organization and ProfilePage), header, sections, footer |
 | `src/main.ts`, `src/style.css` | Menu, copy buttons, card light, and the styles (design notes below) |
 | `src/fonts.css` | Inter and JetBrains Mono, Latin, Latin Extended and Vietnamese subsets only |
-| `src/site.config.ts` | Every outbound link (the Showcase Runner included) and the contact address |
+| `src/site.config.ts` | Every outbound link and the contact address |
 
 The sections, in order: hero (name and role, the free-and-private split and the headline figures), **Studio** (`#studio`:
 the two AI agents, the human architect and the release rule), **Projects** (`#work`: the two live libraries, then the three
@@ -88,8 +89,9 @@ no link to either private repository, no semicolon in visible text, local refere
 outbound links, figures and roadmap length in English and Vietnamese, the VFX status badge and target, the two private
 repositories unlinked, five pipeline gates with their checks, device and lab standards kept apart with the not-yet-measured
 callout, the GPU types under Infrastructure, no intro code or intro media, `og.jpg` at 1200 × 630 and under 300 kB, the
-`_headers` CSP and cache rules, sitemap and robots, and size budgets: one JS chunk, entry JS 4 kB, CSS 64 kB raw and 11 kB
-gzipped, no Cyrillic or Greek font files.
+`_headers` CSP and cache rules, sitemap and robots, the VFX clip (muted, looping, inline, `preload="none"`, a poster, MP4
+before WebM, its badge linked to Standards), no view-link.cx address, and size budgets: one JS chunk, entry JS 4 kB, CSS 64 kB
+raw and 11 kB gzipped, the clip at most 400 kB per video file and 40 kB for its poster, no Cyrillic or Greek font files.
 
 `test/page.test.mjs` renders both pages from the sources and holds the words and numbers to the rules above.
 
@@ -98,10 +100,24 @@ gzipped, no Cyrillic or Greek font files.
 | File | Produced by |
 | --- | --- |
 | `public/media/props-street.webp` | A street scene from the Iso Props library (Isobaker Asset License v1.0) |
-| `public/media/vfx-fire-dragon.webp` | A frame of Fire Dragon Crossing from the VFX Store (MIT) |
+| `public/media/vfx-fire-dragon.webp` | A frame of Fire Dragon Crossing from the VFX Store (MIT), used by the social card |
+| `public/media/vfx-van-kiem-tram-ma.{mp4,webm,webp}` | The VFX card's clip and its poster: Vạn Kiếm Trảm Ma, a studio skill that is not in the free store (© Le Nhon Studio, not covered by the MIT grant). Recorded by `node hub/scripts/vfx-preview.mjs` from the mobile pack that `pixijs-vfx-factory` bakes, played by this repository's runtime |
 | `public/og.jpg` | `node hub/scripts/og-card.mjs` from the repository root (Playwright, set `CHROMIUM_PATH` if the bundled browser is missing) |
 
 Every `/media` URL carries `?v=<first 10 hex of the file's SHA-256>`, so the year-long cache can never serve an old image.
+
+The clip is recorded, not drawn by hand: `vfx-preview.mjs` plays the pack in headless Chromium at a simulated 60 FPS, keeps
+every second frame, encodes H.264, VP9 and a WebP poster with ffmpeg, and writes `src/data/vfx-preview.json` with the pack's
+SHA-256, the factory commit and command it came from, the hit-stop frames it counted and every output file's size and hash.
+`src/facts.ts` refuses to build when a file no longer matches its record, when the skill has no row in
+`benchmarks/zero-gc.md`, or when the device run does not name it. The badge is put together from those records: the chip
+from the device string, the frame rate from the device run, Zero-GC from the lab rows. The recording turns off the ground
+dissolve, which draws noise under SwiftShader, and the JSON says so. To record it again:
+
+```sh
+node hub/scripts/vfx-preview.mjs path/to/van-kiem-tram-ma.vfxb --out vfx-van-kiem-tram-ma --no-dissolve --poster-ms 2733 \
+  --source "pixijs-vfx-factory <commit>: npm run bake -- --skills van-kiem-tram-ma --preset mobile --directions 0"
+```
 
 ## Design and motion
 
@@ -152,4 +168,6 @@ plus Cloudflare Web Analytics, whose beacon the lenhon.dev zone injects into eve
 outside origin. The VFX store allows the same two origins.
 `public/_redirects` keeps the short links `/vfx`, `/props`, `/github` and `/docs`.
 
-`HUB_CONTACT_EMAIL` overrides the contact address (default `contact@lenhon.dev`).
+`HUB_CONTACT_EMAIL` overrides the contact address (default `contact@lenhon.dev`). `HUB_SHOWCASE_RUNNER` is the Showcase
+Runner's own address (unset by default, so no button). It must be the runner itself, never a link shortener. The button
+opens it with `?skill=` set to the clip's skill.

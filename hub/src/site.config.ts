@@ -13,8 +13,11 @@ export const site = {
   githubHandle: '@lenhonbp',
   repo: 'https://github.com/lenhonbp/pixijs-skill-vfx',
   npm: 'https://www.npmjs.com/package/@lenhonbp/pixijs-vfx-runtime',
-  /** The Showcase Runner, the canonical address the founder gave on 8 Dec 2026 (the staging/QA copy is not linked). */
-  runner: 'https://view-link.cx/N5f8zBEVd00',
+  /**
+   * The Showcase Runner. Empty: the VFX card shows no runner button. Set it to the runner's own address (the card adds
+   * `?skill=<id>`), never a link shortener: hub/test refuses view-link.cx and the like, since a reviewer cannot see where they lead.
+   */
+  runner: env('HUB_SHOWCASE_RUNNER', ''),
   /** The address grant reviewers and partners write to. Cloudflare Email Routing forwards it. */
   email: env('HUB_CONTACT_EMAIL', 'contact@lenhon.dev'),
 } as const;

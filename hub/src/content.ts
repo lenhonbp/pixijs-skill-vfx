@@ -27,6 +27,8 @@ export interface Project {
   name: string; host: string; badges: Badge[]; body: string; facts: Fact[]; licence: string; image: { alt: string }; links: [string, string][];
   /** VFX: the engineering target, and where the measurement so far stands. */
   target?: { label: string; note: string };
+  /** VFX: a recorded clip in place of the still, with the badge its records support (it links to the evidence in Standards). */
+  preview?: { label: string; badge: string; title: string; note: string; pause: string; play: string };
 }
 export interface Point { title: string; body: string }
 export interface SplitRow { name: string; meta: string; badge: Badge; href?: string }
@@ -68,7 +70,7 @@ export const names: Record<Lang, string> = { en: 'Le Nhon', vi: 'Lê Nhơn' };
 export const westernName = 'Nhon Le';
 export const studioName = 'Le Nhon Studio';
 
-export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; repo: string; npm: string; licence: string; runner: string }): Copy {
+export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; repo: string; npm: string; licence: string; runner?: string }): Copy {
   const n = (x: number, digits = 0) => num(lang, x, digits);
   const gc = f.gc, vram = f.vram, p = f.props, dev = f.factory.device, audio = f.factory.audio, hit = f.factory.hitStop;
   const mib = n(vram.budgetBytes / 1024 / 1024);
@@ -82,6 +84,9 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
   const spikes = list(lang, first.spikesMs.map(ms => n(ms)));
   const skills = list(lang, latest.skills[lang]);
   const os = dev.os ?? (lang === 'vi' ? 'iOS, chưa ghi lại phiên bản' : 'iOS, version not recorded');
+  // The VFX card's clip and badge. facts() has checked that the skill passed on the device and has zero-GC rows.
+  const pv = f.preview, pvBadge = `⭐ ${pv.badge.chip} Verified · ${n(pv.badge.fps)} FPS · Zero-GC`;
+  const runner: [string, string][] = links.runner ? [[lang === 'vi' ? 'Mở Showcase Runner' : 'Launch Showcase Runner', `${links.runner}?skill=${pv.skill}`]] : [];
   const name = names[lang];
   // The one wording of the Iso Props numbers: "45 packs, 308+ samples across 7 collections". The sample count is a floor (the catalogue grows).
   const propsLine = lang === 'vi' ? `${n(p.packs)} pack, ${samples} mẫu trong ${n(p.collections)} bộ sưu tập` : `${n(p.packs)} packs, ${samples} samples across ${n(p.collections)} collections`;
@@ -154,7 +159,13 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
         target: { label: 'Mục tiêu: chạy zero-GC trên PixiJS 7 và 8', note: `Hiện tại tệ nhất ${worst} B mỗi khung hình trên ${gc.browser} headless. Xem phần Tiêu chuẩn.` },
         licence: 'MIT cho hiệu ứng và runtime. Hình nhân vật trong trang trình diễn không thuộc phạm vi MIT.',
         image: { alt: 'Hiệu ứng rồng lửa trong VFX Store, chụp từ bản xem trước PixiJS trực tiếp' },
-        links: [['Mở vfx.lenhon.dev', links.vfx], ['Showcase Runner', links.runner], ['GitHub', links.repo], ['npm', links.npm]],
+        preview: {
+          title: pv.name.vi, badge: pvBadge,
+          label: `${pv.name.vi}: trận pháp vàng mở dưới chân, mảng kiếm phóng lên, cự kiếm từ mây giông giáng xuống mục tiêu và khựng lại ${n(pv.hitStopMs)} ms lúc va chạm`,
+          note: `Kỹ năng của studio, chưa có trong store miễn phí. Gói mobile phát bằng runtime MIT, hit-stop ${n(pv.hitStopMs)} ms lúc va chạm.`,
+          pause: 'Tạm dừng clip', play: 'Phát clip',
+        },
+        links: [...runner, ['Mở vfx.lenhon.dev', links.vfx], ['GitHub', links.repo], ['npm', links.npm]],
       },
       repos: [
         { name: repoNames.open, badge: { kind: 'mit', label: 'Công khai · MIT' }, meta: 'TypeScript · PixiJS 7 và 8', body: 'Runtime VFX mở (npm @lenhonbp/pixijs-vfx-runtime), trang trình diễn VFX Store, benchmark zero-GC và một skill cho trợ lý lập trình AI. Trang này cũng được build từ đây.', href: links.repo },
@@ -186,7 +197,7 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
           rows: [
             ['Môi trường', `${gc.browser} headless, SwiftShader WebGL (lab)`],
             ['Phần mềm', `Runtime ${gc.runtime}, PixiJS ${gc.pixi}`],
-            ['Khối lượng', `${n(gc.runs)} lượt, mỗi lượt một hiệu ứng theo ${n(gc.packs)} hướng, ${list(lang, gc.casts)} lần cast cùng lúc`],
+            ['Khối lượng', gc.effects > 1 ? `${n(gc.runs)} lượt, mỗi lượt ${n(gc.effects)} hiệu ứng trên tổng ${n(gc.packs)} hướng, ${list(lang, gc.casts)} lần cast cùng lúc` : `${n(gc.runs)} lượt, mỗi lượt một hiệu ứng theo ${n(gc.packs)} hướng, ${list(lang, gc.casts)} lần cast cùng lúc`],
             ['Phương pháp', `${n(gc.frames)} khung hình mỗi lần đo ở 60 FPS sau khi khởi động, V8 sampling heap profiler, chỉ tính mã của runtime`],
             ['Khoảng đo', `${best} đến ${worst} B mỗi khung hình, ${n(gc.zeroRows)} trên ${n(gc.rows)} lần đo ở mức 0`],
             ['Kỹ thuật', 'Bộ đệm typed-array cấp phát sẵn để tái dùng, cùng pool cho bản ghi phát, sprite và filter'],
@@ -211,7 +222,7 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
         {
           title: 'Nhịp khung hình trên điện thoại thật', badge: { kind: 'device', label: 'Đạt trên máy thật' },
           body: `Cổng Studio Seal: chạy ${n(dev.runSeconds)} giây trên ${dev.device} thật bằng ${dev.browser}, âm thanh làm đồng hồ chính, không có khoảng khung hình nào từ ${n(dev.spikeGateMs)} ms trở lên, và độ lệch hình-tiếng dưới ${n(dev.driftGateMs)} ms. ${skills} qua cổng ngày ${day(lang, latest.date)}. Lần chạy đầu ngày ${day(lang, first.date)} chưa đạt vì còn vài khoảng trễ đơn lẻ ${spikes} ms, và mỗi bản sửa được phát lại trên thời gian đo từ máy trước khi chạy lại trên điện thoại.`,
-          rows: [['Thiết bị', `${dev.device}, ${dev.browser}`], ['Hệ điều hành', os], ['Đạt', `${skills}, ${day(lang, latest.date)}`], ['Lần chạy đầu', `${day(lang, first.date)}, chưa đạt`], ['Bằng chứng', 'Báo cáo của nhà sáng lập. File JSON của lần chạy chưa được công bố.']],
+          rows: [['Thiết bị', `${dev.device}, ${dev.browser}`], ['Hệ điều hành', os], ['Đạt', `${skills}, ${day(lang, latest.date)}`], ['Tốc độ khung hình', `Giữ ${n(latest.fps)} FPS, không khung nào từ ${n(dev.spikeGateMs)} ms trở lên`], ['Lần chạy đầu', `${day(lang, first.date)}, chưa đạt`], ['Bằng chứng', 'Báo cáo của nhà sáng lập. File JSON của lần chạy chưa được công bố.']],
           source: 'VFX Factory (riêng tư)',
         },
         {
@@ -341,7 +352,13 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
         target: { label: 'Target: zero-GC execution on PixiJS 7 and 8', note: `So far ${worst} B per frame at worst in headless ${gc.browser}. See Standards.` },
         licence: 'MIT for the effects and the runtime. The character artwork in the showcase is not part of the MIT grant.',
         image: { alt: 'A fire dragon effect from the VFX Store, captured from the live PixiJS preview' },
-        links: [['Visit vfx.lenhon.dev', links.vfx], ['Showcase Runner', links.runner], ['GitHub', links.repo], ['npm', links.npm]],
+        preview: {
+          title: `${pv.name.en} (${pv.name.vi})`, badge: pvBadge,
+          label: `${pv.name.en}: a golden seal opens under the caster, a sword array launches, a giant sword falls from a storm cloud onto the target and holds ${n(pv.hitStopMs)} ms on impact`,
+          note: `A studio skill, not in the free store yet. The mobile pack played by the MIT runtime, with a ${n(pv.hitStopMs)} ms hit-stop on impact.`,
+          pause: 'Pause the clip', play: 'Play the clip',
+        },
+        links: [...runner, ['Visit vfx.lenhon.dev', links.vfx], ['GitHub', links.repo], ['npm', links.npm]],
       },
       repos: [
         { name: repoNames.open, badge: { kind: 'mit', label: 'Public · MIT' }, meta: 'TypeScript · PixiJS 7 and 8', body: 'The open VFX runtime (npm @lenhonbp/pixijs-vfx-runtime), the VFX Store showcase, the zero-GC benchmarks and an agent skill for AI coding assistants. This page is built from it too.', href: links.repo },
@@ -373,7 +390,7 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
           rows: [
             ['Environment', `Headless ${gc.browser}, SwiftShader WebGL (lab)`],
             ['Stack', `Runtime ${gc.runtime}, PixiJS ${gc.pixi}`],
-            ['Workload', `${n(gc.runs)} runs, each playing one effect in ${n(gc.packs)} directions with ${list(lang, gc.casts)} casts at once`],
+            ['Workload', gc.effects > 1 ? `${n(gc.runs)} runs, each playing ${n(gc.effects)} effects across ${n(gc.packs)} directions in total, with ${list(lang, gc.casts)} casts at once` : `${n(gc.runs)} runs, each playing one effect in ${n(gc.packs)} directions with ${list(lang, gc.casts)} casts at once`],
             ['Method', `${n(gc.frames)} frames per row at 60 FPS after warm-up, V8's sampling heap profiler, counting only the runtime's own code`],
             ['Range', `${best} to ${worst} B per frame, ${n(gc.zeroRows)} of ${n(gc.rows)} rows at zero`],
             ['Technique', 'Preallocated typed-array scratch buffers, reused every frame, and pools for playback records, sprites and filters'],
@@ -398,7 +415,7 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
         {
           title: 'Frame pacing on a real phone', badge: { kind: 'device', label: 'Passed on device' },
           body: `Studio Seal gate: a ${n(dev.runSeconds)} s audio-master run on a physical ${dev.device} in ${dev.browser} with no frame interval of ${n(dev.spikeGateMs)} ms or more, and audio-visual drift under ${n(dev.driftGateMs)} ms. ${skills} passed on ${day(lang, latest.date)}. The first run, on ${day(lang, first.date)}, failed on isolated ${spikes} ms gaps, and each fix was replayed against the recorded device timings before the next run on the phone.`,
-          rows: [['Device', `${dev.device}, ${dev.browser}`], ['OS', os], ['Passed', `${skills}, ${day(lang, latest.date)}`], ['First run', `${day(lang, first.date)}, failed`], ['Evidence', "Founder's report. The run's JSON file is not published yet."]],
+          rows: [['Device', `${dev.device}, ${dev.browser}`], ['OS', os], ['Passed', `${skills}, ${day(lang, latest.date)}`], ['Frame rate', `${n(latest.fps)} FPS held, no frame at or over ${n(dev.spikeGateMs)} ms`], ['First run', `${day(lang, first.date)}, failed`], ['Evidence', "Founder's report. The run's JSON file is not published yet."]],
           source: 'VFX Factory (private)',
         },
         {

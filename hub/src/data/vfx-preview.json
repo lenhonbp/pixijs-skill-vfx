@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "skill": "van-kiem-tram-ma",
+  "name": {
+    "vi": "Vạn Kiếm Trảm Ma",
+    "en": "Myriad Swords Demon Slayer"
+  },
+  "width": 960,
+  "height": 600,
+  "fps": 30,
+  "frames": 198,
+  "durationMs": 6600,
+  "posterMs": 2733,
+  "hitStopMs": 150,
+  "packHitStopCueMs": 150,
+  "pack": {
+    "file": "van-kiem-tram-ma.vfxb",
+    "bytes": 3570654,
+    "sha256": "5474bee8008d7e425d674a27a2e5fff003568e4a7d56f8de0eb5159b3e765feb"
+  },
+  "source": "pixijs-vfx-factory ab3649e (clean tree): npm run bake -- --skills van-kiem-tram-ma --preset mobile --directions 0",
+  "groundDissolve": false,
+  "recordedWith": {
+    "runtime": "2.4.0",
+    "pixi": "8.23.0",
+    "browser": "Chromium headless, SwiftShader WebGL"
+  },
+  "date": "2026-12-08",
+  "files": {
+    "mp4": {
+      "path": "/media/vfx-van-kiem-tram-ma.mp4",
+      "bytes": 167702,
+      "sha256": "4c63bef134a13a6cd0abe6c98fbda293c784c125cb123c4f3ee5a6d1338cd09d"
+    },
+    "webm": {
+      "path": "/media/vfx-van-kiem-tram-ma.webm",
+      "bytes": 201293,
+      "sha256": "f681ed73ed03b446eb09a9405285eac674e81b2e022e3badd862e3b075086f85"
+    },
+    "poster": {
+      "path": "/media/vfx-van-kiem-tram-ma.webp",
+      "bytes": 11302,
+      "sha256": "d2a6f39f83789eb63ec0586a5c6be8fdbb3122265438ebcc8edd028c47eb8e54"
+    }
+  }
+}

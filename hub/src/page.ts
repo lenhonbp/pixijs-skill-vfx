@@ -28,6 +28,8 @@ const paths = {
   pin: '<path d="M8 14.5s4.75-4.1 4.75-7.75a4.75 4.75 0 0 0-9.5 0C3.25 10.4 8 14.5 8 14.5Z"/><circle cx="8" cy="6.75" r="1.75"/>',
   open: '<rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 4.85-.85"/>',
   menu: '<path d="M2.5 5h11M2.5 11h11"/>',
+  pause: '<path d="M6 4v8M10 4v8"/>',
+  play: '<path d="M5.5 3.75v8.5L12.5 8Z"/>',
   bot: '<rect x="2.5" y="5" width="11" height="8" rx="2"/><path d="M8 5V2.5M5.75 9h.01M10.25 9h.01"/>',
   user: '<circle cx="8" cy="5.5" r="2.75"/><path d="M2.75 14a5.25 5.25 0 0 1 10.5 0"/>',
   repo: '<path d="M4 2.5h8.5v11H4A1.5 1.5 0 0 1 2.5 12V4A1.5 1.5 0 0 1 4 2.5Z"/><path d="M2.5 12A1.5 1.5 0 0 1 4 10.5h8.5"/>',
@@ -192,9 +194,26 @@ function hero(c: Copy) {
     </section>`;
 }
 
-function project(p: Project, image: string, size: { width: number; height: number }) {
+/** The VFX card's clip: muted and looping, loaded and played by src/main.ts only once it is on screen (with reduced motion only
+ *  when asked). MP4 (H.264) comes first: it plays everywhere and is the smaller file. The badge links to the evidence in
+ *  Standards. The button pauses and plays it (WCAG 2.2.2: motion that lasts over 5 s can be stopped), shown once the script runs. */
+function clip(p: NonNullable<Project['preview']>, f: Facts['preview'], media: (path: string) => string) {
+  return `<figure class="project-clip">
+              <div class="project-media">
+                <video data-clip muted loop playsinline preload="none" width="${f.width}" height="${f.height}" poster="${media(f.files.poster.path)}" aria-label="${t(p.label)}">
+                  <source src="${media(f.files.mp4.path)}" type="video/mp4">
+                  <source src="${media(f.files.webm.path)}" type="video/webm">
+                </video>
+                <a class="badge badge-free clip-badge" href="#standards">${esc(p.badge)}</a>
+                <button type="button" class="clip-toggle" data-clip-toggle data-pause="${t(p.pause)}" data-play="${t(p.play)}" aria-label="${t(p.pause)}" hidden>${icon('pause', 16, 'i-pause')}${icon('play', 16, 'i-play')}</button>
+              </div>
+              <figcaption class="clip-caption"><span class="clip-title">${t(p.title)}</span> <span class="clip-note">${t(p.note)}</span></figcaption>
+            </figure>`;
+}
+
+function project(p: Project, image: string, size: { width: number; height: number }, preview?: string) {
   return `<article class="card card-lift project" data-spot>
-            <div class="project-media"><img src="${image}" width="${size.width}" height="${size.height}" alt="${t(p.image.alt)}" loading="lazy" decoding="async"></div>
+            ${preview ?? `<div class="project-media"><img src="${image}" width="${size.width}" height="${size.height}" alt="${t(p.image.alt)}" loading="lazy" decoding="async"></div>`}
             <div class="project-body">
               <div class="flex flex-wrap items-center gap-2">${p.badges.map(badge).join('')}</div>
               <h3 class="project-title">${t(p.name)}</h3>
@@ -225,7 +244,7 @@ function studio(c: Copy) {
     </section>`;
 }
 
-function work(c: Copy, media: (p: string) => string) {
+function work(c: Copy, f: Facts, media: (p: string) => string) {
   const w = c.work;
   return `<section id="work" class="section" aria-labelledby="work-title">
       <div class="shell">
@@ -233,7 +252,7 @@ function work(c: Copy, media: (p: string) => string) {
         <p class="group-label"><span class="split-swatch free" aria-hidden="true"></span>${t(w.productsGroup)}</p>
         <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
           ${project(w.props, media(images.props.path), images.props)}
-          ${project(w.vfx, media(images.vfx.path), images.vfx)}
+          ${project(w.vfx, media(images.vfx.path), images.vfx, w.vfx.preview && clip(w.vfx.preview, f.preview, media))}
         </div>
         <p class="group-label">${icon('repo', 13)}${t(w.reposGroup)}</p>
         <ul class="repos">${w.repos.map(r => {
@@ -388,14 +407,14 @@ function footer(lang: Lang, c: Copy) {
   </footer>`;
 }
 
-function body(lang: Lang, c: Copy, media: (p: string) => string) {
+function body(lang: Lang, c: Copy, f: Facts, media: (p: string) => string) {
   return `<body>
   <a href="#main" class="skip-link">${t(c.skip)}</a>
   ${header(lang, c)}
   <main id="main">
     ${hero(c)}
     ${studio(c)}
-    ${work(c, media)}
+    ${work(c, f, media)}
     ${pipeline(c)}
     ${standards(c)}
     ${infrastructure(c)}
@@ -412,13 +431,13 @@ function body(lang: Lang, c: Copy, media: (p: string) => string) {
 export function renderPage(lang: Lang, f: Facts, media: (path: string) => string = p => p): string {
   const c = copy(lang, f, {
     props: lang === 'en' ? `${site.props}/?lang=en` : `${site.props}/`,
-    vfx: `${site.vfx}/`, repo: site.repo, npm: site.npm, runner: site.runner,
+    vfx: `${site.vfx}/`, repo: site.repo, npm: site.npm, runner: site.runner || undefined,
     licence: lang === 'en' ? `${site.props}/giay-phep/?lang=en` : `${site.props}/giay-phep/`,
   });
   return `<!doctype html>
 <html lang="${lang}">
 ${head(lang, c, media)}
-${body(lang, c, media)}
+${body(lang, c, f, media)}
 </html>
 `;
 }

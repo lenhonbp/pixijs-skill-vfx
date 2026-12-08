@@ -1,5 +1,5 @@
 // Progressive enhancement only: every word, number and link is already in the HTML (src/page.ts renders it at build time).
-// This adds the mobile menu's closing rules, the Copy buttons beside the email address and the card spotlight.
+// This adds the mobile menu's closing rules, the Copy buttons beside the email address, the VFX clip and the card spotlight.
 import './style.css';
 
 const $ = <T extends Element = HTMLElement>(sel: string) => document.querySelector<T>(sel);
@@ -49,6 +49,22 @@ if (menu) {
   document.addEventListener('pointerdown', e => { if (menu.open && !menu.contains(e.target as Node)) menu.open = false; });
   // Same rule as the `desk` variant in style.css.
   matchMedia('(min-width: 1280px), (min-width: 1024px) and (pointer: fine)').addEventListener('change', e => { if (e.matches) menu.open = false; });
+}
+
+// ───────────── VFX clip ─────────────
+// Loaded and played only while on screen, paused off it. The button holds it paused (or, with reduced motion, where it starts
+// held on the poster, lets it play). Without the script the button stays hidden and the poster stays.
+const clip = $<HTMLVideoElement>('video[data-clip]'), toggle = $<HTMLButtonElement>('[data-clip-toggle]');
+if (clip && toggle && 'IntersectionObserver' in window) {
+  let held = matchMedia('(prefers-reduced-motion: reduce)').matches, seen = false;
+  const run = () => {
+    toggle.toggleAttribute('data-held', held);
+    toggle.setAttribute('aria-label', (held ? toggle.dataset.play : toggle.dataset.pause)!);
+    if (seen && !held) clip.play().catch(() => {}); else clip.pause();
+  };
+  toggle.addEventListener('click', () => { held = !held; run(); });
+  new IntersectionObserver(([e]) => { seen = e.isIntersecting; run(); }, { threshold: 0.25 }).observe(clip);
+  toggle.hidden = false;
 }
 
 // ───────────── Card spotlight ─────────────

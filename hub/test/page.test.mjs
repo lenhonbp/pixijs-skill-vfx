@@ -1,4 +1,4 @@
-// Copyright (c) 2026 lenhonbp <lenhonbp@gmail.com> — MIT
+// Copyright (c) 2026 Le Nhon Studio <contact@lenhon.dev> — MIT
 // The profile as it is built: the same renderPage(lang, facts()) the Vite plugin runs for / and /vi/, with no browser and no
 // network. check-dist gates the real dist (head tags, media, budgets); this file holds the words and numbers to their rules.
 import test from 'node:test';
@@ -35,9 +35,11 @@ const figures = page => [...(page.match(/<ul class="(?:stats|facts)[^"]*">[\s\S]
   .map(m => m[1].replace(/(\d)[.,](?=\d{3}\b)/g, '$1').replace(',', '.'));
 /** Every string in the copy object, so a rule on the words covers text the template does not happen to show. */
 const strings = (v, out = []) => (typeof v === 'string' ? out.push(v) : v && typeof v === 'object' && Object.values(v).forEach(x => strings(x, out)), out);
-const links = { props: 'p', vfx: 'v', repo: 'r', npm: 'n', licence: 'l', runner: 'x' };
+const links = { props: 'p', vfx: 'v', repo: 'r', npm: 'n', licence: 'l' };
 const between = (page, from, to) => page.slice(page.indexOf(from), page.indexOf(to, page.indexOf(from)));
 const section = (page, id) => between(page, `<section id="${id}"`, '</section>');
+/** The VFX Store card, from its <article> on: the clip comes before the title. */
+const vfxCard = page => (section(page, 'work').match(/<article class="card card-lift project"[\s\S]*?<\/article>/g) ?? []).find(a => /class="project-title">VFX Store/.test(a)) ?? '';
 
 for (const lang of ['en', 'vi']) {
   const page = html[lang];
@@ -154,16 +156,47 @@ for (const lang of ['en', 'vi']) {
     assert.match(access, /<a href="mailto:contact@lenhon\.dev">contact@lenhon\.dev<\/a>/);
   });
 
-  test(`${lang}: the Showcase Runner link is the canonical address, never the staging copy`, () => {
-    assert.ok(between(section(page, 'work'), 'VFX Store', '</article>').includes('href="https://view-link.cx/N5f8zBEVd00"'));
-    assert.ok(!page.includes('UUM10ah26KU'), 'the staging/QA Showcase Runner is linked');
+  test(`${lang}: no link-shortener address, the Showcase Runner included`, () => {
+    assert.ok(!/view-link\.cx|N5f8zBEVd00|UUM10ah26KU|A94OKRFVASJ/.test(page), 'a view-link.cx address is linked');
   });
 
   test(`${lang}: the VFX work says it is in development and what it aims for`, () => {
-    const card = between(section(page, 'work'), 'VFX Store', '</article>');
+    const card = vfxCard(page);
     assert.match(card, lang === 'vi' ? /class="badge badge-dev">[\s\S]*?Đang phát triển</ : /class="badge badge-dev">[\s\S]*?In active development</);
     assert.ok(visible(card).includes(lang === 'vi' ? 'Mục tiêu: chạy zero-GC trên PixiJS 7 và 8' : 'Target: zero-GC execution on PixiJS 7 and 8'));
     assert.ok(visible(card).includes(n(Number(f.gc.worst.toFixed(3)))) || visible(card).includes(f.gc.worst.toLocaleString(locale[lang], { minimumFractionDigits: 3 })), 'the target lost the measurement so far');
+  });
+
+  test(`${lang}: the VFX card plays the studio skill's clip, with its badge pointing at the evidence`, () => {
+    const pv = f.preview, card = vfxCard(page);
+    const video = /<video ([^>]+)>([\s\S]*?)<\/video>/.exec(card);
+    assert.ok(video, 'the VFX card has no clip');
+    assert.equal((page.match(/<video /g) ?? []).length, 1, 'one clip on the page, on the VFX card');
+    assert.match(video[1], /^data-clip muted loop playsinline preload="none" /, 'the clip must stay muted, looping, inline and unloaded until main.ts plays it');
+    assert.ok(video[1].includes(`width="${pv.width}" height="${pv.height}" poster="${pv.files.poster.path}"`), 'the clip lost its size or poster');
+    const sources = [...video[2].matchAll(/<source src="([^"]+)" type="([^"]+)">/g)].map(m => [m[1], m[2]]);
+    assert.deepEqual(sources, [[pv.files.mp4.path, 'video/mp4'], [pv.files.webm.path, 'video/webm']], 'H.264 first, then VP9');
+    assert.ok(video[1].includes(`aria-label="${pv.name[lang]}:`), 'the clip has no description for screen readers');
+    // the badge is built from the records: the chip from the device string, the frame rate from the device run, zero-GC from the lab rows
+    assert.equal(pv.badge.chip, 'A15'); assert.equal(pv.badge.fps, f.factory.device.latestRun.fps);
+    assert.ok(f.gc.effectIds.includes(pv.skill), 'the clip skill has no zero-GC row');
+    assert.ok(card.includes(`<a class="badge badge-free clip-badge" href="#standards">⭐ A15 Verified · ${n(pv.badge.fps)} FPS · Zero-GC</a>`), 'the badge lost its text or its link to the evidence');
+    const caption = visible(between(card, '<figcaption', '</figcaption>'));
+    assert.ok(caption.includes(pv.name.vi), 'the caption lost the skill name');
+    if (lang === 'en') assert.ok(caption.includes(pv.name.en));
+    assert.ok(caption.includes(`${n(pv.hitStopMs)} ms`), 'the caption lost the hit-stop');
+    assert.ok(caption.includes(lang === 'vi' ? 'chưa có trong store miễn phí' : 'not in the free store yet'), 'the clip reads as a free-store effect');
+    // motion over 5 s can be stopped (WCAG 2.2.2): the script shows a button that pauses and plays it, named in the page's language
+    const [pause, play] = lang === 'vi' ? ['Tạm dừng clip', 'Phát clip'] : ['Pause the clip', 'Play the clip'];
+    assert.ok(card.includes(`<button type="button" class="clip-toggle" data-clip-toggle data-pause="${pause}" data-play="${play}" aria-label="${pause}" hidden>`), 'the clip has no pause button');
+  });
+
+  test(`${lang}: the Showcase Runner button appears only with a direct address, and opens on the clip skill`, () => {
+    assert.ok(!/Showcase Runner/.test(page), 'a runner button without an address');
+    assert.ok(!copy(lang, f, links).work.vfx.links.some(([label]) => /Showcase Runner/.test(label)));
+    const [label, href] = copy(lang, f, { ...links, runner: 'https://runner.example' }).work.vfx.links[0];
+    assert.equal(label, lang === 'vi' ? 'Mở Showcase Runner' : 'Launch Showcase Runner');
+    assert.equal(href, `https://runner.example?skill=${f.preview.skill}`);
   });
 
   test(`${lang}: licences are stated as they are`, () => {

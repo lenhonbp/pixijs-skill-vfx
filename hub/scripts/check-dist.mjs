@@ -101,7 +101,7 @@ for (const [lang, html] of Object.entries(pages)) {
   if (text.includes(';')) fail.push(`${where}: a semicolon in the copy: …${text.slice(Math.max(0, text.indexOf(';') - 60), text.indexOf(';') + 10).replace(/\s+/g, ' ')}…`);
 
   // Every same-origin reference exists, and /media is always versioned by content.
-  for (const m of html.matchAll(/\s(?:src|href|srcset)="(\/[^"#?]*)(\?[^"#]*)?"/g)) {
+  for (const m of html.matchAll(/\s(?:src|href|srcset|poster)="(\/[^"#?]*)(\?[^"#]*)?"/g)) {
     const path = m[1].endsWith('/') ? join(m[1], 'index.html') : m[1];
     if (!existsSync(join(dist, path))) fail.push(`${where}: missing ${m[1]}`);
     if (m[1].startsWith('/media/')) checkMedia(m[1] + (m[2] ?? ''));
@@ -130,6 +130,19 @@ let sof = -1;
 for (let i = 2; i < og.length - 9; i++) if (og[i] === 0xff && (og[i + 1] === 0xc0 || og[i + 1] === 0xc2)) { sof = i; break; }
 if (og[0] !== 0xff || og[1] !== 0xd8 || sof < 0 || og.readUInt16BE(sof + 5) !== 630 || og.readUInt16BE(sof + 7) !== 1200) fail.push('og.jpg must be a 1200 × 630 JPEG');
 if (og.length > 300_000) fail.push(`og.jpg is ${og.length} B (budget 300 kB)`);
+
+// The VFX clip: loaded only on screen, but each file still has a ceiling, and the poster must stay light (it is the first paint).
+for (const [name, max] of [['vfx-van-kiem-tram-ma.mp4', 400_000], ['vfx-van-kiem-tram-ma.webm', 400_000], ['vfx-van-kiem-tram-ma.webp', 40_000]]) {
+  const file = join(dist, 'media', name);
+  if (!existsSync(file)) fail.push(`media/${name} is missing`);
+  else if (readFileSync(file).length > max) fail.push(`media/${name} is ${readFileSync(file).length} B (budget ${max} B)`);
+}
+for (const [lang, html] of Object.entries(pages)) {
+  const card = html.slice(html.indexOf('<figure class="project-clip">'), html.indexOf('</figure>', html.indexOf('<figure class="project-clip">')));
+  if (!/<video data-clip muted loop playsinline preload="none"/.test(card)) fail.push(`${lang}: the VFX clip must be muted, looping, inline and not preloaded`);
+  if (!/<a class="badge badge-free clip-badge" href="#standards">/.test(card)) fail.push(`${lang}: the clip badge must link to its evidence in Standards`);
+  if (/view-link\.cx/.test(html)) fail.push(`${lang}: a link-shortener address is on the page`);
+}
 
 // Cloudflare headers: the CSP allows this site plus the Cloudflare Web Analytics beacon the zone injects, and no other origin.
 // A year of cache only for hashed paths. Sitemap and robots name both pages.

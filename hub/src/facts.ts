@@ -6,17 +6,23 @@
 //   - VRAM: src/data/vram-check.json, copied from the Isobaker release check (that repository is private).
 //   - Device, audio and hit-stop: src/data/factory-facts.json, copied from the VFX factory (also private). Each value names the
 //     file it was read from, and the date says when it was copied.
-import { readFileSync } from 'node:fs';
+//   - The VFX card's clip: src/data/vfx-preview.json, written with the clip by scripts/vfx-preview.mjs. Its files must match it,
+//     and its skill must be in both the device pass and the zero-GC rows: that is where the card's badge comes from.
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 import factoryFacts from './data/factory-facts.json' with { type: 'json' };
 import propsFacts from './data/props-facts.json' with { type: 'json' };
 import vramCheck from './data/vram-check.json' with { type: 'json' };
+import vfxPreview from './data/vfx-preview.json' with { type: 'json' };
 
 export interface Facts {
   vfx: { effects: number };
   props: { packs: number; models: number; collections: number; checked: string };
-  gc: { gate: number; worst: number; best: number; zeroRows: number; rows: number; runs: number; packs: number; casts: number[]; frames: number; date: string; runtime: string; pixi: string; browser: string };
+  gc: { gate: number; worst: number; best: number; zeroRows: number; rows: number; runs: number; effects: number; effectIds: string[]; packs: number; casts: number[]; frames: number; date: string; runtime: string; pixi: string; browser: string };
   vram: { budgetBytes: number; checked: number; under: number; exceptions: number; date: string };
   factory: typeof factoryFacts;
+  /** The clip on the VFX card, and its badge: chip, frame rate and zero-GC, each read from its record. */
+  preview: typeof vfxPreview & { badge: { chip: string; fps: number } };
 }
 
 const readJson = (url: URL) => JSON.parse(readFileSync(url, 'utf8'));
@@ -40,7 +46,9 @@ export function zeroGc(markdown: string): Facts['gc'] {
   if (!(worst < gate)) throw new Error('benchmarks/zero-gc.md: a row is over the gate');
   return {
     gate, worst, best: Math.min(...values), zeroRows: values.filter(v => v === 0).length, rows: rows.length, frames, date: head[1], runtime: head[2], pixi: head[3], browser: head[4],
-    runs: new Set(rows.map(r => r[1])).size, packs: new Set(rows.map(r => r[2])).size,
+    // A pack file is one direction of one effect: van-kiem-tram-ma@45.vfxb is van-kiem-tram-ma at 45 degrees.
+    runs: new Set(rows.map(r => r[1])).size, effects: new Set(rows.map(r => r[2].replace(/(@-?\d+)?\.vfxb$/, ''))).size,
+    effectIds: [...new Set(rows.map(r => r[2].replace(/(@-?\d+)?\.vfxb$/, '')))].sort(), packs: new Set(rows.map(r => r[2])).size,
     casts: [...new Set(rows.map(r => Number(r[3])))].sort((a, b) => a - b),
   };
 }
@@ -65,6 +73,19 @@ export function facts(): Facts {
   }
   if (device.latestRun.passed && (!device.latestRun.skills.en.length || device.latestRun.skills.en.length !== device.latestRun.skills.vi.length || !device.latestRun.source)) throw new Error('src/data/factory-facts.json: a device pass must name its skills in both languages and its source');
   if (!(device.latestRun.date > device.firstRun.date)) throw new Error('src/data/factory-facts.json: the latest device run must come after the first');
+  // 60 FPS on a 60 Hz panel means no frame took two refresh intervals: the spike gate must sit below that, or a pass would not show it.
+  if (device.latestRun.passed && !(device.latestRun.fps > 0 && device.spikeGateMs < 2000 / device.latestRun.fps)) throw new Error('src/data/factory-facts.json: the spike gate does not rule out a dropped frame at the reported frame rate');
+  const preview = vfxPreview;
+  for (const f of Object.values(preview.files)) {
+    const url = new URL(`../public${f.path}`, import.meta.url);
+    if (!existsSync(url)) throw new Error(`src/data/vfx-preview.json: missing public${f.path}`);
+    const bytes = readFileSync(url);
+    if (bytes.length !== f.bytes || createHash('sha256').update(bytes).digest('hex') !== f.sha256) throw new Error(`src/data/vfx-preview.json: public${f.path} is not the recorded file`);
+  }
+  if (!gc.effectIds.includes(preview.skill)) throw new Error(`src/data/vfx-preview.json: ${preview.skill} has no zero-GC rows in benchmarks/zero-gc.md`);
+  if (!device.latestRun.passed || !device.latestRun.skills.vi.includes(preview.name.vi)) throw new Error(`src/data/vfx-preview.json: ${preview.name.vi} is not in the device pass`);
+  const chip = /\((A\d+)\)/.exec(device.device)?.[1];
+  if (!chip) throw new Error('src/data/factory-facts.json: the device must name its chip, e.g. "iPhone 13 mini (A15)"');
   if (audio.lufs.length !== audio.formats.length || audio.truePeakDbtp.length !== audio.formats.length) throw new Error('src/data/factory-facts.json: one loudness reading per format');
   if (!audio.truePeakDbtp.every(db => db < audio.peakGateDbtp)) throw new Error('src/data/factory-facts.json: a format is over the true-peak gate');
   return {
@@ -73,5 +94,6 @@ export function facts(): Facts {
     gc,
     vram: { budgetBytes, checked: atlases, under, exceptions, date },
     factory: factoryFacts,
+    preview: { ...preview, badge: { chip, fps: device.latestRun.fps } },
   };
 }

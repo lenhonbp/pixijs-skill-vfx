@@ -26,6 +26,7 @@
     "latestRun": {
       "date": "2026-12-07",
       "passed": true,
+      "fps": 60,
       "skills": {
         "en": [
           "Giant Sword (Cự Kiếm)",
@@ -36,7 +37,7 @@
           "Vạn Kiếm Trảm Ma"
         ]
       },
-      "source": "Owner report to this repository on 2026-12-08: Studio Seal PASS on both skills in the 300 s audio-master run. The run JSON is not in the factory repository yet, the OS version was not recorded, and no drift figure is published until the JSON is."
+      "source": "Owner report to this repository on 2026-12-08: Studio Seal PASS on both skills in the 300 s audio-master run, holding 60 FPS. The run JSON is not in the factory repository yet, the OS version was not recorded, and no drift figure is published until the JSON is."
     },
     "audioOffsetMs": 19.44,
     "audioOffsetFile": "review/ink-foley-schedule.ts (2026-12-02 run)"
