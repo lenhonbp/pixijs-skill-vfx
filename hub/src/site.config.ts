@@ -13,6 +13,8 @@ export const site = {
   githubHandle: '@lenhonbp',
   repo: 'https://github.com/lenhonbp/pixijs-skill-vfx',
   npm: 'https://www.npmjs.com/package/@lenhonbp/pixijs-vfx-runtime',
+  /** The Showcase Runner, the canonical address the founder gave on 8 Dec 2026 (the staging/QA copy is not linked). */
+  runner: 'https://view-link.cx/N5f8zBEVd00',
   /** The address grant reviewers and partners write to. Cloudflare Email Routing forwards it. */
   email: env('HUB_CONTACT_EMAIL', 'contact@lenhon.dev'),
 } as const;

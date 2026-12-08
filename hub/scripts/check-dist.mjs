@@ -75,7 +75,7 @@ for (const [lang, html] of Object.entries(pages)) {
   if (!email || !html.includes(`data-copy="${email}"`) || html.split(`href="mailto:${email}"`).length < 3) fail.push(`${where}: contact address missing from the hero, the contact card or the Copy button`);
 
   // Honesty rules: every measurement shows its method and source, private repositories are named but never linked,
-  // lab and device results carry different labels, and the device gate that has not been passed says so.
+  // and lab and device results carry different labels.
   const measures = html.match(/<article class="card measure"[\s\S]*?<\/article>/g) ?? [];
   if (measures.length < 2) fail.push(`${where}: Standards lost a measurement`);
   for (const m of measures) {
@@ -92,7 +92,7 @@ for (const [lang, html] of Object.entries(pages)) {
   if (stages.length !== 5 || stages.some(g => (g.match(/<ul class="stage-checks">([\s\S]*?)<\/ul>/)?.[1].match(/<li>/g) ?? []).length < 2)) fail.push(`${where}: the pipeline must show five gates, each with the checks that enforce it`);
   const standardsHtml = section(html, 'standards');
   const cards = standardsHtml.match(/<article class="card standard"[\s\S]*?<\/article>/g) ?? [];
-  if (cards.length !== 3 || !cards.some(c => c.includes('class="badge badge-dev"')) || !cards.some(c => c.includes('class="badge badge-lab"'))) fail.push(`${where}: Standards must keep the device test (in progress) apart from the lab measurements`);
+  if (cards.length !== 3 || !cards.some(c => /class="badge badge-(?:dev|device)"/.test(c)) || !cards.some(c => c.includes('class="badge badge-lab"'))) fail.push(`${where}: Standards must keep the device result apart from the lab measurements`);
   if (!/<div class="callout">/.test(standardsHtml)) fail.push(`${where}: Standards must say what is not measured yet`);
   if (!/headless Chromium [\d.]+|Chromium [\d.]+ headless/.test(visible(html))) fail.push(`${where}: the allocation figure must name the browser it was measured in`);
   if (!/T4|L4|A100/.test(section(html, 'infrastructure'))) fail.push(`${where}: Infrastructure must say which GPUs the bake would use`);

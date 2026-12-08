@@ -20,7 +20,7 @@ body{width:1200px;height:630px;overflow:hidden;background:#0d1117;color:#e6edf3;
 main{position:absolute;inset:0;padding:64px 72px;display:grid;grid-template-columns:1fr 430px;gap:56px;align-items:center}
 .brand{display:flex;align-items:center;gap:12px;font:600 22px "JetBrains Mono",monospace;letter-spacing:-.01em}
 .brand i{font-style:normal;color:#d6b477}
-h1{margin-top:40px;font-size:66px;line-height:1;font-weight:650;letter-spacing:-.035em;white-space:nowrap}
+h1{margin-top:40px;font-size:74px;line-height:1;font-weight:650;letter-spacing:-.035em;white-space:nowrap}
 .role{margin-top:18px;font:500 17px/1.5 "JetBrains Mono",monospace;letter-spacing:.05em;text-transform:uppercase;color:#d6b477}
 .role span{display:block;color:#9198a1}
 .line{margin-top:26px;max-width:560px;font-size:27px;line-height:1.35;color:#9198a1;font-weight:450}
@@ -32,7 +32,7 @@ figcaption b{font-size:19px;font-weight:600}
 figcaption span{font:15px "JetBrains Mono",monospace;color:#7d8590}
 </style></head><body><main>
 <section><p class="brand">${mark}<span>lenhon<i>.dev</i></span></p>
-<h1>Le Thanh Nhon</h1><p class="role">Technical Founder &amp; Lead Architect<span>Le Nhon Studio</span></p>
+<h1>Le Nhon</h1><p class="role">Technical Founder &amp; Lead Architect<span>Le Nhon Studio</span></p>
 <p class="line">Isometric art and real-time VFX for the open web and mobile.</p></section>
 <aside>${tile('../public/media/props-street.webp', 'Iso Props', 'props.lenhon.dev')}${tile('../public/media/vfx-fire-dragon.webp', 'VFX Store', 'vfx.lenhon.dev')}</aside>
 </main></body></html>`;

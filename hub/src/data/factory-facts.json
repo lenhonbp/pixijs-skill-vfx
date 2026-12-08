@@ -9,21 +9,59 @@
   "device": {
     "device": "iPhone 13 mini (A15)",
     "browser": "Safari",
+    "os": null,
     "runSeconds": 300,
     "spikeGateMs": 24,
     "driftGateMs": 5,
-    "firstRun": "2026-12-02",
-    "passed": false,
-    "spikesMs": [33, 34, 50],
+    "firstRun": {
+      "date": "2026-12-02",
+      "passed": false,
+      "spikesMs": [
+        33,
+        34,
+        50
+      ],
+      "file": "docs/ink-a15-device-audit.md, review/ink-frame-driver.test.mjs"
+    },
+    "latestRun": {
+      "date": "2026-12-07",
+      "passed": true,
+      "skills": {
+        "en": [
+          "Giant Sword (Cự Kiếm)",
+          "Vạn Kiếm Trảm Ma"
+        ],
+        "vi": [
+          "Cự Kiếm",
+          "Vạn Kiếm Trảm Ma"
+        ]
+      },
+      "source": "Owner report to this repository on 2026-12-08: Studio Seal PASS on both skills in the 300 s audio-master run. The run JSON is not in the factory repository yet, the OS version was not recorded, and no drift figure is published until the JSON is."
+    },
     "audioOffsetMs": 19.44,
-    "file": "docs/ink-a15-device-audit.md, review/ink-frame-driver.test.mjs, review/ink-foley-schedule.ts"
+    "audioOffsetFile": "review/ink-foley-schedule.ts (2026-12-02 run)"
   },
   "audio": {
     "asset": "Ultimate Sword Domain",
     "targetLufs": -14,
-    "lufs": [-14, -13.9892, -13.9892, -13.9982],
-    "truePeakDbtp": [-2.0498, -1.1711, -1.1711, -1.8085],
-    "formats": ["WAV", "WebM", "Opus", "MP3"],
+    "lufs": [
+      -14,
+      -13.9892,
+      -13.9892,
+      -13.9982
+    ],
+    "truePeakDbtp": [
+      -2.0498,
+      -1.1711,
+      -1.1711,
+      -1.8085
+    ],
+    "formats": [
+      "WAV",
+      "WebM",
+      "Opus",
+      "MP3"
+    ],
     "peakGateDbtp": -1,
     "preRollMs": 250,
     "file": "assets/ultimate-sword-domain/staging-crown-phone-v1/audio/sword-domain-audio.json"

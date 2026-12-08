@@ -1,12 +1,14 @@
 # lenhon.dev
 
-The profile page of Le Thanh Nhon (Lê Thanh Nhơn on the Vietnamese page), technical founder of Le Nhon Studio, at
+The profile page of Le Nhon (Lê Nhơn on the Vietnamese page, Nhon Le in the structured data), technical founder of Le Nhon Studio, at
 **lenhon.dev**: English at `/`, Vietnamese at `/vi/`. It is written for grant reviewers (cloud and web-platform programmes),
 partners and studios: how the studio works (AI agents produce, automated gates verify, the founder signs off), the two
 public libraries, **Iso Props** ([props.lenhon.dev](https://props.lenhon.dev)) and the **VFX Store**
 ([vfx.lenhon.dev](https://vfx.lenhon.dev)), the production line, the engineering standards with their evidence, and what
 cloud compute would change. Those sites stand alone. The page does not embed or preview them. The two private repositories,
-Isobaker (`iso-prop-tile-baker`) and `pixijs-vfx-factory`, are named and described but never linked.
+Isobaker (`iso-prop-tile-baker`) and `pixijs-vfx-factory`, are named and described but never linked. The page offers
+evaluation committees read-only access to them on request, through Contact. The VFX card also links the Showcase Runner at
+its canonical address (`site.runner`), never the staging/QA copy.
 
 Vite + TypeScript + Tailwind CSS v4. Both pages are rendered to plain HTML at build time, so the hero is in the first
 response and paints without waiting for any script. The entry script (under 4 kB) only adds the mobile menu, the copy buttons
@@ -31,7 +33,7 @@ From the repository root, `npm run check:hub` runs `hub/test/page.test.mjs` (no 
 | `src/page.ts` | The template: head (canonical, hreflang, Open Graph, Twitter, JSON-LD Person, Organization and ProfilePage), header, sections, footer |
 | `src/main.ts`, `src/style.css` | Menu, copy buttons, card light, and the styles (design notes below) |
 | `src/fonts.css` | Inter and JetBrains Mono, Latin, Latin Extended and Vietnamese subsets only |
-| `src/site.config.ts` | Every outbound link and the contact address |
+| `src/site.config.ts` | Every outbound link (the Showcase Runner included) and the contact address |
 
 The sections, in order: hero (name and role, the free-and-private split and the headline figures), **Studio** (`#studio`:
 the two AI agents, the human architect and the release rule), **Projects** (`#work`: the two live libraries, then the three
@@ -42,7 +44,11 @@ impact, and what a compute grant would produce), **Roadmap**, **About**, **Conta
 
 ### Where the numbers come from
 
-None is typed into the copy. Each is read from a file that is the record of a release or a measurement:
+This page is the studio's reference for its own figures: effect, pack and sample counts, the zero-GC and memory budgets and the
+device results. Other pages follow it, not the reverse. None is typed into the copy. Each is read at build time from a file
+that is the record of a release or a measurement, so a rebuild picks up a new release. The `lenhon-hub` Pages project rebuilds
+on changes to `hub/` and to the files below that live in this repository. The Iso Props counts come from the live catalogue,
+so after a Props release that adds packs, rebuild lenhon.dev (retry its latest production deployment) to refresh them.
 
 | Figure | Source |
 | --- | --- |
@@ -50,13 +56,14 @@ None is typed into the copy. Each is read from a file that is the record of a re
 | Runtime allocation (< 0.5 B/frame) | `benchmarks/zero-gc.md`, written by `npm run bench:zero-gc`. `zeroGc()` refuses a FAIL, a row over the gate or a row count that disagrees with the result line |
 | Iso Props packs, samples, collections | `src/data/props-facts.json`, refreshed from `https://props.lenhon.dev/packs/catalog.json` by `scripts/sync-props-facts.mjs` before each build. Without the network the committed snapshot is used. `--fetch` makes a failed fetch an error |
 | Atlas memory budget | `src/data/vram-check.json`, copied by hand from the Isobaker release check, because that repository is private. Update its date with the numbers |
-| Device frame pacing, audio loudness and sync, hit-stop allocation | `src/data/factory-facts.json`, copied by hand from the private `pixijs-vfx-factory` repository (the commit and the source file of each figure are in the record). `facts()` refuses a run marked failed whose spikes are under the gate, a true peak over its gate, and audio arrays of different lengths |
+| Device frame pacing, audio loudness and sync, hit-stop allocation | `src/data/factory-facts.json`, copied by hand from the private `pixijs-vfx-factory` repository (the commit and the source file of each figure are in the record). The device record keeps the first run (2 Dec 2026, failed, with its spikes) and the latest (7 Dec 2026, Studio Seal passed on Cự Kiếm and Vạn Kiếm Trảm Ma, reported by the founder). Until that run's JSON is in the factory repository, the page says so, prints no drift figure, and shows the iOS version as not recorded (`os: null`). `facts()` refuses a failed run without spikes at or over the gate, a pass without its skills and source, a true peak over its gate, and audio arrays of different lengths |
 
 ### Writing rules
 
 - **Honest by construction**: every measurement states its method, the browser or device and the date. Lab results (headless
-  Chromium) and device results (a named phone) carry different badges. The device frame-pacing gate has not been passed, and
-  the page says so with the recorded spikes. Zero bytes per frame is claimed only for the hit-stop clock, the runtime as a
+  Chromium) and device results (a named phone) carry different badges. The device frame-pacing result names the skills that
+  passed, the date, the first failed run with its spikes, and where the report came from, and the effects not yet run on the
+  phone are listed as not measured. Zero bytes per frame is claimed only for the hit-stop clock, the runtime as a
   whole is reported as its measured range. What is not measured yet is listed. The roadmap is labelled a plan, not a promise.
 - **Only what the code does**: 8 view directions (not 16), the preflight checks the tools really run (footing, seams,
   supports, not watertightness), Web Audio clock scheduling and measured loudness (no audio buffer pool or named sync protocol

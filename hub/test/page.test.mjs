@@ -35,7 +35,7 @@ const figures = page => [...(page.match(/<ul class="(?:stats|facts)[^"]*">[\s\S]
   .map(m => m[1].replace(/(\d)[.,](?=\d{3}\b)/g, '$1').replace(',', '.'));
 /** Every string in the copy object, so a rule on the words covers text the template does not happen to show. */
 const strings = (v, out = []) => (typeof v === 'string' ? out.push(v) : v && typeof v === 'object' && Object.values(v).forEach(x => strings(x, out)), out);
-const links = { props: 'p', vfx: 'v', repo: 'r', npm: 'n', licence: 'l' };
+const links = { props: 'p', vfx: 'v', repo: 'r', npm: 'n', licence: 'l', runner: 'x' };
 const between = (page, from, to) => page.slice(page.indexOf(from), page.indexOf(to, page.indexOf(from)));
 const section = (page, id) => between(page, `<section id="${id}"`, '</section>');
 
@@ -60,8 +60,9 @@ for (const lang of ['en', 'vi']) {
   });
 
   test(`${lang}: the founder is named as the language writes it, with the role the studio backs`, () => {
-    const name = { en: 'Le Thanh Nhon', vi: 'Lê Thanh Nhơn' }[lang], other = { en: 'Lê Thanh Nhơn', vi: 'Le Thanh Nhon' }[lang];
-    const body = visible(page);
+    const name = { en: 'Le Nhon', vi: 'Lê Nhơn' }[lang], other = { en: 'Lê Nhơn', vi: 'Le Nhon' }[lang];
+    // Le Nhon Studio is the studio's name in both languages, so it is left out before looking for the other spelling.
+    const body = visible(page).replaceAll('Le Nhon Studio', '');
     assert.ok(new RegExp(`<title>${name} · `).test(page), 'the title does not open with the name');
     assert.ok(page.includes(`<meta name="author" content="${name}">`));
     assert.ok(page.includes(`<span class="byline-name">${name}</span>`), 'the hero does not name the founder');
@@ -70,7 +71,8 @@ for (const lang of ['en', 'vi']) {
     assert.ok(!body.includes(other), `the visible page uses the other language's spelling, ${other}`);
     const graph = JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(page)[1])['@graph'];
     const person = graph.find(n => n['@type'] === 'Person'), studio = graph.find(n => n['@type'] === 'Organization');
-    assert.equal(person.name, name); assert.equal(person.alternateName, other);
+    assert.equal(person.name, name); assert.deepEqual(person.alternateName, [other, 'Nhon Le']);
+    assert.ok(!/Thanh/.test(page), 'the page uses a name the founder did not ask for');
     assert.equal(person.jobTitle, 'Technical Founder & Lead Architect');
     assert.equal(studio.name, 'Le Nhon Studio'); assert.equal(person.worksFor['@id'], studio['@id']); assert.equal(studio.founder['@id'], person['@id']);
     assert.ok(!/graphics engineer|technical artist|kỹ sư đồ họa|kỹ sư đồ hoạ/i.test(page), 'a job title the work does not back came back');
@@ -144,6 +146,17 @@ for (const lang of ['en', 'vi']) {
       assert.match(row, /class="badge badge-private"/);
       assert.ok(!row.includes('<a '), `${name} links somewhere`);
     }
+    // the founder's offer to reviewers, in the founder's words, pointing at Contact
+    const access = between(section(page, 'work'), '<p class="repo-access">', '</p>');
+    assert.equal(visible(access).trim(), lang === 'en'
+      ? 'Evaluation committees may request read-only access to private production repositories by contacting contact@lenhon.dev'
+      : 'Hội đồng xét duyệt có thể yêu cầu cấp quyền đọc mã nguồn qua contact@lenhon.dev');
+    assert.match(access, /<a href="mailto:contact@lenhon\.dev">contact@lenhon\.dev<\/a>/);
+  });
+
+  test(`${lang}: the Showcase Runner link is the canonical address, never the staging copy`, () => {
+    assert.ok(between(section(page, 'work'), 'VFX Store', '</article>').includes('href="https://view-link.cx/N5f8zBEVd00"'));
+    assert.ok(!page.includes('UUM10ah26KU'), 'the staging/QA Showcase Runner is linked');
   });
 
   test(`${lang}: the VFX work says it is in development and what it aims for`, () => {
@@ -177,22 +190,30 @@ for (const lang of ['en', 'vi']) {
     const note = visible(between(page, '<p class="stats-note">', '</p>'));
     assert.ok(note.includes(f.gc.browser) && note.includes('SwiftShader'), 'the hero note must name the lab environment');
     assert.ok(note.includes(f.factory.device.device), 'the hero note must name the test phone');
-    assert.match(note, lang === 'vi' ? /chưa qua cổng/ : /has not passed its gate yet/);
+    for (const skill of f.factory.device.latestRun.skills[lang]) assert.ok(note.includes(skill), `the hero note must name ${skill}`);
   });
 
-  test(`${lang}: device results are labelled apart from lab results, and the gate not yet passed says so`, () => {
+  test(`${lang}: device results are labelled apart from lab results, with the run, its date and its evidence`, () => {
     const cards = section(page, 'standards').match(/<article class="card standard"[\s\S]*?<\/article>/g) ?? [];
     assert.equal(cards.length, 3);
     const [device, audio, hybrid] = cards;
-    const dev = f.factory.device;
-    assert.equal(dev.passed, false);
-    assert.match(device, /class="badge badge-dev"/);
-    for (const part of [dev.device, dev.browser, n(dev.runSeconds), n(dev.spikeGateMs), ...dev.spikesMs.map(n)]) assert.ok(visible(device).includes(part), `the device card lost ${part}`);
-    assert.match(visible(device), lang === 'vi' ? /Trạng thái Chưa đạt/ : /Status Not passed/);
+    const dev = f.factory.device, { firstRun: first, latestRun: latest } = dev;
+    assert.equal(latest.passed, true); assert.equal(first.passed, false);
+    assert.match(device, /class="badge badge-device"/);
+    const text = visible(device);
+    for (const part of [dev.device, dev.browser, n(dev.runSeconds), n(dev.spikeGateMs), n(dev.driftGateMs), ...latest.skills[lang], ...first.spikesMs.map(n)]) assert.ok(text.includes(part), `the device card lost ${part}`);
+    // what is not known is said: the OS version, and that the run file is not published
+    assert.match(text, lang === 'vi' ? /Hệ điều hành iOS, chưa ghi lại phiên bản/ : /OS iOS, version not recorded/);
+    assert.match(text, lang === 'vi' ? /Báo cáo của nhà sáng lập\. File JSON của lần chạy chưa được công bố\./ : /Founder[’']s report\. The run[’']s JSON file is not published yet\./);
+    // no drift figure until the run file is in the repository
+    assert.ok(!/\d ms (audio-visual )?drift|drift (of )?[\d.,]+ ms|lệch hình-tiếng [\d.,]+ ms/.test(text), 'a drift figure without its run file');
+    assert.ok(!/0[.,]018/.test(visible(page)), 'a figure the founder could not place reached the page');
     assert.match(audio, /class="badge badge-lab"/);
     for (const part of ['LUFS', 'dBTP', n(f.factory.audio.preRollMs), n(dev.audioOffsetMs, 2)]) assert.ok(visible(audio).includes(part), `the audio card lost ${part}`);
     assert.ok(f.factory.audio.truePeakDbtp.every(x => x <= f.factory.audio.peakGateDbtp));
     assert.match(hybrid, /class="badge badge-live"/);
+    // the other effects have not run the device gate, and the page says so
+    assert.match(visible(between(section(page, 'standards'), '<div class="callout">', '</div></div>')), lang === 'vi' ? /Cổng trên thiết bị cho các hiệu ứng còn lại/ : /The device gate for the other effects/);
   });
 
   test(`${lang}: the pipeline shows five gates on the canonical camera, with the codes that enforce them`, () => {
@@ -211,10 +232,10 @@ for (const lang of ['en', 'vi']) {
     assert.equal((between(section(page, 'infrastructure'), '<ul class="deliverables-list">', '</ul>').match(/<li>/g) ?? []).length, 4);
   });
 
-  test(`${lang}: the roadmap is a plan, the device gate first`, () => {
+  test(`${lang}: the roadmap is a plan, the device gate for every effect first`, () => {
     const items = between(page, '<ol class="roadmap', '</ol>').match(/<li>[\s\S]*?<\/li>/g) ?? [];
     assert.equal(items.length, 5);
-    assert.match(items[0], lang === 'vi' ? /Vượt cổng trên thiết bị[\s\S]*badge-next/ : /Pass the device gate[\s\S]*badge-next/);
+    assert.match(items[0], lang === 'vi' ? /Cổng thiết bị cho mọi hiệu ứng[\s\S]*badge-next/ : /Device gate for every effect[\s\S]*badge-next/);
     for (const li of items.slice(1)) assert.match(li, /<span class="badge badge-planned">(Planned|Dự kiến)<\/span>/);
   });
 }
@@ -244,7 +265,8 @@ test('the facts come from their records', () => {
   assert.ok(f.vfx.effects > 0 && f.props.models >= f.props.packs);
   assert.ok(f.gc.best <= f.gc.worst && f.gc.zeroRows <= f.gc.rows);
   assert.equal(f.factory.hitStop.bytesPerFrame, 0);
-  assert.ok(f.factory.device.spikesMs.every(ms => ms >= f.factory.device.spikeGateMs), 'a recorded spike under the gate would not explain the failed run');
+  assert.ok(f.factory.device.firstRun.spikesMs.every(ms => ms >= f.factory.device.spikeGateMs), 'a recorded spike under the gate would not explain the failed run');
+  assert.ok(f.factory.device.latestRun.date > f.factory.device.firstRun.date);
 });
 
 test('zeroGc refuses a benchmark that did not pass', () => {

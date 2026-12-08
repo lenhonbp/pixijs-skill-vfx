@@ -1,7 +1,7 @@
 // The profile page, rendered at build time for each language: index.html is English, vi/index.html Vietnamese. Every word
 // comes from content.ts and every number from facts.ts, so the two pages carry the same sections, links and figures.
 // The output is plain HTML and CSS: src/main.ts only adds the menu, the copy buttons and the card spotlight.
-import { copy, names, sections, studioName, tools, type Badge, type Copy, type Fact, type Lang, type Project, type SplitRow, type Standard } from './content.ts';
+import { copy, names, sections, studioName, westernName, tools, type Badge, type Copy, type Fact, type Lang, type Project, type SplitRow, type Standard } from './content.ts';
 import type { Facts } from './facts.ts';
 import { site } from './site.config.ts';
 
@@ -37,6 +37,7 @@ const paths = {
   gauge: '<path d="M2.5 11a5.5 5.5 0 1 1 11 0"/><path d="m8 11 2.5-3.5"/>',
   wave: '<path d="M1.5 8h1.5l1.5-4 2 8 2-10 2 9 1.5-3h2.5"/>',
   layers: '<path d="m8 2 6 3.25L8 8.5 2 5.25Z"/><path d="m2 8 6 3.25L14 8M2 10.75 8 14l6-3.25"/>',
+  key: '<circle cx="5.25" cy="10.75" r="2.75"/><path d="m7.25 8.75 6-6M11.5 4.5l1.75 1.75M9.75 6.25 11 7.5"/>',
 } as const;
 const icon = (name: keyof typeof paths, size = 16, cls = '') =>
   `<svg viewBox="0 0 16 16" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${cls ? ` class="${cls}"` : ''}>${paths[name]}</svg>`;
@@ -58,7 +59,7 @@ function head(lang: Lang, c: Copy, media: (p: string) => string) {
   const url = site.url + href(lang);
   const og = site.url + media(images.og.path);
   const person = {
-    '@type': 'Person', '@id': `${site.url}/#person`, name: c.name, alternateName: names[lang === 'en' ? 'vi' : 'en'],
+    '@type': 'Person', '@id': `${site.url}/#person`, name: c.name, alternateName: [names[lang === 'en' ? 'vi' : 'en'], westernName],
     jobTitle: 'Technical Founder & Lead Architect', worksFor: { '@id': `${site.url}/#studio` },
     url: `${site.url}/`, email: `mailto:${site.email}`, sameAs: [site.github],
     knowsAbout: ['Real-time graphics', 'Isometric game art', 'Visual effects', 'PixiJS', 'WebGL', 'WebGPU', 'Blender', 'AI agent orchestration'],
@@ -113,7 +114,7 @@ function head(lang: Lang, c: Copy, media: (p: string) => string) {
 </head>`;
 }
 
-const dotted = new Set(['live', 'dev', 'next']);
+const dotted = new Set(['live', 'dev', 'next', 'device']);
 const badge = (b: Badge) =>
   `<span class="badge badge-${b.kind}">${b.kind === 'private' ? icon('lock', 11) : dotted.has(b.kind) ? '<span class="badge-dot" aria-hidden="true"></span>' : ''}${t(b.label)}</span>`;
 /** Figures read value first ("45 packs, 308+ samples"), in the markup as on screen, so text and screen readers never pair a
@@ -242,6 +243,7 @@ function work(c: Copy, media: (p: string) => string) {
         }).join('')}
         </ul>
         <p class="gates">${t(w.reposNote)}</p>
+        <p class="repo-access">${icon('key', 15)}<span>${t(w.access[0])}<a href="mailto:${esc(site.email)}">${esc(site.email)}</a>${t(w.access[1])}</span></p>
       </div>
     </section>`;
 }
@@ -410,7 +412,7 @@ function body(lang: Lang, c: Copy, media: (p: string) => string) {
 export function renderPage(lang: Lang, f: Facts, media: (path: string) => string = p => p): string {
   const c = copy(lang, f, {
     props: lang === 'en' ? `${site.props}/?lang=en` : `${site.props}/`,
-    vfx: `${site.vfx}/`, repo: site.repo, npm: site.npm,
+    vfx: `${site.vfx}/`, repo: site.repo, npm: site.npm, runner: site.runner,
     licence: lang === 'en' ? `${site.props}/giay-phep/?lang=en` : `${site.props}/giay-phep/`,
   });
   return `<!doctype html>

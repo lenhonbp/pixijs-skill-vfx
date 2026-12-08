@@ -194,7 +194,7 @@
   /* ── Badges ── */
   .badge { @apply inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11.5px] leading-5 font-medium whitespace-nowrap transition-colors duration-200; }
   .badge-dot { @apply relative inline-block size-1.5 rounded-full bg-current; }
-  .badge-live { @apply border-[color-mix(in_srgb,var(--color-ok)_25%,transparent)] bg-[color-mix(in_srgb,var(--color-ok)_10%,transparent)] text-[#7ee08a]; }
+  .badge-live, .badge-device { @apply border-[color-mix(in_srgb,var(--color-ok)_25%,transparent)] bg-[color-mix(in_srgb,var(--color-ok)_10%,transparent)] text-[#7ee08a]; }
   .badge-dev, .badge-next { @apply border-[color-mix(in_srgb,var(--color-warn)_30%,transparent)] bg-[color-mix(in_srgb,var(--color-warn)_10%,transparent)] text-[#f0c75e]; }
   .badge-dev .badge-dot::after, .badge-next .badge-dot::after { content: ""; @apply absolute inset-0 rounded-full bg-current; animation: ping 2s var(--ease-out-soft) infinite; }
   .badge-free { @apply border-[color-mix(in_srgb,var(--color-accent)_25%,transparent)] bg-[color-mix(in_srgb,var(--color-accent)_10%,transparent)] text-accent; }
@@ -246,6 +246,10 @@
   .callout-title { @apply text-[15px] font-semibold text-text; }
   .callout-body { @apply mt-1 text-[14.5px] leading-relaxed text-muted; }
   .gates { @apply mt-6 max-w-3xl text-[14px] leading-relaxed text-faint; }
+  /* The offer to grant reviewers: read-only access to the private repositories, asked for through Contact. */
+  .repo-access { @apply mt-3 flex max-w-3xl items-start gap-2.5 text-[14.5px] leading-relaxed text-text; }
+  .repo-access > svg { @apply mt-1 shrink-0 text-accent; }
+  .repo-access a { @apply font-mono text-[13.5px] whitespace-nowrap text-accent underline underline-offset-4 decoration-[color-mix(in_srgb,var(--color-accent)_40%,transparent)] hover:decoration-current; }
 
   /* ── Studio: the agents, the human gatekeeper and the release rule ── */
   .agent { @apply flex h-full flex-col p-6 sm:p-7; }

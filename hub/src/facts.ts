@@ -56,9 +56,15 @@ export function facts(): Facts {
   const { budgetBytes, checked: atlases, under, exceptions, date } = vramCheck;
   if (under + exceptions !== atlases || budgetBytes !== 45 * 1024 * 1024) throw new Error('src/data/vram-check.json does not add up');
   const { device, audio } = factoryFacts;
-  // The device gate is reported as it stands: a pass may only be claimed by changing `passed`, and a failed run must name its spikes.
-  if (device.passed !== false && device.passed !== true) throw new Error('src/data/factory-facts.json: device.passed must be true or false');
-  if (!device.passed && !device.spikesMs.every(ms => ms >= device.spikeGateMs)) throw new Error('src/data/factory-facts.json: recorded spikes must be at or over the gate');
+  // The device gate is reported as it stands. A failed run names its spikes, at or over the gate. A pass names its date, the skills
+  // that ran and where the report came from, and comes after the first run.
+  const runs = [device.firstRun, device.latestRun] as { date: string; passed: boolean; spikesMs?: number[] }[];
+  for (const run of runs) {
+    if (run.passed !== false && run.passed !== true) throw new Error('src/data/factory-facts.json: a device run must say passed true or false');
+    if (!run.passed && !(run.spikesMs?.length && run.spikesMs.every(ms => ms >= device.spikeGateMs))) throw new Error('src/data/factory-facts.json: a failed device run must list its spikes, each at or over the gate');
+  }
+  if (device.latestRun.passed && (!device.latestRun.skills.en.length || device.latestRun.skills.en.length !== device.latestRun.skills.vi.length || !device.latestRun.source)) throw new Error('src/data/factory-facts.json: a device pass must name its skills in both languages and its source');
+  if (!(device.latestRun.date > device.firstRun.date)) throw new Error('src/data/factory-facts.json: the latest device run must come after the first');
   if (audio.lufs.length !== audio.formats.length || audio.truePeakDbtp.length !== audio.formats.length) throw new Error('src/data/factory-facts.json: one loudness reading per format');
   if (!audio.truePeakDbtp.every(db => db < audio.peakGateDbtp)) throw new Error('src/data/factory-facts.json: a format is over the true-peak gate');
   return {

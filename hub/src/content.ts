@@ -18,8 +18,9 @@ const day = (lang: Lang, iso: string) => {
 const list = (lang: Lang, items: (string | number)[]) =>
   items.length < 2 ? String(items[0] ?? '') : `${items.slice(0, -1).join(', ')} ${lang === 'vi' ? 'và' : 'and'} ${items.at(-1)}`;
 
-/** How a status reads: `live`, `dev` and `next` carry a coloured dot, `private` a lock. `lab` marks a lab measurement. */
-export type BadgeKind = 'live' | 'dev' | 'free' | 'mit' | 'private' | 'next' | 'planned' | 'lab';
+/** How a status reads: `live`, `dev`, `next` and `device` carry a coloured dot, `private` a lock. `lab` marks a lab measurement,
+ * `device` a gate passed on a physical phone. */
+export type BadgeKind = 'live' | 'dev' | 'free' | 'mit' | 'private' | 'next' | 'planned' | 'lab' | 'device';
 export interface Badge { kind: BadgeKind; label: string }
 export interface Fact { value: string; label: string }
 export interface Project {
@@ -50,7 +51,9 @@ export interface Copy {
     split: { title: string; free: string; private: string; rows: SplitRow[]; privateRows: SplitRow[] };
   };
   studio: { kicker: string; title: string; intro: string; agents: Agent[]; flow: string[]; rule: string };
-  work: { kicker: string; title: string; intro: string; productsGroup: string; reposGroup: string; props: Project; vfx: Project; repos: Repo[]; reposNote: string };
+  work: { kicker: string; title: string; intro: string; productsGroup: string; reposGroup: string; props: Project; vfx: Project; repos: Repo[]; reposNote: string;
+    /** The call to action for grant reviewers, written around the contact address: text before it and text after it. */
+    access: [string, string] };
   pipeline: { kicker: string; title: string; intro: string; gate: string; gates: Gate[]; note: string };
   standards: { kicker: string; title: string; intro: string; measures: Measure[]; items: Standard[]; callout: { title: string; body: string } };
   infrastructure: { kicker: string; title: string; intro: string; needs: Point[]; deliverables: { title: string; items: string[] } };
@@ -60,11 +63,12 @@ export interface Copy {
   footer: { tagline: string };
 }
 
-/** The founder's name in each language. */
-export const names: Record<Lang, string> = { en: 'Le Thanh Nhon', vi: 'Lê Thanh Nhơn' };
+/** The founder's name as each language writes it, and in Western order (given name first) for structured data. */
+export const names: Record<Lang, string> = { en: 'Le Nhon', vi: 'Lê Nhơn' };
+export const westernName = 'Nhon Le';
 export const studioName = 'Le Nhon Studio';
 
-export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; repo: string; npm: string; licence: string }): Copy {
+export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; repo: string; npm: string; licence: string; runner: string }): Copy {
   const n = (x: number, digits = 0) => num(lang, x, digits);
   const gc = f.gc, vram = f.vram, p = f.props, dev = f.factory.device, audio = f.factory.audio, hit = f.factory.hitStop;
   const mib = n(vram.budgetBytes / 1024 / 1024);
@@ -74,7 +78,10 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
   const pitch = n(Math.atan(1 / Math.SQRT2) * 180 / Math.PI, 3);
   const loud = { min: n(Math.min(...audio.lufs), 2), max: n(Math.max(...audio.lufs), 2) };
   const peak = { min: n(Math.min(...audio.truePeakDbtp), 2), max: n(Math.max(...audio.truePeakDbtp), 2) };
-  const spikes = list(lang, dev.spikesMs.map(ms => n(ms)));
+  const first = dev.firstRun, latest = dev.latestRun;
+  const spikes = list(lang, first.spikesMs.map(ms => n(ms)));
+  const skills = list(lang, latest.skills[lang]);
+  const os = dev.os ?? (lang === 'vi' ? 'iOS, chưa ghi lại phiên bản' : 'iOS, version not recorded');
   const name = names[lang];
   // The one wording of the Iso Props numbers: "45 packs, 308+ samples across 7 collections". The sample count is a floor (the catalogue grows).
   const propsLine = lang === 'vi' ? `${n(p.packs)} pack, ${samples} mẫu trong ${n(p.collections)} bộ sưu tập` : `${n(p.packs)} packs, ${samples} samples across ${n(p.collections)} collections`;
@@ -101,7 +108,7 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
         { value: n(p.packs), label: `pack, ${samples} mẫu trong ${n(p.collections)} bộ sưu tập` },
         { value: n(f.vfx.effects), label: 'hiệu ứng MIT cho PixiJS 7 và 8' },
       ],
-      note: `Số đo lab lấy từ ${gc.browser} headless với SwiftShader WebGL. Kiểm thử trên ${dev.device} thật đã bắt đầu nhưng chưa qua cổng. Số pack và hiệu ứng đọc từ danh mục đang phát hành khi build.`,
+      note: `Số đo lab lấy từ ${gc.browser} headless với SwiftShader WebGL. Trên ${dev.device} thật bằng ${dev.browser}, ${skills} đã qua cổng nhịp khung hình ${n(dev.runSeconds)} giây ngày ${day(lang, latest.date)}. Số pack và hiệu ứng đọc từ danh mục đang phát hành khi build.`,
       split: {
         title: 'Cái gì miễn phí, cái gì nội bộ',
         free: 'Miễn phí cho người làm game',
@@ -147,7 +154,7 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
         target: { label: 'Mục tiêu: chạy zero-GC trên PixiJS 7 và 8', note: `Hiện tại tệ nhất ${worst} B mỗi khung hình trên ${gc.browser} headless. Xem phần Tiêu chuẩn.` },
         licence: 'MIT cho hiệu ứng và runtime. Hình nhân vật trong trang trình diễn không thuộc phạm vi MIT.',
         image: { alt: 'Hiệu ứng rồng lửa trong VFX Store, chụp từ bản xem trước PixiJS trực tiếp' },
-        links: [['Mở vfx.lenhon.dev', links.vfx], ['GitHub', links.repo], ['npm', links.npm]],
+        links: [['Mở vfx.lenhon.dev', links.vfx], ['Showcase Runner', links.runner], ['GitHub', links.repo], ['npm', links.npm]],
       },
       repos: [
         { name: repoNames.open, badge: { kind: 'mit', label: 'Công khai · MIT' }, meta: 'TypeScript · PixiJS 7 và 8', body: 'Runtime VFX mở (npm @lenhonbp/pixijs-vfx-runtime), trang trình diễn VFX Store, benchmark zero-GC và một skill cho trợ lý lập trình AI. Trang này cũng được build từ đây.', href: links.repo },
@@ -155,6 +162,7 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
         { name: repoNames.baker, badge: { kind: 'private', label: 'Riêng tư' }, meta: 'Python · Blender Cycles · TypeScript', body: 'Tự động hóa Blender headless cho prop: 8 hướng nhìn isometric, mỗi hướng 4 lớp (albedo, bóng, normal, độ sâu), đóng gói atlas và các cổng kiểm tra trong phần Quy trình.' },
       ],
       reposNote: 'Repository riêng tư chỉ được nêu tên, không có link.',
+      access: ['Hội đồng xét duyệt có thể yêu cầu cấp quyền đọc mã nguồn qua ', ''],
     },
     pipeline: {
       kicker: 'Quy trình', title: 'Dây chuyền sản xuất năm cổng', gate: 'Cổng',
@@ -201,14 +209,14 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
       ],
       items: [
         {
-          title: 'Nhịp khung hình trên điện thoại thật', badge: { kind: 'dev', label: 'Đang kiểm thử trên máy' },
-          body: `Cổng: chạy ${n(dev.runSeconds)} giây trên ${dev.device} thật bằng ${dev.browser}, không có khoảng khung hình nào từ ${n(dev.spikeGateMs)} ms trở lên, và độ lệch hình-tiếng dưới ${n(dev.driftGateMs)} ms. Chưa đạt: các lần chạy đã ghi vẫn có vài khoảng trễ đơn lẻ ${spikes} ms. Mỗi bản sửa được phát lại trên thời gian đo từ máy trước khi chạy lại trên điện thoại.`,
-          rows: [['Thiết bị', `${dev.device}, ${dev.browser}`], ['Lần chạy đầu', day(lang, dev.firstRun)], ['Trạng thái', 'Chưa đạt']],
+          title: 'Nhịp khung hình trên điện thoại thật', badge: { kind: 'device', label: 'Đạt trên máy thật' },
+          body: `Cổng Studio Seal: chạy ${n(dev.runSeconds)} giây trên ${dev.device} thật bằng ${dev.browser}, âm thanh làm đồng hồ chính, không có khoảng khung hình nào từ ${n(dev.spikeGateMs)} ms trở lên, và độ lệch hình-tiếng dưới ${n(dev.driftGateMs)} ms. ${skills} qua cổng ngày ${day(lang, latest.date)}. Lần chạy đầu ngày ${day(lang, first.date)} chưa đạt vì còn vài khoảng trễ đơn lẻ ${spikes} ms, và mỗi bản sửa được phát lại trên thời gian đo từ máy trước khi chạy lại trên điện thoại.`,
+          rows: [['Thiết bị', `${dev.device}, ${dev.browser}`], ['Hệ điều hành', os], ['Đạt', `${skills}, ${day(lang, latest.date)}`], ['Lần chạy đầu', `${day(lang, first.date)}, chưa đạt`], ['Bằng chứng', 'Báo cáo của nhà sáng lập. File JSON của lần chạy chưa được công bố.']],
           source: 'VFX Factory (riêng tư)',
         },
         {
           title: 'Đồng bộ âm thanh và độ lớn', badge: { kind: 'lab', label: 'Đã đo' },
-          body: `Âm thanh và hình được lên lịch theo đồng hồ Web Audio (thời gian AudioContext) với ${n(audio.preRollMs)} ms chạy trước. Hình được đưa sớm hơn theo độ trễ đo trên lần chạy A15 (trung vị ${n(dev.audioOffsetMs, 2)} ms). ${audio.asset} được phát hành ở ${n(audio.targetLufs)} LUFS, đỉnh thật (true peak) không quá ${peak.max} dBTP ở cả ${n(audio.formats.length)} định dạng, dưới ngưỡng ${n(audio.peakGateDbtp)} dBTP.`,
+          body: `Âm thanh và hình được lên lịch theo đồng hồ Web Audio (thời gian AudioContext) với ${n(audio.preRollMs)} ms chạy trước. Hình được đưa sớm hơn theo độ trễ đo trên lần chạy A15 đầu tiên (trung vị ${n(dev.audioOffsetMs, 2)} ms). ${audio.asset} được phát hành ở ${n(audio.targetLufs)} LUFS, đỉnh thật (true peak) không quá ${peak.max} dBTP ở cả ${n(audio.formats.length)} định dạng, dưới ngưỡng ${n(audio.peakGateDbtp)} dBTP.`,
           rows: [['Độ lớn', `${loud.min} đến ${loud.max} LUFS`], ['Đỉnh thật', `${peak.min} đến ${peak.max} dBTP`], ['Định dạng', list(lang, audio.formats)]],
           source: 'VFX Factory (riêng tư)',
         },
@@ -219,7 +227,7 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
           source: 'pixijs-skill-vfx (MIT)',
         },
       ],
-      callout: { title: 'Chưa đo', body: 'Cấp phát bộ nhớ trên WebKit (Safari không mở sampling heap profiler cho tự động hóa), bộ nhớ GPU, độ trễ hiển thị và một máy Android tầm trung. Các mục này nằm trong lộ trình, và trang này không khẳng định chúng.' },
+      callout: { title: 'Chưa đo', body: 'Cổng trên thiết bị cho các hiệu ứng còn lại, cấp phát bộ nhớ trên WebKit (Safari không mở sampling heap profiler cho tự động hóa), bộ nhớ GPU, độ trễ hiển thị và một máy Android tầm trung. Các mục này nằm trong lộ trình, và trang này không khẳng định chúng.' },
     },
     infrastructure: {
       kicker: 'Hạ tầng', title: 'Hạ tầng, điện toán đám mây và hợp tác hệ sinh thái',
@@ -243,7 +251,7 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
       kicker: 'Lộ trình', title: 'Việc tiếp theo', next: 'Tiếp theo', planned: 'Dự kiến',
       note: 'Đây là kế hoạch, chưa phải cam kết. Thứ tự và thời gian tùy vào nguồn hỗ trợ.',
       items: [
-        { title: 'Vượt cổng trên thiết bị', body: `Vượt cổng nhịp khung hình ${n(dev.runSeconds)} giây trên ${dev.device}, rồi chạy lại trên một máy Android tầm trung và công bố cả hai kèm thiết bị, hệ điều hành và cách đo.` },
+        { title: 'Cổng thiết bị cho mọi hiệu ứng', body: `Chạy cổng ${n(dev.runSeconds)} giây trên ${dev.device} cho các hiệu ứng còn lại, rồi trên một máy Android tầm trung, và công bố file chạy kèm thiết bị, hệ điều hành và cách đo.` },
         { title: 'Bake bằng GPU trên Google Cloud', body: 'Đưa khâu bake Cycles vào container trên máy GPU và đo tốc độ cùng chi phí mỗi asset.' },
         { title: 'Nhánh runtime WebGPU', body: 'Chuyển shader dải flowmap và dissolve sang WGSL, giữ nguyên cổng zero-GC.' },
         { title: 'Mở rộng thư viện prop', body: 'Thêm bối cảnh và đồ vật đời thường Việt Nam, kèm hướng dẫn chất liệu bằng văn bản để mọi pack giữ cùng chất lượng.' },
@@ -260,7 +268,7 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
     },
     contact: {
       kicker: 'Liên hệ', title: `Hợp tác cùng ${studioName}`,
-      body: 'Tôi đang tìm tài trợ, đối tác hạ tầng đám mây và cộng sự để mở rộng dây chuyền sản xuất và giữ các thư viện miễn phí. Studio cũng nhận làm pack asset riêng và xây quy trình cho game 2.5D.',
+      body: 'Tôi đang tìm tài trợ, đối tác hạ tầng đám mây và cộng sự để mở rộng dây chuyền sản xuất và giữ các thư viện miễn phí. Studio cũng nhận làm pack asset riêng và xây quy trình cho game 2.5D. Hội đồng xét duyệt có thể yêu cầu quyền đọc các repository riêng tư qua địa chỉ này.',
       copy: 'Sao chép', copied: 'Đã sao chép', copyLabel: 'Sao chép địa chỉ email', mail: 'Gửi email', github: 'Mã nguồn công khai',
     },
     footer: { tagline: `${studioName} · Hạ tầng game 2.5D cho web mở.` },
@@ -287,7 +295,7 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
         { value: n(p.packs), label: `packs, ${samples} samples across ${n(p.collections)} collections` },
         { value: n(f.vfx.effects), label: 'MIT effects for PixiJS 7 and 8' },
       ],
-      note: `Lab figures come from headless ${gc.browser} with SwiftShader WebGL. Testing on a physical ${dev.device} has started and has not passed its gate yet. Pack and effect counts are read from the live catalogues at build time.`,
+      note: `Lab figures come from headless ${gc.browser} with SwiftShader WebGL. On a physical ${dev.device} in ${dev.browser}, ${skills} passed the ${n(dev.runSeconds)} s frame-pacing gate on ${day(lang, latest.date)}. Pack and effect counts are read from the live catalogues at build time.`,
       split: {
         title: "What's free, what's in-house",
         free: 'Free for game developers',
@@ -333,7 +341,7 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
         target: { label: 'Target: zero-GC execution on PixiJS 7 and 8', note: `So far ${worst} B per frame at worst in headless ${gc.browser}. See Standards.` },
         licence: 'MIT for the effects and the runtime. The character artwork in the showcase is not part of the MIT grant.',
         image: { alt: 'A fire dragon effect from the VFX Store, captured from the live PixiJS preview' },
-        links: [['Visit vfx.lenhon.dev', links.vfx], ['GitHub', links.repo], ['npm', links.npm]],
+        links: [['Visit vfx.lenhon.dev', links.vfx], ['Showcase Runner', links.runner], ['GitHub', links.repo], ['npm', links.npm]],
       },
       repos: [
         { name: repoNames.open, badge: { kind: 'mit', label: 'Public · MIT' }, meta: 'TypeScript · PixiJS 7 and 8', body: 'The open VFX runtime (npm @lenhonbp/pixijs-vfx-runtime), the VFX Store showcase, the zero-GC benchmarks and an agent skill for AI coding assistants. This page is built from it too.', href: links.repo },
@@ -341,6 +349,7 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
         { name: repoNames.baker, badge: { kind: 'private', label: 'Private' }, meta: 'Python · Blender Cycles · TypeScript', body: 'Headless Blender automation for props: 8 isometric view directions, 4 passes each (albedo, shadow, normal, depth), atlas packing and the gates under Pipeline.' },
       ],
       reposNote: 'Private repositories are named here, not linked.',
+      access: ['Evaluation committees may request read-only access to private production repositories by contacting ', ''],
     },
     pipeline: {
       kicker: 'Pipeline', title: 'Five-stage-gate production line', gate: 'Gate',
@@ -387,14 +396,14 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
       ],
       items: [
         {
-          title: 'Frame pacing on a real phone', badge: { kind: 'dev', label: 'Device test in progress' },
-          body: `Gate: a ${n(dev.runSeconds)} s run on a physical ${dev.device} in ${dev.browser} with no frame interval of ${n(dev.spikeGateMs)} ms or more, and audio-visual drift under ${n(dev.driftGateMs)} ms. Not passed yet: recorded runs still show isolated ${spikes} ms gaps. Each fix is replayed against the recorded device timings before the next run on the phone.`,
-          rows: [['Device', `${dev.device}, ${dev.browser}`], ['First run', day(lang, dev.firstRun)], ['Status', 'Not passed']],
+          title: 'Frame pacing on a real phone', badge: { kind: 'device', label: 'Passed on device' },
+          body: `Studio Seal gate: a ${n(dev.runSeconds)} s audio-master run on a physical ${dev.device} in ${dev.browser} with no frame interval of ${n(dev.spikeGateMs)} ms or more, and audio-visual drift under ${n(dev.driftGateMs)} ms. ${skills} passed on ${day(lang, latest.date)}. The first run, on ${day(lang, first.date)}, failed on isolated ${spikes} ms gaps, and each fix was replayed against the recorded device timings before the next run on the phone.`,
+          rows: [['Device', `${dev.device}, ${dev.browser}`], ['OS', os], ['Passed', `${skills}, ${day(lang, latest.date)}`], ['First run', `${day(lang, first.date)}, failed`], ['Evidence', "Founder's report. The run's JSON file is not published yet."]],
           source: 'VFX Factory (private)',
         },
         {
           title: 'Audio sync and loudness', badge: { kind: 'lab', label: 'Measured' },
-          body: `Sound and visuals are scheduled on the Web Audio clock (AudioContext time) with a ${n(audio.preRollMs)} ms pre-roll. Visuals are brought forward by the latency measured on the A15 run (${n(dev.audioOffsetMs, 2)} ms median). ${audio.asset} ships at ${n(audio.targetLufs)} LUFS with true peak at or below ${peak.max} dBTP in all ${n(audio.formats.length)} formats, under the ${n(audio.peakGateDbtp)} dBTP gate.`,
+          body: `Sound and visuals are scheduled on the Web Audio clock (AudioContext time) with a ${n(audio.preRollMs)} ms pre-roll. Visuals are brought forward by the latency measured on the first A15 run (${n(dev.audioOffsetMs, 2)} ms median). ${audio.asset} ships at ${n(audio.targetLufs)} LUFS with true peak at or below ${peak.max} dBTP in all ${n(audio.formats.length)} formats, under the ${n(audio.peakGateDbtp)} dBTP gate.`,
           rows: [['Loudness', `${loud.min} to ${loud.max} LUFS`], ['True peak', `${peak.min} to ${peak.max} dBTP`], ['Formats', list(lang, audio.formats)]],
           source: 'VFX Factory (private)',
         },
@@ -405,7 +414,7 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
           source: 'pixijs-skill-vfx (MIT)',
         },
       ],
-      callout: { title: 'Not measured yet', body: 'Allocation on WebKit (Safari exposes no sampling heap profiler to automation), GPU memory, display latency and a mid-range Android phone. These are on the roadmap, and nothing on this page claims them.' },
+      callout: { title: 'Not measured yet', body: 'The device gate for the other effects, allocation on WebKit (Safari exposes no sampling heap profiler to automation), GPU memory, display latency and a mid-range Android phone. These are on the roadmap, and nothing on this page claims them.' },
     },
     infrastructure: {
       kicker: 'Infrastructure', title: 'Infrastructure, cloud compute and ecosystem collaboration',
@@ -429,7 +438,7 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
       kicker: 'Roadmap', title: 'What comes next', next: 'Next', planned: 'Planned',
       note: 'A plan, not a promise. Order and timing depend on support.',
       items: [
-        { title: 'Pass the device gate', body: `Pass the ${n(dev.runSeconds)} s frame-pacing gate on the ${dev.device}, then repeat the runs on a mid-range Android phone and publish both with the device, OS and method.` },
+        { title: 'Device gate for every effect', body: `Run the ${n(dev.runSeconds)} s gate on the ${dev.device} for the remaining effects, then on a mid-range Android phone, and publish the run files with the device, OS and method.` },
         { title: 'GPU bake on Google Cloud', body: 'Move the Cycles bake into containers on GPU instances, and measure throughput and cost per asset.' },
         { title: 'WebGPU runtime path', body: 'WGSL ports of the ribbon and dissolve shaders, held to the same zero-GC gate.' },
         { title: 'Grow the prop library', body: 'More Vietnamese settings and everyday objects, with written material guidelines so every pack keeps the same finish.' },
@@ -446,7 +455,7 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
     },
     contact: {
       kicker: 'Contact', title: `Partner with ${studioName}`,
-      body: "I'm looking for grants, cloud compute partners and collaborators to scale the production line and keep the libraries free. The studio also takes on custom asset packs and pipeline work for 2.5D games.",
+      body: "I'm looking for grants, cloud compute partners and collaborators to scale the production line and keep the libraries free. The studio also takes on custom asset packs and pipeline work for 2.5D games. Evaluation committees can request read-only access to the private repositories at this address.",
       copy: 'Copy', copied: 'Copied', copyLabel: 'Copy the email address', mail: 'Send an email', github: 'Public source',
     },
     footer: { tagline: `${studioName} · 2.5D game infrastructure for the open web.` },
