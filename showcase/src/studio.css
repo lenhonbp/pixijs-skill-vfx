@@ -3,8 +3,8 @@
   .library.studio { grid-template-columns: 282px minmax(0, 1fr) 340px; grid-template-rows: auto; }
   .library.studio aside { grid-row: 1; }
   .library.studio .viewer { grid-column: 2; grid-row: 1; --viewer-chrome: 196px; }
-  /* The viewer fills the pane's height: the stage sits centred in a dark field and the status bar rests on the bottom edge. */
-  .library.studio .viewer { display: flex; flex-direction: column; align-self: stretch; min-height: calc(100dvh - var(--lh-eco-height) - 32px); }
+  /* Align the stage with the selected effect rather than centring it in the full-height list. */
+  .library.studio .viewer { display: flex; flex-direction: column; align-self: start; min-height: 0; }
   .library.studio .dock { display: flex; flex: 1; flex-direction: column; min-height: 0; }
   .library.studio .stage-wrap { display: flex; flex: 1; flex-direction: column; justify-content: center; }
   .library.studio #stage { margin-block: auto; }

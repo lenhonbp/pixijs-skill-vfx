@@ -36,7 +36,7 @@ function scrollToPreview() {
   // On phones the preview dock is pinned to the top of the screen, so the chosen effect is already in view: leave the page where it is.
   const dock = document.querySelector<HTMLElement>('.dock');
   if (dock && getComputedStyle(dock).position === 'sticky') return;
-  document.querySelector<HTMLElement>('.viewer')!.scrollIntoView({
+  (dock ?? document.querySelector<HTMLElement>('.viewer')!).scrollIntoView({
     behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start',
   });
 }
@@ -86,6 +86,15 @@ export function createCatalogView(products: CatalogProduct[], theme: Theme, sele
     const node = text('p', '', 'group'); node.style.setProperty('--element', color);
     node.append(text('span', label), text('small', String(count))); return node;
   }
+  function updateSelection(product: CatalogProduct) {
+    active = product;
+    el('list').querySelectorAll<HTMLButtonElement>('[data-product-id]').forEach(button => {
+      const selected = button.dataset.productId === active.id;
+      button.classList.toggle('selected', selected);
+      button.setAttribute('aria-pressed', String(selected));
+    });
+  }
+
   function renderList(product: CatalogProduct) {
     active = product;
     el('catalog-access').querySelectorAll<HTMLButtonElement>('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.access === access)));
@@ -173,5 +182,6 @@ export function createCatalogView(products: CatalogProduct[], theme: Theme, sele
     const actions = text('div', ''); actions.append(link, text('span', product.status === 'available' ? 'AVAILABLE' : 'COMING SOON'));
     card.append(mark, text('p', 'PREMIUM COLLECTION', 'eyebrow'), text('h3', product.name.en), text('p', product.description), actions); return card;
   }));
-  return { renderList, renderProduct };
+  renderList(active);
+  return { updateSelection, renderProduct };
 }

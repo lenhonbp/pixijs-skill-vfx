@@ -128,18 +128,23 @@ function arrowIcon(degrees: number, size = 16) {
 const freeCount = productDefinitions.filter(product => product.tier === 'free').length + instancedCatalog.products.length;
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
 <a class="skip-link" href="#library">Skip to the effect library</a>
-${eco('vfx', { compact: { actionHref: '#library', actionLabel: 'Browse', menuLabel: 'Open site menu' } })}
+${eco('vfx', { compact: { actionHref: '#catalog-heading', actionLabel: 'Browse', menuLabel: 'Open site menu' } })}
 <header class="site-header">
   <a class="brand" href="${rootPath}" aria-label="VFX Store home">
     <svg class="brand-mark" viewBox="0 0 32 32" width="32" height="32" fill="none" aria-hidden="true"><path d="M16 4.7 27.89 13.34 23.35 27.31H8.65L4.11 13.34Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M16 4.7 23.35 27.31 4.11 13.34H27.89L8.65 27.31Z" stroke="currentColor" stroke-width="0.9" stroke-linejoin="round" opacity=".4"/><circle cx="16" cy="4.7" r="2" fill="#ed9674"/><circle cx="27.89" cy="13.34" r="2" fill="#c6a783"/><circle cx="23.35" cy="27.31" r="2" fill="#d6b477"/><circle cx="8.65" cy="27.31" r="2" fill="#83bfd6"/><circle cx="4.11" cy="13.34" r="2" fill="#9cbe85"/></svg>
     <span>VFX <b>Store</b></span><small>Effect library</small>
   </a>
-  <nav aria-label="Main navigation"><a href="#library">Browse effects</a><a href="https://github.com/lenhonbp/pixijs-skill-vfx/tree/main/runtime">Runtime docs</a><a href="https://github.com/lenhonbp/pixijs-skill-vfx">GitHub <span aria-hidden="true">${arrowIcon(-45, 12)}</span></a></nav>
+  <nav aria-label="Main navigation"><a href="#catalog-heading">Browse effects</a><a href="https://github.com/lenhonbp/pixijs-skill-vfx/tree/main/runtime">Runtime docs</a><a href="https://github.com/lenhonbp/pixijs-skill-vfx">GitHub <span aria-hidden="true">${arrowIcon(-45, 12)}</span></a></nav>
 </header>
 <main>
   <section class="intro" aria-labelledby="intro-title">
-    <div class="intro-copy"><p class="eyebrow">THE FREE COLLECTION <span aria-hidden="true">/</span> PIXIJS 7 + 8</p><h1 id="intro-title">A little magic.<br><em>A lot of impact.</em></h1><p class="lede">Game-ready 2.5D effects, made for your next world.<br>Preview every angle. Find your effect. Make it yours.</p></div>
-    <div class="intro-note"><p class="eyebrow">CRAFTED TO BE SHARED</p><div class="collection-stat"><strong>${freeCount}</strong><span>effects.<br>All free.</span></div><p>MIT-licensed packs &amp; runtime.<br>Ready to use in your own game.</p><a href="#library">Explore the collection <span aria-hidden="true">${arrowIcon(90, 12)}</span></a></div>
+    <div class="intro-copy">
+      <h1 id="intro-title">Game-ready VFX <em>for PixiJS</em></h1>
+      <p class="lede">Preview 2.5D effects from eight directions. Download a kit and try it in your game.</p>
+      <div class="intro-links"><a class="intro-primary" id="preview-link" href="#stage">Try the live preview ${arrowIcon(90, 14)}</a>
+      <p class="intro-facts">${freeCount} free effects <span aria-hidden="true">·</span> MIT <span aria-hidden="true">·</span> PixiJS 7 + 8</p></div>
+    </div>
+    <a class="intro-art" href="${rootPath}${effectPath('hoa-fireball')}" aria-label="Open the Fireball effect"><span>Fireball ${arrowIcon(-45, 12)}</span></a>
   </section>
   <section id="library" class="library" aria-label="Interactive effect library">
     <aside aria-labelledby="catalog-heading">
@@ -153,10 +158,11 @@ ${eco('vfx', { compact: { actionHref: '#library', actionLabel: 'Browse', menuLab
     </aside>
     <div class="viewer">
       <div class="dock">
-      <div class="arena-header"><div class="effect-heading"><p class="eyebrow" id="category">LIVE PREVIEW</p><h2><span id="selected-name">Loading collection…</span><span id="product-badge" class="product-badge"></span></h2><p id="selected-vi"></p></div><div class="effect-step" role="group" aria-label="Previous and next effect"><button id="prev-effect" type="button" aria-label="Previous effect" aria-keyshortcuts="[" title="Previous effect ( [ )">${arrowIcon(180, 14)}</button><button id="next-effect" type="button" aria-label="Next effect" aria-keyshortcuts="]" title="Next effect ( ] )">${arrowIcon(0, 14)}</button></div><button id="browse" class="browse" type="button">Browse <span aria-hidden="true">${arrowIcon(90, 12)}</span></button></div>
+      <div class="arena-header"><div class="effect-heading"><p class="eyebrow" id="category">LIVE PREVIEW</p><h2><span id="selected-name">Loading collection…</span><span id="product-badge" class="product-badge"></span></h2><p id="selected-vi"></p></div><div class="effect-step" role="group" aria-label="Previous and next effect"><button id="prev-effect" type="button" aria-label="Previous effect" aria-keyshortcuts="[" title="Previous effect ( [ )">${arrowIcon(180, 14)}</button><button id="next-effect" type="button" aria-label="Next effect" aria-keyshortcuts="]" title="Next effect ( ] )">${arrowIcon(0, 14)}</button></div></div>
       <div class="stage-wrap">
         <div id="stage" data-bg="stage" tabindex="0" role="group" aria-label="Effect preview arena"></div>
         <div class="stage-bar"><p class="arena-tip"><span class="tip-mouse">Click</span><span class="tip-touch">Tap</span> the floor to aim and cast<span class="tip-keys"> <span aria-hidden="true">·</span> <kbd>SPACE</kbd> to replay <span aria-hidden="true">·</span> <kbd>ARROWS</kbd> to aim <span aria-hidden="true">·</span> <kbd>[</kbd> <kbd>]</kbd> to switch effect</span></p><span id="status" role="status" aria-live="polite">Loading…</span></div>
+        <div id="preview-error" class="preview-error" hidden><p></p><button type="button">Reload preview</button></div>
         <div class="stage-tools"><div class="tool-group direction-group"><span class="tool-label" aria-hidden="true">Direction</span><div class="aim-toolbar" id="aim" role="group" aria-label="Cast direction"></div></div><div class="tool-group background-group"><span class="tool-label" aria-hidden="true">Backdrop</span><div class="stage-toolbar" role="group" aria-label="Preview background"><button type="button" data-bg="stage" title="Painted stage">Stage</button><button type="button" data-bg="dark" title="Dark #0e1118">Dark</button><button type="button" data-bg="light" title="Light">Light</button><button type="button" data-bg="checker" title="Transparent checkerboard: inspect additive glow and alpha">Alpha</button></div></div></div>
       </div>
       <div class="controls"><button id="replay" type="button"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1.6 7.8M4 4v6h6"/></svg>Replay</button><label><input id="loop" type="checkbox"> Loop</label><label><input id="sound" type="checkbox"> Sound</label><label><input id="shake" type="checkbox" checked> Shake</label></div>
@@ -187,10 +193,19 @@ ${eco('vfx', { compact: { actionHref: '#library', actionLabel: 'Browse', menuLab
   })}
 </main>`;
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-// Wide screens: list | stage | inspector (see studio.ts). The module and its CSS are fetched only where they can apply.
+// Queue the responsive inspector module without holding up index and pack requests.
 const studioQuery = matchMedia('(min-width: 1360px)');
-const loadStudio = () => import('./studio').then(({ mountStudio }) => mountStudio(document.getElementById('library')!, studioQuery.media));
-if (studioQuery.matches) await loadStudio(); else studioQuery.addEventListener('change', () => void loadStudio(), { once: true });
+const actions = document.querySelector<HTMLElement>('.actions')!;
+const actionsSlot = document.createComment('actions slot');
+actions.before(actionsSlot);
+const replayButton = el<HTMLButtonElement>('replay');
+const replaySlot = document.createComment('replay slot');
+replayButton.before(replaySlot);
+let syncLayout = () => {};
+const loadStudio = () => import('./studio')
+  .then(({ mountStudio }) => mountStudio(el('library'), studioQuery.media, () => syncLayout()))
+  .catch(error => console.warn('The wide inspector could not load.', error));
+if (studioQuery.matches) void loadStudio(); else studioQuery.addEventListener('change', () => void loadStudio(), { once: true });
 mountSheet(document.getElementById('library')!, document.querySelector<HTMLElement>('.stage-bar')!); // phones: details live in a bottom sheet (see sheet.ts)
 // Start the network work that does not need the renderer now, so it overlaps with renderer start-up
 // instead of queueing behind it: the collection index, the caster sheet and the first pack.
@@ -211,13 +226,27 @@ void indexRequest.then(list => {
   link.href = new URL(`${packsBase}${entry.id}${mobile ? '.m' : ''}.vfxb`, location.href).href;
   document.head.append(link);
 }).catch(() => {});
+const catalogLink = document.querySelector<HTMLAnchorElement>('.eco a[href="#catalog-heading"]');
+catalogLink?.addEventListener('click', focusCatalog);
+function focusCatalog(event?: Event) {
+  event?.preventDefault();
+  const heading = el('catalog-heading');
+  heading.scrollIntoView({ block: 'start' });
+  heading.focus({ preventScroll: true });
+}
+document.querySelector('.site-header a[href="#catalog-heading"]')?.addEventListener('click', focusCatalog);
+
+async function startShowcase() {
 const app = new Application();
 await app.init({ width: 1000, height: 580, backgroundColor: 0x0e1118, antialias: true, resolution: Math.min(devicePixelRatio, 2) * el('stage').clientWidth / 1000, autoDensity: true });
 el('stage').prepend(app.canvas);
+app.canvas.style.width = app.canvas.style.height = '100%';
 const resize = new ResizeObserver(() => {
   const width = el('stage').clientWidth;
   if (!width) return; // A Premium product hides the live stage.
-  app.renderer.resolution = Math.min(devicePixelRatio, 2) * width / 1000;
+  const resolution = Math.min(devicePixelRatio, 2) * width / 1000;
+  if (Math.abs(app.renderer.resolution - resolution) < .001) { compactStage = width < 640; return; }
+  app.renderer.resolution = resolution;
   app.renderer.resize(1000, 580);
   app.canvas.style.width = app.canvas.style.height = '100%';
   // On a phone-sized stage the camera moves in a little so the units and effects are larger (applied by the camera, every frame).
@@ -284,7 +313,11 @@ const vfx = await VfxPlayer.create(app, {
   shake: { target: world }, hitstop: true, maxResidentDirections: 1,
   groundDissolve: GroundDissolveFilter.supported(app) ? { filter: GroundDissolveFilter } : undefined
 });
-const packs = [...await indexRequest, ...instancedPacks];
+const packs = [...await indexRequest.catch(error => {
+  resize.disconnect();
+  app.destroy(true, { children: true });
+  throw error;
+}), ...instancedPacks];
 const products = resolveCatalog(packs, [...productDefinitions, ...instancedCatalog.products as ProductDefinition[]]);
 let selected = packs.find(p => p.id === 'hoa-fireball')!, current: Playback | undefined, request = 0;
 let activeProduct = products.find(p => p.tier === 'free' && p.packId === selected.id)!;
@@ -363,7 +396,6 @@ const labels: Record<string, string> = { all: 'All', kim: 'Metal', moc: 'Wood', 
 const native: Record<string, string> = { kim: 'Kim', moc: 'Mộc', thuy: 'Thủy', hoa: 'Hỏa', tho: 'Thổ', phong: 'Phong', loi: 'Lôi', neutral: 'Tiện ích' };
 const icons: Record<string, string> = { kim: '✧', moc: '❋', thuy: '❄', hoa: '♨', tho: '◈', phong: '≋', loi: 'ϟ', neutral: '⌘' };
 const catalogView = createCatalogView(products, { colors, labels, native, icons }, product => showProduct(product));
-function renderList() { catalogView.renderList(activeProduct); }
 function showProduct(product: CatalogProduct, play = true) {
   ++request;
   current?.stop(); current = undefined; stopInstanced(); stopSwordAudio(); scene.reset(); loading(false);
@@ -416,7 +448,7 @@ function renderSelection() {
     el('category').textContent = 'PREMIUM / COLLECTION';
     el('snippet').textContent = '';
     for (const tier of ['desktop', 'mobile']) el('download-' + tier).removeAttribute('href');
-    renderList(); return;
+    catalogView.updateSelection(activeProduct); return;
   }
   const id = selectedId(), direction = castDirection(), variant = variantOf(selected, direction);
   el('category').textContent = `LIVE PREVIEW / ${labels[selected.element].toUpperCase()} · ${native[selected.element].toUpperCase()} / ${selected.category.toUpperCase()}`;
@@ -436,7 +468,7 @@ function renderSelection() {
     + instancedExtras(selected).reduce((n, f) => n + f.bytes, 0);
   kit.dataset.label = `Download kit (.zip) <span>· ${formatBytes(kitBytes)}</span>`;
   if (!kit.dataset.timer) kit.innerHTML = kit.dataset.label;
-  renderList();
+  catalogView.updateSelection(activeProduct);
 }
 async function cast() {
   if (activeProduct.tier !== 'free') return;
@@ -609,6 +641,7 @@ const followUrl = () => { const next = locate() ?? defaultProduct; if (next !== 
 window.addEventListener('popstate', followUrl);
 window.addEventListener('hashchange', followUrl);
 el('replay').onclick = () => void cast();
+el('preview-link').onclick = () => void cast();
 el('stage').onclick = event => {
   if ((event.target as HTMLElement).closest('.aim-toolbar, .stage-toolbar')) return;
   // A click on the floor aims at the nearest of the eight stations (measured on the ground, not on the screen); near the centre it replays.
@@ -624,25 +657,20 @@ function aimAt(deg: number) {
   if (aim === deg) return void cast();
   aim = deg; layoutSelection(); renderAim(); renderSelection(); void cast();
 }
+const aimButtons = aims.map(([deg, name]) => {
+  const button = document.createElement('button'); button.type = 'button'; button.innerHTML = arrowIcon(deg); button.title = `Cast ${name}`;
+  button.setAttribute('aria-label', `Cast ${name}`);
+  button.onclick = () => aimAt(deg);
+  return button;
+});
+el('aim').append(...aimButtons);
 function renderAim() {
-  el('aim').replaceChildren(...aims.map(([deg, name]) => {
-    const button = document.createElement('button'); button.type = 'button'; button.innerHTML = arrowIcon(deg); button.title = `Cast ${name}`;
-    button.setAttribute('aria-label', `Cast ${name}`); button.setAttribute('aria-pressed', String(deg === aim));
-    button.onclick = () => aimAt(deg);
-    return button;
-  }));
+  aimButtons.forEach((button, i) => button.setAttribute('aria-pressed', String(aims[i][0] === aim)));
 }
 renderAim();
 el('loop').onchange = () => void cast();
 el('sound').onchange = () => { if (el<HTMLInputElement>('sound').checked) void enableAudio().catch(() => {}); else stopSwordAudio(); };
 el('shake').onchange = () => { vfx.shakeEnabled = el<HTMLInputElement>('shake').checked; if (instancedRun) instancedRun.playback.shake = vfx.shakeEnabled ? 1 : 0; };
-el('search').oninput = renderList;
-el('browse').onclick = () => {
-  el('library').querySelector('aside')!.scrollIntoView({
-    behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start',
-  });
-  el('catalog-heading').focus({ preventScroll: true });
-};
 function flash(id: string, text: string) {
   const button = el(id); button.dataset.label ??= button.innerHTML;
   button.textContent = text; clearTimeout(Number(button.dataset.timer));
@@ -747,9 +775,10 @@ window.addEventListener('keydown', event => { if (event.code === 'Space' && !['I
 // Previous/next effect through the list as currently filtered (the DOM order is what the user sees), wrapping at the ends.
 function stepEffect(delta: number) {
   const ids = Array.from(document.querySelectorAll<HTMLElement>('#list [data-product-id]'), node => node.dataset.productId!);
-  if (ids.length < 2) return;
+  if (!ids.length) return;
   const at = ids.indexOf(activeProduct.id);
-  const next = products.find(p => p.id === ids[(at + delta + ids.length * 2) % ids.length]);
+  const slot = at < 0 ? (delta < 0 ? ids.length - 1 : 0) : (at + delta + ids.length) % ids.length;
+  const next = products.find(p => p.id === ids[slot]);
   if (!next) return;
   showProduct(next);
   document.querySelector('#list .selected')?.scrollIntoView({ block: 'nearest' });
@@ -788,17 +817,28 @@ if (activeProduct.tier === 'free' && isInstanced(selected)) {
   if (!product) throw new Error('Unknown catalog product: ' + id);
   showProduct(product, false);
 } };
-// On phones the preview dock is pinned to the top of the screen: the backdrop choice sits at the right of its header row (never over the
-// canvas), and the page keeps the dock's height so anchors and keyboard focus never end up underneath it. On a desktop the backdrop choice
-// and the playback controls share the tools row under the stage.
+// Move the same controls between layouts. The backdrop and replay slots travel with the inspector's adopted rows,
+// while the action slot stays in the viewer. This preserves bindings and restores order after resizing.
 const phone = matchMedia('(max-width:720px)');
 const backdropGroup = document.querySelector<HTMLElement>('.background-group')!;
-const controlsRow = document.querySelector<HTMLElement>('.controls')!;
+const backdropSlot = document.createComment('backdrop slot');
+backdropGroup.before(backdropSlot);
 function placePreviewControls() {
-  if (phone.matches) { document.querySelector('.arena-header')!.append(backdropGroup); document.querySelector('.stage-wrap')!.after(controlsRow); }
-  else { const tools = document.querySelector('.stage-tools')!; tools.append(backdropGroup, controlsRow); }
+  if (phone.matches) document.querySelector('.arena-header')!.append(backdropGroup);
+  else backdropSlot.after(backdropGroup);
+  const wide = el('library').classList.contains('studio');
+  if (wide || phone.matches || studioQuery.matches) {
+    replaySlot.after(replayButton);
+    if (!wide) actionsSlot.after(actions);
+  } else {
+    actions.prepend(replayButton);
+    document.querySelector('.arena-header')!.after(actions);
+  }
 }
-placePreviewControls(); phone.addEventListener('change', placePreviewControls);
+syncLayout = placePreviewControls;
+placePreviewControls();
+phone.addEventListener('change', placePreviewControls);
+studioQuery.addEventListener('change', placePreviewControls);
 const dock = document.querySelector<HTMLElement>('.dock')!;
 const updateDockHeight = () => document.documentElement.style.setProperty('--dock-h', phone.matches ? dock.getBoundingClientRect().height + 'px' : '0px');
 new ResizeObserver(updateDockHeight).observe(dock); phone.addEventListener('change', updateDockHeight);
@@ -806,3 +846,18 @@ window.addEventListener('pagehide', event => {
   if (event.persisted) return;
   releaseInstanced(); resize.disconnect(); vfx.destroy(); stopSwordAudio(); void audio?.close(); app.destroy(true, { children: true });
 }, { once: true });
+}
+void startShowcase().catch(error => {
+  const notice = el('preview-error');
+  notice.querySelector('p')!.textContent = 'The preview could not start. Reload to retry. If it still fails, check your connection and WebGL support.';
+  notice.querySelector('button')!.onclick = () => location.reload();
+  notice.hidden = false;
+  el('status').textContent = 'Preview unavailable';
+  el('catalog-count').textContent = 'Catalog unavailable';
+  el('selected-name').textContent = 'Preview unavailable';
+  el('category').textContent = '';
+  for (const selector of ['.stage-tools', '.controls', '.actions', '#open-details', '.effect-step', '.search-field', '#preview-link', '#stage']) {
+    document.querySelector<HTMLElement>(selector)?.setAttribute('hidden', '');
+  }
+  console.warn(error);
+});
