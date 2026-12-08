@@ -186,7 +186,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
   <p class="collection-note">Premium collections are planned for later. <span>This entire collection is free.</span></p>
   ${footer({
     brand: 'VFX', brandAccent: 'Store', copyright: '© 2026 lenhonbp',
-    links: [['MIT license', 'https://opensource.org/license/mit'], ['GitHub', 'https://github.com/lenhonbp/pixijs-skill-vfx'], ['Report an issue', 'https://github.com/lenhonbp/pixijs-skill-vfx/issues'], ['Get in touch', 'mailto:lenhon.vfx@gmail.com']],
+    links: [['MIT license', 'https://opensource.org/license/mit'], ['GitHub', 'https://github.com/lenhonbp/pixijs-skill-vfx'], ['Report an issue', 'https://github.com/lenhonbp/pixijs-skill-vfx/issues'], ['Get in touch', 'mailto:contact@lenhon.dev']],
     note: `All ${freeCount} effect packs and the runtime are free under MIT. Character artwork © 2026 lenhonbp is separate and excluded from the MIT license.`,
   })}
 </main>`;
@@ -615,7 +615,7 @@ function instancedReadme(p: Entry): string {
     '- `SHA256SUMS`, `pack.json`, `bake-provenance.json`: integrity and provenance', '',
     'Compatibility: Factory Instanced LVFX (v3). The current npm release does not load this format. The showcase uses the source runtime:',
     'https://github.com/lenhonbp/pixijs-skill-vfx/tree/main/runtime', '',
-    'Docs: https://github.com/lenhonbp/pixijs-skill-vfx/blob/main/docs/pack-format.md', 'Support: lenhon.vfx@gmail.com', '',
+    'Docs: https://github.com/lenhonbp/pixijs-skill-vfx/blob/main/docs/pack-format.md', 'Support: contact@lenhon.dev', '',
   ].join('\n');
 }
 const swordPose = swordStagePose();
@@ -710,7 +710,7 @@ el('download-kit').onclick = async () => {
         `const pack = matchMedia('(max-width: 720px)').matches ? './${id}.m.vfxb' : './${id}.vfxb';`,
         'const vfx = await VfxPlayer.create(app, { packs: [pack] });', `vfx.play('${id}', { from: caster, to: target });`,
       ]), '```', '',
-      'Docs: https://github.com/lenhonbp/pixijs-skill-vfx/blob/main/runtime/README.md', 'Support: lenhon.vfx@gmail.com', '',
+      'Docs: https://github.com/lenhonbp/pixijs-skill-vfx/blob/main/runtime/README.md', 'Support: contact@lenhon.dev', '',
     ].join('\n');
     files.push({ name: `${id}/README.md`, data: new TextEncoder().encode(readme) });
     const url = URL.createObjectURL(zip(files)), link = document.createElement('a');

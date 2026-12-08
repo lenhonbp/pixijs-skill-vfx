@@ -12,8 +12,9 @@ export async function showcaseSmoke({ page, browser, url, collection }) {
     const res = await page.request.get(asset);
     assert.equal(res.status(), 200, asset); assert.match(res.headers()['content-type'], /^image\//, asset);
   }
-  assert.equal((await page.content()).includes('lenhonbp@gmail.com'), false);
-  assert.ok(await page.locator('footer a[href="mailto:lenhon.vfx@gmail.com"]').count());
+  // one public address for partners and support: contact@lenhon.dev, never a personal mailbox
+  assert.equal(/@gmail\.com/i.test(await page.content()), false);
+  assert.ok(await page.locator('footer a[href="mailto:contact@lenhon.dev"]').count());
   assert.ok(await page.locator('footer a[href$="/issues"]').count());
 
   await page.setViewportSize({ width: 1440, height: 900 });
