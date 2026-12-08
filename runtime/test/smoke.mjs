@@ -996,7 +996,7 @@ try {
     const root = world.children.at(-1);
     if (root.children[0].scale.x !== 1 / 0.8 || root.children[1].scale.x !== 4) throw Error('v8 layer scale ignored');
     h.stop(); vfx.unload('hoa-fireball');
-    scene.reset(); const ready = scene.rig.hand().x;
+    scene.setSwordStand(undefined); scene.reset(); const ready = scene.rig.hand().x;
     scene.cue({type:'sound',id:'windup'}, 0xff9060); scene.animate(50);
     if (scene.state.castAge !== 50 || scene.state.casterMs !== 50 || !(scene.rig.hand().x < ready)) throw Error('Windup did not start the cast');
     scene.cue({type:'sound',id:'release'}, 0xff9060); scene.animate(16);
@@ -1019,6 +1019,7 @@ try {
   await page.evaluate(() => { const event = new Event('pagehide'); Object.defineProperty(event, 'persisted', { value: true }); dispatchEvent(event); });
   if (!(await page.evaluate(() => window.__showcase.vfx.stats().packs))) throw Error('Persisted pagehide destroyed showcase');
   console.log('Showcase bfcache lifecycle: PASS (persisted pagehide keeps player alive)');
+  await page.evaluate(() => window.__showcase.vfx.unload('hoa-fireball'));
   await showcaseSmoke({ page, browser, url, collection });
   await catalogSmoke({ page, browser, url, collection });
   await page.evaluate(async () => {
@@ -1132,8 +1133,9 @@ try {
       bytes: window.__showcase.packs.map(p => [p.id, p.mobileBytes, p.desktopBytes]),
     };
   });
-  assert.deepEqual(requests.filter(p => p.includes('/packs/')).sort(), ['/collection/packs/free/hoa-fireball.m.vfxb', '/collection/packs/free/index.json']);
-  assert.equal(first.packs, 1); assert.equal(first.overflow, false); assert.ok(first.backingWidth <= first.displayWidth * 2 + 1);
+  assert.deepEqual(requests.filter(p => p.includes('/packs/')).sort(), ['/collection/packs/free/index.json']);
+  assert.deepEqual(requests.filter(p => p.endsWith('.vfxb')).map(p => p.split('/').pop()), ['cu-kiem.vfxb']);
+  assert.equal(first.packs, 0); assert.equal(first.overflow, false); assert.ok(first.backingWidth <= first.displayWidth * 2 + 1);
   assert.equal(await mobile.locator('.integration pre').evaluate(pre => getComputedStyle(pre).whiteSpace === 'pre-wrap' && pre.scrollWidth <= pre.clientWidth), true);
   console.log('Mobile integration snippet: PASS (wrapped without horizontal clipping)');
   // Shell and pack are budgeted separately (see SHELL_*/PACK_*); the Studio layout is lazy-loaded and never reaches phones.

@@ -215,7 +215,8 @@ indexRequest.catch(() => {}); // the failure is raised where the index is awaite
 void indexRequest.then(list => {
   const named = [location.hash.slice(1).split('/')[0], pathEffectId()]; // a legacy "#id" link, or the effect's own path
   if (location.hash.startsWith('#product/') || named.some(id => instancedPacks.some(p => p.id === id))) return;
-  const entry = named.map(id => list.find(p => p.id === id)).find(Boolean) ?? list.find(p => p.id === 'hoa-fireball');
+  const explicit = named.map(id => list.find(p => p.id === id)).find(Boolean);
+  const entry = explicit ?? (instancedPacks.some(p => p.id === 'cu-kiem') ? undefined : list.find(p => p.id === 'hoa-fireball'));
   if (!entry) return;
   // Same file the first cast loads (direction 0, desktop or mobile tier); the browser reuses the preloaded response.
   const mobile = matchMedia('(max-width:720px)').matches || (devicePixelRatio > 1.5 && innerWidth < 900);
@@ -314,8 +315,14 @@ const packs = [...await indexRequest.catch(error => {
   app.destroy(true, { children: true });
   throw error;
 }), ...instancedPacks];
-const products = resolveCatalog(packs, [...productDefinitions, ...instancedCatalog.products as ProductDefinition[]]);
-let selected = packs.find(p => p.id === 'hoa-fireball')!, current: Playback | undefined, request = 0;
+const FEATURED_PRODUCT_IDS = ['cu-kiem', 'van-kiem-tram-ma'] as const;
+const featuredRank = (id: string) => {
+  const index = FEATURED_PRODUCT_IDS.indexOf(id as (typeof FEATURED_PRODUCT_IDS)[number]);
+  return index === -1 ? FEATURED_PRODUCT_IDS.length : index;
+};
+const products = resolveCatalog(packs, [...productDefinitions, ...instancedCatalog.products as ProductDefinition[]])
+  .sort((a, b) => featuredRank(a.id) - featuredRank(b.id));
+let selected = packs.find(p => p.id === 'cu-kiem') ?? packs.find(p => p.id === 'hoa-fireball')!, current: Playback | undefined, request = 0;
 let activeProduct = products.find(p => p.tier === 'free' && p.packId === selected.id)!;
 const defaultProduct = activeProduct;
 const freeProduct = (id: string) => products.find(p => p.tier === 'free' && p.packId === id);
@@ -789,16 +796,19 @@ window.addEventListener('keydown', event => {
 renderSelection();
 if (activeProduct.tier === 'free' && isInstanced(selected)) {
   loading(true);
-  const token = request;
-  loadInstanced(selected, castDirection()).then(pack => {
-    if (token !== request) return;
-    if (selected.id === 'cu-kiem') {
-      const rig = swordStageOf(pack);
-      if (rig) { const stand = swordStagePose(); sampleSwordStage(stand, rig, 0, 0, false); scene.setSwordStand(stand); }
+  const initialToken = ++request;
+  try {
+    const pack = await loadInstanced(selected, castDirection());
+    if (initialToken === request) {
+      if (selected.id === 'cu-kiem') {
+        const rig = swordStageOf(pack);
+        if (rig) { const stand = swordStagePose(); sampleSwordStage(stand, rig, 0, 0, false); scene.setSwordStand(stand); }
+      }
+      loading(false); el('status').textContent = 'Ready · ' + sizeLabel();
     }
-    loading(false); el('status').textContent = 'Ready · ' + sizeLabel();
-  },
-    () => { if (token === request) { loading(false); el('status').textContent = 'Pack download failed. Tap Replay to retry.'; } });
+  } catch {
+    if (initialToken === request) { loading(false); el('status').textContent = 'Pack download failed. Tap Replay to retry.'; }
+  }
 } else if (activeProduct.tier === 'free') {
   loading(true);
   const initialId = selectedId(), initialToken = ++request;

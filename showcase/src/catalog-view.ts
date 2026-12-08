@@ -41,6 +41,12 @@ function scrollToPreview() {
   });
 }
 
+const FEATURED_PRODUCT_IDS = ['cu-kiem', 'van-kiem-tram-ma'] as const;
+const featuredRank = (id: string) => {
+  const index = FEATURED_PRODUCT_IDS.indexOf(id as (typeof FEATURED_PRODUCT_IDS)[number]);
+  return index === -1 ? FEATURED_PRODUCT_IDS.length : index;
+};
+
 /** Product presentation is independent of the pack loader and PixiJS world. */
 export function createCatalogView(products: CatalogProduct[], theme: Theme, select: (product: CatalogProduct) => void) {
   let active = products[0], access: 'all' | 'free' | 'premium' = 'all', element = 'all';
@@ -105,7 +111,7 @@ export function createCatalogView(products: CatalogProduct[], theme: Theme, sele
     const visible = filterProducts(products, { tier: access, query: el<HTMLInputElement>('search').value, element, collectionId: collectionSelect.value });
     const free = visible.filter(p => p.tier === 'free'), premium = visible.filter(p => p.tier === 'premium');
     const nodes: HTMLElement[] = Object.keys(theme.native).flatMap(key => {
-      const group = free.filter(p => p.element === key);
+      const group = free.filter(p => p.element === key).sort((a, b) => featuredRank(a.id) - featuredRank(b.id));
       return group.length ? [heading(`${theme.labels[key]} · ${theme.native[key]}`, group.length, theme.colors[key]), ...group.map(productButton)] : [];
     });
     if (premium.length) nodes.push(heading('Premium collections', premium.length, '#d6b477'), ...premium.map(productButton));
