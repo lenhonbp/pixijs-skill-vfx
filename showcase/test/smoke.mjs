@@ -36,6 +36,17 @@ export async function showcaseSmoke({ page, browser, url, collection }) {
   for (const key of ['aside', 'viewer', 'inspector']) assert.ok(columns.library - columns[key] <= 2, `${key} reaches the bottom of the workspace at 1440×900: ${JSON.stringify(columns)}`);
   assert.ok(columns.viewer - columns.stage < 60, `the stage ground fills the centre column: ${JSON.stringify(columns)}`);
   assert.deepEqual(await page.locator('.group').evaluateAll(g => g.slice(0, 5).map(e => e.textContent.split(' · ')[0])), ['Metal', 'Wood', 'Water', 'Fire', 'Earth']);
+  // The spec list is read from the playback manifest: shown for a baked pack, hidden for an instanced or staged preview.
+  const specRows = () => page.locator('#product-spec').evaluate(dl => ({ hidden: dl.hidden, rows: [...dl.children].map(r => [r.children[0].textContent, r.children[1].textContent]) }));
+  assert.equal((await specRows()).hidden, true, 'the default effect is an instanced pack: no spec list');
+  await page.locator('.skill').filter({ hasText: 'Golden Edge' }).click();
+  const spec = await specRows(), index = JSON.parse(readFileSync(new URL('../public/packs/free/index.json', import.meta.url), 'utf8')).find(p => p.id === 'kim-golden-edge');
+  assert.equal(spec.hidden, false);
+  assert.deepEqual(spec.rows.map(r => r[0]), ['Frames', 'Layers', 'Baked directions', 'Desktop pack', 'Mobile pack']);
+  assert.equal(spec.rows[0][1], String(index.frameCount), 'frames come from the manifest');
+  assert.equal(spec.rows[1][1], String(Object.keys(index.desktopScales).length));
+  assert.equal(spec.rows[2][1], String(1 + Object.keys(index.directions ?? {}).length));
+  assert.match(spec.rows[3][1], /^\d+(\.\d+)? (MB|KB)$/);
 
   for (const mode of ['checker', 'light', 'dark', 'stage']) {
     await page.click(`.stage-toolbar [data-bg=${mode}]`);

@@ -97,7 +97,7 @@ function dummyTexture() {
   return Texture.from(c);
 }
 
-interface Variant { bytes: number; desktopBytes?: number; mobileBytes?: number; file?: string; sha256?: string }
+interface Variant { bytes: number; desktopBytes?: number; mobileBytes?: number; file?: string; sha256?: string; frameCount?: number; desktopScales?: Record<string, number> }
 interface HostedFile { file: string; bytes: number; sha256: string; mime?: string }
 interface Entry extends Variant {
   id: string; name: { en: string; vi: string }; element: string; category: string; directions?: Record<string, Variant>;
@@ -182,6 +182,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
       <p id="description" class="effect-description"></p>
       <section class="product-info" aria-label="Product details">
         <div class="product-meta"><span id="product-collection"></span><span id="product-status" class="release-status"></span></div>
+        <dl id="product-spec" class="product-spec" aria-label="Effect specifications" hidden></dl>
         <div class="product-specs"><div><h3 id="product-includes-title">In the download kit</h3><ul id="product-includes"></ul></div><div><h3>Compatibility</h3><ul id="product-compatibility"></ul></div></div>
         <p id="product-license" class="product-license"></p>
       </section>
@@ -363,6 +364,19 @@ const resident = new Set<string>();
 function unloadOthers(id: string) {
   for (const other of resident) if (other !== id) { vfx.unload(other); resident.delete(other); }
 }
+/** Specifications read from the playback manifest (packs/free/index.json), never typed by hand: frames, layers, baked directions and both sizes. */
+function showSpec(p: Entry | null, v: Variant) {
+  const list = el('product-spec');
+  list.hidden = !p;
+  if (!p) { list.replaceChildren(); return; }
+  const rows: [string, string][] = [['Frames', String(p.frameCount ?? v.frameCount ?? '')], ['Layers', String(Object.keys(p.desktopScales ?? {}).length || '')],
+    ['Baked directions', String(bakedDirections(p).length)], ['Desktop pack', formatBytes(v.desktopBytes ?? v.bytes)], ['Mobile pack', v.mobileBytes ? formatBytes(v.mobileBytes) : '']];
+  list.replaceChildren(...rows.filter(([, value]) => value).map(([label, value]) => {
+    const row = document.createElement('div');
+    row.append(Object.assign(document.createElement('dt'), { textContent: label }), Object.assign(document.createElement('dd'), { textContent: value }));
+    return row;
+  }));
+}
 const bakedDirections = (p: Entry) => [0, ...Object.keys(p.directions ?? {}).map(Number)];
 // Instanced packs bake all eight ground directions (0 = right, 90 = toward the camera) and never mirror.
 const castDirection = () => isInstanced(selected) || isStaged(selected) ? ((aim % 360) + 360) % 360 : packDirection(from, to, SQUASH, bakedDirections(selected)).direction;
@@ -470,6 +484,7 @@ function renderSelection() {
   const staged = isStaged(selected);
   actions.classList.toggle('preview-only', staged); el('integration').hidden = staged;
   el('product-includes-title').textContent = staged ? 'In this preview' : 'In the download kit';
+  showSpec(staged || isInstanced(selected) ? null : selected, variant);
   if (staged) {
     el('product-includes').replaceChildren(...['Live preview in all eight directions', 'Mastered sound stem (Sound)', 'No download: this skill is preview-only'].map(text => Object.assign(document.createElement('li'), { textContent: text })));
     el('product-compatibility').replaceChildren(Object.assign(document.createElement('li'), { textContent: 'PixiJS 8 · source runtime' }));
