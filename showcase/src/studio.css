@@ -3,11 +3,14 @@
   .library.studio { grid-template-columns: 282px minmax(0, 1fr) 340px; grid-template-rows: auto; }
   .library.studio aside { grid-row: 1; }
   .library.studio .viewer { grid-column: 2; grid-row: 1; --viewer-chrome: 196px; }
-  /* Align the stage with the selected effect rather than centring it in the full-height list. */
-  .library.studio .viewer { display: flex; flex-direction: column; align-self: start; min-height: 0; }
+  /* The centre column is as tall as the list and the inspector beside it (one screen, less 32px), so the workspace reads as one
+     panel with no empty band under the stage. The stage's dark ground fills the column and the canvas sits in the middle of it. */
+  .library.studio .viewer { display: flex; flex-direction: column; align-self: stretch; height: calc(100vh - 32px); height: calc(100dvh - 32px); min-height: 0; }
   .library.studio .dock { display: flex; flex: 1; flex-direction: column; min-height: 0; }
   .library.studio .stage-wrap { display: flex; flex: 1; flex-direction: column; justify-content: center; }
   .library.studio #stage { margin-block: auto; }
+  /* On the painted stage the column takes the colour of the painting's edges, so the canvas has no visible box above or below it. */
+  .library.studio .stage-wrap:has(#stage[data-bg="stage"]) { background: #070b12; }
   .library.studio .stage-bar { margin-top: auto; }
   .inspector { grid-column: 3; grid-row: 1; position: sticky; top: 16px; display: flex; flex-direction: column; max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain; border-left: 1px solid var(--line); background: #0f131a; }
   .inspector .stage-tools { flex-direction: column; align-items: stretch; gap: 10px; padding: 16px 18px; border-top: 0; background: transparent; }

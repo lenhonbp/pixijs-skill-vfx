@@ -16,6 +16,8 @@ export async function showcaseSmoke({ page, browser, url, collection }) {
   assert.equal(/@gmail\.com/i.test(await page.content()), false);
   assert.ok(await page.locator('footer a[href="mailto:contact@lenhon.dev"]').count());
   assert.ok(await page.locator('footer a[href$="/issues"]').count());
+  const footerText = await page.locator('footer').innerText();
+  assert.ok(footerText.includes('© 2026 Le Nhon Studio') && !footerText.includes('lenhonbp'), `the footer credits Le Nhon Studio: ${footerText}`);
 
   await page.setViewportSize({ width: 1440, height: 900 });
   const split = await page.evaluate(async () => {
@@ -26,6 +28,13 @@ export async function showcaseSmoke({ page, browser, url, collection }) {
     return { listTop: list.top, listBottom: list.bottom, actionsTop: actions.top, actionsBottom: actions.bottom, vh: innerHeight };
   });
   assert.ok(split.listTop >= -1 && split.listBottom <= split.vh + 1 && split.actionsTop >= 0 && split.actionsBottom <= split.vh + 1, `skill list and preview actions fit a 1440×900 screen: ${JSON.stringify(split)}`);
+  // From 1360px the list, the stage column and the inspector are one screen tall: no empty band under the stage.
+  const columns = await page.evaluate(() => {
+    const bottom = s => Math.round(document.querySelector(s).getBoundingClientRect().bottom);
+    return { library: bottom('#library'), aside: bottom('aside'), viewer: bottom('.viewer'), inspector: bottom('.inspector'), stage: bottom('.stage-wrap') };
+  });
+  for (const key of ['aside', 'viewer', 'inspector']) assert.ok(columns.library - columns[key] <= 2, `${key} reaches the bottom of the workspace at 1440×900: ${JSON.stringify(columns)}`);
+  assert.ok(columns.viewer - columns.stage < 60, `the stage ground fills the centre column: ${JSON.stringify(columns)}`);
   assert.deepEqual(await page.locator('.group').evaluateAll(g => g.slice(0, 5).map(e => e.textContent.split(' · ')[0])), ['Metal', 'Wood', 'Water', 'Fire', 'Earth']);
 
   for (const mode of ['checker', 'light', 'dark', 'stage']) {

@@ -191,9 +191,9 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
   <section id="premium" hidden aria-label="Future collections"><div id="premium-grid" class="premium-grid"></div></section>
   <p class="collection-note">Premium collections are planned for later. <span>This entire collection is free.</span></p>
   ${footer({
-    brand: 'VFX', brandAccent: 'Store', copyright: '© 2026 lenhonbp',
+    brand: 'VFX', brandAccent: 'Store', copyright: '© 2026 Le Nhon Studio',
     links: [['MIT license', 'https://opensource.org/license/mit'], ['GitHub', 'https://github.com/lenhonbp/pixijs-skill-vfx'], ['Report an issue', 'https://github.com/lenhonbp/pixijs-skill-vfx/issues'], ['Get in touch', 'mailto:contact@lenhon.dev']],
-    note: `All ${freeCount} effect packs and the runtime are free under MIT. Character artwork © 2026 lenhonbp is separate and excluded from the MIT license.`,
+    note: `All ${freeCount} effect packs and the runtime are free under MIT. Character artwork © 2026 Le Nhon Studio is separate and excluded from the MIT license.`,
   })}
 </main>`;
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
