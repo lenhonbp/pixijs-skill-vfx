@@ -239,7 +239,8 @@
   ]
  },
  "vram": {
-  "budgetBytes": 22500000,
+  "class": "standard",
+  "budgetBytes": 22000000,
   "pages": [
    {
     "id": "p0",

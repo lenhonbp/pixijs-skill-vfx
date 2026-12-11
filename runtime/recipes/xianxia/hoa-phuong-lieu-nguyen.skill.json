@@ -321,7 +321,8 @@
   ]
  },
  "vram": {
-  "budgetBytes": 22500000,
+  "class": "climax",
+  "budgetBytes": 26000000,
   "pages": [
    {
     "id": "p0",

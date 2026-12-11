@@ -27,6 +27,8 @@ const DIR = 'runtime/recipes/xianxia/';
 const recipes = readdirSync(DIR).filter(n => n.endsWith('.skill.json')).sort().map(n => JSON.parse(readFileSync(DIR + n, 'utf8')));
 const skills = recipes.map(r => f.compileRecipe(r));
 const LIMIT = 45_000_000, VAN_KIEM = 25_600_000; // Van Kiem's pack, ~24.4 MiB decoded (docs/studio/skill-factory.md section 7)
+// Van Kiem Tram Ma v3 is a climax-class pack: its reservation stays within the 26,000,000 B climax ceiling.
+assert.ok(f.VAN_KIEM_VRAM_CLASS === 'climax' && VAN_KIEM <= f.VRAM_CEILING_BYTES.climax);
 
 /** A deterministic world: loads finish after a few frames, casts last a while, the GPU frees `grace` frames late. */
 function world({ seed = 1, grace = 3, failEvery = 0, countFrames = grace } = {}) {
@@ -173,7 +175,7 @@ test('sheet headers: decoded size is read before decoding and checked against th
   const png = (w, h) => { const b = new Uint8Array(33); b.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]); const v = new DataView(b.buffer); v.setUint32(16, w); v.setUint32(20, h); return b; };
   assert.deepEqual(f.imageHeaderSize(png(2048, 1024)), { width: 2048, height: 1024 });
   assert.equal(f.imageHeaderSize(new Uint8Array(40)), null);
-  const r = { id: 't', vram: { budgetBytes: 22_500_000, pages: [{ id: 'p0', width: 2048, height: 1024 }] }, atlas: { sheets: ['a'], cells: {} } };
+  const r = { id: 't', vram: { class: 'standard', budgetBytes: 22_000_000, pages: [{ id: 'p0', width: 2048, height: 1024 }] }, atlas: { sheets: ['a'], cells: {} } };
   assert.equal(f.checkSheetBytes(r, new Map([['a', png(2048, 1024)]])), 2048 * 1024 * 4);
   assert.throws(() => f.checkSheetBytes(r, new Map([['a', png(2048, 2048)]])), e => e.code === 'SKF-124');
   assert.throws(() => f.checkSheetBytes(r, new Map()), e => e.code === 'SKF-124');

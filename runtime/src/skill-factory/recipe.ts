@@ -21,6 +21,16 @@ export type Tier = keyof typeof HIT_STOP_BANDS;
 export const SHAKE_MAX_PX = 12, SHAKE_MIN_DECAY_MS = 120, SHAKE_MAX_DECAY_MS = 350;
 /** Studio VRAM limit: decoded RGBA8 bytes of one pack / resident direction, strictly below (gates.md Gate 2a, HR-4.6). */
 export const VRAM_LIMIT_BYTES = VRAM_BUDGET_BYTES;
+/**
+ * Per-pack VRAM ceilings by class, decoded RGBA8 bytes, at most (Founder & CTO 2026-12-11,
+ * docs/studio/asset-handoff-spec.md section 1). `climax` is Vạn Kiếm Trảm Ma v3 and the studio's đại chiêu packs; every
+ * other skill pack is `standard`. The class is decided in the preflight spec, not by the hit-stop `tier`.
+ */
+export const VRAM_CEILING_BYTES = { standard: 22_000_000, climax: 26_000_000 } as const;
+export type VramClass = keyof typeof VRAM_CEILING_BYTES;
+export const VRAM_CLASSES = Object.keys(VRAM_CEILING_BYTES) as VramClass[];
+/** Vạn Kiếm Trảm Ma v3 is not a recipe (van-kiem.ts); its pack is held to the climax ceiling. */
+export const VAN_KIEM_VRAM_CLASS: VramClass = 'climax';
 /** Largest atlas page edge (docs/pack-format.md). */
 export const MAX_PAGE_PX = 2048;
 /** A15 Safari submit-after-output residual (sfx-pool.ts, HR-6.11 to HR-6.13). */
@@ -82,8 +92,9 @@ export interface SkillRecipe {
   skyPx?: number;
   modules: ModuleSpec[];
   audio?: { cues: CueSpec[] };
-  /** Decoded VRAM plan of the skill's pack (one resident direction). */
-  vram: { budgetBytes: number; pages: { id: string; width: number; height: number; mipmaps?: boolean }[] };
+  /** Decoded VRAM plan of the skill's pack (one resident direction). `class` picks the ceiling (VRAM_CEILING_BYTES);
+   *  `budgetBytes` is at or below that ceiling. */
+  vram: { class: VramClass; budgetBytes: number; pages: { id: string; width: number; height: number; mipmaps?: boolean }[] };
   /** Free text for humans (design notes, provenance); never read by the runtime. */
   notes?: string[];
   [extension: string]: unknown;
@@ -214,7 +225,11 @@ export function checkRecipe(r: SkillRecipe): RecipeIssue[] {
       fail('SKF-051', `page ${p.id} must be 1-${MAX_PAGE_PX} px per edge`);
     const bytes = decodedBytes(v.pages);
     if (!(bytes < VRAM_LIMIT_BYTES)) fail('SKF-052', `decoded VRAM ${bytes} B is not below ${VRAM_LIMIT_BYTES} B (Gate 2a)`);
-    if (!isNum(v.budgetBytes) || !(v.budgetBytes < VRAM_LIMIT_BYTES)) fail('SKF-053', `vram.budgetBytes must be below ${VRAM_LIMIT_BYTES} B`);
+    const ceiling = VRAM_CLASSES.includes(v.class) ? VRAM_CEILING_BYTES[v.class] : null;
+    if (ceiling === null) fail('SKF-055', `vram.class must be ${VRAM_CLASSES.join(' or ')} (standard ${VRAM_CEILING_BYTES.standard} B, climax ${VRAM_CEILING_BYTES.climax} B)`);
+    else if (bytes > ceiling) fail('SKF-055', `decoded VRAM ${bytes} B is above the ${v.class} ceiling ${ceiling} B`);
+    if (!isNum(v.budgetBytes) || !(v.budgetBytes < VRAM_LIMIT_BYTES) || (ceiling !== null && v.budgetBytes > ceiling))
+      fail('SKF-053', `vram.budgetBytes must be at or below the ${v.class} ceiling ${ceiling ?? '(unknown class)'} B`);
     else if (bytes > v.budgetBytes) fail('SKF-054', `decoded VRAM ${bytes} B exceeds the skill budget ${v.budgetBytes} B`);
   }
   // Modules.

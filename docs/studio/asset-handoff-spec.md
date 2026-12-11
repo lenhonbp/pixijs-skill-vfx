@@ -57,16 +57,14 @@ From each recipe's `vram.pages` (plans; the packed atlas replaces them when it e
 
 ### 1.2 What the code checks today, and where it disagrees
 
-- `checkRecipe` (`runtime/src/skill-factory/recipe.ts`): SKF-052 decoded plan strictly below 45,000,000 B; SKF-053
-  `vram.budgetBytes` below 45,000,000 B; SKF-054 decoded plan within `vram.budgetBytes`. No check knows the 22,000,000 B or
-  26,000,000 B ceilings.
-- The five xianxia recipes set `vram.budgetBytes` to 22,500,000 B, above the standard ceiling; [skill-factory.md](skill-factory.md)
-  section 6 and [xianxia-preflight.md](xianxia-preflight.md) line A2 still describe that 22,500,000 B budget. The recipes
-  are unchanged on this branch.
+- `checkRecipe` (`runtime/src/skill-factory/recipe.ts`): SKF-052 decoded plan strictly below 45,000,000 B; SKF-055
+  `vram.class` must be `standard` or `climax` and the decoded plan at or below its ceiling (`VRAM_CEILING_BYTES`:
+  22,000,000 B or 26,000,000 B); SKF-053 `vram.budgetBytes` at or below the class ceiling; SKF-054 decoded plan within
+  `vram.budgetBytes`.
+- The five xianxia recipes set `vram.class` and `vram.budgetBytes` to their class ceiling: four standard at
+  22,000,000 B, Hỏa Phượng Liêu Nguyên climax at 26,000,000 B. Vạn Kiếm Trảm Ma v3 is not a recipe; `VAN_KIEM_VRAM_CLASS`
+  marks it climax, and the residency test holds its ≈ 25,600,000 B reservation to the climax ceiling.
 - `checkSheetBytes` (SKF-124) holds the real sheets to the recipe's plan, not to a ceiling.
-- **Proposed:** a field `vram.class` (`"standard"` | `"climax"`) and a check `SKF-055` "decoded plan above the class
-  ceiling" (22,000,000 B or 26,000,000 B), with the recipes' `budgetBytes` set at or below their class ceiling. Until then
-  `asset` reports the class and the decoded total in the VRAM report and the reviewer holds it to the ceiling by hand.
 
 ## 2. What the engine does with the bytes (VramManager)
 
@@ -120,8 +118,9 @@ The asset role owns and must fill these:
 | --- | --- | --- |
 | `format`, `version` | `"lenhon-skill"`, `1` | SKF-001 |
 | `id` | string, the pack's file stem | must match the registered skill (SKF-111/112) |
+| `vram.class` | `"standard"` or `"climax"` | required; decided in the preflight spec by the Founder & CTO; the decoded total is at or below its ceiling, 22,000,000 B or 26,000,000 B (SKF-055) |
 | `vram.pages[]` | `{ id, width, height, mipmaps? }` per sheet, the real packed pages | width and height 1-2048 (SKF-051); decoded total strictly below 45,000,000 B (SKF-052) and within `vram.budgetBytes` (SKF-054) |
-| `vram.budgetBytes` | integer | below 45,000,000 B (SKF-053); at or below the class ceiling (section 1, proposed check) |
+| `vram.budgetBytes` | integer | at or below the class ceiling (SKF-053) |
 | `atlas.sheets[]` | container sheet names, in index order | every name present in the container (SKF-113) |
 | `atlas.cells` | `{ [cellName]: [sheetIndex, x, y, width, height, anchorX, anchorY] }` | rectangle in sheet pixels, origin top left, y down; anchor = the pivot as a fraction of the cell; every cell a module names must exist (SKF-110 at spawn) |
 | `modules[].cells` (flipbook, particles) | cell names in play order; `{dir}` expands to `000`, `045` … `315` | 1-96 flipbook frames (SKF-092) |

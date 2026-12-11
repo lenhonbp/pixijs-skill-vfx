@@ -31,8 +31,8 @@ Tick every line with its evidence (a command's output, a JSON report, a receipt)
 - [ ] Every Dot cell named in a `particles` module (motes, sparks, shards, the Kim Cang bell) is in the pack.
 - [ ] Packed pages ≤ 2048 px; decoded RGBA8 (W × H × 4 per page, × 4/3 with mips) written into `vram.pages`; total
       strictly below 45,000,000 B, within `vram.budgetBytes`, and at or below the pack's class ceiling (22,000,000 B
-      standard, 26,000,000 B climax; [asset-handoff-spec.md](asset-handoff-spec.md) section 1; the xianxia recipes still
-      say 22,500,000 B). Never added to an exception list.
+      standard, 26,000,000 B climax, named in `vram.class`; [asset-handoff-spec.md](asset-handoff-spec.md) section 1;
+      SKF-053/055). Never added to an exception list.
 - [ ] `.vfxb` built with `writeSkillContainer` (or the baker), its `atlas` block listing each cell's sheet, rectangle
       and pivot; `readSkillContainer` reads it back without SKF-113.
 - [ ] Provenance and licence of every bake recorded (bake receipt).
@@ -84,7 +84,7 @@ Copy one of `runtime/recipes/xianxia/*.skill.json` (closest path kind) and chang
       "blend": "add", "cells": ["my-skill/burst/{dir}/000", "my-skill/burst/{dir}/001"] }
   ],
   "audio": { "cues": [ { "id": "my-skill-hit", "event": "contact", "syncAnchorMs": 0 } ] },
-  "vram": { "budgetBytes": 22500000, "pages": [ { "id": "p0", "width": 2048, "height": 1024 } ] },
+  "vram": { "class": "standard", "budgetBytes": 22000000, "pages": [ { "id": "p0", "width": 2048, "height": 1024 } ] },
   "notes": ["PROPOSAL (Founder & CTO to confirm): ..."]
 }
 ```

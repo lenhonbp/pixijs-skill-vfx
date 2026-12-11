@@ -39,6 +39,29 @@ test('the five xianxia recipes pass every rule and compile', () => {
   }
 });
 
+test('every recipe names its VRAM class and budgets exactly that ceiling: 22,000,000 B standard, 26,000,000 B climax', () => {
+  assert.deepEqual(f.VRAM_CEILING_BYTES, { standard: 22_000_000, climax: 26_000_000 });
+  assert.equal(f.VAN_KIEM_VRAM_CLASS, 'climax');
+  assert.deepEqual(Object.fromEntries(recipes.map(r => [r.id, [r.vram.class, r.vram.budgetBytes]])), {
+    'bang-phong-tuyet-vuc': ['standard', 22_000_000], 'hoa-phuong-lieu-nguyen': ['climax', 26_000_000], 'hu-khong-pha': ['standard', 22_000_000],
+    'kim-cang-ho-the': ['standard', 22_000_000], 'loi-kiem-tram': ['standard', 22_000_000],
+  });
+  for (const r of recipes) assert.ok(f.decodedBytes(r.vram.pages) <= f.VRAM_CEILING_BYTES[r.vram.class], r.id);
+  assert.ok(recipes.every(r => r.vram.budgetBytes !== 22_500_000), 'the old shared 22,500,000 B budget is gone');
+});
+
+test('the class ceilings are enforced: SKF-055 for a missing class or a plan above it, SKF-053 for a budget above it', () => {
+  const base = byId['loi-kiem-tram'], hoa = byId['hoa-phuong-lieu-nguyen'];
+  let r = clone(base); delete r.vram.class; assert.ok(codes(r).includes('SKF-055'), 'class is required');
+  r = clone(base); r.vram.class = 'ultimate'; assert.ok(codes(r).includes('SKF-055'), 'tier names are not classes');
+  r = clone(base); r.vram.budgetBytes = 22_500_000; assert.deepEqual(codes(r), ['SKF-053'], 'standard budget above 22,000,000 B');
+  r = clone(hoa); r.vram.class = 'standard'; r.vram.budgetBytes = 22_000_000;
+  assert.ok(codes(r).includes('SKF-055'), 'Hoa Phuong 22,020,096 B does not fit the standard ceiling');
+  r = clone(hoa); r.vram.budgetBytes = 26_000_001; assert.deepEqual(codes(r), ['SKF-053'], 'climax budget above 26,000,000 B');
+  r = clone(hoa); r.vram.pages = [...r.vram.pages, { id: 'extra', width: 1024, height: 1024 }]; // 26,214,400 B
+  assert.ok(codes(r).includes('SKF-055'), 'climax plan above 26,000,000 B');
+});
+
 test('any two xianxia skills can be resident together under the 45,000,000 B ceiling', () => {
   for (const a of recipes) for (const b of recipes) if (a !== b) assert.ok(f.decodedBytes(a.vram.pages) + f.decodedBytes(b.vram.pages) < f.VRAM_LIMIT_BYTES, `${a.id} + ${b.id}`);
 });

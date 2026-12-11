@@ -136,7 +136,7 @@ Rules checked at load (a broken recipe never reaches a frame):
 | SKF-010 to 013 | tier band of the hit-stop (light 40–60, heavy 80–110, ultimate 120–250 ms); `beats.hold = hitStopMs` | HR-3.11, HR-6.14 |
 | SKF-020 to 023 | shake ≤ 12 px, 120–350 ms, quad or cubic, not longer than the cast | HR-3.8 |
 | SKF-030, 031, 040 | path kind; casts 1–16 | HR-6.3, HR-3.14 |
-| SKF-050 to 054 | pages ≤ 2048 px; decoded RGBA8 (× 4/3 with mips) **strictly below 45,000,000 B** and within the skill budget | Gate 2a, HR-4.6 |
+| SKF-050 to 055 | pages ≤ 2048 px; decoded RGBA8 (× 4/3 with mips) **strictly below 45,000,000 B**, within the skill budget, and at or below the class ceiling: `vram.class` `standard` 22,000,000 B or `climax` 26,000,000 B (SKF-055); `vram.budgetBytes` at or below that ceiling (SKF-053) | Gate 2a, HR-4.6 |
 | SKF-060 to 070 | unique ids, layer, beat, socket, owner by type, ground decals at a feet socket, hold-beat modules on the cast clock, fades | HR-1, HR-6.9 |
 | SKF-080 to 099 | per-type limits (64 particles, 48 ribbon points, bolt depth 6 / 4 branches, 96 ring segments, 96 frames), additive ribbons, flipbooks alpha-clipped, impact kinds only on impact or dissipate, hybrid | HR-3.2, 3.7, 4.2, 4.3 |
 | SKF-100, 101 | audio cue event and anchor | HR-6.11 |
@@ -160,7 +160,7 @@ Thunder Sword Slash. Element `loi`, tier `ultimate`, path `instant-beam`, built 
 | Hit-stop | 130 ms (`ultimate` band 120-250 ms) | confirmed 2026-12-11 |
 | Camera shake | 8 px, 220 ms, easeOutCubic, starts when the hit-stop releases, no stacking | confirmed 2026-12-11 |
 | Audio cues | `loi-charge` on telegraph, `loi-crack` on release, `loi-thunder` on contact, `loi-rumble` on dissipate; trigger = visual − 10 ms anchor (+19.44 ms on WebKit) | anchor 10 ms is a placeholder until the WAV exists |
-| Decoded VRAM | 2048×1024 + 2048×1024 + 1024×1024 RGBA8 = **20,971,520 B** (skill budget 22,500,000 B, studio limit < 45,000,000 B) | plan confirmed 2026-12-11; Dot's packed atlas decides |
+| Decoded VRAM | 2048×1024 + 2048×1024 + 1024×1024 RGBA8 = **20,971,520 B** (standard class, skill budget 22,000,000 B, studio limit < 45,000,000 B) | plan confirmed 2026-12-11; Dot's packed atlas decides |
 
 | Module | Type | Owner | Layer | Beat | ms | Socket | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -184,7 +184,7 @@ Frozen Abyss Gale. Element `bang`, tier `ultimate`, path `ballistic`, apexPx 140
 | Hit-stop | 180 ms (`ultimate` band 120-250 ms) | confirmed 2026-12-11 |
 | Camera shake | 6 px, 300 ms, easeOutQuad, starts when the hit-stop releases, no stacking | confirmed 2026-12-11 |
 | Audio cues | `bang-gather` on telegraph, `bang-throw` on release, `bang-shatter` on contact, `bang-creak` on dissipate; trigger = visual − 10 ms anchor (+19.44 ms on WebKit) | anchor 10 ms is a placeholder until the WAV exists |
-| Decoded VRAM | 2048×1024 + 2048×1024 + 1024×1024 RGBA8 = **20,971,520 B** (skill budget 22,500,000 B, studio limit < 45,000,000 B) | plan confirmed 2026-12-11; Dot's packed atlas decides |
+| Decoded VRAM | 2048×1024 + 2048×1024 + 1024×1024 RGBA8 = **20,971,520 B** (standard class, skill budget 22,000,000 B, studio limit < 45,000,000 B) | plan confirmed 2026-12-11; Dot's packed atlas decides |
 
 | Module | Type | Owner | Layer | Beat | ms | Socket | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -208,7 +208,7 @@ Phoenix Prairie Blaze. Element `hoa`, tier `ultimate`, path `homing-bezier`, ape
 | Hit-stop | 160 ms (`ultimate` band 120-250 ms) | confirmed 2026-12-11 |
 | Camera shake | 9 px, 280 ms, easeOutCubic, starts when the hit-stop releases, no stacking | confirmed 2026-12-11 |
 | Audio cues | `hoa-gather` on telegraph, `hoa-cry` on release, `hoa-blast` on contact, `hoa-crackle` on dissipate; trigger = visual − 10 ms anchor (+19.44 ms on WebKit) | anchor 10 ms is a placeholder until the WAV exists |
-| Decoded VRAM | 2048×1024 + 2048×1024 + 1024×1024 + 512×512 RGBA8 = **22,020,096 B** (skill budget 22,500,000 B, studio limit < 45,000,000 B) | plan confirmed 2026-12-11; Dot's packed atlas decides |
+| Decoded VRAM | 2048×1024 + 2048×1024 + 1024×1024 + 512×512 RGBA8 = **22,020,096 B** (climax class, skill budget 26,000,000 B, studio limit < 45,000,000 B) | plan confirmed 2026-12-11; Dot's packed atlas decides |
 
 | Module | Type | Owner | Layer | Beat | ms | Socket | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -233,7 +233,7 @@ Vajra Body Guard. Element `kim`, tier `light`, path `instant-beam`, built for 8 
 | Hit-stop | 50 ms (`light` band 40-60 ms) | confirmed 2026-12-11 |
 | Camera shake | 4 px, 150 ms, easeOutQuad, starts when the hit-stop releases, no stacking | confirmed 2026-12-11 |
 | Audio cues | `kim-chant` on telegraph, `kim-bell` on contact, `kim-hum` on impact; trigger = visual − 10 ms anchor (+19.44 ms on WebKit) | anchor 10 ms is a placeholder until the WAV exists |
-| Decoded VRAM | 2048×1024 + 1024×1024 RGBA8 = **12,582,912 B** (skill budget 22,500,000 B, studio limit < 45,000,000 B) | plan confirmed 2026-12-11; Dot's packed atlas decides |
+| Decoded VRAM | 2048×1024 + 1024×1024 RGBA8 = **12,582,912 B** (standard class, skill budget 22,000,000 B, studio limit < 45,000,000 B) | plan confirmed 2026-12-11; Dot's packed atlas decides |
 
 | Module | Type | Owner | Layer | Beat | ms | Socket | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -255,7 +255,7 @@ Void Breaker. Element `phong`, tier `ultimate`, path `instant-beam`, built for 4
 | Hit-stop | 220 ms (`ultimate` band 120-250 ms) | confirmed 2026-12-11 |
 | Camera shake | 11 px, 340 ms, easeOutCubic, starts when the hit-stop releases, no stacking | confirmed 2026-12-11 |
 | Audio cues | `hu-suck` on telegraph, `hu-cut` on release, `hu-silence-break` on impact, `hu-tail` on dissipate; trigger = visual − 10 ms anchor (+19.44 ms on WebKit) | anchor 10 ms is a placeholder until the WAV exists |
-| Decoded VRAM | 2048×1024 + 2048×1024 + 1024×1024 RGBA8 = **20,971,520 B** (skill budget 22,500,000 B, studio limit < 45,000,000 B) | plan confirmed 2026-12-11; Dot's packed atlas decides |
+| Decoded VRAM | 2048×1024 + 2048×1024 + 1024×1024 RGBA8 = **20,971,520 B** (standard class, skill budget 22,000,000 B, studio limit < 45,000,000 B) | plan confirmed 2026-12-11; Dot's packed atlas decides |
 
 | Module | Type | Owner | Layer | Beat | ms | Socket | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -296,7 +296,9 @@ visual contact, plus 19.44 ms on WebKit.
 | Kim Cang Hộ Thể | 2048×1024, 1024×1024 | 12,582,912 B |
 | Hư Không Phá | 2048×1024, 2048×1024, 1024×1024 | 20,971,520 B |
 
-- Each skill is budgeted at **22,500,000 B** (half the studio ceiling), so **any two of the five can be resident at
+- Each recipe names its VRAM class (`vram.class`) and budgets that class's ceiling: **22,000,000 B** standard
+  (Lôi Kiếm Trảm, Băng Phong Tuyệt Vực, Kim Cang Hộ Thể, Hư Không Phá), **26,000,000 B** climax (Hỏa Phượng Liêu
+  Nguyên). By their decoded plans, **any two of the five can be resident at
   once** under 45,000,000 B (largest pair: Hỏa Phượng + any 20.97 M skill = 42,991,616 B). A test holds this.
 - **Vạn Kiếm is about 24.4 MiB (≈ 25.6 MB decoded, van-kiem audit).** With Vạn Kiếm resident, only Kim Cang Hộ Thể fits
   beside it (≈ 38.2 MB); any other new skill takes the pair over 45,000,000 B. A loadout with Vạn Kiếm and an ultimate
@@ -307,11 +309,14 @@ visual contact, plus 19.44 ms on WebKit.
   2026-12-11 not to ask the art for that: concurrency is the `VramManager`'s job ([asset-handoff-spec.md](asset-handoff-spec.md),
   section 2).
 - Per-pack ceilings (Founder & CTO, 2026-12-11): at most 22,000,000 B for a standard skill, at most 26,000,000 B for a
-  climax / ultimate skill ([asset-handoff-spec.md](asset-handoff-spec.md), section 1). The recipes above still carry
-  `vram.budgetBytes` 22,500,000 B; Hỏa Phượng Liêu Nguyên (22,020,096 B) is a climax-class pack (Founder & CTO,
-  2026-12-11), the other four are standard; no code checks the ceilings yet.
+  climax / ultimate skill ([asset-handoff-spec.md](asset-handoff-spec.md), section 1). `checkRecipe` enforces them:
+  `vram.class` is required (SKF-055), the decoded plan must be at or below the class ceiling (SKF-055) and
+  `vram.budgetBytes` at or below it (SKF-053). Hỏa Phượng Liêu Nguyên (22,020,096 B) is climax class (Founder & CTO,
+  2026-12-11), the other four are standard. Vạn Kiếm Trảm Ma v3 (≈ 25,600,000 B) is not a recipe; it is climax class
+  (`VAN_KIEM_VRAM_CLASS`), held to 26,000,000 B. At the ceilings a climax pack and a standard pack together are
+  48,000,000 B, over the global ceiling, so the `VramManager` evicts or queues them (section 8).
 - The plans assume no mipmaps (mips add a third). The figure that counts is Dot's packed atlas, checked with the pack
-  tools; the recipe's `vram.pages` must be updated to the real pages, and `SKF-052/054` then gates it at load.
+  tools; the recipe's `vram.pages` must be updated to the real pages, and `SKF-052` to `SKF-055` then gate it at load.
 
 ### What is not decided or not done
 
