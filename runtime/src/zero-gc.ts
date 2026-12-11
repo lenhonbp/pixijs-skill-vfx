@@ -306,6 +306,22 @@ export class IndexPool {
     if (slot < 0 || slot >= this.capacity || !this.used[slot]) throw RangeError(`IndexPool slot ${slot} is not in use`);
     this.used[slot] = 0; this.free[this.n++] = slot;
   }
+  /**
+   * Releases `slots[0 .. count)` in one call. For a per-frame pass: call it every frame, also with `count` 0, so V8
+   * compiles the release with the frame. A `release(slot)` call that only runs when a play ends is too rare for TurboFan
+   * to inline into the frame, so it stays a separate function that reaches its own optimizing compile late, mid-session
+   * (seen in the gate as ~3.4 KB once, inside the measured window, in the skill factory's clock).
+   */
+  releaseSlots(slots: Int32Array, count: number): void {
+    /* zero-gc:begin IndexPool.releaseSlots */
+    const used = this.used, free = this.free, cap = this.capacity;
+    for (let i = 0; i < count; i++) {
+      const slot = slots[i];
+      if (slot < 0 || slot >= cap || used[slot] !== 1) throw RangeError('IndexPool.releaseSlots: a slot is not in use');
+      used[slot] = 0; free[this.n++] = slot;
+    }
+    /* zero-gc:end */
+  }
   inUse(slot: number): boolean { return this.used[slot] === 1; }
   reset(): void { for (let i = 0; i < this.capacity; i++) { this.free[i] = this.capacity - 1 - i; this.used[i] = 0; } this.n = this.capacity; }
 }
@@ -369,6 +385,26 @@ export class TimelinePool {
     const k = this.at[slot], last = this.live[--this.liveCount];
     this.live[k] = last; this.at[last] = k; this.state[slot] = SLOT_FREE;
     this.pool.release(slot);
+  }
+  /**
+   * Releases every slot that ended on the last `advance()` (`ended[0 .. endedCount)`) and clears that list. Call it once
+   * per frame before `advance()`, every frame, also when nothing ended: the release then compiles with the frame instead
+   * of tiering up on its own later (see `IndexPool.releaseSlots`). Equivalent to `release(ended[e])` for each entry.
+   */
+  releaseEnded(): void {
+    /* zero-gc:begin TimelinePool.releaseEnded */
+    const ended = this.ended, st = this.state, at = this.at, live = this.live, n = this.endedCount;
+    let kept = 0;
+    for (let e = 0; e < n; e++) {
+      const slot = ended[e];
+      if (st[slot] === SLOT_FREE) continue; // released by hand since the advance
+      const k = at[slot], last = live[--this.liveCount];
+      live[k] = last; at[last] = k; st[slot] = SLOT_FREE;
+      ended[kept++] = slot;
+    }
+    this.pool.releaseSlots(ended, kept);
+    this.endedCount = 0;
+    /* zero-gc:end */
   }
 }
 

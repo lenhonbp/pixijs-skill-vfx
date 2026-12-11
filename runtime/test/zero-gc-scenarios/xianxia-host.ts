@@ -38,14 +38,14 @@ const scenario: GateScenario = {
     target = casts; whiffEvery = flags.whiff ? 3 : 0; next.fill(0);
     host.clock[0] = 1000 / 60; host.clock[1] = 0;
     let longest = 0;
-    for (const rt of host.runtimes) longest = Math.max(longest, rt.skill.castMs);
+    for (const rt of host.runtimes) longest = Math.max(longest, rt!.skill.castMs);
     return { durationMs: longest };
   },
   step(frames) {
     const h = host!, req = h.request, rts = h.runtimes;
     for (let f = 0; f < frames; f++) {
       for (let r = 0; r < rts.length; r++) {
-        for (let need = target - rts[r].live; need > 0 && h.requestCount < h.queueCapacity; need--) {
+        for (let need = target - rts[r]!.live; need > 0 && h.requestCount < h.queueCapacity; need--) {
           const o = h.requestCount * REQ_STRIDE, p = (next[r] & 15) * 4, n = next[r];
           for (let c = 0; c < IN_STRIDE; c++) req[o + 1 + c] = 0;
           req[o + REQ_SKILL] = r;

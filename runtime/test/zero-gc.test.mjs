@@ -142,6 +142,27 @@ test('TimelinePool: spawn from input, advance by dt x speed, ended list, swap-re
   assert.throws(() => { tl.input[0] = 0; tl.spawn(); }, RangeError);
 });
 
+test('IndexPool.releaseSlots returns a list of slots and refuses one not in use', () => {
+  const p = new IndexPool(4); p.acquire(); p.acquire(); p.acquire();
+  p.releaseSlots(Int32Array.of(2, 0, 9), 2); assert.equal(p.available, 3, 'only count entries');
+  assert.equal(p.inUse(0), false); assert.equal(p.inUse(1), true); assert.equal(p.inUse(2), false);
+  p.releaseSlots(new Int32Array(0), 0);
+  assert.throws(() => p.releaseSlots(Int32Array.of(0), 1), RangeError);
+});
+
+test('TimelinePool.releaseEnded releases the ended slots, skips ones released by hand, and clears the list', () => {
+  const tl = new TimelinePool(3);
+  const spawn = d => { tl.input[0] = d; tl.input[1] = 1; return tl.spawn(); };
+  const a = spawn(10), b = spawn(100), c = spawn(20);
+  tl.releaseEnded(); assert.equal(tl.liveCount, 3, 'nothing ended: no-op');
+  tl.dt[0] = 25; tl.advance(); assert.equal(tl.endedCount, 2);
+  tl.release(c); // by hand, between advance and releaseEnded
+  tl.releaseEnded();
+  assert.equal(tl.endedCount, 0); assert.equal(tl.liveCount, 1); assert.equal(tl.live[0], b);
+  assert.equal(tl.state[a], z.SLOT_FREE); assert.equal(tl.state[c], z.SLOT_FREE);
+  assert.notEqual(spawn(5), -1); assert.notEqual(spawn(5), -1); assert.equal(spawn(5), -1, 'both slots back, no double free');
+});
+
 test('FramePasses runs every pass in order from one site', () => {
   const seen = [], p = new FramePasses().add(() => seen.push(1)).add(() => seen.push(2));
   p.run(); p.run(); assert.deepEqual(seen, [1, 2, 1, 2]); assert.equal(p.size, 2);

@@ -9,7 +9,7 @@
 import type { Texture } from 'pixi.js';
 import { frameTexture } from '../compat.js';
 import { readLvfx } from '../format.js';
-import { RecipeError, SKILL_FORMAT, compileRecipe, validateRecipe, type CompiledSkill, type SkillRecipe } from './recipe.js';
+import { RecipeError, SKILL_FORMAT, compileRecipe, decodedBytes, validateRecipe, type CompiledSkill, type SkillRecipe } from './recipe.js';
 
 /**
  * Optional atlas block of a recipe: the sheets (container sheet names, at most 2048 x 2048) and each cell's rectangle and
@@ -40,6 +40,40 @@ export function readSkillContainer(buffer: ArrayBuffer, key?: string): { recipe:
 export function loadSkillContainer(buffer: ArrayBuffer, key?: string): { skill: CompiledSkill; sheets: Map<string, Uint8Array> } {
   const { recipe, sheets } = readSkillContainer(buffer, key);
   return { skill: compileRecipe(recipe), sheets };
+}
+
+/**
+ * Pixel size of a PNG or WebP image from its header, without decoding it (`null`: not a PNG or WebP header).
+ */
+export function imageHeaderSize(b: Uint8Array): { width: number; height: number } | null {
+  const u32be = (o: number) => ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0;
+  const u24le = (o: number) => b[o] | (b[o + 1] << 8) | (b[o + 2] << 16);
+  if (b.length >= 24 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return { width: u32be(16), height: u32be(20) };
+  const tag = (o: number) => String.fromCharCode(b[o], b[o + 1], b[o + 2], b[o + 3]);
+  if (b.length < 30 || tag(0) !== 'RIFF' || tag(8) !== 'WEBP') return null;
+  const chunk = tag(12);
+  if (chunk === 'VP8X') return { width: 1 + u24le(24), height: 1 + u24le(27) };
+  if (chunk === 'VP8L') { const v = (b[21] | (b[22] << 8) | (b[23] << 16) | (b[24] << 24)) >>> 0; return { width: (v & 0x3fff) + 1, height: ((v >>> 14) & 0x3fff) + 1 }; }
+  if (chunk === 'VP8 ') return { width: (b[26] | (b[27] << 8)) & 0x3fff, height: (b[28] | (b[29] << 8)) & 0x3fff };
+  return null;
+}
+
+/**
+ * Before decoding a container's sheets: their decoded size from the image headers (width × height × 4 each), checked
+ * against the recipe's VRAM plan, which is what the residency counted. Throws SKF-124 when a sheet is unreadable or the
+ * sheets decode to more than the plan, so a mislabeled bake can never decode past the count. Returns the bytes.
+ */
+export function checkSheetBytes(recipe: SkillRecipe, sheets: ReadonlyMap<string, Uint8Array>): number {
+  const atlas = recipe.atlas as SkillAtlas | undefined;
+  let total = 0;
+  for (const name of atlas ? atlas.sheets : [...sheets.keys()]) {
+    const bytes = sheets.get(name), size = bytes ? imageHeaderSize(bytes) : null;
+    if (!size) throw new RecipeError('SKF-124', `skill ${recipe.id}: sheet ${name} is missing or not a PNG/WebP image`);
+    total += size.width * size.height * 4;
+  }
+  const plan = decodedBytes(recipe.vram.pages);
+  if (total > plan) throw new RecipeError('SKF-124', `skill ${recipe.id}: sheets decode to ${total} B, more than the VRAM plan's ${plan} B`);
+  return total;
 }
 
 /** Cuts the recipe's atlas cells out of the decoded sheet textures (one Texture per cell, built once at load). */

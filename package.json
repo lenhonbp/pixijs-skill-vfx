@@ -25,7 +25,7 @@
     "bench:climax": "node runtime/test/bench-climax.mjs",
     "check:van-kiem": "node --test runtime/test/van-kiem.test.mjs",
     "bench:van-kiem": "node runtime/test/bench-van-kiem.mjs",
-    "check:skill-factory": "node --test runtime/test/skill-factory.test.mjs",
+    "check:skill-factory": "node --test runtime/test/skill-factory.test.mjs runtime/test/skill-residency.test.mjs",
     "check:zero-gc": "node --test runtime/test/zero-gc.test.mjs && node scripts/lint-zero-gc.mjs",
     "lint:zero-gc": "node scripts/lint-zero-gc.mjs",
     "gate:zero-gc": "node runtime/test/zero-gc-gate.mjs",

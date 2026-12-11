@@ -49,7 +49,7 @@ matches the work before you change anything. The rules live in those files; this
 npm run typecheck                 # runtime, examples, gate scenarios, showcase
 npm run check:docs                # docs present, iso contract numbers, links in this index
 npm run check:zero-gc             # helper unit tests (incl. real-Pixi parity) + hot-region lint
-npm run check:skill-factory       # recipe rules, timeline, audio schedule, .vfxb round-trip
+npm run check:skill-factory       # recipe rules, timeline, audio schedule, .vfxb round-trip, VRAM residency
 npm run gate:zero-gc -- --verbose # allocation gate, every scenario, 1/3/8 casts
 npm run gate:zero-gc -- van-kiem --flags polish
 ```

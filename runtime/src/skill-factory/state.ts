@@ -9,7 +9,7 @@
 //    module index from a field, so no double crosses a call;
 //  - easing, noise and envelopes are written out inline (a helper returning a fraction would box it when not inlined);
 //  - expensive structure (bolt points) is regenerated in place, only on its flicker epoch (HR-3.6, HR-3.7).
-import { COL_ALPHA, COL_ROTATION, COL_SCALE_X, COL_SCALE_Y, COL_X, COL_Y, SLOT_FREE, SPRITE_STRIDE, TimelinePool } from '../zero-gc.js';
+import { COL_ALPHA, COL_ROTATION, COL_SCALE_X, COL_SCALE_Y, COL_X, COL_Y, SPRITE_STRIDE, TimelinePool } from '../zero-gc.js';
 import {
   BEAT_HOLD, GROUND_SQUASH, HEADINGS, I_BRANCHES, I_CLOCK_CAST, I_COUNT, I_DIRECTIONAL, I_EASE, I_FRAME0, I_FRAMES, I_GROUND,
   I_LAYER, I_LOOP, I_MESH0, I_MESHES, I_MOTION, I_ON_HIT, I_ROTATE, I_ROW0, I_SCREEN_PLANE, I_SOCKET, I_SOURCE_ORBIT, I_STRIDE, I_TO,
@@ -503,9 +503,7 @@ export class SkillState {
    * `clock()` calls it first, so a frame needs no separate recycle pass.
    */
   recycle(): void {
-    const pool = this.pool;
-    for (let e = 0; e < pool.endedCount; e++) { const slot = pool.ended[e]; if (pool.state[slot] !== SLOT_FREE) pool.release(slot); }
-    pool.endedCount = 0;
+    this.pool.releaseEnded(); // one per-frame call, never a per-cast `release(slot)`: see TimelinePool.releaseEnded
   }
 
   /** Clock and every module: the whole frame without a renderer (tests, headless replays). */

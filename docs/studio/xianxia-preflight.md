@@ -16,7 +16,10 @@ Tick every line with its evidence (a command's output, a JSON report, a receipt)
 - [ ] Hit-stop inside the tier band (light 40–60, heavy 80–110, ultimate 120–250 ms) and equal to `beats.hold`.
 - [ ] Shake ≤ 12 px, 120–350 ms, easeOutQuad or easeOutCubic; it starts at the freeze release.
 - [ ] Loadout written down: which skills can be resident together, each pair's decoded sum strictly below 45,000,000 B
-      (Vạn Kiếm ≈ 25.6 MB leaves room for Kim Cang Hộ Thể only).
+      (Vạn Kiếm ≈ 25.6 MB leaves room for Kim Cang Hộ Thể only). A loadout larger than that is hosted with
+      `loadResident` (skill-factory.md section 8): the equip screen preloads the first two, other skills load on demand.
+- [ ] Every per-frame call path runs every frame: no function that is only called when a cast starts or ends sits on
+      the frame path (skill-factory.md section 3 rule 8).
 
 ### A2. Dot (bakes and pack)
 
@@ -130,6 +133,25 @@ host.clock[0] = dtMs; host.clock[1] = presentedAudioTimeSeconds;
 host.frame();
 camera.x = baseX + host.shake[0]; camera.y = baseY + host.shake[1];
 freezeActors(host.frozen > 0);
+```
+
+Loadout larger than 45,000,000 B decoded (the five skills together, or one with Vạn Kiếm): host it under the VRAM
+residency instead of `load` (gated by `xianxia-host-residency`):
+
+```ts
+host.loadResident([loiKiem, bangPhong, hoaPhuong, kimCang, huKhong], { layers, Sprite, webkit: isWebKitAudioClock(),
+  sounds: sfxPool.ids, sink: sfxVoices,
+  reserve: { 'van-kiem': vanKiemDecodedBytes },               // other packs, counted before they decode
+  loader: {
+    async load(skill) {                                        // only this skill's sheets; called after its bytes are counted
+      const { recipe, sheets } = readSkillContainer(await fetchArrayBuffer(skill.id), key);
+      checkSheetBytes(recipe, sheets);                         // SKF-124 before any decode if a sheet is larger than planned
+      return texturesFromAtlas(recipe, await decodeSheets(sheets));
+    },
+    unload(skill, textures) { destroySheetTextures(textures); }  // frees GPU textures and decoded copies
+  } });
+host.preload(['kim-cang-ho-the', 'hu-khong-pha']);            // equip screen, before combat
+// In combat: a cast of a skill that is not resident is refused; host.notReady > 0 → show it as not ready.
 ```
 
 Rules for the caller: write cast requests from code that runs every frame, not from a cold handler (a cold function

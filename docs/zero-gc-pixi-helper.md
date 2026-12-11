@@ -112,6 +112,11 @@ O(1), nothing shifts. `offset(i)` is the index of sample `i` (0 = newest); `trun
 the slots that ended in `ended[0 .. endedCount)`; draw their last frame, then `release(slot)`. Live slots are
 `live[0 .. liveCount)`. Integer loops only; no iterator, no callback.
 
+Prefer `releaseEnded()` (once per frame, before `advance()`, also when nothing ended) to a `release(slot)` per ended
+slot from the frame: a call that only runs when a play ends is too rare for TurboFan to inline into the frame, so it
+compiles on its own later, mid-session, and the gate sees that compile once (the skill factory's Lôi Kiếm Trảm, 3.4 KB at
+3 casts, docs/studio/skill-factory.md section 3 rule 8). `IndexPool.releaseSlots(list, count)` is the same for a list.
+
 ### FramePasses
 
 Runs a skill's passes from one call site, built once. With several targets the site is megamorphic, so V8 compiles each pass

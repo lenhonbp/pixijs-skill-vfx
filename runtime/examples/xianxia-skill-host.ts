@@ -4,12 +4,15 @@
 // the game as is; no per-skill code. Not part of the published runtime.
 //
 //  - load(): register recipes, spawn one SkillRuntime per skill, map cue ids to sound ids, check the VRAM loadout.
+//  - loadResident(): the same skills under a VramResidency instead, for a loadout larger than 45,000,000 B decoded:
+//    only some skills are resident at once, a cast of one that is not is refused (`notReady`) and its load is asked
+//    for; idle skills are unloaded to make room (docs/studio/skill-factory.md section 8).
 //  - Casts are queued as typed-array rows (`request`) and started inside frame(), so the doubles of a cast are copied by
 //    optimized code (a cold cast function would box them, docs/studio/skill-factory.md section 3 rule 5).
 //  - frame(): one advance per skill, the strongest shake, the freeze count, and the audio cues scheduled this frame.
 // Gated by runtime/test/zero-gc-scenarios/xianxia-host.ts (all five skills in one host).
 import type { Container, Sprite, Texture } from 'pixi.js';
-import { IN_STRIDE, RecipeError, SkillFactory, VRAM_LIMIT_BYTES, type SkillRecipe, type SkillRuntime } from '../src/skill-factory/index.js';
+import { IN_STRIDE, RecipeError, SkillFactory, VRAM_LIMIT_BYTES, VramResidency, type ResidencyLoader, type SkillRecipe, type SkillRuntime } from '../src/skill-factory/index.js';
 
 /** Where scheduled cues go: `SfxVoices` (runtime/src/sfx-pool.ts) fits, or any sink with the same `trigger`. */
 export interface CueSink { trigger(soundId: number, atSeconds: number): void }
@@ -33,9 +36,23 @@ export interface XianxiaHostOptions {
 /** Request row: skill index, then the runtime's IN_* input columns. */
 export const REQ_SKILL = 0, REQ_STRIDE = 1 + IN_STRIDE;
 
+export interface XianxiaResidentOptions extends Omit<XianxiaHostOptions, 'textures'> {
+  /** Decodes one skill's pages when the residency admits it, and frees them when it unloads the skill. */
+  loader: ResidencyLoader;
+  /** Pages counted outside the factory, by name, before they decode (e.g. `{ 'van-kiem': bytes }`). */
+  reserve?: Readonly<Record<string, number>>;
+  /** Frames an unloaded skill's bytes stay counted (default 3). */
+  releaseFrames?: number;
+}
+
 export class XianxiaSkillHost {
   readonly factory = new SkillFactory();
-  readonly runtimes: SkillRuntime[] = [];
+  /** One per skill; `null` while a skill is not resident (loadResident only). */
+  readonly runtimes: (SkillRuntime | null)[] = [];
+  /** Set by loadResident(): which skills are decoded now. */
+  residency: VramResidency | null = null;
+  /** Casts refused last frame because their skill was not resident; its load was asked for. */
+  notReady = 0;
   /** Skill id → index into `runtimes` (read at load, never per frame). */
   readonly index: Record<string, number> = {};
   /** Write before frame(): [0] frame time ms, [1] audio-clock time (s) at which this frame is presented. */
@@ -73,23 +90,56 @@ export class XianxiaSkillHost {
     }
   }
 
+  /**
+   * Load time: every recipe under a VRAM residency (strictly below 45,000,000 B decoded at any moment, external packs
+   * included). No skill is decoded yet: call `preload(ids)` from the equip screen; casts of other skills load on demand.
+   */
+  loadResident(recipes: readonly SkillRecipe[], options: XianxiaResidentOptions): void {
+    for (const r of recipes) this.factory.register(r);
+    this.sink = options.sink ?? null;
+    const res = this.residency = new VramResidency({
+      loader: options.loader, releaseFrames: options.releaseFrames, capacity: Math.max(1, recipes.length),
+      spawn: (skill, textures) => this.factory.spawn(skill.id, { layers: options.layers, textures, resolve: options.resolve, Sprite: options.Sprite, webkit: options.webkit, scale: options.scale }),
+      onChange: (i, rt) => { this.runtimes[i] = rt; },
+    });
+    for (const [name, bytes] of Object.entries(options.reserve ?? {}))
+      if (!res.reserve(name, bytes)) throw new RecipeError('SKF-121', `cannot reserve ${bytes} B for ${name}`);
+    for (const id of this.factory.ids) {
+      const skill = this.factory.get(id), i = res.add(skill);
+      const map = new Int32Array(skill.cueIds.length).fill(-1);
+      skill.cueIds.forEach((cue, k) => { const s = options.sounds?.[cue]; if (s !== undefined) map[k] = s; });
+      this.index[id] = i; this.runtimes[i] = null; this.cueSound[i] = map;
+    }
+  }
+
+  /** Equip screen: asks for these skills to be resident, in order. Returns each REQ_* result (residency.ts). */
+  preload(ids: readonly string[]): number[] {
+    const res = this.residency;
+    if (!res) throw new RecipeError('SKF-112', 'preload needs loadResident()');
+    return ids.map(id => res.request(this.index[id]));
+  }
+
   /** One frame. Reads `clock`, the queued requests; writes `shake`, `frozen`, `refused`; schedules cues on the sink. */
   frame(): void {
     /* zero-gc:begin XianxiaSkillHost.frame */
-    const rts = this.runtimes, req = this.request, dt = this.clock[0];
-    // 1. Start queued casts: copy each row into its runtime's input (optimized code, no boxing) and cast.
-    let refused = 0;
+    const rts = this.runtimes, req = this.request, dt = this.clock[0], res = this.residency;
+    // 1. Start queued casts: copy each row into its runtime's input (optimized code, no boxing) and cast. A skill that is
+    // not resident refuses the cast and is asked for (a flag; the residency starts the load in its frame()).
+    let refused = 0, notReady = 0;
     for (let q = 0; q < this.requestCount; q++) {
-      const o = q * REQ_STRIDE, rt = rts[req[o + REQ_SKILL] | 0], inp = rt.input;
+      const o = q * REQ_STRIDE, k = req[o + REQ_SKILL] | 0, rt = rts[k];
+      if (rt === null) { notReady++; if (res !== null) res.want(k); continue; }
+      const inp = rt.input;
       for (let c = 0; c < IN_STRIDE; c++) inp[c] = req[o + 1 + c];
       if (rt.cast() < 0) refused++;
     }
-    this.requestCount = 0; this.refused = refused;
+    this.requestCount = 0; this.refused = refused; this.notReady = notReady;
     // 2. Advance every skill; keep the strongest shake and count frozen casts.
     const origin = this.clock[1] - dt / 1000, sink = this.sink;
     let frozen = 0, best = 0, sx = 0, sy = 0;
     for (let r = 0; r < rts.length; r++) {
       const rt = rts[r];
+      if (rt === null) continue;
       rt.dt[0] = dt;
       rt.advance();
       frozen += rt.frozenCount;
@@ -109,11 +159,14 @@ export class XianxiaSkillHost {
       }
     }
     this.frozen = frozen; this.shake[0] = sx; this.shake[1] = sy;
+    // 4. Residency: stamp the skills with live casts; retry waiting loads when a cast ended (allocates only on a load).
+    if (res !== null) res.frame();
     /* zero-gc:end */
   }
 
   destroy(): void {
-    for (const rt of this.runtimes) rt.destroy();
+    if (this.residency) { this.residency.destroy(); this.residency = null; }
+    for (const rt of this.runtimes) rt?.destroy();
     this.runtimes.length = 0;
   }
 }

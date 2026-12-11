@@ -75,6 +75,14 @@ These are the helper's rules (`docs/zero-gc-pixi-helper.md`) applied once, so a 
 6. **Fixed capacity.** `recipe.casts` (≤ 16) slots; a full runtime returns -1 from `cast()` and the game decides (HR-3.14).
 7. **Hot regions:** every per-frame function is inside `zero-gc:begin/end` or `zero-gc:flush`; `npm run lint:zero-gc`
    checks them (no `new`, literals, closures, spreads, string building).
+8. **No rare call from the frame.** A call that only runs when something happens (a cast ending) is too rare for
+   TurboFan to inline into the frame, so it stays its own function and reaches its own optimizing compile late, at a
+   random moment mid-session; the gate then sees that compile once inside the window. This was Lôi Kiếm Trảm's
+   0.47–0.49 B/frame at 3 casts (one 3.4–3.5 KB event at `clock()`, after the 8-cast and 1-cast rows; `--trace-opt`
+   showed `TimelinePool.release` compiled then, and `--trace-turbo-inlining` showed `clock` declining to inline it).
+   The frame now calls `TimelinePool.releaseEnded()` every frame, also when nothing ended, and that releases the
+   whole ended list inline (`IndexPool.releaseSlots`). Result: 0 B in every row, every order (section 6 of the
+   benchmark). Same rule for any new per-frame code: put the rare branch inside a function that runs every frame.
 
 ## 4. Timing model
 
@@ -126,6 +134,8 @@ Rules checked at load (a broken recipe never reaches a frame):
 | SKF-080 to 099 | per-type limits (64 particles, 48 ribbon points, bolt depth 6 / 4 branches, 96 ring segments, 96 frames), additive ribbons, flipbooks alpha-clipped, impact kinds only on impact or dissipate, hybrid | HR-3.2, 3.7, 4.2, 4.3 |
 | SKF-100, 101 | audio cue event and anchor | HR-6.11 |
 | SKF-110 to 113 | missing texture for a cell at spawn, duplicate or unknown skill id, missing sheet in a `.vfxb` | load |
+| SKF-114 | `XianxiaSkillHost.load`: the whole loadout is not below 45,000,000 B (use `loadResident`) | load |
+| SKF-120 to 124 | residency: skill can never fit, reservation refused, count broken (bug), too many skills, sheet headers larger than the VRAM plan | load / event |
 
 ## 6. The five skills
 
@@ -284,6 +294,9 @@ visual contact, plus 19.44 ms on WebKit.
 - **Vạn Kiếm is about 24.4 MiB (≈ 25.6 MB decoded, van-kiem audit).** With Vạn Kiếm resident, only Kim Cang Hộ Thể fits
   beside it (≈ 38.2 MB); any other new skill takes the pair over 45,000,000 B. A loadout with Vạn Kiếm and an ultimate
   needs one of them evicted first, or a smaller Vạn Kiếm pack. This is a design decision for the Founder & CTO.
+- **No three of the five fit at once** (smallest three: 12.58 + 20.97 + 20.97 = 54.5 MB). A combo of a third skill
+  therefore waits for one of the two resident skills to go idle and release: section 8 does this without ever going
+  over the ceiling. To make three resident together, the packs must shrink to under 15,000,000 B each.
 - The plans assume no mipmaps (mips add a third). The figure that counts is Dot's packed atlas, checked with the pack
   tools; the recipe's `vram.pages` must be updated to the real pages, and `SKF-052/054` then gates it at load.
 
@@ -302,3 +315,41 @@ The preflight checklist and the copy-and-fill templates for Devin and Dot are in
 (`runtime/examples/xianxia-skill-host.ts`, gated as `xianxia-host`) that queues casts, advances every skill, merges the
 shake and freeze, and sends the audio cues. A sixth skill is a new recipe file plus a one-line gate scenario; no runtime
 code. Measured allocation: [benchmarks/zero-gc-xianxia.md](../../benchmarks/zero-gc-xianxia.md).
+
+## 8. VRAM residency for chain casts
+
+`runtime/src/skill-factory/residency.ts` (`VramResidency`), used by `XianxiaSkillHost.loadResident`. Goal: when the
+player chains skills, the decoded RGBA8 total of everything resident stays strictly below 45,000,000 B (Gate 2a, the
+A15 Safari jetsam ceiling) at every moment, without a decode inside a combat frame.
+
+1. **Count before decode.** A skill's bytes (its recipe's `vram.pages`: width × height × 4, × 4/3 with mips) are
+   counted when its load starts, not when it finishes. A load starts only if `counted + bytes < 45,000,000`. Two loads
+   in flight therefore can never overshoot together.
+2. **Check the files before decode.** `checkSheetBytes(recipe, sheets)` reads each sheet's size from its PNG or WebP
+   header and refuses (SKF-124) a container whose sheets decode to more than the plan, so a mislabeled bake can never
+   decode past the count.
+3. **Make room from idle skills only.** When a skill is wanted and does not fit, the residency unloads resident skills
+   that have had no live cast for `minIdleFrames` (default 30, 0.5 s), least recently cast first. A skill with a live
+   cast, or one still loading, is never unloaded: its sprites hold the textures.
+4. **Freed bytes count until the GPU is done.** WebGL frees a deleted texture only after the frames in flight that use it.
+   An unloaded skill's bytes stay counted for `releaseFrames` (default 3) more frames before a new load may use them.
+   Three frames is an assumption; the A15 run checks it with the Web Inspector memory timeline.
+5. **A cast of a skill that is not resident is refused, never waited on.** `frame()` counts it in `notReady` (show it
+   like a cooldown) and flags the skill as wanted. The residency starts its load as soon as rule 3 finds room.
+   A skill that cannot fit even with every skill unloaded (next to an external reservation) is refused for good:
+   `REQ_NEVER`.
+6. **Other packs are reserved by name** before they decode: `reserve('van-kiem', bytes)` (e.g. ≈ 25.6 MB). With Vạn Kiếm
+   reserved, only Kim Cang Hộ Thể can load; the other four are `REQ_NEVER`.
+7. **Per frame it allocates nothing.** `VramResidency.frame()` reads live counts and stamps integers in typed arrays;
+   loads and unloads happen on events (equip, a refused cast, a cast ending while a skill waits) and allocate then,
+   like any load. Gated by the `xianxia-host-residency` scenario (two skills resident, a third pressed every frame and
+   refused): 0 B in every row (benchmark).
+
+Equip screen: `host.preload(['kim-cang-ho-the', 'hu-khong-pha'])` makes the first two resident before combat. With the
+current budgets (section 6), a third skill in a combo is refused for about `minIdleFrames + releaseFrames` frames plus
+its decode after one of the two goes idle. That delay is the cost of the 45,000,000 B ceiling with 21–22 MB packs.
+
+Proof in `runtime/test/skill-residency.test.mjs` (`npm run check:skill-factory`): a 6,000-frame chain-cast simulation
+over the five skills (four seeds, random casts, loads that take 1 to 20 frames, the GPU freeing 3 frames late) checks
+every frame that the bytes physically decoded never reach the count and the count never reaches 45,000,000 B, and that
+no skill is unloaded under a live cast. A control run with `releaseFrames: 0` fails that check, so the test can fail.
