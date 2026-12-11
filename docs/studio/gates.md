@@ -99,14 +99,19 @@ an accepted limit anywhere.
 | Where | Rule | Command | Code today |
 | --- | --- | --- | --- |
 | VFX packs (pixijs-vfx-factory, this repository's instanced releases) | factory HR-4.6, HR-4.7; `docs/pack-format.md` | factory `npm run vfxgate:vram`, `npm run verify:budget`; here `npm run check:instanced` | gates at 45,000,000 B |
-| Prop and tile atlases (iso-prop-tile-baker, "Gate 04") | this section | baker `npm test` (runs `npm run qa:vram`), `npm run vram:check` on a new atlas | **gates at 47,185,920 B** (`scripts/vram-estimate.mjs`, `budgetBytes = 45*1024*1024`) |
+| Prop and tile atlases (iso-prop-tile-baker, "Gate 04") | this section | baker `npm test` (runs `npm run qa:vram`), `npm run vram:check` on a new atlas | gates at 45,000,000 B on branch `claude/docs-architecture-index` (8c80020, c09a5a7), merged together with this branch; main (aa15b0b) still gates at 47,185,920 B |
 
-Known gap: on main (aa15b0b) the baker's check and its `CLAUDE.md` and `AGENTS.md` still state 45 MiB, so a bake between
-45,000,000 B and 47,185,919 B passes the baker's own check but fails this gate. Until the baker's check is changed,
-reviewers read the bake's decoded total from `npm run vram:check` and hold it to 45,000,000 B by hand.
+Grandfathered releases: the baker's `scripts/vram-budget-exceptions.json` lists 14 released atlases by path, decoded
+total and SHA-256. Twelve were already there. Two were added on 2026-12-11 with the Founder & CTO's approval because they
+were released validly under the old 45 MiB gate: `son-mach-giang-ho-atlas-v3.1.1.zip!atlas.json` (46,661,632 B) and
+`isoprops-collection/tan-co-thu/groups/b/atlas.json` (46,137,344 B). A pinned entry passes only while its bytes are
+unchanged; any rebake of it must be below 45,000,000 B. The 2026-12-11 run on the baker branch: 109 atlases checked,
+95 below 45,000,000 B, 14 pinned. Until both branches are merged, reviewers on baker main read the bake's decoded total
+from `npm run vram:check` and hold it to 45,000,000 B by hand.
 
 A scene that holds one VFX pack and prop atlases at once is not covered by either check alone; until a combined budget is
-set, report both totals side by side. Never add a bake to `scripts/vram-budget-exceptions.json` (baker) to pass.
+set, report both totals side by side. Never add a new bake to `scripts/vram-budget-exceptions.json` (baker) to pass;
+only the Founder & CTO can approve a grandfathered entry, and only for an atlas already released.
 
 ### 2b. A15 Safari WebKit device run
 

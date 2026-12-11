@@ -1,8 +1,8 @@
 {
-  "source": "npm run qa:vram in the Isobaker repository (private), run on every release",
-  "date": "2026-12-08",
-  "budgetBytes": 47185920,
-  "checked": 79,
-  "under": 65,
+  "source": "npm run qa:vram in the Isobaker repository (private), branch claude/docs-architecture-index at c09a5a7, which merges with this hub change",
+  "date": "2026-12-11",
+  "budgetBytes": 45000000,
+  "checked": 109,
+  "under": 95,
   "exceptions": 14
 }

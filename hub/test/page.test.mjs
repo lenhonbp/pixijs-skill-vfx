@@ -305,7 +305,7 @@ test('the facts come from their records', () => {
   assert.ok(f.gc.worst < f.gc.gate && f.gc.gate === 0.5);
   assert.match(f.gc.pixi, /^8\.\d+\.\d+$/);
   assert.equal(f.vram.under + f.vram.exceptions, f.vram.checked);
-  assert.equal(f.vram.budgetBytes, 47185920);
+  assert.equal(f.vram.budgetBytes, 45000000);
   assert.ok(f.vfx.effects > 0 && f.props.models >= f.props.packs);
   assert.ok(f.gc.best <= f.gc.worst && f.gc.zeroRows <= f.gc.rows);
   assert.equal(f.factory.hitStop.bytesPerFrame, 0);

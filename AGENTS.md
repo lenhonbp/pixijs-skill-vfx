@@ -29,8 +29,8 @@ matches the work before you change anything. The rules live in those files; this
   window (warm-up excluded), at 1, 3 and 8 concurrent casts. Load and setup are excluded and said to be excluded. Reuse
   typed arrays, fixed-capacity pools, no boxed doubles across calls.
 - **VRAM.** Decoded RGBA8 (width × height × 4, every resident page and pass) stays strictly under 45,000,000 B per VFX
-  pack / direction and per prop atlas bake, studio-wide (set 2026-12-11). The baker's own check still uses 45 MiB; see
-  Gate 2a.
+  pack / direction and per prop atlas bake, studio-wide (set 2026-12-11). The baker gates at 45,000,000 B on its
+  `claude/docs-architecture-index` branch, with 14 released atlases pinned; see Gate 2a.
 - **Iso camera.** Pitch 35.264° (atan(1/√2)), yaw 45°, ground squash 1/√3 (`ISO_GROUND_SQUASH`), eight directions.
   Prop and tile bakes produce four passes per view: albedo, shadow, depth, normal (iso-prop-tile-baker `CLAUDE.md`).
 - **A15 is the target.** iPhone 13 mini (A15) Safari/WebKit. Node and Chromium numbers are V8 numbers: label them with

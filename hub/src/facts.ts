@@ -82,7 +82,7 @@ export function facts(): Facts {
   const { packs, models, collections, checked } = propsFacts;
   if (!(packs > 0 && models >= packs && collections > 0)) throw new Error('src/data/props-facts.json is not a usable snapshot');
   const { budgetBytes, checked: atlases, under, exceptions, date } = vramCheck;
-  if (under + exceptions !== atlases || budgetBytes !== 45 * 1024 * 1024) throw new Error('src/data/vram-check.json does not add up');
+  if (under + exceptions !== atlases || budgetBytes !== 45_000_000) throw new Error('src/data/vram-check.json does not add up');
   const { device, audio } = factoryFacts;
   // The device gate is reported as it stands. A failed run names its spikes, at or over the gate. A pass names its date, the skills
   // that ran and where the report came from, and comes after the first run.

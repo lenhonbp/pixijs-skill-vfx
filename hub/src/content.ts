@@ -73,7 +73,7 @@ export const studioName = 'Le Nhon Studio';
 export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; repo: string; npm: string; licence: string; runner?: string }): Copy {
   const n = (x: number, digits = 0) => num(lang, x, digits);
   const gc = f.gc, vram = f.vram, p = f.props, dev = f.factory.device, audio = f.factory.audio, hit = f.factory.hitStop;
-  const mib = n(vram.budgetBytes / 1024 / 1024);
+  const mb = n(vram.budgetBytes / 1e6);
   const bytes = n(vram.budgetBytes);
   const samples = `${n(p.models)}+`;
   const worst = n(gc.worst, 3), best = n(gc.best, 3), gate = n(gc.gate, 1);
@@ -111,7 +111,7 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
       primary: 'Xem dự án',
       stats: [
         { value: `${worst} B`, label: `cấp phát tệ nhất của runtime mỗi khung hình khi phát gói .vfxb trong lab V8, ngưỡng ${gate} B` },
-        { value: `${mib} MiB`, label: 'trần bộ nhớ giải nén cho mỗi bản bake mới' },
+        { value: `${mb} MB`, label: 'trần bộ nhớ giải nén cho mỗi bản bake mới' },
         { value: n(p.packs), label: `pack, ${samples} mẫu trong ${n(p.collections)} bộ sưu tập` },
         { value: n(f.vfx.effects), label: 'hiệu ứng MIT cho PixiJS 7 và 8' },
       ],
@@ -179,12 +179,12 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
     },
     pipeline: {
       kicker: 'Quy trình', title: 'Dây chuyền sản xuất năm cổng', gate: 'Cổng',
-      intro: `Mỗi asset đi qua năm cổng kiểm tra tự động. Một lỗi sẽ dừng dây chuyền và báo mã lỗi, nên không gì hỏng đến được bản phát hành. Có hai track sản xuất. Track A (Prop isometric / Isobaker) gồm cổng 01 đến 04, chạy cho mỗi lần bake prop. Track B (Runtime VFX kỹ năng thời gian thực) gồm cổng 04 và 05, chạy cho mỗi pack VFX. Cổng 04 là cổng chung: atlas của cả prop và VFX phải dưới ${mib} MiB.`,
+      intro: `Mỗi asset đi qua năm cổng kiểm tra tự động. Một lỗi sẽ dừng dây chuyền và báo mã lỗi, nên không gì hỏng đến được bản phát hành. Có hai track sản xuất. Track A (Prop isometric / Isobaker) gồm cổng 01 đến 04, chạy cho mỗi lần bake prop. Track B (Runtime VFX kỹ năng thời gian thực) gồm cổng 04 và 05, chạy cho mỗi pack VFX. Cổng 04 là cổng chung: atlas của cả prop và VFX phải dưới ${mb} MB.`,
       gates: [
         { name: 'Tiếp nhận', label: '[Track Props / Isobaker] Hợp đồng asset', body: 'Đặc tả có kiểm tra schema cho mỗi asset: ID, diện tích chiếm theo ô thế giới, điểm neo mặt đất và socket. Trường lạ và ID trùng bị từ chối.', checks: ['ASSET_SCHEMA', 'FOOTPRINT', 'SOCKET_OFFSETS'] },
         { name: 'Kiểm tra trước', label: '[Track Props / Isobaker] Blender headless, chỉ đọc', body: 'Trước khi render: độ lệch mặt phẳng chân (ΔZ), lưới chìm dưới đất quá phần váy móng, chân đỡ lơ lửng, khoảng trống cổng và bậc lệch ở mối nối giữa các module.', checks: ['feet-plane-offset', 'mesh-below-ground', 'seam-height-step'] },
         { name: 'Toàn vẹn bản bake', label: '[Track Props / Isobaker] 8 hướng × 4 lớp', body: `Albedo, bóng, normal và độ sâu được render bằng Blender Cycles cho cả 8 hướng, trên camera chuẩn: góc nghiêng ${pitch}° (atan 1/√2), góc xoay 45°. Thiếu lớp, lớp rỗng, lớp tràn biên hay sai góc nghiêng đều bị đánh trượt.`, checks: ['PASS_MISSING', 'PASS_EMPTY', 'TILE_SCALE'] },
-        { name: 'Đóng gói và bộ nhớ', label: `[Cổng chung: Props & VFX Atlas < ${mib} MiB] Dưới ${mib} MiB giải nén`, body: `Các lớp được đóng gói thành trang atlas WebP. Kích thước giải nén là rộng × cao × 4 byte, cộng mọi trang và lớp RGBA8. Bản bake mới chạm hoặc vượt ${mib} MiB (${bytes} B) bị đánh trượt. Ngoại lệ duy nhất là ${n(vram.exceptions)} bản bake đã phát hành trước đó, được ghim theo tên.`, checks: ['VRAM_BUDGET', 'BYTE_BUDGET', 'PAGE_DIMENSIONS'] },
+        { name: 'Đóng gói và bộ nhớ', label: `[Cổng chung: Props & VFX Atlas < ${mb} MB] Dưới ${mb} MB giải nén`, body: `Các lớp được đóng gói thành trang atlas WebP. Kích thước giải nén là rộng × cao × 4 byte, cộng mọi trang và lớp RGBA8. Bản bake mới chạm hoặc vượt ${mb} MB (${bytes} B) bị đánh trượt. Ngoại lệ duy nhất là ${n(vram.exceptions)} bản bake đã phát hành trước đó, được ghim theo tên.`, checks: ['VRAM_BUDGET', 'BYTE_BUDGET', 'PAGE_DIMENSIONS'] },
         { name: 'Kiểm tra runtime', label: `[Track VFX / Runtime Engine: Zero-GC < ${gate} B/frame, A15 audio sync ${n(dev.audioOffsetMs, 2)} ms] Zero-GC, dưới ${gate} B mỗi khung hình`, body: `Mỗi pack VFX được chạy dưới V8 sampling heap profiler: ${n(gc.rows)} lần đo, mỗi lần ${n(gc.frames)} khung hình. Lần nào chạm hoặc vượt ${gate} B mỗi khung hình thì bản phát hành bị chặn.`, checks: ['bench:zero-gc', 'positive control'] },
       ],
       note: 'Mã lỗi là mã mà công cụ in ra khi một bước kiểm tra trượt.',
@@ -210,7 +210,7 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
           source: 'benchmarks/zero-gc.md', sourceHref: `${links.repo}/blob/main/benchmarks/zero-gc.md`,
         },
         {
-          value: mib, unit: 'MiB / bản bake', label: 'Ngân sách bộ nhớ giải nén cho atlas',
+          value: mb, unit: 'MB / bản bake', label: 'Ngân sách bộ nhớ giải nén cho atlas',
           summary: `Lần kiểm tra gần nhất: ${n(vram.under)} trên ${n(vram.checked)} atlas nằm dưới ngân sách, ${n(vram.exceptions)} bản bake trước đó là ngoại lệ đã ghi nhận.`,
           rows: [
             ['Công thức', 'Rộng × cao × 4 byte, cộng mọi trang và lớp RGBA8'],
@@ -305,7 +305,7 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
       primary: 'See the work',
       stats: [
         { value: `${worst} B`, label: `worst runtime allocation per frame playing .vfxb packs in the V8 lab, gate ${gate} B` },
-        { value: `${mib} MiB`, label: 'decoded-memory ceiling for every new bake' },
+        { value: `${mb} MB`, label: 'decoded-memory ceiling for every new bake' },
         { value: n(p.packs), label: `packs, ${samples} samples across ${n(p.collections)} collections` },
         { value: n(f.vfx.effects), label: 'MIT effects for PixiJS 7 and 8' },
       ],
@@ -373,12 +373,12 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
     },
     pipeline: {
       kicker: 'Pipeline', title: 'Five-stage-gate production line', gate: 'Gate',
-      intro: `Every asset moves through five automated gates. A failed check stops the line and prints its error code, so nothing broken reaches a release. There are two production tracks. Track A (Isometric Props / Isobaker) is Gates 01 to 04, run on every prop bake. Track B (Real-time Skill VFX Runtime) is Gates 04 and 05, run on every VFX pack. Gate 04 is shared: prop and VFX atlases alike must stay under ${mib} MiB.`,
+      intro: `Every asset moves through five automated gates. A failed check stops the line and prints its error code, so nothing broken reaches a release. There are two production tracks. Track A (Isometric Props / Isobaker) is Gates 01 to 04, run on every prop bake. Track B (Real-time Skill VFX Runtime) is Gates 04 and 05, run on every VFX pack. Gate 04 is shared: prop and VFX atlases alike must stay under ${mb} MB.`,
       gates: [
         { name: 'Intake', label: '[Track Props / Isobaker] Asset contract', body: 'A schema-checked spec for each asset: its ID, footprint in world tiles, ground anchor and sockets. Unknown fields and duplicate IDs are rejected.', checks: ['ASSET_SCHEMA', 'FOOTPRINT', 'SOCKET_OFFSETS'] },
         { name: 'Preflight', label: '[Track Props / Isobaker] Headless Blender, read-only', body: 'Before any render: feet-plane offset (ΔZ), mesh below ground beyond the footing skirt, floating supports, gate clearance and seam steps between modules.', checks: ['feet-plane-offset', 'mesh-below-ground', 'seam-height-step'] },
         { name: 'Bake integrity', label: '[Track Props / Isobaker] 8 directions × 4 passes', body: `Albedo, shadow, normal and depth rendered in Blender Cycles for all 8 directions on the canonical camera: ${pitch}° pitch (atan 1/√2), 45° yaw. A missing, empty or out-of-bounds pass, or a wrong pitch, fails.`, checks: ['PASS_MISSING', 'PASS_EMPTY', 'TILE_SCALE'] },
-        { name: 'Packing and memory', label: `[Shared: Props & VFX Atlas < ${mib} MiB] Under ${mib} MiB decoded`, body: `Passes are packed into WebP atlas pages. Decoded size is width × height × 4 bytes over every RGBA8 page and pass. A new bake at or over ${mib} MiB (${bytes} B) fails. The only exceptions are ${n(vram.exceptions)} earlier released bakes, pinned by name.`, checks: ['VRAM_BUDGET', 'BYTE_BUDGET', 'PAGE_DIMENSIONS'] },
+        { name: 'Packing and memory', label: `[Shared: Props & VFX Atlas < ${mb} MB] Under ${mb} MB decoded`, body: `Passes are packed into WebP atlas pages. Decoded size is width × height × 4 bytes over every RGBA8 page and pass. A new bake at or over ${mb} MB (${bytes} B) fails. The only exceptions are ${n(vram.exceptions)} earlier released bakes, pinned by name.`, checks: ['VRAM_BUDGET', 'BYTE_BUDGET', 'PAGE_DIMENSIONS'] },
         { name: 'Runtime harness', label: `[Track VFX / Runtime Engine: Zero-GC < ${gate} B/frame, A15 audio sync ${n(dev.audioOffsetMs, 2)} ms] Zero-GC, under ${gate} B per frame`, body: `Each VFX pack plays under V8's sampling heap profiler: ${n(gc.rows)} rows of ${n(gc.frames)} measured frames. Any row at or over ${gate} B per frame blocks the release.`, checks: ['bench:zero-gc', 'positive control'] },
       ],
       note: 'The codes are the ones the tools print when a check fails.',
@@ -404,7 +404,7 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
           source: 'benchmarks/zero-gc.md', sourceHref: `${links.repo}/blob/main/benchmarks/zero-gc.md`,
         },
         {
-          value: mib, unit: 'MiB / bake', label: 'Decoded-memory budget for atlases',
+          value: mb, unit: 'MB / bake', label: 'Decoded-memory budget for atlases',
           summary: `At the last check, ${n(vram.under)} of ${n(vram.checked)} atlases were under it and ${n(vram.exceptions)} earlier bakes are recorded exceptions.`,
           rows: [
             ['Formula', 'Width × height × 4 bytes, summed over every RGBA8 page and pass'],
