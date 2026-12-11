@@ -327,7 +327,7 @@
   ]
  },
  "notes": [
-  "PROPOSAL (Nhon to confirm): hit-stop 180 ms, shake 6 px / 300 ms quad, beats 1000/420/180/520/900 ms, VRAM plan 20,971,520 B.",
+  "Confirmed by the Founder & CTO on 2026-12-11: hit-stop 180 ms, shake 6 px / 300 ms quad, VRAM plan 20,971,520 B. Still open: beats 1000/420/180/520/900 ms (proposal), SFX transient anchors 10 ms (placeholder until the WAV exists).",
   "Devin: frost-circle ring, gale-motes, orb-trail ribbon (ballistic path, HR-5.3), orb motion, ice-spike burst motion, flash.",
   "Dot: mote (2), orb (4), spike (4) cells; shatter 8 headings x 14 f; frost decal 8 f; mist 16 f. Palette #a5f3fc / #e0f7ff."
  ]

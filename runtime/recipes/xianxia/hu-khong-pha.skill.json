@@ -296,7 +296,7 @@
   ]
  },
  "notes": [
-  "PROPOSAL (Nhon to confirm): hit-stop 220 ms (inside the 250 ms ceiling), shake 11 px / 340 ms cubic, beats 1100/200/220/560/900 ms, VRAM plan 20,971,520 B.",
+  "Confirmed by the Founder & CTO on 2026-12-11: hit-stop 220 ms, shake 11 px / 340 ms cubic, VRAM plan 20,971,520 B. Still open: beats 1100/200/220/560/900 ms (proposal), SFX transient anchors 10 ms (placeholder until the WAV exists).",
   "The contact is silent (blackout); the boom cue is on the freeze release (event impact), so the hit reads as space snapping back.",
   "Devin: vacuum-vortex, implode-ring, rift-cut bolt, space-wave ring, glass-shards motion, blackout. Dot: shatter 8 headings x 14 f, smoke 16 f, mote (3), shard (4) cells. Palette #c0c0ff / #692dff / #0a0e14."
  ]

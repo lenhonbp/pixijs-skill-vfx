@@ -254,7 +254,7 @@
   ]
  },
  "notes": [
-  "PROPOSAL (Nhon to confirm): self-buff, light hit-stop 50 ms at the bell landing, shake 4 px / 150 ms quad, beats 500/260/50/300/1500 ms, VRAM plan 12,582,912 B.",
+  "Confirmed by the Founder & CTO on 2026-12-11: hit-stop 50 ms, shake 4 px / 150 ms quad, VRAM plan 12,582,912 B. Still open: beats 500/260/50/300/1500 ms (proposal), SFX transient anchors 10 ms (placeholder until the WAV exists).",
   "Cast with target = caster (input target x/y = caster x/y). Devin: bell-drop motion, bell-ring, sparks, guard-orbit ribbon, flash.",
   "Dot: sigil 10 f, bell cell (1, symmetric so not directional), bell-aura loop 16 f, spark cells (2). Palette #ffe08a -> #ffffff."
  ]

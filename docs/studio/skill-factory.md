@@ -4,10 +4,11 @@ Architecture for spawning any skill from metadata (`lenhon-skill/1` recipe, as J
 per-skill code, and the first five skills built on it. Owner: Claude Duet (architecture). Runtime: Devin. Bakes: Dot.
 Written 2026-12-11 on branch `claude/project-thread-ji8v1m`.
 
-**Status of the numbers.** Cự Kiếm (Climax) and Vạn Kiếm are the engine references. Every beat length, hit-stop, shake,
-audio anchor and VRAM plan of the five new skills below is a **proposal for the Founder & CTO to confirm**: each sits
-inside a rulebook band, but none has been played by a designer, heard with its sound, or measured on an A15. The only
-measured figures are the allocation gate rows in `benchmarks/zero-gc-xianxia.md` (Node V8, not Chromium, not A15).
+**Status of the numbers.** Cự Kiếm (Climax) and Vạn Kiếm are the engine references. The Founder & CTO confirmed the
+hit-stop, camera shake and VRAM plan of each of the five new skills on 2026-12-11. Still proposals: the beat lengths
+(telegraph, release, impact, dissipate). Still placeholders: the 10 ms audio anchors, until the sound files exist. None
+has been played by a designer or measured on an A15; the only measured figures are the allocation gate rows in
+`benchmarks/zero-gc-xianxia.md` (Node V8, not Chromium, not A15).
 
 ## 1. What a skill is
 
@@ -139,10 +140,10 @@ Thunder Sword Slash. Element `loi`, tier `ultimate`, path `instant-beam`, built 
 | Parameter | Value | Status |
 | --- | --- | --- |
 | Beats telegraph / release / hold / impact / dissipate | 900 / 80 / 130 / 420 / 560 ms (contact at 980 ms, cast 2090 ms) | proposal |
-| Hit-stop | 130 ms (`ultimate` band 120-250 ms) | proposal |
-| Camera shake | 8 px, 220 ms, easeOutCubic, starts when the hit-stop releases, no stacking | proposal |
+| Hit-stop | 130 ms (`ultimate` band 120-250 ms) | confirmed 2026-12-11 |
+| Camera shake | 8 px, 220 ms, easeOutCubic, starts when the hit-stop releases, no stacking | confirmed 2026-12-11 |
 | Audio cues | `loi-charge` on telegraph, `loi-crack` on release, `loi-thunder` on contact, `loi-rumble` on dissipate; trigger = visual − 10 ms anchor (+19.44 ms on WebKit) | anchor 10 ms is a placeholder until the WAV exists |
-| Decoded VRAM | 2048×1024 + 2048×1024 + 1024×1024 RGBA8 = **20,971,520 B** (skill budget 22,500,000 B, studio limit < 45,000,000 B) | plan; Dot's packed atlas decides |
+| Decoded VRAM | 2048×1024 + 2048×1024 + 1024×1024 RGBA8 = **20,971,520 B** (skill budget 22,500,000 B, studio limit < 45,000,000 B) | plan confirmed 2026-12-11; Dot's packed atlas decides |
 
 | Module | Type | Owner | Layer | Beat | ms | Socket | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -163,10 +164,10 @@ Frozen Abyss Gale. Element `bang`, tier `ultimate`, path `ballistic`, apexPx 140
 | Parameter | Value | Status |
 | --- | --- | --- |
 | Beats telegraph / release / hold / impact / dissipate | 1000 / 420 / 180 / 520 / 900 ms (contact at 1420 ms, cast 3020 ms) | proposal |
-| Hit-stop | 180 ms (`ultimate` band 120-250 ms) | proposal |
-| Camera shake | 6 px, 300 ms, easeOutQuad, starts when the hit-stop releases, no stacking | proposal |
+| Hit-stop | 180 ms (`ultimate` band 120-250 ms) | confirmed 2026-12-11 |
+| Camera shake | 6 px, 300 ms, easeOutQuad, starts when the hit-stop releases, no stacking | confirmed 2026-12-11 |
 | Audio cues | `bang-gather` on telegraph, `bang-throw` on release, `bang-shatter` on contact, `bang-creak` on dissipate; trigger = visual − 10 ms anchor (+19.44 ms on WebKit) | anchor 10 ms is a placeholder until the WAV exists |
-| Decoded VRAM | 2048×1024 + 2048×1024 + 1024×1024 RGBA8 = **20,971,520 B** (skill budget 22,500,000 B, studio limit < 45,000,000 B) | plan; Dot's packed atlas decides |
+| Decoded VRAM | 2048×1024 + 2048×1024 + 1024×1024 RGBA8 = **20,971,520 B** (skill budget 22,500,000 B, studio limit < 45,000,000 B) | plan confirmed 2026-12-11; Dot's packed atlas decides |
 
 | Module | Type | Owner | Layer | Beat | ms | Socket | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -187,10 +188,10 @@ Phoenix Prairie Blaze. Element `hoa`, tier `ultimate`, path `homing-bezier`, ape
 | Parameter | Value | Status |
 | --- | --- | --- |
 | Beats telegraph / release / hold / impact / dissipate | 800 / 640 / 160 / 480 / 1000 ms (contact at 1440 ms, cast 3080 ms) | proposal |
-| Hit-stop | 160 ms (`ultimate` band 120-250 ms) | proposal |
-| Camera shake | 9 px, 280 ms, easeOutCubic, starts when the hit-stop releases, no stacking | proposal |
+| Hit-stop | 160 ms (`ultimate` band 120-250 ms) | confirmed 2026-12-11 |
+| Camera shake | 9 px, 280 ms, easeOutCubic, starts when the hit-stop releases, no stacking | confirmed 2026-12-11 |
 | Audio cues | `hoa-gather` on telegraph, `hoa-cry` on release, `hoa-blast` on contact, `hoa-crackle` on dissipate; trigger = visual − 10 ms anchor (+19.44 ms on WebKit) | anchor 10 ms is a placeholder until the WAV exists |
-| Decoded VRAM | 2048×1024 + 2048×1024 + 1024×1024 + 512×512 RGBA8 = **22,020,096 B** (skill budget 22,500,000 B, studio limit < 45,000,000 B) | plan; Dot's packed atlas decides |
+| Decoded VRAM | 2048×1024 + 2048×1024 + 1024×1024 + 512×512 RGBA8 = **22,020,096 B** (skill budget 22,500,000 B, studio limit < 45,000,000 B) | plan confirmed 2026-12-11; Dot's packed atlas decides |
 
 | Module | Type | Owner | Layer | Beat | ms | Socket | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -212,10 +213,10 @@ Vajra Body Guard. Element `kim`, tier `light`, path `instant-beam`, built for 8 
 | Parameter | Value | Status |
 | --- | --- | --- |
 | Beats telegraph / release / hold / impact / dissipate | 500 / 260 / 50 / 300 / 1500 ms (contact at 760 ms, cast 2610 ms) | proposal |
-| Hit-stop | 50 ms (`light` band 40-60 ms) | proposal |
-| Camera shake | 4 px, 150 ms, easeOutQuad, starts when the hit-stop releases, no stacking | proposal |
+| Hit-stop | 50 ms (`light` band 40-60 ms) | confirmed 2026-12-11 |
+| Camera shake | 4 px, 150 ms, easeOutQuad, starts when the hit-stop releases, no stacking | confirmed 2026-12-11 |
 | Audio cues | `kim-chant` on telegraph, `kim-bell` on contact, `kim-hum` on impact; trigger = visual − 10 ms anchor (+19.44 ms on WebKit) | anchor 10 ms is a placeholder until the WAV exists |
-| Decoded VRAM | 2048×1024 + 1024×1024 RGBA8 = **12,582,912 B** (skill budget 22,500,000 B, studio limit < 45,000,000 B) | plan; Dot's packed atlas decides |
+| Decoded VRAM | 2048×1024 + 1024×1024 RGBA8 = **12,582,912 B** (skill budget 22,500,000 B, studio limit < 45,000,000 B) | plan confirmed 2026-12-11; Dot's packed atlas decides |
 
 | Module | Type | Owner | Layer | Beat | ms | Socket | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -234,10 +235,10 @@ Void Breaker. Element `phong`, tier `ultimate`, path `instant-beam`, built for 4
 | Parameter | Value | Status |
 | --- | --- | --- |
 | Beats telegraph / release / hold / impact / dissipate | 1100 / 200 / 220 / 560 / 900 ms (contact at 1300 ms, cast 2980 ms) | proposal |
-| Hit-stop | 220 ms (`ultimate` band 120-250 ms) | proposal |
-| Camera shake | 11 px, 340 ms, easeOutCubic, starts when the hit-stop releases, no stacking | proposal |
+| Hit-stop | 220 ms (`ultimate` band 120-250 ms) | confirmed 2026-12-11 |
+| Camera shake | 11 px, 340 ms, easeOutCubic, starts when the hit-stop releases, no stacking | confirmed 2026-12-11 |
 | Audio cues | `hu-suck` on telegraph, `hu-cut` on release, `hu-silence-break` on impact, `hu-tail` on dissipate; trigger = visual − 10 ms anchor (+19.44 ms on WebKit) | anchor 10 ms is a placeholder until the WAV exists |
-| Decoded VRAM | 2048×1024 + 2048×1024 + 1024×1024 RGBA8 = **20,971,520 B** (skill budget 22,500,000 B, studio limit < 45,000,000 B) | plan; Dot's packed atlas decides |
+| Decoded VRAM | 2048×1024 + 2048×1024 + 1024×1024 RGBA8 = **20,971,520 B** (skill budget 22,500,000 B, studio limit < 45,000,000 B) | plan confirmed 2026-12-11; Dot's packed atlas decides |
 
 | Module | Type | Owner | Layer | Beat | ms | Socket | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -251,7 +252,7 @@ Void Breaker. Element `phong`, tier `ultimate`, path `instant-beam`, built for 4
 | `void-smoke` | flipbook | Dot | Actor_Socket | dissipate | 880 | `target_chest` | smoke, 16 f @ 18 fps, alpha-clipped, normal |
 
 
-### Why these numbers (proposals)
+### Why these numbers (hit-stop and shake confirmed 2026-12-11)
 
 References: Vạn Kiếm hit-stop 150 ms (`VK_HIT_STOP_MS`), shake about 5 px × scale over 320 ms; Cự Kiếm public release
 hit-stop 120 ms (`runtime/README.md`); runtime ceiling `MAX_HIT_STOP_MS` 250 ms; SFX onset tolerance < 5 ms.

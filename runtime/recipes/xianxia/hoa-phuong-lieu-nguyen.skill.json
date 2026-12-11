@@ -346,7 +346,7 @@
   ]
  },
  "notes": [
-  "PROPOSAL (Nhon to confirm): hit-stop 160 ms, shake 9 px / 280 ms cubic, beats 800/640/160/480/1000 ms, VRAM plan 22,020,096 B.",
+  "Confirmed by the Founder & CTO on 2026-12-11: hit-stop 160 ms, shake 9 px / 280 ms cubic, VRAM plan 22,020,096 B. Still open: beats 800/640/160/480/1000 ms (proposal), SFX transient anchors 10 ms (placeholder until the WAV exists).",
   "Devin: wing-trail + core-trail ribbons (homing-bezier, HR-6.3), ember motion, fire-ring, flash.",
   "Dot: phoenix body 8 headings x 12 f (loop), sphere shockwave 12 f, burn decal 10 f, smoke 16 f, ember cells (3). Palette #fff3c4 / #ff7a1a / #7a2410."
  ]

@@ -295,7 +295,7 @@
   ]
  },
  "notes": [
-  "PROPOSAL (Nhon to confirm): hit-stop 130 ms, shake 8 px / 220 ms cubic, beats 900/80/130/420/560 ms, SFX transient anchor 10 ms, VRAM plan 20,971,520 B.",
+  "Confirmed by the Founder & CTO on 2026-12-11: hit-stop 130 ms, shake 8 px / 220 ms cubic, VRAM plan 20,971,520 B. Still open: beats 900/80/130/420/560 ms (proposal), SFX transient anchors 10 ms (placeholder until the WAV exists).",
   "Devin: sky-strike + sky-core + residual-arcs (midpoint displacement, HR-3.7), ground-shock ring, charge-sparks motion, contact flash.",
   "Dot: charge-sigil (12 f), spark cells (3), socket-burst 8 headings x 12 f, scorch decal (6 f). Palette #a8b4ff / #3a2a9a / white core."
  ]
