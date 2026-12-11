@@ -308,8 +308,8 @@ visual contact, plus 19.44 ms on WebKit.
   section 2).
 - Per-pack ceilings (Founder & CTO, 2026-12-11): at most 22,000,000 B for a standard skill, at most 26,000,000 B for a
   climax / ultimate skill ([asset-handoff-spec.md](asset-handoff-spec.md), section 1). The recipes above still carry
-  `vram.budgetBytes` 22,500,000 B, and Hỏa Phượng's plan (22,020,096 B) is over the standard ceiling until its class is
-  decided; no code checks the ceilings yet.
+  `vram.budgetBytes` 22,500,000 B; Hỏa Phượng Liêu Nguyên (22,020,096 B) is a climax-class pack (Founder & CTO,
+  2026-12-11), the other four are standard; no code checks the ceilings yet.
 - The plans assume no mipmaps (mips add a third). The figure that counts is Dot's packed atlas, checked with the pack
   tools; the recipe's `vram.pages` must be updated to the real pages, and `SKF-052/054` then gates it at load.
 

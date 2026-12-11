@@ -52,7 +52,7 @@ From each recipe's `vram.pages` (plans; the packed atlas replaces them when it e
 | Băng Phong Tuyệt Vực | 20,971,520 B | standard | within 22,000,000 B |
 | Kim Cang Hộ Thể | 12,582,912 B | standard | within 22,000,000 B |
 | Hư Không Phá | 20,971,520 B | standard | within 22,000,000 B |
-| Hỏa Phượng Liêu Nguyên | 22,020,096 B | **not decided** | 20,096 B over the standard ceiling; within the climax ceiling |
+| Hỏa Phượng Liêu Nguyên | 22,020,096 B | climax (Founder & CTO, 2026-12-11) | within 26,000,000 B |
 | Vạn Kiếm Trảm Ma v3 | ≈ 25,600,000 B (24.4 MiB, van-kiem audit) | climax | within 26,000,000 B |
 
 ### 1.2 What the code checks today, and where it disagrees
@@ -211,8 +211,8 @@ A pack is compatible when the runtime can play it with the factory's existing co
 ## 8. Packs that miss their ceiling
 
 A pack over its class ceiling is fixed in the bake (section 1). It is never added to an exception list, and the ceiling
-is not raised for it; only the Founder & CTO changes a ceiling or grandfathers a released pack. Open today:
-Hỏa Phượng Liêu Nguyên's class (section 1.1).
+is not raised for it; only the Founder & CTO changes a ceiling or grandfathers a released pack. No pack is open today
+(section 1.1).
 
 ## 9. Hand-off checklist (packet B)
 
