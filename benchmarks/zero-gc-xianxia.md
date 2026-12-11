@@ -33,7 +33,7 @@ rows (seven factory scenarios × 1/3/8 casts × 2 runs, whiff runs, and Lôi Ki�
 | xianxia-host (Hư Không Phá + Kim Cang Hộ Thể, cues to a sink) | –, whiff | 2, 1 | 0 | 0 | 0 |
 | xianxia-host-residency (five skills under VramResidency, two resident, a third pressed every frame and refused) | –, whiff | 2, 1 | 0 | 0 | 0 |
 | climax, sword-qi (same process, for comparison) | – | 2 | 0 | 0 | 0 |
-| van-kiem (same process; not this branch's code) | – | 2 | 0 / 0 | 0 / 0 | 0 / **0.274** |
+| van-kiem (same process; not this branch's code) | – | 2 | 0 / 0 | 0 / 0 | 0 / **0.274** (0 / 0 after the merge below) |
 
 Values in B/frame. Reports: `zero-gc-xianxia-*.json` next to the thread's notes (not checked in). `xianxia-host-residency`
 also gates `runtime/src/skill-factory/residency.ts`.
@@ -42,6 +42,25 @@ The van-kiem row (1,976 B once at the entry of `update()` in `runtime/src/van-ki
 branch does not touch (van-kiem does not use `TimelinePool`). The base commit a78b523, without this change, gives the
 same row (1,928 B, 0.268 B/frame, `van-kiem --runs 2`). It looks like the same one-time compile pattern. It passes, and
 it belongs to the van-kiem audit.
+
+### After merging the Van Kiem polish fix (docs-architecture-index 09c5758)
+
+Same host and command (`npm run gate:zero-gc -- --runs 2`, all 10 scenarios, 60 rows): every row 0 B/frame, van-kiem
+included (the 0.274 above is gone). Gate unchanged.
+
+`--chromium-like` (same Node V8, Pixi render group emulated, V8 background compiler on; the host that reproduced the
+Chromium polish spike), `van-kiem climax xianxia-loi-kiem-tram xianxia-host xianxia-host-residency --runs 2`: van-kiem,
+climax, xianxia-host and xianxia-host-residency 0 in every row. **The single-skill factory scenarios do not pass every
+run:** xianxia-loi-kiem-tram run 1 at 3 and 8 casts 0.833 and 1.574 B/frame (FAIL), run 2 all 0. Repeats on
+loi-kiem-tram, bang-phong-tuyet-vuc and hu-khong-pha give 0.19–1.57 B/frame in about half of the processes, always in a
+run-1 row and always at `TimelinePool.spawn` (`runtime/src/zero-gc.ts`), which `SkillState.cast()` calls once per cast.
+
+What is known: the samples are 48 B each, at about one per one or two casts, for the whole window (not a one-time
+compile: no TurboFan, Maglev or deopt event touches `spawn` in the window, `--trace-opt-verbose --trace-deopt`); they are
+garbage (0 with `includeObjectsCollectedBy*GC: false`); `--no-flush-bytecode`, `--no-lazy-feedback-allocation`,
+`--no-enable-lazy-source-positions` and inlining `IndexPool.acquire` do not remove them; `spawn`'s inline caches settle
+once (`--log-ic`). A standalone `TimelinePool` in the interpreter allocates nothing. Moving `spawn` into `clock()` made it
+worse (every process). Cause not found yet: this row is open, not fixed. `--browser` (Chromium) decides.
 
 ## The Lôi Kiếm Trảm row (was 0.468–0.491 B/frame at 3 casts, now 0)
 
