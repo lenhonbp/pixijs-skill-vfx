@@ -28,6 +28,7 @@ jobs:
       - run: npm run check:fetch
       - run: npm run typecheck
       - run: npm run check:zero-gc
+      - run: npm run check:skill-factory
       # ZeroGCPixiHelper gate (docs/zero-gc-pixi-helper.md): every scenario in runtime/test/zero-gc-scenarios, 1/3/8 casts, Node V8
       # + Pixi 8.23.0, after a primed cast (second session). Exits 1 when a skill's own code reaches 0.5 B/frame.
       - name: Zero-GC gate (Node V8, every skill scenario)

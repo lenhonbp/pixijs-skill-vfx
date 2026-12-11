@@ -1,0 +1,353 @@
+{
+ "format": "lenhon-skill",
+ "version": 1,
+ "id": "hoa-phuong-lieu-nguyen",
+ "name": {
+  "vi": "Hỏa Phượng Liêu Nguyên",
+  "en": "Phoenix Prairie Blaze"
+ },
+ "element": "hoa",
+ "tier": "ultimate",
+ "beats": {
+  "telegraph": 800,
+  "release": 640,
+  "hold": 160,
+  "impact": 480,
+  "dissipate": 1000
+ },
+ "hitStopMs": 160,
+ "shake": {
+  "ampPx": 9,
+  "decayMs": 280,
+  "ease": "cubic"
+ },
+ "path": {
+  "kind": "homing-bezier",
+  "apexPx": 120,
+  "bendPx": 90,
+  "launchHeightPx": 30
+ },
+ "casts": 4,
+ "modules": [
+  {
+   "id": "ember-gather",
+   "type": "particles",
+   "owner": "devin",
+   "layer": "Actor_Socket",
+   "beat": "telegraph",
+   "durationMs": 800,
+   "socket": "caster_feet",
+   "cells": [
+    "hoa-phuong-lieu-nguyen/ember/000",
+    "hoa-phuong-lieu-nguyen/ember/001",
+    "hoa-phuong-lieu-nguyen/ember/002"
+   ],
+   "count": 24,
+   "motion": "rise",
+   "radiusPx": [
+    80,
+    20
+   ],
+   "heightPx": [
+    0,
+    110
+   ],
+   "scale": [
+    0.35,
+    0.15
+   ],
+   "stagger": 0.6,
+   "jitter": 0.9,
+   "fps": 20,
+   "tint": 16742938,
+   "fadeIn": 0.2,
+   "fadeOut": 0.35
+  },
+  {
+   "id": "wing-trail",
+   "type": "ribbon",
+   "owner": "devin",
+   "layer": "Actor_Socket",
+   "beat": "release",
+   "durationMs": 640,
+   "socket": "path_head",
+   "points": 28,
+   "widthPx": 34,
+   "source": "path",
+   "tint": 16742938,
+   "blend": "add",
+   "fadeOut": 0.12,
+   "onHit": false
+  },
+  {
+   "id": "core-trail",
+   "type": "ribbon",
+   "owner": "devin",
+   "layer": "Actor_Socket",
+   "beat": "release",
+   "durationMs": 640,
+   "socket": "path_head",
+   "points": 20,
+   "widthPx": 12,
+   "source": "path",
+   "tint": 16774084,
+   "blend": "add",
+   "fadeOut": 0.12,
+   "onHit": false
+  },
+  {
+   "id": "phoenix",
+   "type": "flipbook",
+   "owner": "dot",
+   "layer": "Actor_Socket",
+   "beat": "release",
+   "durationMs": 640,
+   "socket": "path_head",
+   "kind": "socket-loop",
+   "source": "blender-cycles",
+   "cells": [
+    "hoa-phuong-lieu-nguyen/phoenix-{dir}/000",
+    "hoa-phuong-lieu-nguyen/phoenix-{dir}/001",
+    "hoa-phuong-lieu-nguyen/phoenix-{dir}/002",
+    "hoa-phuong-lieu-nguyen/phoenix-{dir}/003",
+    "hoa-phuong-lieu-nguyen/phoenix-{dir}/004",
+    "hoa-phuong-lieu-nguyen/phoenix-{dir}/005",
+    "hoa-phuong-lieu-nguyen/phoenix-{dir}/006",
+    "hoa-phuong-lieu-nguyen/phoenix-{dir}/007",
+    "hoa-phuong-lieu-nguyen/phoenix-{dir}/008",
+    "hoa-phuong-lieu-nguyen/phoenix-{dir}/009",
+    "hoa-phuong-lieu-nguyen/phoenix-{dir}/010",
+    "hoa-phuong-lieu-nguyen/phoenix-{dir}/011"
+   ],
+   "fps": 24,
+   "loop": true,
+   "alphaClip": true,
+   "blend": "add",
+   "fadeIn": 0.08,
+   "fadeOut": 0.05,
+   "onHit": false
+  },
+  {
+   "id": "contact-flash",
+   "type": "flash",
+   "owner": "devin",
+   "layer": "Screen_FX",
+   "beat": "hold",
+   "clock": "cast",
+   "durationMs": 110,
+   "socket": "viewport_center",
+   "peak": 0.7,
+   "tint": 16774084
+  },
+  {
+   "id": "sphere-shock",
+   "type": "flipbook",
+   "owner": "dot",
+   "layer": "Actor_Socket",
+   "beat": "impact",
+   "durationMs": 460,
+   "socket": "target_chest",
+   "kind": "shockwave",
+   "source": "blender-cycles",
+   "cells": [
+    "hoa-phuong-lieu-nguyen/sphere-shock/000",
+    "hoa-phuong-lieu-nguyen/sphere-shock/001",
+    "hoa-phuong-lieu-nguyen/sphere-shock/002",
+    "hoa-phuong-lieu-nguyen/sphere-shock/003",
+    "hoa-phuong-lieu-nguyen/sphere-shock/004",
+    "hoa-phuong-lieu-nguyen/sphere-shock/005",
+    "hoa-phuong-lieu-nguyen/sphere-shock/006",
+    "hoa-phuong-lieu-nguyen/sphere-shock/007",
+    "hoa-phuong-lieu-nguyen/sphere-shock/008",
+    "hoa-phuong-lieu-nguyen/sphere-shock/009",
+    "hoa-phuong-lieu-nguyen/sphere-shock/010",
+    "hoa-phuong-lieu-nguyen/sphere-shock/011"
+   ],
+   "fps": 26,
+   "alphaClip": true,
+   "blend": "add",
+   "fadeOut": 0.3
+  },
+  {
+   "id": "fire-ring",
+   "type": "ring",
+   "owner": "devin",
+   "layer": "Ground_Decal",
+   "beat": "impact",
+   "durationMs": 520,
+   "socket": "target_feet",
+   "segments": 72,
+   "radiusPx": [
+    30,
+    260
+   ],
+   "thicknessPx": [
+    48,
+    10
+   ],
+   "ease": "cubic",
+   "tint": 16742938,
+   "blend": "add",
+   "fadeOut": 0.55
+  },
+  {
+   "id": "burn-decal",
+   "type": "flipbook",
+   "owner": "dot",
+   "layer": "Ground_Decal",
+   "beat": "impact",
+   "durationMs": 1450,
+   "socket": "target_feet",
+   "kind": "lingering-burn",
+   "source": "blender-cycles",
+   "cells": [
+    "hoa-phuong-lieu-nguyen/burn/000",
+    "hoa-phuong-lieu-nguyen/burn/001",
+    "hoa-phuong-lieu-nguyen/burn/002",
+    "hoa-phuong-lieu-nguyen/burn/003",
+    "hoa-phuong-lieu-nguyen/burn/004",
+    "hoa-phuong-lieu-nguyen/burn/005",
+    "hoa-phuong-lieu-nguyen/burn/006",
+    "hoa-phuong-lieu-nguyen/burn/007",
+    "hoa-phuong-lieu-nguyen/burn/008",
+    "hoa-phuong-lieu-nguyen/burn/009"
+   ],
+   "fps": 10,
+   "loop": true,
+   "alphaClip": true,
+   "blend": "normal",
+   "fadeOut": 0.35
+  },
+  {
+   "id": "smoke",
+   "type": "flipbook",
+   "owner": "dot",
+   "layer": "Actor_Socket",
+   "beat": "dissipate",
+   "durationMs": 980,
+   "socket": "target_feet",
+   "offset": [
+    0,
+    0,
+    30
+   ],
+   "kind": "smoke",
+   "source": "blender-cycles",
+   "cells": [
+    "hoa-phuong-lieu-nguyen/smoke/000",
+    "hoa-phuong-lieu-nguyen/smoke/001",
+    "hoa-phuong-lieu-nguyen/smoke/002",
+    "hoa-phuong-lieu-nguyen/smoke/003",
+    "hoa-phuong-lieu-nguyen/smoke/004",
+    "hoa-phuong-lieu-nguyen/smoke/005",
+    "hoa-phuong-lieu-nguyen/smoke/006",
+    "hoa-phuong-lieu-nguyen/smoke/007",
+    "hoa-phuong-lieu-nguyen/smoke/008",
+    "hoa-phuong-lieu-nguyen/smoke/009",
+    "hoa-phuong-lieu-nguyen/smoke/010",
+    "hoa-phuong-lieu-nguyen/smoke/011",
+    "hoa-phuong-lieu-nguyen/smoke/012",
+    "hoa-phuong-lieu-nguyen/smoke/013",
+    "hoa-phuong-lieu-nguyen/smoke/014",
+    "hoa-phuong-lieu-nguyen/smoke/015"
+   ],
+   "fps": 16,
+   "alphaClip": true,
+   "blend": "normal",
+   "fadeIn": 0.1,
+   "fadeOut": 0.5
+  },
+  {
+   "id": "ember-rise",
+   "type": "particles",
+   "owner": "devin",
+   "layer": "Actor_Socket",
+   "beat": "impact",
+   "durationMs": 1300,
+   "socket": "target_feet",
+   "cells": [
+    "hoa-phuong-lieu-nguyen/ember/000",
+    "hoa-phuong-lieu-nguyen/ember/001",
+    "hoa-phuong-lieu-nguyen/ember/002"
+   ],
+   "count": 28,
+   "motion": "rise",
+   "radiusPx": [
+    30,
+    150
+   ],
+   "heightPx": [
+    10,
+    180
+   ],
+   "scale": [
+    0.4,
+    0.1
+   ],
+   "ease": "quad",
+   "stagger": 0.4,
+   "jitter": 1.2,
+   "fps": 20,
+   "tint": 16742938,
+   "fadeOut": 0.5
+  }
+ ],
+ "audio": {
+  "cues": [
+   {
+    "id": "hoa-gather",
+    "event": "telegraph",
+    "offsetMs": 0,
+    "syncAnchorMs": 10
+   },
+   {
+    "id": "hoa-cry",
+    "event": "release",
+    "offsetMs": 0,
+    "syncAnchorMs": 10
+   },
+   {
+    "id": "hoa-blast",
+    "event": "contact",
+    "offsetMs": 0,
+    "syncAnchorMs": 10
+   },
+   {
+    "id": "hoa-crackle",
+    "event": "dissipate",
+    "offsetMs": 0,
+    "syncAnchorMs": 10
+   }
+  ]
+ },
+ "vram": {
+  "budgetBytes": 22500000,
+  "pages": [
+   {
+    "id": "p0",
+    "width": 2048,
+    "height": 1024
+   },
+   {
+    "id": "p1",
+    "width": 2048,
+    "height": 1024
+   },
+   {
+    "id": "p2",
+    "width": 1024,
+    "height": 1024
+   },
+   {
+    "id": "p3",
+    "width": 512,
+    "height": 512
+   }
+  ]
+ },
+ "notes": [
+  "PROPOSAL (Nhon to confirm): hit-stop 160 ms, shake 9 px / 280 ms cubic, beats 800/640/160/480/1000 ms, VRAM plan 22,020,096 B.",
+  "Devin: wing-trail + core-trail ribbons (homing-bezier, HR-6.3), ember motion, fire-ring, flash.",
+  "Dot: phoenix body 8 headings x 12 f (loop), sphere shockwave 12 f, burn decal 10 f, smoke 16 f, ember cells (3). Palette #fff3c4 / #ff7a1a / #7a2410."
+ ]
+}

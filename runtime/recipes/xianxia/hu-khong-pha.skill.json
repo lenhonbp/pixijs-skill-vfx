@@ -1,0 +1,303 @@
+{
+ "format": "lenhon-skill",
+ "version": 1,
+ "id": "hu-khong-pha",
+ "name": {
+  "vi": "Hư Không Phá",
+  "en": "Void Breaker"
+ },
+ "element": "phong",
+ "tier": "ultimate",
+ "beats": {
+  "telegraph": 1100,
+  "release": 200,
+  "hold": 220,
+  "impact": 560,
+  "dissipate": 900
+ },
+ "hitStopMs": 220,
+ "shake": {
+  "ampPx": 11,
+  "decayMs": 340,
+  "ease": "cubic"
+ },
+ "path": {
+  "kind": "instant-beam"
+ },
+ "casts": 4,
+ "modules": [
+  {
+   "id": "vacuum-vortex",
+   "type": "particles",
+   "owner": "devin",
+   "layer": "Actor_Socket",
+   "beat": "telegraph",
+   "startMs": 150,
+   "durationMs": 950,
+   "socket": "target_chest",
+   "cells": [
+    "hu-khong-pha/mote/000",
+    "hu-khong-pha/mote/001",
+    "hu-khong-pha/mote/002"
+   ],
+   "count": 32,
+   "motion": "orbit",
+   "radiusPx": [
+    240,
+    16
+   ],
+   "heightPx": [
+    0,
+    0
+   ],
+   "turns": 2,
+   "scale": [
+    0.5,
+    0.1
+   ],
+   "ease": "cubic",
+   "stagger": 0.5,
+   "jitter": 0.5,
+   "rotate": "velocity",
+   "tint": 12632319,
+   "fadeIn": 0.2,
+   "fadeOut": 0.2,
+   "onHit": false
+  },
+  {
+   "id": "implode-ring",
+   "type": "ring",
+   "owner": "devin",
+   "layer": "Ground_Decal",
+   "beat": "telegraph",
+   "startMs": 300,
+   "durationMs": 800,
+   "socket": "target_feet",
+   "segments": 64,
+   "radiusPx": [
+    280,
+    30
+   ],
+   "thicknessPx": [
+    6,
+    26
+   ],
+   "ease": "cubic",
+   "tint": 6893055,
+   "blend": "add",
+   "fadeIn": 0.3,
+   "fadeOut": 0.1,
+   "onHit": false
+  },
+  {
+   "id": "rift-cut",
+   "type": "bolt",
+   "owner": "devin",
+   "layer": "Actor_Socket",
+   "beat": "release",
+   "durationMs": 420,
+   "socket": "caster_chest",
+   "to": "target_chest",
+   "depth": 4,
+   "roughPx": 10,
+   "widthPx": 10,
+   "branches": 4,
+   "flickerMs": 66,
+   "tint": 16777215,
+   "blend": "add",
+   "fadeOut": 0.5,
+   "onHit": false
+  },
+  {
+   "id": "void-blackout",
+   "type": "flash",
+   "owner": "devin",
+   "layer": "Screen_FX",
+   "beat": "hold",
+   "clock": "cast",
+   "durationMs": 220,
+   "socket": "viewport_center",
+   "peak": 0.55,
+   "tint": 658964,
+   "blend": "normal",
+   "fadeIn": 0.15
+  },
+  {
+   "id": "void-shatter",
+   "type": "flipbook",
+   "owner": "dot",
+   "layer": "Actor_Socket",
+   "beat": "impact",
+   "durationMs": 540,
+   "socket": "target_chest",
+   "kind": "impact-burst",
+   "source": "blender-cycles",
+   "cells": [
+    "hu-khong-pha/shatter-{dir}/000",
+    "hu-khong-pha/shatter-{dir}/001",
+    "hu-khong-pha/shatter-{dir}/002",
+    "hu-khong-pha/shatter-{dir}/003",
+    "hu-khong-pha/shatter-{dir}/004",
+    "hu-khong-pha/shatter-{dir}/005",
+    "hu-khong-pha/shatter-{dir}/006",
+    "hu-khong-pha/shatter-{dir}/007",
+    "hu-khong-pha/shatter-{dir}/008",
+    "hu-khong-pha/shatter-{dir}/009",
+    "hu-khong-pha/shatter-{dir}/010",
+    "hu-khong-pha/shatter-{dir}/011",
+    "hu-khong-pha/shatter-{dir}/012",
+    "hu-khong-pha/shatter-{dir}/013"
+   ],
+   "fps": 26,
+   "alphaClip": true,
+   "blend": "add",
+   "fadeOut": 0.3
+  },
+  {
+   "id": "space-wave",
+   "type": "ring",
+   "owner": "devin",
+   "layer": "Actor_Socket",
+   "beat": "impact",
+   "durationMs": 420,
+   "socket": "target_chest",
+   "segments": 72,
+   "radiusPx": [
+    20,
+    320
+   ],
+   "thicknessPx": [
+    40,
+    4
+   ],
+   "ease": "cubic",
+   "plane": "screen",
+   "tint": 12632319,
+   "blend": "add",
+   "fadeOut": 0.6
+  },
+  {
+   "id": "glass-shards",
+   "type": "particles",
+   "owner": "devin",
+   "layer": "Actor_Socket",
+   "beat": "impact",
+   "durationMs": 900,
+   "socket": "target_chest",
+   "cells": [
+    "hu-khong-pha/shard/000",
+    "hu-khong-pha/shard/001",
+    "hu-khong-pha/shard/002",
+    "hu-khong-pha/shard/003"
+   ],
+   "count": 24,
+   "motion": "burst",
+   "radiusPx": [
+    10,
+    200
+   ],
+   "heightPx": [
+    0,
+    -60
+   ],
+   "arcPx": 60,
+   "scale": [
+    0.5,
+    0.3
+   ],
+   "ease": "cubic",
+   "jitter": 0.6,
+   "rotate": "spin",
+   "spinTurns": 3,
+   "fadeOut": 0.4,
+   "blend": "normal"
+  },
+  {
+   "id": "void-smoke",
+   "type": "flipbook",
+   "owner": "dot",
+   "layer": "Actor_Socket",
+   "beat": "dissipate",
+   "durationMs": 880,
+   "socket": "target_chest",
+   "kind": "smoke",
+   "source": "blender-cycles",
+   "cells": [
+    "hu-khong-pha/smoke/000",
+    "hu-khong-pha/smoke/001",
+    "hu-khong-pha/smoke/002",
+    "hu-khong-pha/smoke/003",
+    "hu-khong-pha/smoke/004",
+    "hu-khong-pha/smoke/005",
+    "hu-khong-pha/smoke/006",
+    "hu-khong-pha/smoke/007",
+    "hu-khong-pha/smoke/008",
+    "hu-khong-pha/smoke/009",
+    "hu-khong-pha/smoke/010",
+    "hu-khong-pha/smoke/011",
+    "hu-khong-pha/smoke/012",
+    "hu-khong-pha/smoke/013",
+    "hu-khong-pha/smoke/014",
+    "hu-khong-pha/smoke/015"
+   ],
+   "fps": 18,
+   "alphaClip": true,
+   "blend": "normal",
+   "fadeIn": 0.1,
+   "fadeOut": 0.5
+  }
+ ],
+ "audio": {
+  "cues": [
+   {
+    "id": "hu-suck",
+    "event": "telegraph",
+    "offsetMs": 0,
+    "syncAnchorMs": 10
+   },
+   {
+    "id": "hu-cut",
+    "event": "release",
+    "offsetMs": 0,
+    "syncAnchorMs": 10
+   },
+   {
+    "id": "hu-silence-break",
+    "event": "impact",
+    "offsetMs": 0,
+    "syncAnchorMs": 10
+   },
+   {
+    "id": "hu-tail",
+    "event": "dissipate",
+    "offsetMs": 0,
+    "syncAnchorMs": 10
+   }
+  ]
+ },
+ "vram": {
+  "budgetBytes": 22500000,
+  "pages": [
+   {
+    "id": "p0",
+    "width": 2048,
+    "height": 1024
+   },
+   {
+    "id": "p1",
+    "width": 2048,
+    "height": 1024
+   },
+   {
+    "id": "p2",
+    "width": 1024,
+    "height": 1024
+   }
+  ]
+ },
+ "notes": [
+  "PROPOSAL (Nhon to confirm): hit-stop 220 ms (inside the 250 ms ceiling), shake 11 px / 340 ms cubic, beats 1100/200/220/560/900 ms, VRAM plan 20,971,520 B.",
+  "The contact is silent (blackout); the boom cue is on the freeze release (event impact), so the hit reads as space snapping back.",
+  "Devin: vacuum-vortex, implode-ring, rift-cut bolt, space-wave ring, glass-shards motion, blackout. Dot: shatter 8 headings x 14 f, smoke 16 f, mote (3), shard (4) cells. Palette #c0c0ff / #692dff / #0a0e14."
+ ]
+}

@@ -1,0 +1,334 @@
+{
+ "format": "lenhon-skill",
+ "version": 1,
+ "id": "bang-phong-tuyet-vuc",
+ "name": {
+  "vi": "Băng Phong Tuyệt Vực",
+  "en": "Frozen Abyss Gale"
+ },
+ "element": "bang",
+ "tier": "ultimate",
+ "beats": {
+  "telegraph": 1000,
+  "release": 420,
+  "hold": 180,
+  "impact": 520,
+  "dissipate": 900
+ },
+ "hitStopMs": 180,
+ "shake": {
+  "ampPx": 6,
+  "decayMs": 300,
+  "ease": "quad"
+ },
+ "path": {
+  "kind": "ballistic",
+  "apexPx": 140,
+  "launchHeightPx": 20
+ },
+ "casts": 4,
+ "modules": [
+  {
+   "id": "frost-circle",
+   "type": "ring",
+   "owner": "devin",
+   "layer": "Ground_Decal",
+   "beat": "telegraph",
+   "durationMs": 1000,
+   "socket": "target_feet",
+   "segments": 72,
+   "radiusPx": [
+    260,
+    150
+   ],
+   "thicknessPx": [
+    4,
+    14
+   ],
+   "ease": "quad",
+   "tint": 10875900,
+   "blend": "add",
+   "fadeIn": 0.3,
+   "fadeOut": 0.1,
+   "onHit": false
+  },
+  {
+   "id": "gale-motes",
+   "type": "particles",
+   "owner": "devin",
+   "layer": "Actor_Socket",
+   "beat": "telegraph",
+   "startMs": 300,
+   "durationMs": 700,
+   "socket": "caster_chest",
+   "cells": [
+    "bang-phong-tuyet-vuc/mote/000",
+    "bang-phong-tuyet-vuc/mote/001"
+   ],
+   "count": 20,
+   "motion": "orbit",
+   "radiusPx": [
+    90,
+    24
+   ],
+   "heightPx": [
+    -10,
+    20
+   ],
+   "turns": -1.5,
+   "scale": [
+    0.45,
+    0.2
+   ],
+   "stagger": 0.6,
+   "jitter": 0.8,
+   "rotate": "spin",
+   "spinTurns": 2,
+   "tint": 10875900,
+   "fadeIn": 0.25,
+   "fadeOut": 0.3
+  },
+  {
+   "id": "orb-trail",
+   "type": "ribbon",
+   "owner": "devin",
+   "layer": "Actor_Socket",
+   "beat": "release",
+   "durationMs": 420,
+   "socket": "path_head",
+   "points": 20,
+   "widthPx": 26,
+   "source": "path",
+   "tint": 10875900,
+   "blend": "add",
+   "fadeOut": 0.15,
+   "onHit": false
+  },
+  {
+   "id": "orb-core",
+   "type": "particles",
+   "owner": "devin",
+   "layer": "Actor_Socket",
+   "beat": "release",
+   "durationMs": 420,
+   "socket": "path_head",
+   "cells": [
+    "bang-phong-tuyet-vuc/orb/000",
+    "bang-phong-tuyet-vuc/orb/001",
+    "bang-phong-tuyet-vuc/orb/002",
+    "bang-phong-tuyet-vuc/orb/003"
+   ],
+   "count": 1,
+   "motion": "fixed",
+   "radiusPx": [
+    0,
+    0
+   ],
+   "scale": [
+    0.8,
+    0.8
+   ],
+   "fps": 20,
+   "fadeIn": 0.1,
+   "fadeOut": 0.05,
+   "blend": "add",
+   "onHit": false
+  },
+  {
+   "id": "contact-flash",
+   "type": "flash",
+   "owner": "devin",
+   "layer": "Screen_FX",
+   "beat": "hold",
+   "clock": "cast",
+   "durationMs": 120,
+   "socket": "viewport_center",
+   "peak": 0.6,
+   "tint": 14286847
+  },
+  {
+   "id": "shatter",
+   "type": "flipbook",
+   "owner": "dot",
+   "layer": "Actor_Socket",
+   "beat": "impact",
+   "durationMs": 500,
+   "socket": "target_chest",
+   "kind": "shockwave",
+   "source": "blender-cycles",
+   "cells": [
+    "bang-phong-tuyet-vuc/shatter-{dir}/000",
+    "bang-phong-tuyet-vuc/shatter-{dir}/001",
+    "bang-phong-tuyet-vuc/shatter-{dir}/002",
+    "bang-phong-tuyet-vuc/shatter-{dir}/003",
+    "bang-phong-tuyet-vuc/shatter-{dir}/004",
+    "bang-phong-tuyet-vuc/shatter-{dir}/005",
+    "bang-phong-tuyet-vuc/shatter-{dir}/006",
+    "bang-phong-tuyet-vuc/shatter-{dir}/007",
+    "bang-phong-tuyet-vuc/shatter-{dir}/008",
+    "bang-phong-tuyet-vuc/shatter-{dir}/009",
+    "bang-phong-tuyet-vuc/shatter-{dir}/010",
+    "bang-phong-tuyet-vuc/shatter-{dir}/011",
+    "bang-phong-tuyet-vuc/shatter-{dir}/012",
+    "bang-phong-tuyet-vuc/shatter-{dir}/013"
+   ],
+   "fps": 28,
+   "alphaClip": true,
+   "blend": "add",
+   "fadeOut": 0.3
+  },
+  {
+   "id": "ice-spikes",
+   "type": "particles",
+   "owner": "devin",
+   "layer": "Actor_Socket",
+   "beat": "impact",
+   "durationMs": 1100,
+   "socket": "target_feet",
+   "cells": [
+    "bang-phong-tuyet-vuc/spike/000",
+    "bang-phong-tuyet-vuc/spike/001",
+    "bang-phong-tuyet-vuc/spike/002",
+    "bang-phong-tuyet-vuc/spike/003"
+   ],
+   "count": 12,
+   "motion": "burst",
+   "radiusPx": [
+    20,
+    120
+   ],
+   "heightPx": [
+    0,
+    0
+   ],
+   "scale": [
+    0.2,
+    0.9
+   ],
+   "ease": "back",
+   "stagger": 0.25,
+   "jitter": 0.4,
+   "rotate": "none",
+   "fadeIn": 0.05,
+   "fadeOut": 0.25,
+   "blend": "normal"
+  },
+  {
+   "id": "frost-decal",
+   "type": "flipbook",
+   "owner": "dot",
+   "layer": "Ground_Decal",
+   "beat": "impact",
+   "durationMs": 1400,
+   "socket": "target_feet",
+   "kind": "ground-decal",
+   "source": "blender-cycles",
+   "cells": [
+    "bang-phong-tuyet-vuc/frost-decal/000",
+    "bang-phong-tuyet-vuc/frost-decal/001",
+    "bang-phong-tuyet-vuc/frost-decal/002",
+    "bang-phong-tuyet-vuc/frost-decal/003",
+    "bang-phong-tuyet-vuc/frost-decal/004",
+    "bang-phong-tuyet-vuc/frost-decal/005",
+    "bang-phong-tuyet-vuc/frost-decal/006",
+    "bang-phong-tuyet-vuc/frost-decal/007"
+   ],
+   "fps": 12,
+   "alphaClip": true,
+   "blend": "normal",
+   "fadeOut": 0.4
+  },
+  {
+   "id": "cold-mist",
+   "type": "flipbook",
+   "owner": "dot",
+   "layer": "Actor_Socket",
+   "beat": "dissipate",
+   "durationMs": 880,
+   "socket": "target_feet",
+   "offset": [
+    0,
+    0,
+    20
+   ],
+   "kind": "smoke",
+   "source": "blender-cycles",
+   "cells": [
+    "bang-phong-tuyet-vuc/mist/000",
+    "bang-phong-tuyet-vuc/mist/001",
+    "bang-phong-tuyet-vuc/mist/002",
+    "bang-phong-tuyet-vuc/mist/003",
+    "bang-phong-tuyet-vuc/mist/004",
+    "bang-phong-tuyet-vuc/mist/005",
+    "bang-phong-tuyet-vuc/mist/006",
+    "bang-phong-tuyet-vuc/mist/007",
+    "bang-phong-tuyet-vuc/mist/008",
+    "bang-phong-tuyet-vuc/mist/009",
+    "bang-phong-tuyet-vuc/mist/010",
+    "bang-phong-tuyet-vuc/mist/011",
+    "bang-phong-tuyet-vuc/mist/012",
+    "bang-phong-tuyet-vuc/mist/013",
+    "bang-phong-tuyet-vuc/mist/014",
+    "bang-phong-tuyet-vuc/mist/015"
+   ],
+   "fps": 18,
+   "alphaClip": true,
+   "blend": "normal",
+   "fadeIn": 0.1,
+   "fadeOut": 0.5
+  }
+ ],
+ "audio": {
+  "cues": [
+   {
+    "id": "bang-gather",
+    "event": "telegraph",
+    "offsetMs": 0,
+    "syncAnchorMs": 10
+   },
+   {
+    "id": "bang-throw",
+    "event": "release",
+    "offsetMs": 0,
+    "syncAnchorMs": 10
+   },
+   {
+    "id": "bang-shatter",
+    "event": "contact",
+    "offsetMs": 0,
+    "syncAnchorMs": 10
+   },
+   {
+    "id": "bang-creak",
+    "event": "dissipate",
+    "offsetMs": 0,
+    "syncAnchorMs": 10
+   }
+  ]
+ },
+ "vram": {
+  "budgetBytes": 22500000,
+  "pages": [
+   {
+    "id": "p0",
+    "width": 2048,
+    "height": 1024
+   },
+   {
+    "id": "p1",
+    "width": 2048,
+    "height": 1024
+   },
+   {
+    "id": "p2",
+    "width": 1024,
+    "height": 1024
+   }
+  ]
+ },
+ "notes": [
+  "PROPOSAL (Nhon to confirm): hit-stop 180 ms, shake 6 px / 300 ms quad, beats 1000/420/180/520/900 ms, VRAM plan 20,971,520 B.",
+  "Devin: frost-circle ring, gale-motes, orb-trail ribbon (ballistic path, HR-5.3), orb motion, ice-spike burst motion, flash.",
+  "Dot: mote (2), orb (4), spike (4) cells; shatter 8 headings x 14 f; frost decal 8 f; mist 16 f. Palette #a5f3fc / #e0f7ff."
+ ]
+}

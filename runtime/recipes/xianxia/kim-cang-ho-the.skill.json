@@ -1,0 +1,261 @@
+{
+ "format": "lenhon-skill",
+ "version": 1,
+ "id": "kim-cang-ho-the",
+ "name": {
+  "vi": "Kim Cang Hộ Thể",
+  "en": "Vajra Body Guard"
+ },
+ "element": "kim",
+ "tier": "light",
+ "beats": {
+  "telegraph": 500,
+  "release": 260,
+  "hold": 50,
+  "impact": 300,
+  "dissipate": 1500
+ },
+ "hitStopMs": 50,
+ "shake": {
+  "ampPx": 4,
+  "decayMs": 150,
+  "ease": "quad"
+ },
+ "path": {
+  "kind": "instant-beam"
+ },
+ "casts": 8,
+ "modules": [
+  {
+   "id": "vajra-sigil",
+   "type": "flipbook",
+   "owner": "dot",
+   "layer": "Ground_Decal",
+   "beat": "telegraph",
+   "durationMs": 760,
+   "socket": "caster_feet",
+   "kind": "charge-sigil",
+   "source": "blender-cycles",
+   "cells": [
+    "kim-cang-ho-the/sigil/000",
+    "kim-cang-ho-the/sigil/001",
+    "kim-cang-ho-the/sigil/002",
+    "kim-cang-ho-the/sigil/003",
+    "kim-cang-ho-the/sigil/004",
+    "kim-cang-ho-the/sigil/005",
+    "kim-cang-ho-the/sigil/006",
+    "kim-cang-ho-the/sigil/007",
+    "kim-cang-ho-the/sigil/008",
+    "kim-cang-ho-the/sigil/009"
+   ],
+   "fps": 20,
+   "loop": true,
+   "alphaClip": true,
+   "blend": "add",
+   "fadeIn": 0.2,
+   "fadeOut": 0.2
+  },
+  {
+   "id": "bell-drop",
+   "type": "particles",
+   "owner": "devin",
+   "layer": "Actor_Socket",
+   "beat": "release",
+   "durationMs": 260,
+   "socket": "caster_feet",
+   "cells": [
+    "kim-cang-ho-the/bell/000"
+   ],
+   "count": 1,
+   "motion": "fall",
+   "radiusPx": [
+    0,
+    0
+   ],
+   "heightPx": [
+    300,
+    0
+   ],
+   "scale": [
+    1,
+    1
+   ],
+   "ease": "linear",
+   "fadeIn": 0.15,
+   "fadeOut": 0,
+   "blend": "normal",
+   "onHit": false
+  },
+  {
+   "id": "contact-flash",
+   "type": "flash",
+   "owner": "devin",
+   "layer": "Screen_FX",
+   "beat": "hold",
+   "clock": "cast",
+   "durationMs": 60,
+   "socket": "viewport_center",
+   "peak": 0.35,
+   "tint": 16769162
+  },
+  {
+   "id": "bell-ring",
+   "type": "ring",
+   "owner": "devin",
+   "layer": "Ground_Decal",
+   "beat": "impact",
+   "durationMs": 300,
+   "socket": "caster_feet",
+   "segments": 64,
+   "radiusPx": [
+    40,
+    170
+   ],
+   "thicknessPx": [
+    22,
+    4
+   ],
+   "ease": "cubic",
+   "tint": 16769162,
+   "blend": "add",
+   "fadeOut": 0.6
+  },
+  {
+   "id": "sparks",
+   "type": "particles",
+   "owner": "devin",
+   "layer": "Actor_Socket",
+   "beat": "impact",
+   "durationMs": 300,
+   "socket": "caster_feet",
+   "offset": [
+    0,
+    0,
+    10
+   ],
+   "cells": [
+    "kim-cang-ho-the/spark/000",
+    "kim-cang-ho-the/spark/001"
+   ],
+   "count": 16,
+   "motion": "burst",
+   "radiusPx": [
+    50,
+    140
+   ],
+   "heightPx": [
+    0,
+    12
+   ],
+   "arcPx": 30,
+   "scale": [
+    0.4,
+    0.15
+   ],
+   "ease": "quad",
+   "jitter": 0.4,
+   "rotate": "velocity",
+   "tint": 16769162,
+   "fadeOut": 0.5
+  },
+  {
+   "id": "bell-aura",
+   "type": "flipbook",
+   "owner": "dot",
+   "layer": "Actor_Socket",
+   "beat": "impact",
+   "durationMs": 1800,
+   "socket": "caster_feet",
+   "kind": "aura-loop",
+   "source": "blender-cycles",
+   "cells": [
+    "kim-cang-ho-the/bell-aura/000",
+    "kim-cang-ho-the/bell-aura/001",
+    "kim-cang-ho-the/bell-aura/002",
+    "kim-cang-ho-the/bell-aura/003",
+    "kim-cang-ho-the/bell-aura/004",
+    "kim-cang-ho-the/bell-aura/005",
+    "kim-cang-ho-the/bell-aura/006",
+    "kim-cang-ho-the/bell-aura/007",
+    "kim-cang-ho-the/bell-aura/008",
+    "kim-cang-ho-the/bell-aura/009",
+    "kim-cang-ho-the/bell-aura/010",
+    "kim-cang-ho-the/bell-aura/011",
+    "kim-cang-ho-the/bell-aura/012",
+    "kim-cang-ho-the/bell-aura/013",
+    "kim-cang-ho-the/bell-aura/014",
+    "kim-cang-ho-the/bell-aura/015"
+   ],
+   "fps": 16,
+   "loop": true,
+   "alphaClip": true,
+   "blend": "add",
+   "fadeIn": 0,
+   "fadeOut": 0.25
+  },
+  {
+   "id": "guard-orbit",
+   "type": "ribbon",
+   "owner": "devin",
+   "layer": "Actor_Socket",
+   "beat": "impact",
+   "durationMs": 1800,
+   "socket": "caster_feet",
+   "points": 24,
+   "widthPx": 10,
+   "source": "orbit",
+   "radiusPx": 70,
+   "turns": 3,
+   "heightPx": [
+    20,
+    90
+   ],
+   "tint": 16769162,
+   "blend": "add",
+   "fadeIn": 0.1,
+   "fadeOut": 0.3
+  }
+ ],
+ "audio": {
+  "cues": [
+   {
+    "id": "kim-chant",
+    "event": "telegraph",
+    "offsetMs": 0,
+    "syncAnchorMs": 10
+   },
+   {
+    "id": "kim-bell",
+    "event": "contact",
+    "offsetMs": 0,
+    "syncAnchorMs": 10
+   },
+   {
+    "id": "kim-hum",
+    "event": "impact",
+    "offsetMs": 0,
+    "syncAnchorMs": 10
+   }
+  ]
+ },
+ "vram": {
+  "budgetBytes": 22500000,
+  "pages": [
+   {
+    "id": "p0",
+    "width": 2048,
+    "height": 1024
+   },
+   {
+    "id": "p1",
+    "width": 1024,
+    "height": 1024
+   }
+  ]
+ },
+ "notes": [
+  "PROPOSAL (Nhon to confirm): self-buff, light hit-stop 50 ms at the bell landing, shake 4 px / 150 ms quad, beats 500/260/50/300/1500 ms, VRAM plan 12,582,912 B.",
+  "Cast with target = caster (input target x/y = caster x/y). Devin: bell-drop motion, bell-ring, sparks, guard-orbit ribbon, flash.",
+  "Dot: sigil 10 f, bell cell (1, symmetric so not directional), bell-aura loop 16 f, spark cells (2). Palette #ffe08a -> #ffffff."
+ ]
+}

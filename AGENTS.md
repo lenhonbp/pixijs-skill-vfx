@@ -10,6 +10,7 @@ matches the work before you change anything. The rules live in those files; this
 | review or merge any change, or need a gate threshold, command or the verdict format | [docs/studio/gates.md](docs/studio/gates.md) |
 | need to know who owns a task, a gate or a hand-off, or which repository holds what | [docs/studio/roles.md](docs/studio/roles.md) |
 | write a new skill, add its allocation gate scenario, or run the bench | [docs/studio/new-skill.md](docs/studio/new-skill.md) |
+| spawn a skill from metadata (recipe JSON / `.vfxb`), or build one of the five xianxia skills | [docs/studio/skill-factory.md](docs/studio/skill-factory.md), [docs/studio/xianxia-preflight.md](docs/studio/xianxia-preflight.md) |
 | touch per-frame skill code, `runtime/src/zero-gc.ts`, the lint or the allocation gate | [docs/zero-gc-pixi-helper.md](docs/zero-gc-pixi-helper.md) |
 | read past zero-GC bench results | [benchmarks/](benchmarks/) |
 | change the iso camera, ground squash, directions or the map handoff | [docs/iso-map-contract.md](docs/iso-map-contract.md) |
@@ -48,6 +49,7 @@ matches the work before you change anything. The rules live in those files; this
 npm run typecheck                 # runtime, examples, gate scenarios, showcase
 npm run check:docs                # docs present, iso contract numbers, links in this index
 npm run check:zero-gc             # helper unit tests (incl. real-Pixi parity) + hot-region lint
+npm run check:skill-factory       # recipe rules, timeline, audio schedule, .vfxb round-trip
 npm run gate:zero-gc -- --verbose # allocation gate, every scenario, 1/3/8 casts
 npm run gate:zero-gc -- van-kiem --flags polish
 ```

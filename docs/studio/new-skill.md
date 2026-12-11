@@ -3,6 +3,10 @@
 The path from an empty file to a verdict for a new PixiJS 8 skill. The helper's design, API and measurements are in
 `docs/zero-gc-pixi-helper.md`; this page is the order of work and what CI does by itself. Runtime owner: Devin.
 
+A skill made only of the factory's module types (particles, ribbon, bolt, ring, flash, baked flipbook) needs no code:
+write a recipe and follow [xianxia-preflight.md](xianxia-preflight.md) instead. This page is for a skill that needs its
+own runtime code.
+
 ## 0. Before code
 
 - A preflight spec exists for the skill (Claude Duet): beats and their ms, baked parts and their sockets, the VRAM figure

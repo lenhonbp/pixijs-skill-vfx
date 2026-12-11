@@ -1,0 +1,302 @@
+{
+ "format": "lenhon-skill",
+ "version": 1,
+ "id": "loi-kiem-tram",
+ "name": {
+  "vi": "Lôi Kiếm Trảm",
+  "en": "Thunder Sword Slash"
+ },
+ "element": "loi",
+ "tier": "ultimate",
+ "beats": {
+  "telegraph": 900,
+  "release": 80,
+  "hold": 130,
+  "impact": 420,
+  "dissipate": 560
+ },
+ "hitStopMs": 130,
+ "shake": {
+  "ampPx": 8,
+  "decayMs": 220,
+  "ease": "cubic"
+ },
+ "path": {
+  "kind": "instant-beam"
+ },
+ "casts": 4,
+ "skyPx": 300,
+ "modules": [
+  {
+   "id": "charge-sigil",
+   "type": "flipbook",
+   "owner": "dot",
+   "layer": "Ground_Decal",
+   "beat": "telegraph",
+   "durationMs": 900,
+   "socket": "caster_feet",
+   "fadeIn": 0.15,
+   "fadeOut": 0.2,
+   "kind": "charge-sigil",
+   "source": "blender-cycles",
+   "cells": [
+    "loi-kiem-tram/charge-sigil/000",
+    "loi-kiem-tram/charge-sigil/001",
+    "loi-kiem-tram/charge-sigil/002",
+    "loi-kiem-tram/charge-sigil/003",
+    "loi-kiem-tram/charge-sigil/004",
+    "loi-kiem-tram/charge-sigil/005",
+    "loi-kiem-tram/charge-sigil/006",
+    "loi-kiem-tram/charge-sigil/007",
+    "loi-kiem-tram/charge-sigil/008",
+    "loi-kiem-tram/charge-sigil/009",
+    "loi-kiem-tram/charge-sigil/010",
+    "loi-kiem-tram/charge-sigil/011"
+   ],
+   "fps": 24,
+   "loop": true,
+   "alphaClip": true,
+   "blend": "add"
+  },
+  {
+   "id": "charge-sparks",
+   "type": "particles",
+   "owner": "devin",
+   "layer": "Actor_Socket",
+   "beat": "telegraph",
+   "startMs": 200,
+   "durationMs": 700,
+   "socket": "caster_chest",
+   "cells": [
+    "loi-kiem-tram/spark/000",
+    "loi-kiem-tram/spark/001",
+    "loi-kiem-tram/spark/002"
+   ],
+   "count": 18,
+   "motion": "orbit",
+   "radiusPx": [
+    70,
+    18
+   ],
+   "heightPx": [
+    0,
+    30
+   ],
+   "turns": 1.25,
+   "scale": [
+    0.5,
+    0.25
+   ],
+   "stagger": 0.5,
+   "jitter": 0.6,
+   "fps": 24,
+   "rotate": "radial",
+   "tint": 11056383,
+   "fadeIn": 0.2,
+   "fadeOut": 0.3
+  },
+  {
+   "id": "sky-strike",
+   "type": "bolt",
+   "owner": "devin",
+   "layer": "Actor_Socket",
+   "beat": "release",
+   "durationMs": 380,
+   "clock": "anim",
+   "socket": "sky_above_target",
+   "to": "target_chest",
+   "depth": 6,
+   "roughPx": 46,
+   "widthPx": 24,
+   "branches": 3,
+   "flickerMs": 33,
+   "tint": 11056383,
+   "blend": "add",
+   "fadeOut": 0.45,
+   "onHit": false
+  },
+  {
+   "id": "sky-core",
+   "type": "bolt",
+   "owner": "devin",
+   "layer": "Actor_Socket",
+   "beat": "release",
+   "durationMs": 300,
+   "socket": "sky_above_target",
+   "to": "target_chest",
+   "depth": 5,
+   "roughPx": 30,
+   "widthPx": 8,
+   "branches": 0,
+   "flickerMs": 33,
+   "tint": 16777215,
+   "blend": "add",
+   "fadeOut": 0.5,
+   "onHit": false
+  },
+  {
+   "id": "contact-flash",
+   "type": "flash",
+   "owner": "devin",
+   "layer": "Screen_FX",
+   "beat": "hold",
+   "clock": "cast",
+   "durationMs": 96,
+   "socket": "viewport_center",
+   "peak": 0.8,
+   "tint": 13160703,
+   "fadeIn": 0.1
+  },
+  {
+   "id": "socket-burst",
+   "type": "flipbook",
+   "owner": "dot",
+   "layer": "Actor_Socket",
+   "beat": "impact",
+   "durationMs": 400,
+   "socket": "target_chest",
+   "kind": "impact-burst",
+   "source": "blender-cycles",
+   "cells": [
+    "loi-kiem-tram/socket-burst-{dir}/000",
+    "loi-kiem-tram/socket-burst-{dir}/001",
+    "loi-kiem-tram/socket-burst-{dir}/002",
+    "loi-kiem-tram/socket-burst-{dir}/003",
+    "loi-kiem-tram/socket-burst-{dir}/004",
+    "loi-kiem-tram/socket-burst-{dir}/005",
+    "loi-kiem-tram/socket-burst-{dir}/006",
+    "loi-kiem-tram/socket-burst-{dir}/007",
+    "loi-kiem-tram/socket-burst-{dir}/008",
+    "loi-kiem-tram/socket-burst-{dir}/009",
+    "loi-kiem-tram/socket-burst-{dir}/010",
+    "loi-kiem-tram/socket-burst-{dir}/011"
+   ],
+   "fps": 30,
+   "alphaClip": true,
+   "blend": "add",
+   "fadeOut": 0.25
+  },
+  {
+   "id": "ground-shock",
+   "type": "ring",
+   "owner": "devin",
+   "layer": "Ground_Decal",
+   "beat": "impact",
+   "durationMs": 360,
+   "socket": "target_feet",
+   "segments": 64,
+   "radiusPx": [
+    24,
+    230
+   ],
+   "thicknessPx": [
+    36,
+    6
+   ],
+   "ease": "cubic",
+   "tint": 3812010,
+   "blend": "add",
+   "fadeOut": 0.6
+  },
+  {
+   "id": "scorch",
+   "type": "flipbook",
+   "owner": "dot",
+   "layer": "Ground_Decal",
+   "beat": "impact",
+   "durationMs": 980,
+   "socket": "target_feet",
+   "kind": "ground-decal",
+   "source": "blender-cycles",
+   "cells": [
+    "loi-kiem-tram/scorch/000",
+    "loi-kiem-tram/scorch/001",
+    "loi-kiem-tram/scorch/002",
+    "loi-kiem-tram/scorch/003",
+    "loi-kiem-tram/scorch/004",
+    "loi-kiem-tram/scorch/005"
+   ],
+   "fps": 12,
+   "alphaClip": true,
+   "blend": "normal",
+   "fadeOut": 0.5
+  },
+  {
+   "id": "residual-arcs",
+   "type": "bolt",
+   "owner": "devin",
+   "layer": "Actor_Socket",
+   "beat": "dissipate",
+   "durationMs": 520,
+   "socket": "target_chest",
+   "to": "target_feet",
+   "offset": [
+    0,
+    0,
+    0
+   ],
+   "depth": 4,
+   "roughPx": 18,
+   "widthPx": 6,
+   "branches": 2,
+   "flickerMs": 50,
+   "tint": 11056383,
+   "blend": "add",
+   "fadeIn": 0.1,
+   "fadeOut": 0.6
+  }
+ ],
+ "audio": {
+  "cues": [
+   {
+    "id": "loi-charge",
+    "event": "telegraph",
+    "offsetMs": 0,
+    "syncAnchorMs": 10
+   },
+   {
+    "id": "loi-crack",
+    "event": "release",
+    "offsetMs": 0,
+    "syncAnchorMs": 10
+   },
+   {
+    "id": "loi-thunder",
+    "event": "contact",
+    "offsetMs": 0,
+    "syncAnchorMs": 10
+   },
+   {
+    "id": "loi-rumble",
+    "event": "dissipate",
+    "offsetMs": 0,
+    "syncAnchorMs": 10
+   }
+  ]
+ },
+ "vram": {
+  "budgetBytes": 22500000,
+  "pages": [
+   {
+    "id": "p0",
+    "width": 2048,
+    "height": 1024
+   },
+   {
+    "id": "p1",
+    "width": 2048,
+    "height": 1024
+   },
+   {
+    "id": "p2",
+    "width": 1024,
+    "height": 1024
+   }
+  ]
+ },
+ "notes": [
+  "PROPOSAL (Nhon to confirm): hit-stop 130 ms, shake 8 px / 220 ms cubic, beats 900/80/130/420/560 ms, SFX transient anchor 10 ms, VRAM plan 20,971,520 B.",
+  "Devin: sky-strike + sky-core + residual-arcs (midpoint displacement, HR-3.7), ground-shock ring, charge-sparks motion, contact flash.",
+  "Dot: charge-sigil (12 f), spark cells (3), socket-burst 8 headings x 12 f, scorch decal (6 f). Palette #a8b4ff / #3a2a9a / white core."
+ ]
+}
