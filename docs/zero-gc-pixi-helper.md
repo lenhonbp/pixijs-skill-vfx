@@ -127,6 +127,12 @@ slot from the frame: a call that only runs when a play ends is too rare for Turb
 compiles on its own later, mid-session, and the gate sees that compile once (the skill factory's Lôi Kiếm Trảm, 3.4 KB at
 3 casts, docs/studio/skill-factory.md section 3 rule 8). `IndexPool.releaseSlots(list, count)` is the same for a list.
 
+From a rarely called path (a cast), start a play with `begin(duration)` instead of `spawn()`: speed 1, a small-integer
+duration you pass, and no double read. `spawn()` reads duration and speed back out of the `input` Float64Array, and a
+rare path runs in the interpreter, where a double read out of a typed array can be a new heap number on every call (48 B
+per cast in the skill factory with V8's background compiler on, gate `--chromium-like`). Set the real duration from
+optimized code before the next `advance()`. Writing doubles into a typed array on that path is fine: reading them is not.
+
 ### FramePasses
 
 Runs a skill's passes from one call site, built once. With several targets the site is megamorphic, so V8 compiles each pass

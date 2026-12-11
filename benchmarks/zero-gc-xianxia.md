@@ -60,7 +60,38 @@ compile: no TurboFan, Maglev or deopt event touches `spawn` in the window, `--tr
 garbage (0 with `includeObjectsCollectedBy*GC: false`); `--no-flush-bytecode`, `--no-lazy-feedback-allocation`,
 `--no-enable-lazy-source-positions` and inlining `IndexPool.acquire` do not remove them; `spawn`'s inline caches settle
 once (`--log-ic`). A standalone `TimelinePool` in the interpreter allocates nothing. Moving `spawn` into `clock()` made it
-worse (every process). Cause not found yet: this row is open, not fixed. `--browser` (Chromium) decides.
+worse (every process). The cause and the fix are in the next section.
+
+### The `TimelinePool.spawn` row: cause and fix
+
+Cause: `SkillState.cast()` runs once per cast, so it and `spawn()` stay in the interpreter (V8 never optimizes a call that
+rare, rule 8). `spawn()` reads the duration and the speed back out of the `input` Float64Array, and there each double read
+can be a new heap number (48 B). Proof: with `spawn()` split into one small function per step (reads and range check,
+acquire, stores, live append), the samples landed only on the two steps that read `input`, and nowhere else.
+
+Fix: `TimelinePool.begin(duration)` starts a play with speed 1 and a small-integer duration, and reads no double.
+`SkillState.cast()` calls `begin(PENDING_MS)`; `setup()` already writes the real duration, from optimized code. Unit test
+in `runtime/test/zero-gc.test.mjs`; rule in docs/studio/skill-factory.md section 3 rule 8 and docs/zero-gc-pixi-helper.md.
+
+Results, same host (Node v22.23.5, V8 12.4.254.21-node.57, Pixi 8.23.0, this 4-core cloud container; workload 7,200
+frames after 30,000 warm-up frames, 1, 3 and 8 casts, sampling heap profiler including collected objects; gate unchanged):
+
+- Repro `xianxia-loi-kiem-tram xianxia-hu-khong-pha --chromium-like --casts 1,3 --runs 1`: before, a row of
+  1,400–5,900 B in almost every process; after, 0 B in all rows of 4 of 4 processes.
+- `--chromium-like --runs 3`, all five skills, xianxia-host, xianxia-host-residency, van-kiem and climax, 3 processes in
+  a row: 243 rows, 239 at 0 B. No row at `spawn` any more. Four rows hold one lump each, once in the window:
+  xianxia-loi-kiem-tram 2.498, xianxia-hu-khong-pha 0.694 and 0.472, climax 3.663 B/frame (climax is not changed by
+  this branch).
+- Default host `npm run gate:zero-gc -- --runs 2`, all 10 scenarios: 60 rows, all 0 B. `--flags whiff` on
+  loi-kiem-tram, host and host-residency: 9 rows, all 0 B.
+
+The four lumps are not per-frame allocation. Rerun with `--trace-opt --trace-deopt` and window marks, every gated lump
+sits in a window where V8's background compiler finished TurboFan code for the gate's own `sample` function (the async
+function that holds the window open) and then deoptimized it there; the main thread's install and deopt work is sampled
+under whichever skill function runs at that moment (single samples of 2–30 KB, not 48 B samples). With 4 gates running at
+once the same happens more often, climax included. In `--browser`, `sample` runs in the Node driver, outside the page's
+V8, so this host artifact cannot reach the Chromium numbers. The gate harness belongs to the van-kiem audit; it is not
+changed here. `--browser` (Chromium) decides.
 
 ## The Lôi Kiếm Trảm row (was 0.468–0.491 B/frame at 3 casts, now 0)
 
@@ -92,6 +123,7 @@ npm run gate:zero-gc -- xianxia-loi-kiem-tram xianxia-host xianxia-host-residenc
 npm run gate:zero-gc -- xianxia-loi-kiem-tram --casts 8,1,3,1,3 --verbose   # the order that showed the old residue
 npm run check:skill-factory                                                 # includes the VRAM residency simulation
 # Chromium host (Devin): needs `npx playwright install chromium`
-npm run gate:zero-gc -- xianxia-loi-kiem-tram xianxia-host xianxia-host-residency --browser --runs 2 --verbose \
+npm run gate:zero-gc -- xianxia-loi-kiem-tram xianxia-bang-phong-tuyet-vuc xianxia-hoa-phuong-lieu-nguyen \
+  xianxia-kim-cang-ho-the xianxia-hu-khong-pha xianxia-host xianxia-host-residency --browser --runs 3 --verbose \
   --json test-artifacts/zero-gc-xianxia-chromium.json
 ```

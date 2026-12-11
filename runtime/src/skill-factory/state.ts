@@ -153,9 +153,10 @@ export class SkillState {
    * schedule) runs in the next `clock()`, which is hot and optimized. Read the cue schedule after that `advance()`.
    */
   cast(): number {
-    const pool = this.pool;
-    pool.input[0] = PENDING_MS; pool.input[1] = 1; // small integers: no heap number on the unoptimized path
-    const slot = pool.spawn();
+    // begin(), not spawn(): spawn() reads its duration and speed back out of a Float64Array, and a rare path runs in the
+    // interpreter, where each such read can be a heap number (48 B per cast, gate --chromium-like). PENDING_MS is a small
+    // integer constant; setup() writes the real duration from optimized code.
+    const slot = this.pool.begin(PENDING_MS);
     if (slot < 0) return -1;
     this.pending.set(this.input, slot * IN_STRIDE);
     this.init[slot] = 1;

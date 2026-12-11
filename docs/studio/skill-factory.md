@@ -83,6 +83,11 @@ These are the helper's rules (`docs/zero-gc-pixi-helper.md`) applied once, so a 
    The frame now calls `TimelinePool.releaseEnded()` every frame, also when nothing ended, and that releases the
    whole ended list inline (`IndexPool.releaseSlots`). Result: 0 B in every row, every order (section 6 of the
    benchmark). Same rule for any new per-frame code: put the rare branch inside a function that runs every frame.
+   The same holds on the cast path itself, which is rare and runs in the interpreter: it must not *read* a double out of
+   a typed array. `TimelinePool.spawn()` reads its duration and speed from `input`, and with V8's background compiler on
+   those two reads were a heap number each on some processes' first run (48 B samples at `spawn`, 0.19–1.57 B/frame, gate
+   `--chromium-like`; split into one function per statement, the samples moved to the two reads). `SkillState.cast()`
+   now calls `TimelinePool.begin(PENDING_MS)`, which reads nothing; `setup()` writes the real duration, optimized.
 
 ## 4. Timing model
 

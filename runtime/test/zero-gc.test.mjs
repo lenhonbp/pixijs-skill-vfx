@@ -163,6 +163,18 @@ test('TimelinePool.releaseEnded releases the ended slots, skips ones released by
   assert.notEqual(spawn(5), -1); assert.notEqual(spawn(5), -1); assert.equal(spawn(5), -1, 'both slots back, no double free');
 });
 
+test('TimelinePool.begin starts a speed-1 play with an integer duration, reads no input, and shares the pool with spawn', () => {
+  const tl = new TimelinePool(2);
+  tl.input[0] = 0; tl.input[1] = 0; // ignored by begin (spawn would throw on these)
+  const a = tl.begin(40);
+  assert.equal(tl.time[a], 0); assert.equal(tl.duration[a], 40); assert.equal(tl.speed[a], 1); assert.equal(tl.state[a], z.SLOT_LIVE);
+  tl.input[0] = 10; tl.input[1] = 2; const b = tl.spawn();
+  assert.equal(tl.begin(5), -1, 'full');
+  tl.dt[0] = 10; tl.advance(); assert.equal(tl.endedCount, 1); assert.equal(tl.ended[0], b); tl.releaseEnded(); // every frame
+  tl.duration[a] = 15; tl.advance(); assert.equal(tl.state[a], z.SLOT_ENDED, 'duration set after begin applies');
+  tl.releaseEnded(); assert.equal(tl.liveCount, 0); assert.notEqual(tl.begin(1), -1);
+});
+
 test('FramePasses runs every pass in order from one site', () => {
   const seen = [], p = new FramePasses().add(() => seen.push(1)).add(() => seen.push(2));
   p.run(); p.run(); assert.deepEqual(seen, [1, 2, 1, 2]); assert.equal(p.size, 2);

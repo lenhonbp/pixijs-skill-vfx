@@ -367,9 +367,24 @@ export class TimelinePool {
   spawn(): number {
     const d = this.input[0], sp = this.input[1];
     if (!(d > 0) || !(sp > 0)) throw RangeError('TimelinePool.spawn needs a positive duration and speed in input');
+    // Reads two doubles: from a rarely called (interpreted) path, prefer begin(), which reads none.
     const slot = this.pool.acquire();
     if (slot < 0) return -1;
     this.time[slot] = 0; this.duration[slot] = d; this.speed[slot] = sp; this.state[slot] = SLOT_LIVE;
+    this.at[slot] = this.liveCount; this.live[this.liveCount++] = slot;
+    return slot;
+  }
+  /**
+   * Starts a play like `spawn()` with speed 1 and the given duration, but reads no double: for a rarely called path
+   * (a cast), which runs in the interpreter. There, every double read out of a Float64Array (`spawn()` reads two from
+   * `input`) is a new heap number once the load's inline cache is generic: measured as 48 B per cast in the skill factory
+   * with V8's background compiler on (gate `--chromium-like`). `duration` must be an integer that fits a small integer
+   * (|d| < 2^30); set the real duration from optimized code before the next `advance()` if it is not known yet.
+   */
+  begin(duration: number): number {
+    const slot = this.pool.acquire();
+    if (slot < 0) return -1;
+    this.time[slot] = 0; this.duration[slot] = duration; this.speed[slot] = 1; this.state[slot] = SLOT_LIVE;
     this.at[slot] = this.liveCount; this.live[this.liveCount++] = slot;
     return slot;
   }
