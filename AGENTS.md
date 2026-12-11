@@ -18,6 +18,8 @@ npm run typecheck                 # runtime, examples, gate scenarios, showcase
 npm run check:zero-gc             # helper unit tests (incl. real-Pixi parity) + hot-region lint
 npm run gate:zero-gc -- --verbose # allocation gate, every scenario, 1/3/8 casts
 npm run gate:zero-gc -- van-kiem --flags polish
+npm run gate:zero-gc -- van-kiem --chromium-like --runs 3                 # render group + concurrent compiler
+npm run gate:zero-gc -- van-kiem --chromium-like --flags polish --runs 3
 ```
 
 A failing gate is fixed in the skill, never by raising `--budget`, shortening the window or turning off priming.
@@ -32,7 +34,8 @@ decisions change with run order, so the gate runs a primed second session.
 2. No `new`, literal, closure, spread, template string, `for-of`, allocating array builtin, `Math.hypot`, `copyWithin` or
    anchor write per frame (lint Z1-Z5).
 3. No double crosses a call per frame (Z7): inputs through typed-array fields, results into typed arrays, fractional helpers
-   (`hash`, easing) precomputed at construction or written out.
+   (`hash`, easing) precomputed at construction or written out. This includes rarely taken branches and event code: a call
+   that TurboFan compiled before its branch was hot is never inlined, and the gate's `--chromium-like` rows catch it.
 4. Sprites that move every frame are driven by a `SpriteTable`; texture swaps that need another anchor use
    `anchorMode: 'fold'` or `frameAnchors`, never `anchor.set`.
 5. Hide by alpha unless the pool stays hidden for long spans (Z8).

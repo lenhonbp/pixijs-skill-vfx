@@ -35,6 +35,12 @@ Measured in this repository (Van Kiem audit, Climax bench, this branch's gate):
    **0 B/frame on the first cast and 145 / 436 / 1160 B/frame (1/3/8 casts) after one teardown and re-create**, and
    `SpriteTable.flush` itself at 36-108 B/frame in one run order before it stopped calling setters. A per-skill
    "it measured 0 once" is not evidence.
+   TurboFan only inlines a call site that its feedback shows as frequent. A draw function compiled early, while one of its
+   branches had rarely run (Sheet 4 before the smoke ever showed), keeps that branch's `position.set`, `show()` or
+   `smoothUnit()` as real calls for the rest of the session, and they box every frame. Concurrent compilation makes it a
+   lottery: Devin's Chromium bench measured Van Kiem at 34-35 B/frame on some runs only, and the gate's `--chromium-like`
+   host reproduces 34.1-34.8 B/frame in `drawSheetFour` on the unfixed branch (section 9). Only Z7 removes it, because
+   nothing is left to inline.
 3. **Texture swaps that need a new anchor** call `anchor.set` at a low, irregular frequency, the worst case for the
    inliner (the top Van Kiem allocator in the audit).
 4. **Allocating builtins:** `copyWithin` (TurboFan boxed its length argument), `Math.hypot` (argument list), closures,
@@ -42,6 +48,10 @@ Measured in this repository (Van Kiem audit, Climax bench, this branch's gate):
 5. **`visible` writes in Pixi 8** mark the render group's structure dirty and rebuild its instruction list on the next
    render; Pixi also emits events from it. A pool whose sprites come and go every frame should hide by alpha.
 6. **Pools that grow** (`push` past the old length, `new Sprite` on cast).
+7. **Rarely called code runs in the interpreter.** An event path (`emit`, a beat callback) runs a few times per cast, so V8
+   keeps it in Ignition or Sparkplug for a long time, and there every double read from a field or computed is a new
+   HeapNumber. Keep doubles out of event code: the Climax event carries the impact point from construction, and callers
+   write `event.tMs` from optimized code before the call.
 
 ## 3. Rules
 
@@ -191,7 +201,7 @@ Done on this branch, all with an identical scene (17,376 frames, 0 differ, again
 
 ```
 npm run gate:zero-gc -- [SCENARIO …] [--casts 1,3,8] [--warmup 30000] [--frames 7200] [--flags polish]
-                        [--runs 1] [--budget 0.5] [--json REPORT.json] [--verbose] [--no-prime] [--browser]
+                        [--runs 1] [--budget 0.5] [--json REPORT.json] [--verbose] [--no-prime] [--browser | --chromium-like]
 ```
 
 Method, per scenario:
@@ -201,7 +211,9 @@ Method, per scenario:
    the measured runs in a second session, as a game is after the first cast, and absorbs the inspector's first session and
    one-time deoptimisations. `--no-prime` measures a first session.
 3. For each cast count: setup, `warmup` unmeasured frames, then `frames` frames under V8's sampling heap profiler
-   (32 B interval, objects already collected by minor and major GC included).
+   (32 B interval, objects already collected by minor and major GC included). Frames are stepped in chunks of 60 from one
+   driver: a single `step(7200)` call is optimized on-stack inside the window, and V8 installs that code at the next
+   interrupt check, where the profiler charges its allocations to whichever JS frame runs, often a skill function.
 4. Sum sampled bytes whose allocating frame is a line of the scenario's `files` or of `zero-gc.ts`. Gate: sum / frames
    < 0.5. Everything else (Pixi internals, the driver, V8) is reported per site under "not gated", never hidden.
 5. Positive control: `zeroGcControl` must then be seen and attributed (≥ 32 KiB), or the row fails. An empty profile
@@ -211,6 +223,12 @@ Hosts: **Node** (default, CI): Node V8 + real Pixi 8.23.0, no renderer, `--singl
 measures the skill's JavaScript, not Pixi's render path. **`--browser`**: headless Chromium via Playwright with WebGL
 (SwiftShader) and `renderer.render` every frame. The browser host is written but was not run in this environment
 (Playwright's browser download is blocked here); run it on Devin's machine or in CI before relying on it.
+**`--chromium-like`** (CI): the Node host as Chromium runs it. The background compiler stays on (no `--single-threaded`)
+and the stage is a Pixi render group whose CPU half of `RenderGroupSystem` runs every frame (onRender hooks,
+`updateRenderGroupTransforms`, the `didChange` / `didViewUpdate` resets; no GPU). Without a renderer Pixi never resets
+`didChange`, so setters never take their render-group branch and TurboFan inlines differently: that is why the default
+Node host saw 0 where Chromium saw 34-35 B/frame. Rows are nondeterministic, so run it with `--runs 3` or more. It is
+still not Chromium: `--browser` stays the reference.
 
 Limits: attribution counts allocations in the skill's own frames. Allocations Pixi makes because of a skill's writes
 appear under "not gated". Sampling at 32 B can miss single allocations smaller than the interval; across 7,200 frames a
@@ -251,6 +269,22 @@ advisory until CI moves to it; the open item is below.
 
 Before/after methods are the same gate on each tree (scenarios and gate copied onto the older trees). Figures from the
 earlier Van Kiem audit harness are not comparable (different warm-up and attribution).
+
+**Render group and concurrent compiler (Dec 11, after Devin's Chromium run).** Devin's Chromium bench measured Van Kiem
+polish at 34-35 B/frame on 105j5i and jn0vmx, and 5.11-7.18 B/frame at 1 cast on run 1, in `drawSheetFour` and
+`advance`/`update`, where the Node host above measured 0. Method: Node 22.23.5 and 24, Pixi 8.23.0, the render-group
+emulation of `--chromium-like`, background compiler on, 30,000 warm-up frames, 7,200 measured frames stepped in 60-frame
+chunks, 6 runs per row, Van Kiem default and polish (the bench's own setup, orbit under the actors), 1/3/8 casts.
+
+| Tree | Rows at or above 0.5 B/frame | Worst row |
+| --- | --- | --- |
+| jn0vmx 6f9e226 | 15 of 72 | 482.1 B/frame (Node 24, 8 casts, `drawSheetFour`) |
+| this fix | 0 of 72 | 0.22 B/frame |
+
+The gate itself, `--chromium-like`, 3 runs: jn0vmx Van Kiem at 3 casts failed 4 of 4 runs at 34.1-34.8 B/frame
+(`drawSheetFour`), the Chromium figure; the fix passes 18 of 18 rows (default and polish, 1/3/8 casts) at 0 B/frame.
+`scene-diff.mjs` against jn0vmx: 17,376 frames compared, 0 differ. Still V8 on Node: the Chromium run on Devin's machine
+is the reference, and the A15 run is separate (section 8).
 
 ## 10. Open items
 

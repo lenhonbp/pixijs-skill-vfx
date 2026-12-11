@@ -80,9 +80,16 @@ export class ClimaxClock {
     this.bakedHoldMs = heading.holdFrames * heading.frameMs;
     this.durationMs = heading.frameCount * heading.frameMs - this.bakedHoldMs + hitStopMs;
   }
+  /** Cast time read by `frameAtNow` (per-frame callers write it, so no double crosses a call). */
+  readonly now = new Float64Array(1);
   /** One-based frame shown at cast time `tMs`; `frameCount + 1` once the cast is over. */
-  frameAt(tMs: number): number {
-    const h = this.heading;
+  frameAt(tMs: number): number { this.now[0] = tMs; return this.frameAtNow(); }
+  /**
+   * `frameAt(now[0])`. The hot path: a call V8 compiled before it was hot is not inlined, and a double argument to a call
+   * that is not inlined is boxed every frame; the returned frame is a small integer (a Smi), which is not.
+   */
+  frameAtNow(): number {
+    const h = this.heading, tMs = this.now[0];
     if (tMs < this.impactMs) return Math.max(0, Math.floor(tMs / h.frameMs)) + 1;
     const into = tMs - this.impactMs;
     if (into < this.hitStopMs) return h.impactFrame + Math.min(h.holdFrames - 1, Math.floor(into * h.holdFrames / this.hitStopMs));
@@ -232,6 +239,7 @@ export class ClimaxTrail extends ClimaxRibbon {
   }
 }
 
+/** One object reused for every event of a cast: read it in the handler; do not keep it or write to it (x, y are set once). */
 export interface ClimaxEvent { type: 'impact' | 'release' | 'flash' | 'end'; tMs: number; x: number; y: number; target: number }
 export interface ClimaxPlayOptions {
   /** Cell name -> texture: merge `atlas.textures` and every `atlas.linkedSheets[i].textures`. */
@@ -285,6 +293,9 @@ export class ClimaxPlayback {
     if (missing.length) throw Error(`Missing climax texture ${missing[0][0]}`);
     cells.forEach((c, i) => { this.frames[i] = options.textures[c]; this.tipY[i] = options.textures[c].frame.height / 2; });
     this.ix = options.impact.x; this.iy = options.impact.y; this.k = options.scale ?? 1;
+    // The impact point never changes, so the event carries it from the start: emit() copies no double. A rarely called
+    // function stays in V8's interpreter for a long time, and there every double it reads from a field is a new HeapNumber.
+    this.event.x = this.ix; this.event.y = this.iy;
     const over = options.over ?? options.under;
     this.nUnder = h.peakUnder + (over === options.under ? h.peakOver : 0);
     this.nOver = over !== options.under ? h.peakOver : 0;
@@ -321,7 +332,7 @@ export class ClimaxPlayback {
   hitFlash(t: number): void { if (t >= 0 && t < CLIMAX_TARGETS && this.flashState[t] !== 1) { this.flashTimes[t] = -1; this.flashState[t] = 0; } }
   // Callers write event.tMs first: passing a double to a call that is not inlined boxes it.
   private emit(type: ClimaxEvent['type'], target: number): void {
-    const e = this.event; e.type = type; e.x = this.ix; e.y = this.iy; e.target = target;
+    const e = this.event; e.type = type; e.target = target; // x, y: the impact point, set once in the constructor
     this.onEvent?.(e);
   }
   /** Rewinds to cast time 0 for another cast with the same pool, filters and impact point. */
@@ -342,7 +353,9 @@ export class ClimaxPlayback {
   advance(): boolean {
     const tMs = this.now[0];
     if (this.phase >= 3) return false;
-    const c = this.clock, h = c.heading, frame = this.frame = c.frameAt(tMs);
+    const c = this.clock, h = c.heading;
+    c.now[0] = tMs;
+    const frame = this.frame = c.frameAtNow();
     if (this.phase === 0 && tMs >= c.impactMs) { this.phase = 1; this.ribbon?.reset(); this.event.tMs = c.impactMs; this.emit('impact', -1); }
     if (this.phase === 1 && tMs >= c.impactMs + c.hitStopMs) { this.phase = 2; this.event.tMs = c.impactMs + c.hitStopMs; this.emit('release', -1); }
     for (let t = 0; t < CLIMAX_TARGETS; t++) {
