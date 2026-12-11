@@ -3,7 +3,7 @@
 // Generic zero-GC allocation gate for any skill (ZeroGCPixiHelper, docs/zero-gc-pixi-helper.md).
 //
 //   npm run gate:zero-gc -- [SCENARIO ...] [--casts 1,3,8] [--warmup 30000] [--frames 7200] [--runs 1] [--flags polish]
-//                           [--budget 0.5] [--browser] [--json REPORT.json] [--verbose] [--no-prime]
+//                           [--budget 0.5] [--browser | --chromium-like] [--json REPORT.json] [--verbose] [--no-prime]
 //
 // A scenario is runtime/test/zero-gc-scenarios/<name>.ts (or a path) that default-exports a GateScenario (types.ts): which
 // runtime sources belong to the skill (`files`), how to build N concurrent casts and how to step them. With no SCENARIO the
@@ -16,6 +16,13 @@
 // Hosts:
 //  - Node (default): Node V8 + real Pixi, no renderer (TextureSource without GPU, DOM shims), --single-threaded so the
 //    profile is deterministic. Fast; runs in CI with no browser. It measures the skill's JS, not Pixi's render path.
+//  - --chromium-like: the Node host as Chromium runs it, for CI with no browser. V8's background compiler stays on (no
+//    --single-threaded) and the stage is a Pixi render group whose CPU half of RenderGroupSystem runs every frame (onRender
+//    hooks, updateRenderGroupTransforms, the didChange / didViewUpdate resets; no GPU, no instruction build). Without a
+//    renderer Pixi never resets `didChange`, so a setter's render-group branch never runs and TurboFan inlines differently:
+//    Chromium measured 34-35 B/frame in van-kiem.ts drawSheetFour (Vạn Kiếm polish) that the default Node host saw as 0,
+//    and this mode reproduces it (about 1 run in 3 at 3 casts). The background compiler makes a row nondeterministic:
+//    run it with --runs 3 or more. It is still not Chromium (no GPU path, different V8): --browser stays the reference.
 //  - --browser: headless Chromium (Playwright), WebGL (SwiftShader), app.renderer.render every frame. Needs
 //    `npx playwright install chromium`.
 // Neither host is the A15: JavaScriptCore does not box doubles the way V8 does and Safari exposes no sampling heap profiler.
@@ -30,10 +37,11 @@ import { basename, dirname, extname, join, relative, resolve, sep } from 'node:p
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const args = process.argv.slice(2), browserMode = args.includes('--browser');
+const args = process.argv.slice(2), browserMode = args.includes('--browser'), chromiumLike = args.includes('--chromium-like');
+if (browserMode && chromiumLike) throw Error('--browser and --chromium-like are two hosts: pick one');
 // The Node host re-executes itself with deterministic V8 flags.
-if (!browserMode && !process.execArgv.includes('--single-threaded')) {
-  const r = spawnSync(process.execPath, ['--single-threaded', '--expose-gc', ...process.execArgv, fileURLToPath(import.meta.url), ...args], { stdio: 'inherit' });
+if (!browserMode && !process.execArgv.includes(chromiumLike ? '--expose-gc' : '--single-threaded')) {
+  const r = spawnSync(process.execPath, [...(chromiumLike ? [] : ['--single-threaded']), '--expose-gc', ...process.execArgv, fileURLToPath(import.meta.url), ...args], { stdio: 'inherit' });
   process.exit(r.status ?? 1);
 }
 const prime = !process.argv.includes('--no-prime');
@@ -84,6 +92,14 @@ function attribute(profile, isBundle, marks, files) {
   }
   return { total, bytes, byFile, bySite, outside };
 }
+/**
+ * Steps `n` frames in chunks of CHUNK, from one driver that warmup has already made hot. One long `step(7200)` call is
+ * entered in the interpreter and optimized on-stack (OSR) inside the measured window; V8 then finalizes that code on the main
+ * thread at the next interrupt check, and the sampling profiler charges those allocations to whichever JS frame is running,
+ * often a skill function. A game steps one frame per requestAnimationFrame callback, so chunks are also closer to it.
+ */
+const CHUNK = 60;
+async function drive(h, n) { for (let i = 0; i < n; i += CHUNK) await h.step(Math.min(CHUNK, n - i)); }
 const SAMPLING = { samplingInterval: 32, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true };
 
 // ---------- Node host ----------
@@ -99,20 +115,48 @@ async function nodeHost(file) {
   const url = pathToFileURL(tmp).href, isBundle = u => u === url || u === tmp;
   class ColorMatrixFilter { constructor() { this.matrix = []; this.enabled = true; this.alpha = 1; } } // no GL: toggles only
   const stage = new PIXI.Container();
+  const step = chromiumLike ? renderGroupStep(stage, PIXI, scenario) : n => { scenario.step(n); stage.updateLocalTransform?.(); };
   const host = {
     stage, ColorMatrixFilter,
     readJson: async p => JSON.parse(readFileSync(join(root, p), 'utf8')),
     page: async p => { const { w, h } = imageSize(join(root, p)); return new PIXI.Texture({ source: new PIXI.TextureSource({ width: w, height: h }) }); },
   };
   return {
-    scenario, lines, marks, env: `Node ${process.version} (V8 ${process.versions.v8}), Pixi ${PIXI.VERSION}, no renderer, --single-threaded`,
+    scenario, lines, marks, env: `Node ${process.version} (V8 ${process.versions.v8}), Pixi ${PIXI.VERSION}, ` +
+      (chromiumLike ? 'render group emulated (no GPU), concurrent compiler' : 'no renderer, --single-threaded'),
     setup: (n, f) => scenario.setup(host, n, f),
-    step: n => { scenario.step(n); stage.updateLocalTransform?.(); },
+    step,
     teardown: () => scenario.teardown(),
-    sample: async run => { globalThis.gc?.(); await session.post('HeapProfiler.startSampling', SAMPLING); run(); const { profile } = await session.post('HeapProfiler.stopSampling'); return attribute(profile, isBundle, marks, [...scenario.files, HELPER]); },
+    sample: async run => { globalThis.gc?.(); await session.post('HeapProfiler.startSampling', SAMPLING); await run(); const { profile } = await session.post('HeapProfiler.stopSampling'); return attribute(profile, isBundle, marks, [...scenario.files, HELPER]); },
     control: n => control(n),
     close: () => session.disconnect(),
   };
+}
+/**
+ * --chromium-like: one frame of RenderGroupSystem._updateRenderGroups without a GPU (pixi.js 8.23.0,
+ * rendering/renderers/shared/renderGroup/RenderGroupSystem.mjs): onRender hooks, transforms, then the structure / view-update
+ * resets, so Pixi setters take the branches they take under a real renderer. Renderable updates go to no-op pipes.
+ */
+function renderGroupStep(stage, PIXI, scenario) {
+  if (typeof PIXI.updateRenderGroupTransforms !== 'function') throw Error('--chromium-like needs Pixi 8 (updateRenderGroupTransforms)');
+  stage.enableRenderGroup();
+  const renderer = {}, pipe = { updateRenderable() {}, validateRenderable() { return false; } };
+  const pipes = new Proxy({}, { get: () => pipe });
+  const clear = (list, from) => { for (let j = from; j < list.length; j++) { if (list[j]) list[j] = null; else break; } };
+  const frame = () => {
+    const rg = stage.renderGroup;
+    rg.runOnRender(renderer); rg.instructionSet.renderPipes = pipes;
+    if (rg.structureDidChange) clear(rg.childrenRenderablesToUpdate.list, 0);
+    PIXI.updateRenderGroupTransforms(rg, true);
+    if (rg.structureDidChange) rg.structureDidChange = false;
+    else {
+      const { list, index } = rg.childrenRenderablesToUpdate;
+      for (let i = 0; i < index; i++) { const c = list[i]; if (c.didViewUpdate && c.globalDisplayStatus >= 7) c.didViewUpdate = false; }
+      clear(list, index);
+    }
+    rg.childrenRenderablesToUpdate.index = 0;
+  };
+  return n => { for (let i = 0; i < n; i++) { scenario.step(1); frame(); } };
 }
 function installDomShims() {
   class HTMLCanvasElement {
@@ -192,13 +236,13 @@ for (const file of scenarioFiles) {
   // climax pushHead/advance, the same on the unpatched base). Without it the first row's B/frame depends on run order.
   if (prime) {
     await h.setup(Math.max(...casts), flags);
-    await h.sample(() => h.step(warmup));
+    await h.sample(() => drive(h, warmup));
     await h.teardown();
   }
   for (let run = 1; run <= runs; run++) for (const n of casts) {
     const { durationMs } = await h.setup(n, flags);
-    await h.step(warmup);
-    const m = await h.sample(() => h.step(frames));
+    await drive(h, warmup);
+    const m = await h.sample(() => drive(h, frames));
     const c = await h.sample(() => h.control(CONTROL_CALLS));
     await h.teardown();
     const perFrame = m.bytes / frames, controlBytes = c.byFile[HELPER] ?? 0, controlOk = controlBytes >= CONTROL_MIN_BYTES;

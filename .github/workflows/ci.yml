@@ -36,6 +36,12 @@ jobs:
           mkdir -p test-artifacts
           npm run gate:zero-gc -- --verbose --json test-artifacts/zero-gc-gate.json
           npm run gate:zero-gc -- van-kiem --flags polish --verbose --json test-artifacts/zero-gc-gate-van-kiem-polish.json
+      # Same gate with Pixi's render group emulated and V8's background compiler on, as Chromium runs it. This is the host
+      # that reproduces the 34-35 B/frame Chromium measured in van-kiem.ts drawSheetFour; rows vary run to run, so 3 runs.
+      - name: Zero-GC gate (Node V8, Chromium-like render group)
+        run: |
+          npm run gate:zero-gc -- van-kiem --chromium-like --runs 3 --verbose --json test-artifacts/zero-gc-gate-van-kiem-rg.json
+          npm run gate:zero-gc -- van-kiem --chromium-like --flags polish --runs 3 --verbose --json test-artifacts/zero-gc-gate-van-kiem-polish-rg.json
       - name: Restore hosted Free packs for the smoke tests
         uses: actions/cache@v4
         with:

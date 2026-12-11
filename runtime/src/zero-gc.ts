@@ -92,6 +92,11 @@ function hasPixi8Fields(s: Sprite): boolean {
   return point(q._position) && point(q._scale) && point(q._skew) && typeof q._rotation === 'number' && typeof q.localAlpha === 'number'
     && typeof q._updateFlags === 'number' && typeof q._onUpdate === 'function' && q._scale !== q._position;
 }
+/**
+ * True when `c` has the Pixi 8 container fields `SpriteTable.flush` writes, so draw code may write `localAlpha` /
+ * `_updateFlags` / `_onUpdate()` directly instead of calling the alpha setter with a double. Setup only (it builds a closure).
+ */
+export function hasPixiFields(c: Container): boolean { void c.scale; return hasPixi8Fields(c as unknown as Sprite); }
 /** Pixi 8 `set alpha` without the setter call (UPDATE_COLOR is 1 in Container.mjs). */
 function writeAlpha(q: PixiFields, alpha: number): void {
   if (q.localAlpha !== alpha) { q.localAlpha = alpha; q._updateFlags |= 1; q._onUpdate(); }

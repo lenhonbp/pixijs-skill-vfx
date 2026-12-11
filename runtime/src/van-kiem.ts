@@ -11,8 +11,8 @@ import type { Container, Texture } from 'pixi.js';
 import { frameTexture, setBlend } from './compat.js';
 import { ClimaxClock, ClimaxPlayback, ClimaxTrail, VK_HIT_STOP_MS, ribbonGradient } from './climax.js';
 import type { ClimaxEvent, ClimaxPlayOptions } from './climax.js';
-import { smoothUnit, tramMaCasterLift, TRAM_MA_HANDOFF_MS } from './tram-ma-cadence.js';
-import { COL_ALPHA, COL_ROTATION, COL_SCALE_X, COL_SCALE_Y, COL_X, COL_Y, SPRITE_STRIDE, SpriteTable } from './zero-gc.js';
+import { smoothUnit, TRAM_MA_HANDOFF_MS } from './tram-ma-cadence.js';
+import { COL_ALPHA, COL_ROTATION, COL_SCALE_X, COL_SCALE_Y, COL_X, COL_Y, SPRITE_STRIDE, SpriteTable, hasPixiFields } from './zero-gc.js';
 
 /** Total impact freeze, ms (the climax clock retimes the baked hold to it). */
 export const VK_HIT_STOP = VK_HIT_STOP_MS;
@@ -272,7 +272,20 @@ export class VanKiemTramMa {
   private readonly ring: PIXI.Sprite;
   private readonly roots: PIXI.Container[] = [];
   private readonly solo: (PIXI.Sprite | null)[] = [];
-  private readonly soloT = new Float64Array(SOLO * 4);
+  /**
+   * Every sprite outside the impact, sword and polish tables that a draw pass moves: the solo sprites (sigil, aura, mark,
+   * column, ring), the non-polish motes, the Sheet 4 coils, the smoke puffs and the embers. Draw code writes `fxT`
+   * (= `fx.rows`); `fx.flush()` is their only Pixi write site, so no draw function calls a setter with a double. Rows per
+   * group start at `fxAt` (motes, coils, smoke, embers); `soloRow[i]` is solo sprite `i`'s row, -1 when it does not exist.
+   */
+  private fx!: SpriteTable;
+  private fxT: Float64Array = new Float64Array(0);
+  private readonly fxAt = new Int32Array(4);
+  private readonly soloRow = new Int32Array(SOLO);
+  /** Polish: caster lift at `t[0]` (tramMaCasterLift), written by `advance` for the orbit passes. */
+  private readonly casterLift = new Float64Array(1);
+  /** False when the trail meshes lack Pixi 8's container fields (Pixi 7): `fadeTrails` then uses the alpha setter. */
+  private meshFields = false;
   private readonly dirRad: number;
   /** [0] procedural time, [1] ms since release; written once per update so helpers never take a double argument. */
   private readonly t = new Float64Array(2);
@@ -317,9 +330,9 @@ export class VanKiemTramMa {
    * compiles each pass on its own inlining budget instead of inlining small ones into `advance`, where Pixi setters
    * that no longer fit the budget would stay calls and box their double arguments. */
   private readonly passes: (() => void)[] = [
-    () => this.drawSigils(), () => this.drawImpact(), () => this.impact.flush(), () => this.flush(), () => this.drawMotes(), () => this.drawSwords(),
+    () => this.drawSigils(), () => this.drawImpact(), () => this.impact.flush(), () => this.drawMotes(), () => this.drawSwords(),
     () => this.flushSwords(), () => this.fadeTrails(), () => this.drawSheetFour(), () => this.drawEmbers(),
-    () => this.polish?.flush(),
+    () => this.fx.flush(), () => this.polish?.flush(),
   ];
   private readonly ix: number; private readonly iy: number; private readonly cx: number; private readonly cy: number;
   private readonly k: number;
@@ -538,6 +551,17 @@ export class VanKiemTramMa {
       this.sword = this.swords.rows;
       for (let i = 0; i < VK_BLADES; i++) { const o = i * SPRITE_STRIDE; this.sword[o + COL_SCALE_X] = this.sword[o + COL_SCALE_Y] = BLADE_SCALE * k; }
     }
+    {
+      const list: PIXI.Sprite[] = [], at = this.fxAt;
+      for (let i = 0; i < SOLO; i++) { const s = this.solo[i]; this.soloRow[i] = s ? list.length : -1; if (s) list.push(s); }
+      at[0] = list.length; if (!polish) list.push(...this.motes);
+      at[1] = list.length; list.push(...this.coils);
+      at[2] = list.length; list.push(...this.smoke);
+      at[3] = list.length; list.push(...this.embers);
+      this.fx = new SpriteTable({ adopt: list });
+      this.fxT = this.fx.rows;
+      this.meshFields = this.trails.length > 0 && this.trails.every(tr => hasPixiFields(tr.mesh));
+    }
     if (polish) {
       const list = this.polishSprites, at = this.polishAt;
       at[0] = list.length; for (let i = 0; i < VK_BLADES; i++) list.push(this.blades[i], this.orbitRear[i]);
@@ -583,6 +607,7 @@ export class VanKiemTramMa {
     for (let i = 0; i < this.stormArcs.length; i++) this.stormArcs[i].alpha = 0;
     for (let i = 0; i < SOLO; i++) { const s = this.solo[i]; if (s) s.alpha = 0; }
     this.polish?.hideAll();
+    this.fx.hideAll();
   }
 
   /** Draws cast time `tMs`; returns false once the cast has ended. */
@@ -596,11 +621,16 @@ export class VanKiemTramMa {
     let b = 0; while (b < 5 && tMs >= tl[b + 1]) b++;
     while (this.beat < b && this.beat < 4) { this.beat++; this.event.tMs = tl[this.beat]; this.emitBeat(); }
     if (this.orbitRear.length) {
+      // smoothUnit and tramMaCasterLift written out (tram-ma-cadence.ts): a call that V8 compiled before it was hot is
+      // not inlined, and a double it returns or takes is then boxed on every frame.
       const t = this.t[0], weld = this.orbitWeld;
-      this.climax.airborneWeaponAlpha = .19
-        + .23 * smoothUnit((t - weld[0] + 110) / 140)
-        + .26 * smoothUnit((t - weld[1] + 110) / 140)
-        + .32 * smoothUnit((t - weld[2] + 110) / 140);
+      let w0 = (t - weld[0] + 110) / 140; w0 = w0 < 0 ? 0 : w0 > 1 ? 1 : w0; w0 = w0 * w0 * (3 - 2 * w0);
+      let w1 = (t - weld[1] + 110) / 140; w1 = w1 < 0 ? 0 : w1 > 1 ? 1 : w1; w1 = w1 * w1 * (3 - 2 * w1);
+      let w2 = (t - weld[2] + 110) / 140; w2 = w2 < 0 ? 0 : w2 > 1 ? 1 : w2; w2 = w2 * w2 * (3 - 2 * w2);
+      this.climax.airborneWeaponAlpha = .19 + .23 * w0 + .26 * w1 + .32 * w2;
+      let up = (t - 240) / 780; up = up < 0 ? 0 : up > 1 ? 1 : up; up = up * up * (3 - 2 * up);
+      let down = (t - 2210) / 1290; down = down < 0 ? 0 : down > 1 ? 1 : down; down = down * down * (3 - 2 * down);
+      this.casterLift[0] = 39 * up * (1 - down);
     }
     const alive = this.climax.advance();
     if (this.dead) return false; // an event handler destroyed the cast
@@ -608,40 +638,35 @@ export class VanKiemTramMa {
     return alive;
   }
   private emitBeat(): void {
-    const v = this.event; v.type = 'beat'; v.beat = this.beat; v.x = this.ix; v.y = this.iy; v.target = -1;
+    const v = this.event; v.type = 'beat'; v.beat = this.beat; v.target = -1; // x, y: the impact point, set once by the climax
     this.onEvent?.(v);
   }
 
   /** Beat 1: Bagua sigil and aura under the caster, light column, 36 qi motes spiralling in; target mark through beat 2. */
-  /** Writes sprite `i` of the solo table: scale x, scale y, rotation, alpha. */
-  private put(i: number, sx: number, sy: number, rot: number, alpha: number): void {
-    const o = i * 4, v = this.soloT; v[o] = sx; v[o + 1] = sy; v[o + 2] = rot; v[o + 3] = alpha;
-  }
   private drawSigils(): void {
     const p = this.t[0], impact = this.timeline[2], live = p < impact ? 1 : 0;
     const grow = Math.min(1, p / 450), gm = grow - 1, back = 0.3 * (1 + 2.2 * gm * gm * gm + 1.2 * gm * gm);
     const fade = p < VK_TELEGRAPH_MS ? 1 : Math.max(0, 1 - (p - VK_TELEGRAPH_MS) / 1000);
     // Hand the focal point to the lifted blades, then retain the original tail.
-    const handoff = this.column ? 1 : 1 - .29 * smoothUnit((p - 1130) / 290) * (1 - smoothUnit((p - 1700) / 430));
-    this.put(SIGIL, back, back, p * 0.0006, live * fade * grow * handoff);
+    let h0 = (p - 1130) / 290; h0 = h0 < 0 ? 0 : h0 > 1 ? 1 : h0; h0 = h0 * h0 * (3 - 2 * h0);
+    let h1 = (p - 1700) / 430; h1 = h1 < 0 ? 0 : h1 > 1 ? 1 : h1; h1 = h1 * h1 * (3 - 2 * h1);
+    const handoff = this.column ? 1 : 1 - .29 * h0 * (1 - h1);
+    // Solo rows written in place (scale x, scale y, rotation, alpha): no double crosses a call.
+    const v = this.fxT, row = this.soloRow;
+    let o = row[SIGIL] * SPRITE_STRIDE;
+    v[o + COL_SCALE_X] = back; v[o + COL_SCALE_Y] = back; v[o + COL_ROTATION] = p * 0.0006; v[o + COL_ALPHA] = live * fade * grow * handoff;
     const pulse = 0.38 + 0.02 * Math.sin(p * 0.006);
-    this.put(AURA, pulse, pulse, -p * 0.0009, live * fade * (0.45 + 0.15 * Math.sin(p * 0.008)) * grow * handoff);
+    o = row[AURA] * SPRITE_STRIDE;
+    v[o + COL_SCALE_X] = pulse; v[o + COL_SCALE_Y] = pulse; v[o + COL_ROTATION] = -p * 0.0009;
+    v[o + COL_ALPHA] = live * fade * (0.45 + 0.15 * Math.sin(p * 0.008)) * grow * handoff;
     const m = Math.min(1, Math.max(0, (p - VK_TELEGRAPH_MS) / 500)), ms = 0.2 + 0.03 * m;
-    this.put(MARK, ms, ms, p * 0.0025, live * 0.8 * m * m);
-    if (this.column) {
+    o = row[MARK] * SPRITE_STRIDE;
+    v[o + COL_SCALE_X] = ms; v[o + COL_SCALE_Y] = ms; v[o + COL_ROTATION] = p * 0.0025; v[o + COL_ALPHA] = live * 0.8 * m * m;
+    if (row[COLUMN] >= 0) {
       const rise = Math.min(1, Math.max(0, (p - 300) / 700)), colFade = p < VK_TELEGRAPH_MS ? 1 : Math.max(0, 1 - (p - VK_TELEGRAPH_MS) / 600);
-      this.put(COLUMN, 1.1 * this.k * (1 + 0.08 * Math.sin(p * 0.02)), 2.6 * this.k * (rise * (2 - rise)), 0, 0.9 * rise * colFade);
-    }
-  }
-  /** Applies the solo table in one loop: the hot loop the optimizing compiler picks up, so no Pixi setter argument is boxed. */
-  private flush(): void {
-    const v = this.soloT;
-    for (let i = 0; i < SOLO; i++) {
-      const s = this.solo[i], o = i * 4, alpha = v[o + 3];
-      if (!s) continue;
-      s.alpha = alpha > 0.004 ? alpha : 0; // one alpha write site: each inlined setter costs budget
-      if (alpha <= 0.004) continue;
-      s.scale.set(v[o], v[o + 1]); s.rotation = v[o + 2];
+      o = row[COLUMN] * SPRITE_STRIDE;
+      v[o + COL_SCALE_X] = 1.1 * this.k * (1 + 0.08 * Math.sin(p * 0.02)); v[o + COL_SCALE_Y] = 2.6 * this.k * (rise * (2 - rise));
+      v[o + COL_ROTATION] = 0; v[o + COL_ALPHA] = 0.9 * rise * colFade;
     }
   }
   /** One low sweep at the rim, then eight short curved paths to the orbit.
@@ -658,17 +683,18 @@ export class VanKiemTramMa {
       v[o + 3] = (.34 - i * .05) * k; v[o + 4] = (.16 - i * .022) * k;
       v[o + 5] = (.78 - i * .14) * Math.sin(Math.PI * u);
     }
-    const open = smoothUnit((t - ORBIT_OPEN_MS) / (ORBIT_READY_MS - ORBIT_OPEN_MS));
+    let open = (t - ORBIT_OPEN_MS) / (ORBIT_READY_MS - ORBIT_OPEN_MS); open = open < 0 ? 0 : open > 1 ? 1 : open; open = open * open * (3 - 2 * open);
+    const lift = this.casterLift[0];
     for (let i = 0; i < CHARGE_TRANSFERS; i++) {
       const w = (base + CHARGE_SWEEP + i) * 6, o = i * 14;
       const start = Math.max(690, this.orbitBlade[o + 1] + 20);
       const end = Math.min(CHARGE_HANDOFF, start + 308 + i % 3 * 39);
       const u = (t - start) / (end - start);
       if (u <= 0 || u >= 1) { v[w + 5] = 0; continue; }
-      const e = smoothUnit(u);
+      const e = u * u * (3 - 2 * u); // smoothUnit(u), u already within (0, 1)
       const a = this.orbitBlade[o] + (t - ORBIT_OPEN_MS) * ORBIT_RATE - (1 - e) * .78;
       const r = rim + (68 + 32 * open - rim) * e;
-      const y = Math.sin(a) * r * this.groundY - (54 + 11 * open - 4 * Math.sin(a * 2) + .64 * tramMaCasterLift(t)) * e;
+      const y = Math.sin(a) * r * this.groundY - (54 + 11 * open - 4 * Math.sin(a * 2) + .64 * lift) * e;
       v[w] = this.cx + Math.cos(a) * r * k; v[w + 1] = this.cy + y * k; v[w + 2] = NaN;
       const size = (.15 + .075 * Math.sin(Math.PI * u)) * k;
       v[w + 3] = v[w + 4] = size;
@@ -678,15 +704,17 @@ export class VanKiemTramMa {
 
   private drawMotes(): void {
     if (this.orbitRear.length) { this.drawOrbitCharge(); return; }
-    const p = this.t[0], k = this.k;
+    /* zero-gc:begin VanKiemTramMa.drawMotes */
+    const p = this.t[0], k = this.k, v = this.fxT, base = this.fxAt[0];
     for (let i = 0; i < VK_MOTES; i++) {
-      const o = i * 4, s = this.motes[i], u = (p - this.mote[o + 1]) / MOTE_LIFE;
-      if (u < 0 || u >= 1) { show(s, 0); continue; }
+      const o = i * 4, w = (base + i) * SPRITE_STRIDE, u = (p - this.mote[o + 1]) / MOTE_LIFE;
+      if (u < 0 || u >= 1) { v[w + COL_ALPHA] = 0; continue; }
       const e = u * u, r = this.mote[o + 2] * (1 - e), a = this.mote[o] + 2.4 * u;
-      s.position.set(this.cx + Math.cos(a) * r, this.cy + Math.sin(a) * r * VK_GROUND_Y - (15 + 75 * e) * k);
+      v[w + COL_X] = this.cx + Math.cos(a) * r; v[w + COL_Y] = this.cy + Math.sin(a) * r * VK_GROUND_Y - (15 + 75 * e) * k;
       const sc = (0.22 + 0.12 * this.mote[o + 3]) * k * (1 - 0.4 * e);
-      s.scale.set(sc, sc); show(s, Math.sin(Math.PI * u));
+      v[w + COL_SCALE_X] = sc; v[w + COL_SCALE_Y] = sc; v[w + COL_ALPHA] = Math.sin(Math.PI * u);
     }
+    /* zero-gc:end */
   }
 
   /** Writes the blade `i` centre at procedural time t[0] (and at t[0] - 8 ms with `back`) into p[slot..slot+1]. */
@@ -723,14 +751,15 @@ export class VanKiemTramMa {
    * Depth switches at the sides of the ellipse, outside the actor silhouette. */
   private drawOrbitSwords(): void {
     const t = this.t[0], k = this.k, data = this.orbitBlade, v = this.polishT, base = this.polishAt[0];
-    const open = smoothUnit((t - ORBIT_OPEN_MS) / (ORBIT_READY_MS - ORBIT_OPEN_MS));
-    const radius = 68 + 32 * open, liftOffset = .64 * tramMaCasterLift(t);
+    let open = (t - ORBIT_OPEN_MS) / (ORBIT_READY_MS - ORBIT_OPEN_MS); open = open < 0 ? 0 : open > 1 ? 1 : open; open = open * open * (3 - 2 * open);
+    const radius = 68 + 32 * open, liftOffset = .64 * this.casterLift[0];
     for (let i = 0; i < VK_BLADES; i++) {
       const j = i * 7, front = (base + i * 2) * 6, back = front + 6;
       const reveal = data[j + 1], lift = data[j + 2], weld = data[j + 3];
       if (t <= reveal || t >= weld) { v[front + 5] = v[back + 5] = 0; continue; }
       const u = Math.max(0, (t - lift) / (weld - lift));
-      const e = smoothUnit(u), a = data[j] + (t - ORBIT_OPEN_MS) * ORBIT_RATE * (1 - .28 * e);
+      let e = u; e = e < 0 ? 0 : e > 1 ? 1 : e; e = e * e * (3 - 2 * e);
+      const a = data[j] + (t - ORBIT_OPEN_MS) * ORBIT_RATE * (1 - .28 * e);
       const depth = Math.sin(a);
       const x0 = this.cx + k * radius * Math.cos(a);
       const y0 = this.cy + k * (radius * this.groundY * depth - 72 - 11 * open + 4 * Math.sin(a * 2) - liftOffset);
@@ -739,10 +768,11 @@ export class VanKiemTramMa {
       // A broad lift, not a ballistic line. The final approach decelerates onto the authored spine.
       const x = x0 + (this.ix + data[j + 4] * k - x0) * e + lane * k * 36 * curve;
       const y = y0 + (this.iy + data[j + 5] * k - y0) * e - k * (70 + i % 3 * 9) * curve;
-      const align = smoothUnit((u - .64) / .34);
+      let align = (u - .64) / .34; align = align < 0 ? 0 : align > 1 ? 1 : align; align = align * align * (3 - 2 * align);
       const rot = BLADE_UPRIGHT + .08 * Math.cos(a) * (1 - align) + lane * Math.PI * align;
-      const dissolve = smoothUnit((weld - t) / 112);
-      const alpha = smoothUnit((t - reveal) / 220) * dissolve;
+      let dissolve = (weld - t) / 112; dissolve = dissolve < 0 ? 0 : dissolve > 1 ? 1 : dissolve; dissolve = dissolve * dissolve * (3 - 2 * dissolve);
+      let fadeIn = (t - reveal) / 220; fadeIn = fadeIn < 0 ? 0 : fadeIn > 1 ? 1 : fadeIn; fadeIn = fadeIn * fadeIn * (3 - 2 * fadeIn);
+      const alpha = fadeIn * dissolve;
       const scale = k * (.104 + .016 * e) * (.60 + .40 * dissolve);
       // The only crossing from rear to front during lift is above the actor's head.
       const behind = depth < 0 && (u === 0 || y > this.cy - (166 + liftOffset) * k);
@@ -794,7 +824,16 @@ export class VanKiemTramMa {
   /** Trail mesh alpha from `trailAlpha` (-1: trail not drawn this frame, alpha unchanged). */
   private fadeTrails(): void {
     if (this.orbitRear.length) return;
-    for (let i = 0; i < VK_BLADES; i++) { const a = this.trailAlpha[i]; if (a >= 0) this.trails[i].mesh.alpha = a; }
+    /* zero-gc:begin VanKiemTramMa.fadeTrails */
+    // Pixi 8 `set alpha` written out (Container.mjs, UPDATE_COLOR = 1), as SpriteTable.flush: no setter call takes a double.
+    const direct = this.meshFields;
+    for (let i = 0; i < VK_BLADES; i++) {
+      const a = this.trailAlpha[i]; if (a < 0) continue;
+      const m = this.trails[i].mesh as any;
+      if (!direct) { m.alpha = a; continue; } // zero-gc-ok: Pixi 7 fallback
+      if (m.localAlpha !== a) { m.localAlpha = a; m._updateFlags |= 1; m._onUpdate(); }
+    }
+    /* zero-gc:end */
   }
 
   /** A single, elliptical pressure front. The old crater remains beneath local fissures and dust. */
@@ -803,9 +842,10 @@ export class VanKiemTramMa {
     const q = this.t[1], k = this.k, end = this.timeline[5], v = this.impact.rows, at = this.impactAt;
     const w = Math.min(1, Math.max(0, q / VK_WAVE_MS)), s = 1 - w;
     const radius = VK_WAVE_ORIGIN + (VK_WAVE_RADIUS - VK_WAVE_ORIGIN) * (1 - s * s * s);
-    const sc = radius / this.waveTextureRadius, solo = this.soloT, ro = RING * 4;
-    // put(RING, ...) written in place: a non-inlined put() boxes its four doubles.
-    solo[ro] = sc; solo[ro + 1] = sc; solo[ro + 2] = 0; solo[ro + 3] = !this.wavePockets.length && q >= 0 ? .96 * s * Math.sqrt(s) : 0;
+    const sc = radius / this.waveTextureRadius, solo = this.fxT, ro = this.soloRow[RING] * SPRITE_STRIDE;
+    // The ring's solo row, written in place: no double crosses a call.
+    solo[ro + COL_SCALE_X] = sc; solo[ro + COL_SCALE_Y] = sc; solo[ro + COL_ROTATION] = 0;
+    solo[ro + COL_ALPHA] = !this.wavePockets.length && q >= 0 ? .96 * s * Math.sqrt(s) : 0;
     if (this.wavePockets.length) this.drawPressureFront();
     const tail = Math.min(1, Math.max(0, (end - (q + this.timeline[3])) / 340));
     for (let i = 0; i < this.fissures.length; i++) {
@@ -858,9 +898,11 @@ export class VanKiemTramMa {
    * Smoke centres travel on the projected ground plane; their billboards stay under the actors.
    */
   private drawSheetFour(): void {
-    const h = this.heading, frame = this.climax.frame, t = this.t[0], k = this.k, coils = this.coils;
-    const shown = this.coilPoseNow[0];
-    if (shown >= 0) { coils[shown].alpha = coils[shown + 4].alpha = 0; this.coilPoseNow[0] = -1; }
+    /* zero-gc:begin VanKiemTramMa.drawSheetFour */
+    const h = this.heading, frame = this.climax.frame, t = this.t[0], k = this.k, v = this.fxT, coil = this.fxAt[1];
+    // Coil rows: rear poses 0-3, front poses 4-7. Hide all eight, then draw at most one rear/front pair.
+    for (let i = 0; i < 8; i++) v[(coil + i) * SPRITE_STRIDE + COL_ALPHA] = 0;
+    this.coilPoseNow[0] = -1;
     if (this.stormArcs.length) this.drawStormArcs();
     let travel = 0;
     if (frame >= this.firstWeaponFrame && frame <= h.impactFrame) {
@@ -871,7 +913,8 @@ export class VanKiemTramMa {
         const a = Math.min(1, since / 140) * (0.67 + 0.22 * Math.sin(since * 0.031));
         const x = this.ix + h.x[r] * k, y = this.iy + h.y[r] * k;
         const body = this.climax.airborneWeaponAlpha;
-        const charge = this.stormArcs.length ? smoothUnit((body - .39) / .31) : .46 + .54 * body;
+        let rise = (body - .39) / .31; rise = rise < 0 ? 0 : rise > 1 ? 1 : rise; rise = rise * rise * (3 - 2 * rise);
+        const charge = this.stormArcs.length ? rise : .46 + .54 * body;
         travel = (y - this.apex[1]) / k;
         if (this.mistVeil && frame >= h.descentFrame && frame < h.impactFrame) {
           // The artwork is sampled at 30 Hz, but the opening matte is continuous
@@ -883,30 +926,33 @@ export class VanKiemTramMa {
             break;
           }
         }
-        const back = coils[pose], front = coils[pose + 4];
-        back.position.set(x, y); show(back, 0.72 * a * charge);
-        front.position.set(x, y); show(front, a * charge);
+        const back = (coil + pose) * SPRITE_STRIDE, front = (coil + pose + 4) * SPRITE_STRIDE;
+        v[back + COL_X] = x; v[back + COL_Y] = y; v[back + COL_ALPHA] = 0.72 * a * charge;
+        v[front + COL_X] = x; v[front + COL_Y] = y; v[front + COL_ALPHA] = a * charge;
         this.coilPoseNow[0] = pose;
         break;
       }
     }
     this.mistTravel[0] = travel;
+    /* zero-gc:end */
     if (this.apexMist.length) this.drawApexMist();
     this.drawSmoke();
   }
 
   /** Ground smoke after the release; per-puff constants come from `smokePose`. */
   private drawSmoke(): void {
-    const q = this.t[1], k = this.k, pose = this.smokePose;
+    /* zero-gc:begin VanKiemTramMa.drawSmoke */
+    const q = this.t[1], k = this.k, pose = this.smokePose, v = this.fxT, base = this.fxAt[2];
     for (let i = 0; i < VK_SMOKE; i++) {
-      const s = this.smoke[i], u = (q - (34 + i * 31)) / (590 + i % 3 * 69), o = i * 4;
-      if (u <= 0 || u >= 1) { show(s, 0); continue; }
+      const w = (base + i) * SPRITE_STRIDE, u = (q - (34 + i * 31)) / (590 + i % 3 * 69), o = i * 4;
+      if (u <= 0 || u >= 1) { v[w + COL_ALPHA] = 0; continue; }
       const r = (33 + pose[o + 2] * u * (2 - u)) * k;
-      s.position.set(this.ix + pose[o] * r, this.iy + pose[o + 1] * r * this.groundY - (2 + 8 * u) * k);
+      v[w + COL_X] = this.ix + pose[o] * r; v[w + COL_Y] = this.iy + pose[o + 1] * r * this.groundY - (2 + 8 * u) * k;
       const scale = (.13 + .19 * u) * k;
-      s.scale.set(scale, scale * (.35 + .12 * u));
-      show(s, Math.min(1, u * 9) * (1 - u) * pose[o + 3]);
+      v[w + COL_SCALE_X] = scale; v[w + COL_SCALE_Y] = scale * (.35 + .12 * u);
+      v[w + COL_ALPHA] = Math.min(1, u * 9) * (1 - u) * pose[o + 3];
     }
+    /* zero-gc:end */
   }
 
   /** Pulses come from both cloud lips and converge successively on the hilt,
@@ -918,13 +964,16 @@ export class VanKiemTramMa {
       const begin = this.orbitWeld[group] - (group === 0 ? 330 : 193) + (right ? 43 : 0);
       const u = (t - begin) / (group === 0 ? 265 : 190);
       if (u <= 0 || u >= 1) { v[o + 5] = 0; continue; }
-      const reach = smoothUnit(u / .78), fade = (1 - smoothUnit((u - .80) / .20));
+      let reach = u / .78; reach = reach < 0 ? 0 : reach > 1 ? 1 : reach; reach = reach * reach * (3 - 2 * reach);
+      let out = (u - .80) / .20; out = out < 0 ? 0 : out > 1 ? 1 : out; out = out * out * (3 - 2 * out);
+      let lead = u / .18; lead = lead < 0 ? 0 : lead > 1 ? 1 : lead; lead = lead * lead * (3 - 2 * lead);
+      const fade = 1 - out;
       const x = right ? 103 - group * 13 : -137 + group * 17;
       const y = right ? -50 + group * 7 : -55 + group * 8;
       v[o] = this.apex[0] + x * k; v[o + 1] = this.apex[1] + y * k; v[o + 2] = this.arcPose[i * 2];
       v[o + 3] = this.arcPose[i * 2 + 1] * k * (.18 + .82 * reach); v[o + 4] = (.63 - group * .09) * k * (right ? -1 : 1);
       const pulse = .71 + .29 * Math.sin(47 * u + i * 2.3) ** 2;
-      v[o + 5] = smoothUnit(u / .18) * fade * pulse * (group === 0 ? .90 : .75);
+      v[o + 5] = lead * fade * pulse * (group === 0 ? .90 : .75);
     }
   }
 
@@ -933,21 +982,23 @@ export class VanKiemTramMa {
   private drawApexMist(): void {
     const t = this.t[0], k = this.k, travel = this.mistTravel[0], start = this.orbitWeld[0] - 515;
     const fromCross = t - this.mistBreakMs;
-    const tear = smoothUnit((travel - 7) / 49);
-    const drift = 14 * smoothUnit((t - start) / 1480);
+    let tear = (travel - 7) / 49; tear = tear < 0 ? 0 : tear > 1 ? 1 : tear; tear = tear * tear * (3 - 2 * tear);
+    let glide = (t - start) / 1480; glide = glide < 0 ? 0 : glide > 1 ? 1 : glide; glide = glide * glide * (3 - 2 * glide);
+    const drift = 14 * glide;
     const v = this.polishT, base = this.polishAt[5];
     if (this.mistVeil) {
       const o = this.polishAt[4] * 6;
-      const mistIn = smoothUnit((t - start + 132) / 455);
-      const mistOut = smoothUnit((fromCross - 85) / 439);
+      let mistIn = (t - start + 132) / 455; mistIn = mistIn < 0 ? 0 : mistIn > 1 ? 1 : mistIn; mistIn = mistIn * mistIn * (3 - 2 * mistIn);
+      let mistOut = (fromCross - 85) / 439; mistOut = mistOut < 0 ? 0 : mistOut > 1 ? 1 : mistOut; mistOut = mistOut * mistOut * (3 - 2 * mistOut);
       v[o] = this.apex[0] + (-39 + drift + tear * 8) * k; v[o + 1] = this.apex[1] - 32 * k; v[o + 2] = NaN;
       v[o + 3] = (2.21 + .22 * tear) * k; v[o + 4] = (1.53 + .18 * tear) * k;
       v[o + 5] = .58 * mistIn * (1 - mistOut) ** 2;
     }
     for (let i = 0; i < this.apexMist.length; i++) {
-      const o = (base + i) * 6, swell = smoothUnit((t - start - i * 95) / (452 + 32 * i));
+      const o = (base + i) * 6;
+      let swell = (t - start - i * 95) / (452 + 32 * i); swell = swell < 0 ? 0 : swell > 1 ? 1 : swell; swell = swell * swell * (3 - 2 * swell);
       // Main mass thins first. Torn fragments keep moving and fade separately.
-      const dissolve = smoothUnit((fromCross - (i === 0 ? 5 : 65 + 24 * i)) / (335 + 34 * i));
+      let dissolve = (fromCross - (i === 0 ? 5 : 65 + 24 * i)) / (335 + 34 * i); dissolve = dissolve < 0 ? 0 : dissolve > 1 ? 1 : dissolve; dissolve = dissolve * dissolve * (3 - 2 * dissolve);
       const alpha = swell * (1 - dissolve) ** 2;
       if (alpha <= .004) { v[o + 5] = 0; continue; }
       const x = i === 0 ? -94 - 9 * tear : i === 1 ? -46 - 44 * tear : 52 + 60 * tear;
@@ -962,16 +1013,17 @@ export class VanKiemTramMa {
 
   /** Beat 5: baked embers travel on ballistic arcs and fade into the crater. */
   private drawEmbers(): void {
-    const q = this.t[1];
+    /* zero-gc:begin VanKiemTramMa.drawEmbers */
+    const q = this.t[1], d = this.fxT, base = this.fxAt[3];
     for (let i = 0; i < VK_EMBERS; i++) {
-      const o = i * 8, s = this.embers[i], t = q - this.ember[o + 4], life = this.ember[o + 5], u = t / life;
-      if (t < 0 || u >= 1) { show(s, 0); continue; }
+      const o = i * 8, w = (base + i) * SPRITE_STRIDE, t = q - this.ember[o + 4], life = this.ember[o + 5], u = t / life;
+      if (t < 0 || u >= 1) { d[w + COL_ALPHA] = 0; continue; }
       const v = Math.min(1, u * 1.85), slide = v * (2 - v), lift = 4 * v * (1 - v) * this.ember[o + 7];
       const x = this.ember[o] + this.ember[o + 2] * slide, y = this.ember[o + 1] + this.ember[o + 3] * slide - lift;
       const sc = this.ember[o + 6] * (1 - .50 * u), alpha = .77 * Math.min(1, 12 * u) * (1 - u) * (1 - u);
-      s.position.set(x, y); s.scale.set(sc, sc); show(s, alpha);
-
+      d[w + COL_X] = x; d[w + COL_Y] = y; d[w + COL_SCALE_X] = sc; d[w + COL_SCALE_Y] = sc; d[w + COL_ALPHA] = alpha;
     }
+    /* zero-gc:end */
   }
 
   private dead = false;
@@ -984,8 +1036,6 @@ export class VanKiemTramMa {
   }
 }
 
-/** Pooled show/hide through alpha only: a Pixi 8 `visible` write marks the render group's structure dirty and rebuilds it. */
-function show(s: PIXI.Sprite, alpha: number): void { s.alpha = alpha > 0.004 ? alpha : 0; }
 
 /** Loads Dot's imported studio atlas (`lenhon-spritesheet-atlas-v1`, Factory PR #85) into textures keyed by cell. */
 export async function loadVanKiemAtlas(url: string): Promise<Record<string, Texture>> {

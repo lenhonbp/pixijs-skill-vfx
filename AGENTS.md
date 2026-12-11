@@ -52,6 +52,8 @@ npm run check:zero-gc             # helper unit tests (incl. real-Pixi parity) +
 npm run check:skill-factory       # recipe rules, timeline, audio schedule, .vfxb round-trip, VRAM residency
 npm run gate:zero-gc -- --verbose # allocation gate, every scenario, 1/3/8 casts
 npm run gate:zero-gc -- van-kiem --flags polish
+npm run gate:zero-gc -- van-kiem --chromium-like --runs 3                 # render group + concurrent compiler
+npm run gate:zero-gc -- van-kiem --chromium-like --flags polish --runs 3
 ```
 
 The Zero-GC review checklist (11 lines) is in [docs/studio/gates.md](docs/studio/gates.md), Gate 1.
