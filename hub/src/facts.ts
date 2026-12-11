@@ -23,8 +23,8 @@ export interface Facts {
   gc: { gate: number; worst: number; best: number; zeroRows: number; rows: number; runs: number; effects: number; effectIds: string[]; packs: number; casts: number[]; frames: number; date: string; runtime: string; pixi: string; browser: string };
   vram: { budgetBytes: number; checked: number; under: number; exceptions: number; date: string };
   factory: typeof factoryFacts;
-  /** The clip on the VFX card, and its badge: chip, frame rate and zero-GC, each read from its record. */
-  preview: typeof vfxPreview & { badge: { chip: string; fps: number }; gc: PreviewGc };
+  /** The clip on the VFX card, and its badge: chip, frame rate, device proof and zero-GC, each read from its record. */
+  preview: typeof vfxPreview & { badge: { chip: string; fps: number; deviceVerified: boolean }; gc: PreviewGc };
 }
 
 /** The zero-GC run of the clip's own code path (VanKiemTramMa, what the store preview plays). */
