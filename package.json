@@ -18,7 +18,7 @@
     "check:runtime": "node runtime/test/smoke.mjs",
     "bench": "node runtime/test/bench-gc.mjs",
     "bench:zero-gc": "node runtime/test/bench-zero-gc.mjs",
-    "check:catalog": "node --test showcase/test/catalog.test.mjs",
+    "check:catalog": "node --test showcase/test/catalog.test.mjs showcase/test/seal-evidence.test.mjs",
     "check:prerender": "node --test showcase/test/prerender.test.mjs",
     "check:instanced": "node --test runtime/test/instanced.test.mjs",
     "check:climax": "node --test runtime/test/climax.test.mjs",

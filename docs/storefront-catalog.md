@@ -73,6 +73,25 @@ Video sources may be HTTPS `.mp4`/`.webm` URLs or relative assets beneath `previ
 
 Premium records do not accept `packId`, downloadable pack URLs or additional asset-delivery fields. A public preview is separate from the paid delivery. Put the complete paid package in the store's customer delivery area, not in the public repository, a public build or the Free pack index. Keep proprietary authoring and baking code in the private workspace. This catalog neither implements purchase authentication nor authorizes paid file downloads.
 
+## Seals in product names (proof-first)
+
+A product name may end in a bracketed seal, shown as a badge (`splitSeal` in
+`showcase/src/catalog.ts`). A seal claims only what a checked-in measurement shows,
+and `showcase/test/seal-evidence.test.mjs` (part of `npm run check:catalog`) fails
+the build otherwise:
+
+| Seal text | Needs |
+|---|---|
+| `A15 Verified` | A telemetry JSON measured on an iPhone 13 mini (A15) in Safari, at `telemetry/a15/<product id>.json`, naming the device, chip and browser and recording a pass. A founder's report alone does not count. |
+| `Chromium Zero-GC Verified (A15 Hardware Telemetry Pending)` | The product's own Chromium zero-GC benchmark reads `**Result: PASS**`: `benchmarks/zero-gc-instanced.md` for Cự Kiếm, `benchmarks/zero-gc-van-kiem.md` for Vạn Kiếm Trảm Ma. |
+| `A15 Hardware Telemetry Pending` | Nothing; the honest default until one of the above holds. |
+
+Until the A15 JSON exists, every seal says `A15 Hardware Telemetry Pending`. Use the
+English seal word for word in both `en` and `vi`. On 2026-12-11 both checked-in
+Chromium benchmarks read FAIL (Cự Kiếm 8 of 16 rows at 10 casts, Vạn Kiếm Trảm Ma
+0 of 3 rows), so both products carry `A15 Hardware Telemetry Pending` alone. The hub
+badge (`hub/src/content.ts`) follows the same rule.
+
 ## Checks before push
 
 ```sh

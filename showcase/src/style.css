@@ -108,7 +108,7 @@ input[type="search"]:focus-visible { outline-offset: 2px; }
 #selected-vi:empty { display: none; }
 .product-badge { display: inline-block; vertical-align: middle; margin-left: 12px; padding: 4px 6px; border: 1px solid #adc8993b; border-radius: 4px; color: #b1c69d; background: #adc89908; font: 550 11px/1.2 ui-sans-serif, system-ui, sans-serif; letter-spacing: 1px; text-transform: uppercase; }
 .product-badge:empty { display: none; }
-/* A seal from the catalog name ("⭐ A15 Verified · Zero-GC"), set as a quiet gold badge instead of bracketed text (see splitSeal). */
+/* A seal from the catalog name ("⭐ A15 Hardware Telemetry Pending"), set as a quiet gold badge instead of bracketed text (see splitSeal). */
 .seal { display: inline-block; vertical-align: middle; padding: 1px 6px; border: 1px solid #d6b47745; border-radius: 4px; color: var(--gold); background: #d6b4770d; font: 550 11px/1.45 var(--lh-font-sans); letter-spacing: 0.1px; white-space: nowrap; }
 .arena-header .seal { margin-left: 10px; }
 .product-name .seal { max-width: 100%; margin-top: 5px; white-space: normal; } /* a narrow list (phone landscape) wraps it */

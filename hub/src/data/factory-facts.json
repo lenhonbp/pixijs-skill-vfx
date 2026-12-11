@@ -37,6 +37,7 @@
           "Vạn Kiếm Trảm Ma"
         ]
       },
+      "telemetryJson": null,
       "source": "Owner report to this repository on 2026-12-08: Studio Seal PASS on both skills in the 300 s audio-master run, holding 60 FPS. The run JSON is not in the factory repository yet, the OS version was not recorded, and no drift figure is published until the JSON is."
     },
     "audioOffsetMs": 19.44,

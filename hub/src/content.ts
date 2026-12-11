@@ -86,7 +86,11 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
   const os = dev.os ?? (lang === 'vi' ? 'iOS, chưa ghi lại phiên bản' : 'iOS, version not recorded');
   // The VFX card's clip and badge. facts() has checked that the clip is the store's preview and that the skill passed on the device.
   // Zero-GC joins the badge only while the clip's own code path passes its gate (benchmarks/zero-gc-van-kiem.md).
-  const pv = f.preview, pg = pv.gc, hs = n(pv.hitStopMs), pvBadge = `⭐ ${pv.badge.chip} Verified · ${n(pv.badge.fps)} FPS${pg.pass ? ' · Zero-GC' : ''}`;
+  // "<chip> Verified" only with the run's telemetry JSON (facts.ts); "Chromium Zero-GC Verified" only while that run passes.
+  const pv = f.preview, pg = pv.gc, hs = n(pv.hitStopMs), pvBadge = pv.badge.deviceVerified
+    ? `⭐ ${pv.badge.chip} Verified · ${n(pv.badge.fps)} FPS${pg.pass ? ' · Zero-GC' : ''}`
+    : `⭐ ${pg.pass ? `Chromium Zero-GC Verified (${pv.badge.chip} Hardware Telemetry Pending)` : `${pv.badge.chip} Hardware Telemetry Pending`}`;
+  const deviceBadge = pv.badge.deviceVerified ? (lang === 'vi' ? 'Đạt trên máy thật' : 'Passed on device') : `${pv.badge.chip} Hardware Telemetry Pending`;
   // The Showcase Runner is the store opened on the skill's own page, or HUB_SHOWCASE_RUNNER when that names another direct address.
   const runner: [string, string][] = [[lang === 'vi' ? 'Mở Showcase Runner' : 'Launch Showcase Runner', links.runner ? `${links.runner}?skill=${pv.skill}` : `${links.vfx}${pv.skill}/${pv.aim ? `?aim=${pv.aim}` : ''}`]];
   const name = names[lang];
@@ -223,7 +227,7 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
       ],
       items: [
         {
-          title: 'Nhịp khung hình trên điện thoại thật', badge: { kind: 'device', label: 'Đạt trên máy thật' },
+          title: 'Nhịp khung hình trên điện thoại thật', badge: { kind: 'device', label: deviceBadge },
           body: `Cổng Studio Seal: chạy ${n(dev.runSeconds)} giây trên ${dev.device} thật bằng ${dev.browser}, âm thanh làm đồng hồ chính, không có khoảng khung hình nào từ ${n(dev.spikeGateMs)} ms trở lên, và độ lệch hình-tiếng dưới ${n(dev.driftGateMs)} ms. ${skills} qua cổng ngày ${day(lang, latest.date)}. Lần chạy đầu ngày ${day(lang, first.date)} chưa đạt vì còn vài khoảng trễ đơn lẻ ${spikes} ms, và mỗi bản sửa được phát lại trên thời gian đo từ máy trước khi chạy lại trên điện thoại.`,
           rows: [['Thiết bị', `${dev.device}, ${dev.browser}`], ['Hệ điều hành', os], ['Đạt', `${skills}, ${day(lang, latest.date)}`], ['Tốc độ khung hình', `Giữ ${n(latest.fps)} FPS, không khung nào từ ${n(dev.spikeGateMs)} ms trở lên`], ['Lần chạy đầu', `${day(lang, first.date)}, chưa đạt`], ['Bằng chứng', 'Báo cáo của nhà sáng lập. File JSON của lần chạy chưa được công bố.']],
           source: 'VFX Factory (riêng tư)',
@@ -417,7 +421,7 @@ export function copy(lang: Lang, f: Facts, links: { props: string; vfx: string; 
       ],
       items: [
         {
-          title: 'Frame pacing on a real phone', badge: { kind: 'device', label: 'Passed on device' },
+          title: 'Frame pacing on a real phone', badge: { kind: 'device', label: deviceBadge },
           body: `Studio Seal gate: a ${n(dev.runSeconds)} s audio-master run on a physical ${dev.device} in ${dev.browser} with no frame interval of ${n(dev.spikeGateMs)} ms or more, and audio-visual drift under ${n(dev.driftGateMs)} ms. ${skills} passed on ${day(lang, latest.date)}. The first run, on ${day(lang, first.date)}, failed on isolated ${spikes} ms gaps, and each fix was replayed against the recorded device timings before the next run on the phone.`,
           rows: [['Device', `${dev.device}, ${dev.browser}`], ['OS', os], ['Passed', `${skills}, ${day(lang, latest.date)}`], ['Frame rate', `${n(latest.fps)} FPS held, no frame at or over ${n(dev.spikeGateMs)} ms`], ['First run', `${day(lang, first.date)}, failed`], ['Evidence', "Founder's report. The run's JSON file is not published yet."]],
           source: 'VFX Factory (private)',

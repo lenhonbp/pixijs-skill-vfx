@@ -93,11 +93,11 @@ export async function catalogSmoke({ browser, url, collection }) {
     assert.deepEqual(desktop.packs.map(p => p.split('/').pop()), ['cu-kiem.vfxb']);
     assert.equal(await page.locator('#list .skill').first().getAttribute('data-product-id'), 'cu-kiem');
     assert.equal(await product(page, 'cu-kiem').getAttribute('aria-pressed'), 'true');
-    // The catalog name "⭐ Giant Sword [A15 Verified · Zero-GC]" shows as the name and a seal badge, word for word.
-    assert.deepEqual(await page.evaluate(() => ['selected-name', 'selected-seal', 'selected-vi'].map(id => document.getElementById(id).textContent)), ['Giant Sword', '⭐ A15 Verified · Zero-GC', 'Cự Kiếm']);
+    // The catalog name "⭐ Giant Sword [A15 Hardware Telemetry Pending]" shows as the name and a seal badge, word for word.
+    assert.deepEqual(await page.evaluate(() => ['selected-name', 'selected-seal', 'selected-vi'].map(id => document.getElementById(id).textContent)), ['Giant Sword', '⭐ A15 Hardware Telemetry Pending', 'Cự Kiếm']);
     await expectFreeCatalog(page, collection);
     assert.deepEqual(await page.locator('#list .skill').evaluateAll(nodes => nodes.slice(0, 2).map(node => node.dataset.productId)), ['cu-kiem', 'van-kiem-tram-ma'], 'Vạn Kiếm Trảm Ma is the second featured effect, under Cự Kiếm');
-    assert.deepEqual(await product(page, 'van-kiem-tram-ma').evaluate(node => ['strong', 'small', '.seal'].map(s => node.querySelector(s).textContent)), ['Myriad Swords', 'Vạn Kiếm Trảm Ma', '⭐ A15 Verified · 60FPS']);
+    assert.deepEqual(await product(page, 'van-kiem-tram-ma').evaluate(node => ['strong', 'small', '.seal'].map(s => node.querySelector(s).textContent)), ['Myriad Swords', 'Vạn Kiếm Trảm Ma', '⭐ A15 Hardware Telemetry Pending']);
     assert.equal(await product(page, 'kim-sword-rain').locator('.seal').count(), 0, 'only a sealed name gets a badge');
 
     const fire = collection.filter(pack => pack.element === 'hoa');
@@ -167,8 +167,8 @@ export async function catalogSmoke({ browser, url, collection }) {
     const packsBefore = desktop.packs.length;
     await product(page, 'van-kiem-tram-ma').click(); await playing(page, 'van-kiem-tram-ma');
     assert.equal(new URL(page.url()).pathname, '/collection/van-kiem-tram-ma/');
-    assert.deepEqual(await page.evaluate(() => ['selected-name', 'selected-seal', 'selected-vi'].map(id => document.getElementById(id).textContent)), ['Myriad Swords', '⭐ A15 Verified · 60FPS', 'Vạn Kiếm Trảm Ma']);
-    assert.equal(await page.title(), '⭐ Myriad Swords [A15 Verified · 60FPS] • VFX Store', 'the tab title keeps the full catalog name');
+    assert.deepEqual(await page.evaluate(() => ['selected-name', 'selected-seal', 'selected-vi'].map(id => document.getElementById(id).textContent)), ['Myriad Swords', '⭐ A15 Hardware Telemetry Pending', 'Vạn Kiếm Trảm Ma']);
+    assert.equal(await page.title(), '⭐ Myriad Swords [A15 Hardware Telemetry Pending] • VFX Store', 'the tab title keeps the full catalog name');
     assert.equal(await product(page, 'van-kiem-tram-ma').getAttribute('aria-pressed'), 'true');
     const noDownload = async () => {
       for (const selector of ['#download-kit', '#copy-url', '#copy', '#integration']) assert.equal(await page.locator(selector).isVisible(), false, `${selector}: the staged preview has no download`);

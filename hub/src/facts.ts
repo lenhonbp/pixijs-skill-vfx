@@ -110,6 +110,11 @@ export function facts(): Facts {
   if (!device.latestRun.passed || !device.latestRun.skills.vi.includes(preview.name.vi)) throw new Error(`src/data/vfx-preview.json: ${preview.name.vi} is not in the device pass`);
   const chip = /\((A\d+)\)/.exec(device.device)?.[1];
   if (!chip) throw new Error('src/data/factory-facts.json: the device must name its chip, e.g. "iPhone 13 mini (A15)"');
+  // Proof-first: "<chip> Verified" needs the run's telemetry JSON in this repository (latestRun.telemetryJson, a path from the repo
+  // root). A founder's report alone is not enough: until the JSON is here the badge says the hardware telemetry is pending.
+  const telemetryJson = (device.latestRun as { telemetryJson?: string | null }).telemetryJson;
+  const telemetryFile = telemetryJson ? new URL(`../../${telemetryJson}`, import.meta.url) : null;
+  const deviceVerified = Boolean(device.latestRun.passed && telemetryFile && existsSync(telemetryFile));
   if (audio.lufs.length !== audio.formats.length || audio.truePeakDbtp.length !== audio.formats.length) throw new Error('src/data/factory-facts.json: one loudness reading per format');
   if (!audio.truePeakDbtp.every(db => db < audio.peakGateDbtp)) throw new Error('src/data/factory-facts.json: a format is over the true-peak gate');
   return {
@@ -118,6 +123,6 @@ export function facts(): Facts {
     gc,
     vram: { budgetBytes, checked: atlases, under, exceptions, date },
     factory: factoryFacts,
-    preview: { ...preview, badge: { chip, fps: device.latestRun.fps }, gc: pgc },
+    preview: { ...preview, badge: { chip, fps: device.latestRun.fps, deviceVerified }, gc: pgc },
   };
 }

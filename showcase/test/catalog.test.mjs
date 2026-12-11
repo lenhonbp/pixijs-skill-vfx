@@ -180,7 +180,7 @@ test('the staged Vạn Kiếm Trảm Ma preview lists exactly the QA assets it p
   const staged = JSON.parse(readFileSync('showcase/src/staged-catalog.json', 'utf8'));
   const [pack] = staged.packs;
   assert.equal(staged.packs.length, 1);
-  assert.deepEqual(pack.name, { en: '⭐ Myriad Swords [A15 Verified · 60FPS]', vi: '⭐ Vạn Kiếm Trảm Ma [A15 Verified · 60FPS]' });
+  assert.deepEqual(pack.name, { en: '⭐ Myriad Swords [A15 Hardware Telemetry Pending]', vi: '⭐ Vạn Kiếm Trảm Ma [A15 Hardware Telemetry Pending]' });
   assert.equal(pack.format, 'lenhon-vfx-staged-preview');
   assert.deepEqual(staged.products.map(p => p.packId), [pack.id]);
   // The same filter showcase/staged-fx.ts emits under fx/.
@@ -202,8 +202,8 @@ test('the staged Vạn Kiếm Trảm Ma preview lists exactly the QA assets it p
 });
 
 test('a bracketed seal is shown apart from the name, with the star, and plain names pass through', () => {
-  assert.deepEqual(splitSeal('⭐ Giant Sword [A15 Verified · Zero-GC]'), { name: 'Giant Sword', seal: '⭐ A15 Verified · Zero-GC' });
-  assert.deepEqual(splitSeal('⭐ Vạn Kiếm Trảm Ma [A15 Verified · 60FPS]'), { name: 'Vạn Kiếm Trảm Ma', seal: '⭐ A15 Verified · 60FPS' });
+  assert.deepEqual(splitSeal('⭐ Giant Sword [A15 Hardware Telemetry Pending]'), { name: 'Giant Sword', seal: '⭐ A15 Hardware Telemetry Pending' });
+  assert.deepEqual(splitSeal('⭐ Vạn Kiếm Trảm Ma [Chromium Zero-GC Verified (A15 Hardware Telemetry Pending)]'), { name: 'Vạn Kiếm Trảm Ma', seal: '⭐ Chromium Zero-GC Verified (A15 Hardware Telemetry Pending)' });
   assert.deepEqual(splitSeal('Sword Rain [Beta]'), { name: 'Sword Rain', seal: 'Beta' });
   for (const plain of ['Frost Nova', 'Băng Phong Tỏa', '⭐ Star Fall']) assert.deepEqual(splitSeal(plain), { name: plain, seal: '' });
   // Every published name splits into a non-empty name, so no card or title is ever left blank.

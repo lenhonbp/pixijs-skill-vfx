@@ -464,7 +464,7 @@ function syncUrl() {
 }
 function renderSelection() {
   catalogView.renderProduct(activeProduct);
-  // A seal in the catalog name ("⭐ Giant Sword [A15 Verified · Zero-GC]") is shown as a badge after the name, not as bracketed text.
+  // A seal in the catalog name ("⭐ Giant Sword [A15 Hardware Telemetry Pending]") is shown as a badge after the name, not as bracketed text.
   const shown = splitSeal(activeProduct.name.en), vi = splitSeal(activeProduct.name.vi).name;
   el('selected-name').textContent = shown.name;
   el('selected-seal').textContent = shown.seal; el('selected-seal').hidden = !shown.seal;

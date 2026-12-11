@@ -211,9 +211,12 @@ export function getProductAction(product: CatalogProduct): ProductAction {
   return { kind: 'purchase', stores: product.stores };
 }
 
-/** A product name may end in a bracketed seal, as in "⭐ Giant Sword [A15 Verified · Zero-GC]". The page shows the two apart: the name,
- *  and the seal as a badge that takes the leading star ({ name: 'Giant Sword', seal: '⭐ A15 Verified · Zero-GC' }). A name without
- *  one comes back whole with an empty seal. Search and page titles keep using the full name. */
+/** A product name may end in a bracketed seal, as in "⭐ Giant Sword [Chromium Zero-GC Verified (A15 Hardware Telemetry Pending)]".
+ *  The page shows the two apart: the name, and the seal as a badge that takes the leading star ({ name: 'Giant Sword', seal:
+ *  '⭐ Chromium Zero-GC Verified (A15 Hardware Telemetry Pending)' }). A name without one comes back whole with an empty seal.
+ *  Search and page titles keep using the full name. What a seal may claim is set by evidence (showcase/test/seal-evidence.test.mjs):
+ *  "Chromium Zero-GC Verified" needs the product's Chromium benchmark to PASS, and "A15 Verified" needs a telemetry JSON measured on an
+ *  iPhone 13 mini (A15) in Safari. */
 export function splitSeal(full: string): { name: string; seal: string } {
   const match = /^(?:(⭐️?)\s*)?(.*?\S)\s*\[([^\]]+)\]$/u.exec(full.trim());
   return match ? { name: match[2], seal: (match[1] ? match[1] + ' ' : '') + match[3].trim() } : { name: full, seal: '' };

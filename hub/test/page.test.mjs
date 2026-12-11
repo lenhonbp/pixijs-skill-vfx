@@ -183,8 +183,11 @@ for (const lang of ['en', 'vi']) {
     // the badge is built from the records: the chip from the device string, the frame rate from the device run, and Zero-GC only
     // while the run of the clip's own code (benchmarks/zero-gc-van-kiem.md) is a PASS
     assert.equal(pv.badge.chip, 'A15'); assert.equal(pv.badge.fps, f.factory.device.latestRun.fps);
+    // Proof-first: no "A15 Verified" until the run's telemetry JSON is in the repository; the founder's report is not enough.
+    assert.equal(pv.badge.deviceVerified, false, 'the device run has no telemetry JSON in this repository yet');
+    assert.ok(!page.includes('A15 Verified'), 'the page claims A15 Verified without the A15 telemetry JSON');
     assert.equal(pv.gc.pass, /\*\*Result: PASS/.test(vkBenchmark));
-    assert.ok(card.includes(`<a class="badge badge-free clip-badge" href="#standards">⭐ A15 Verified · ${n(pv.badge.fps)} FPS${pv.gc.pass ? ' · Zero-GC' : ''}</a>`), 'the badge lost its text or its link to the evidence');
+    assert.ok(card.includes(`<a class="badge badge-free clip-badge" href="#standards">⭐ ${pv.gc.pass ? 'Chromium Zero-GC Verified (A15 Hardware Telemetry Pending)' : 'A15 Hardware Telemetry Pending'}</a>`), 'the badge lost its text or its link to the evidence');
     if (!pv.gc.pass) assert.ok(!card.includes('Zero-GC'), 'the clip claims zero-GC while its own run does not pass');
     // The card's zero-GC target speaks for the .vfxb packs it measures, and says where the clip's own skill stands.
     const note = between(card, '<p class="target-note">', '</p>');

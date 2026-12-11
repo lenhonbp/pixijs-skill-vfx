@@ -50,7 +50,7 @@ const catalogPath = resolve(root, 'showcase/src/staged-catalog.json'), catalogBy
 const staged = JSON.parse(catalogBytes).packs.find(p => p.id === skill);
 if (!staged) throw Error(`${skill} is not a staged preview in showcase/src/staged-catalog.json`);
 if (!existsSync(join(dist, skill, 'index.html'))) throw Error(`showcase/dist/${skill}/ is missing: run npm run build first`);
-// The catalogue's display name carries a status label ("⭐ … [A15 Verified · 60FPS]"): the clip records the bare name.
+// The catalogue's display name carries a status label ("⭐ … [A15 Hardware Telemetry Pending]"): the clip records the bare name.
 const bare = s => s.replace(/^⭐\s*/, '').replace(/\s*\[[^\]]*\]\s*$/, '');
 
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml',
