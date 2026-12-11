@@ -428,6 +428,16 @@ npm run bench -- --scenarios juice --instances 100 --fps 120 --frames 1200 --no-
 
 Not a device benchmark: it runs with a software GL, so frame times show stalls and regressions, not frame time on a phone.
 
+### Zero-GC helper for skills
+
+`SpriteTable`, `TypedRing`, `IndexPool`, `TimelinePool` and `FramePasses` (`src/zero-gc.ts`, exported) are the studio's way of
+writing a skill's per-frame code with no allocation: draw code writes flat typed-array rows, one `flush()` writes Pixi, frame
+anchors are folded into positions instead of `anchor.set`, and on Pixi 8 the flush calls no setter with a double. Climax and
+Van Kiem use it. Importing it does not make a skill zero-GC; `npm run check:zero-gc` (unit tests and the hot-region lint) and
+`npm run gate:zero-gc` (bytes per frame from each skill's own files, real Pixi 8, 1/3/8 casts) check every skill in CI. Design,
+rules, migration steps and measurements: [`docs/zero-gc-pixi-helper.md`](../docs/zero-gc-pixi-helper.md). The sample skill is
+`examples/sword-qi-burst.ts`.
+
 ## Ground layers
 
 Packs baked since the factory split its ground sprites out keep floor decals (runes, rings, glows, scorch) in layers marked

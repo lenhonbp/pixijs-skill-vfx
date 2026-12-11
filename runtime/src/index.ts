@@ -1213,3 +1213,6 @@ export { VK_BEATS, VK_BLADES, VK_CELLS, VK_EMBERS, VK_GROUND_Y, VK_HIT_MS, VK_HI
 export type { VanKiemBeat, VanKiemEvent, VanKiemOptions } from './van-kiem.js';
 export { INK_A15_SUBMIT_AFTER_OUTPUT_MS, SFX_FORMAT, SFX_MAX_ONSET_TOLERANCE_MS, SFX_TARGET_LUFS, SFX_TRUE_PEAK_LIMIT, SfxBufferPool, SfxVoices, isWebKitAudioClock, pickSfxFormat, triggerAudioTimestampMs, validateSfxManifest } from './sfx-pool.js';
 export type { SfxCue, SfxFile, SfxManifest } from './sfx-pool.js';
+// ZeroGCPixiHelper (docs/zero-gc-pixi-helper.md): shared zero-allocation building blocks for skill hot paths.
+export { ALPHA_EPSILON, COL_ALPHA, COL_ROTATION, COL_SCALE_X, COL_SCALE_Y, COL_X, COL_Y, FramePasses, IndexPool, KEEP_FRAME, SLOT_ENDED, SLOT_FREE, SLOT_LIVE, SPRITE_STRIDE, SpriteTable, TimelinePool, TypedRing, ZERO_GC_BUDGET_BYTES_PER_FRAME } from './zero-gc.js';
+export type { SpriteTableOptions } from './zero-gc.js';

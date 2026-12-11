@@ -27,6 +27,14 @@ jobs:
       - run: npm run check:hub
       - run: npm run check:fetch
       - run: npm run typecheck
+      - run: npm run check:zero-gc
+      # ZeroGCPixiHelper gate (docs/zero-gc-pixi-helper.md): every scenario in runtime/test/zero-gc-scenarios, 1/3/8 casts, Node V8
+      # + Pixi 8.23.0, after a primed cast (second session). Exits 1 when a skill's own code reaches 0.5 B/frame.
+      - name: Zero-GC gate (Node V8, every skill scenario)
+        run: |
+          mkdir -p test-artifacts
+          npm run gate:zero-gc -- --verbose --json test-artifacts/zero-gc-gate.json
+          npm run gate:zero-gc -- van-kiem --flags polish --verbose --json test-artifacts/zero-gc-gate-van-kiem-polish.json
       - name: Restore hosted Free packs for the smoke tests
         uses: actions/cache@v4
         with:

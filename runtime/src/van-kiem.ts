@@ -12,6 +12,7 @@ import { frameTexture, setBlend } from './compat.js';
 import { ClimaxClock, ClimaxPlayback, ClimaxTrail, VK_HIT_STOP_MS, ribbonGradient } from './climax.js';
 import type { ClimaxEvent, ClimaxPlayOptions } from './climax.js';
 import { smoothUnit, tramMaCasterLift, TRAM_MA_HANDOFF_MS } from './tram-ma-cadence.js';
+import { COL_ALPHA, COL_ROTATION, COL_SCALE_X, COL_SCALE_Y, COL_X, COL_Y, SPRITE_STRIDE, SpriteTable } from './zero-gc.js';
 
 /** Total impact freeze, ms (the climax clock retimes the baked hold to it). */
 export const VK_HIT_STOP = VK_HIT_STOP_MS;
@@ -285,24 +286,40 @@ export class VanKiemTramMa {
   private readonly ember = new Float32Array(VK_EMBERS * 8);
   /** Scratch for blade positions: x, y at t and at t - 8 ms. */
   private readonly p = new Float64Array(4);
-  /** Per blade, from `drawSwords` to `flushSwords`: x, y, rotation, alpha (-1 when not placed; read back next frame for the turn). */
-  private readonly sword = new Float64Array(VK_BLADES * 4);
+  /**
+   * Blade sprites (non-polish path): `drawSwords` writes x, y, rotation and alpha into `sword` (= `swords.rows`, SPRITE_STRIDE
+   * per blade; alpha -1 when not placed, read back next frame for the turn) and `swords.flush()` writes the sprites.
+   */
+  private swords: SpriteTable | null = null;
+  /**
+   * `drawImpact` sprites: fissures, underfoot pulses, weld glints, tip contact (rows in that order; `impactAt` holds the
+   * first row of pulses, glints and contact, -1 for a missing pulse or contact). `drawImpact` writes alpha (and fissure
+   * scale) into `impact.rows`; `impact.flush()` is their only Pixi write site.
+   */
+  private impact!: SpriteTable;
+  private readonly impactAt = new Int32Array(4);
+  /** Per fissure: full-length x scale (a per-frame hash() call would return a boxed double when not inlined). */
+  private readonly fissureWidth = new Float64Array(VK_FISSURES);
+  private sword: Float64Array = new Float64Array(0);
   /** Per trail, from `drawSwords` to `fadeTrails`: mesh alpha, -1 when the trail was not pushed this frame. */
   private readonly trailAlpha = new Float64Array(VK_BLADES);
   /** Polish-mode sprites (orbit swords front/rear, charge motes, pressure pockets, storm arcs, veil, apex mist), written by
-   * `flushPolish` from `polishT`: x, y, rotation (NaN: leave as is), scale x, scale y, alpha. The draw functions compute
+   * `polish.flush()` from `polishT`: x, y, rotation (NaN: leave as is), scale x, scale y, alpha. The draw functions compute
    * into the table and call no Pixi setter, so none of their doubles is boxed. */
   private readonly polishSprites: PIXI.Sprite[] = [];
-  private polishT = new Float64Array(0);
+  /** ZeroGCPixiHelper table over `polishSprites` (adopted: anchors, textures and parents stay as created). Its `rows`
+   * are the polish table; its `flush()` is the one Pixi write site for these sprites. Null without polish. */
+  private polish: SpriteTable | null = null;
+  private polishT: Float64Array = new Float64Array(0);
   /** First `polishT` row of each group. */
   private readonly polishAt = new Int32Array(6);
   /** Draw passes in order. `advance` calls them from one call site; with this many targets it is megamorphic, so TurboFan
    * compiles each pass on its own inlining budget instead of inlining small ones into `advance`, where Pixi setters
    * that no longer fit the budget would stay calls and box their double arguments. */
   private readonly passes: (() => void)[] = [
-    () => this.drawSigils(), () => this.drawImpact(), () => this.flush(), () => this.drawMotes(), () => this.drawSwords(),
+    () => this.drawSigils(), () => this.drawImpact(), () => this.impact.flush(), () => this.flush(), () => this.drawMotes(), () => this.drawSwords(),
     () => this.flushSwords(), () => this.fadeTrails(), () => this.drawSheetFour(), () => this.drawEmbers(),
-    () => this.flushPolish(),
+    () => this.polish?.flush(),
   ];
   private readonly ix: number; private readonly iy: number; private readonly cx: number; private readonly cy: number;
   private readonly k: number;
@@ -386,6 +403,7 @@ export class VanKiemTramMa {
     for (let i = 0; !polish && i < VK_FISSURES; i++) {
       const a = dir + i * TAU / VK_FISSURES + (hash(i + 44) - .5) * .52;
       const edge = sprite(impactPlane, fissureTexture(i), false, 0, .5);
+      this.fissureWidth[i] = .51 + .25 * hash(i + 71);
       edge.label = 'tram-ma-fissure'; edge.rotation = a; edge.position.set(20 * Math.cos(a), 20 * Math.sin(a));
       this.fissures.push(edge);
     }
@@ -507,6 +525,19 @@ export class VanKiemTramMa {
     }
     const tl = this.timeline;
     tl[0] = 0; tl[1] = VK_TELEGRAPH_MS; tl[2] = impact; tl[3] = release; tl[4] = release + VK_HIT_MS; tl[5] = end;
+    {
+      const list: PIXI.Sprite[] = [...this.fissures], at = this.impactAt;
+      for (let i = 0; i < 2; i++) { const s = this.pulses[i]; at[i] = s ? list.length : -1; if (s) list.push(s); }
+      at[2] = list.length; list.push(...this.mergeLights);
+      at[3] = this.tipContact ? list.length : -1; if (this.tipContact) list.push(this.tipContact);
+      this.impact = new SpriteTable({ adopt: list });
+    }
+    if (!polish) {
+      // hideAlpha 0: alpha <= 0 hides (alpha 0, transform left as is), as the old flushSwords did for alpha -1.
+      this.swords = new SpriteTable({ adopt: this.blades, hideAlpha: 0 });
+      this.sword = this.swords.rows;
+      for (let i = 0; i < VK_BLADES; i++) { const o = i * SPRITE_STRIDE; this.sword[o + COL_SCALE_X] = this.sword[o + COL_SCALE_Y] = BLADE_SCALE * k; }
+    }
     if (polish) {
       const list = this.polishSprites, at = this.polishAt;
       at[0] = list.length; for (let i = 0; i < VK_BLADES; i++) list.push(this.blades[i], this.orbitRear[i]);
@@ -515,7 +546,8 @@ export class VanKiemTramMa {
       at[3] = list.length; list.push(...this.stormArcs);
       at[4] = list.length; if (this.mistVeil) list.push(this.mistVeil);
       at[5] = list.length; list.push(...this.apexMist);
-      this.polishT = new Float64Array(list.length * 6);
+      this.polish = new SpriteTable({ adopt: list });
+      this.polishT = this.polish.rows;
     }
     this.restart();
   }
@@ -535,7 +567,7 @@ export class VanKiemTramMa {
   restart(): void {
     this.climax.restart(); this.beat = -1; this.shake[0] = this.shake[1] = 0;
     for (let i = 0; i < VK_BLADES; i++) { this.trails[i].reset(); this.blades[i].alpha = 0; if (this.orbitRear[i]) this.orbitRear[i].alpha = 0; }
-    for (let i = 0; i < VK_BLADES; i++) this.sword[i * 4 + 3] = -1;
+    this.swords?.hideAll();
     for (let i = 0; i < this.motes.length; i++) this.motes[i].alpha = 0;
     for (let i = 0; i < VK_EMBERS; i++) this.embers[i].alpha = 0;
     for (let i = 0; i < VK_SMOKE; i++) this.smoke[i].alpha = 0;
@@ -550,7 +582,7 @@ export class VanKiemTramMa {
     if (this.tipContact) this.tipContact.alpha = 0;
     for (let i = 0; i < this.stormArcs.length; i++) this.stormArcs[i].alpha = 0;
     for (let i = 0; i < SOLO; i++) { const s = this.solo[i]; if (s) s.alpha = 0; }
-    for (let i = 5; i < this.polishT.length; i += 6) this.polishT[i] = 0;
+    this.polish?.hideAll();
   }
 
   /** Draws cast time `tMs`; returns false once the cast has ended. */
@@ -610,17 +642,6 @@ export class VanKiemTramMa {
       s.alpha = alpha > 0.004 ? alpha : 0; // one alpha write site: each inlined setter costs budget
       if (alpha <= 0.004) continue;
       s.scale.set(v[o], v[o + 1]); s.rotation = v[o + 2];
-    }
-  }
-  /** Applies the polish table, like `flush`; a no-op without polish. */
-  private flushPolish(): void {
-    const list = this.polishSprites, v = this.polishT;
-    for (let i = 0; i < list.length; i++) {
-      const s = list[i], o = i * 6, alpha = v[o + 5], rot = v[o + 2];
-      s.alpha = alpha > 0.004 ? alpha : 0;
-      if (alpha <= 0.004) continue;
-      s.position.set(v[o], v[o + 1]); s.scale.set(v[o + 3], v[o + 4]);
-      if (rot === rot) s.rotation = rot;
     }
   }
   /** One low sweep at the rim, then eight short curved paths to the orbit.
@@ -736,42 +757,39 @@ export class VanKiemTramMa {
    * Computes every blade and pushes the trails; `flushSwords` and `fadeTrails` write the Pixi sprites and meshes. */
   private drawSwords(): void {
     if (this.orbitRear.length) { this.drawOrbitSwords(); return; }
+    /* zero-gc:begin VanKiemTramMa.drawSwords */
     const p = this.t[0], half = 210 * BLADE_SCALE * this.k, d = this.sword;
     for (let i = 0; i < VK_BLADES; i++) {
-      const o = i * 4, tr = this.trails[i], launch = this.blade[i * 5 + 1], left = this.blade[i * 5 + 2] + MERGE_MS - p;
+      const o = i * SPRITE_STRIDE, tr = this.trails[i], launch = this.blade[i * 5 + 1], left = this.blade[i * 5 + 2] + MERGE_MS - p;
       this.trailAlpha[i] = -1;
-      if (p < launch || left <= 0) { d[o + 3] = -1; if (tr.length) tr.reset(); continue; }
+      if (p < launch || left <= 0) { d[o + COL_ALPHA] = -1; if (tr.length) tr.reset(); continue; }
       this.bladeAt(i, 0); this.bladeAt(i, 2);
       let dx = this.p[0] - this.p[2], dy = this.p[1] - this.p[3];
       const len = Math.sqrt(dx * dx + dy * dy);
       if (len > 1e-6) { dx /= len; dy /= len; } else { dx = 0; dy = 1; }
       const r = this.bladeRot, ro = i * 2, aim = Math.atan2(dy, dx) + Math.PI / 4; // the studio blade is drawn tip up-right
       const dt = p - r[ro + 1];
-      if (d[o + 3] <= 0 || dt <= 0 || dt > 100) r[ro] = aim; // d[o + 3]: the alpha drawn last frame, -1 for an unplaced blade
+      if (d[o + COL_ALPHA] <= 0 || dt <= 0 || dt > 100) r[ro] = aim; // the alpha drawn last frame, -1 for an unplaced blade
       else {
         const turn = aim - r[ro] - TAU * Math.round((aim - r[ro]) / TAU);
         r[ro] += turn * (1 - Math.exp(-dt / TURN_MS));
       }
       r[ro + 1] = p;
       const alpha = Math.min(1, (p - launch) / 120, left / 92);
-      d[o] = this.p[0]; d[o + 1] = this.p[1]; d[o + 2] = r[ro]; d[o + 3] = alpha > 0.004 ? alpha : 0;
-      if (d[o + 3] === 0) { if (tr.length) tr.reset(); continue; }
+      d[o + COL_X] = this.p[0]; d[o + COL_Y] = this.p[1]; d[o + COL_ROTATION] = r[ro]; d[o + COL_ALPHA] = alpha > 0.004 ? alpha : 0;
+      if (d[o + COL_ALPHA] === 0) { if (tr.length) tr.reset(); continue; }
       tr.now[0] = p;
       const head = tr.head;
       head[0] = this.p[0] - dx * half; head[1] = this.p[1] - dy * half;
       tr.pushHead();
       this.trailAlpha[i] = VK_TRAIL_ALPHA * (.60 + .40 * Math.min(1, left / 360));
     }
+    /* zero-gc:end */
   }
-  /** Blade sprites from `sword` (x, y, rotation, alpha; alpha -1: not placed this frame, hidden). Scale is set once at creation. */
+  /** Blade sprites from `sword` through `swords` (alpha <= 0: hidden, transform kept). Scale is set once at creation. */
   private flushSwords(): void {
     if (this.orbitRear.length) return;
-    const d = this.sword;
-    for (let i = 0; i < VK_BLADES; i++) {
-      const o = i * 4, s = this.blades[i], alpha = d[o + 3];
-      if (alpha >= 0) { s.position.set(d[o], d[o + 1]); s.rotation = d[o + 2]; }
-      s.alpha = alpha > 0 ? alpha : 0;
-    }
+    this.swords!.flush();
   }
   /** Trail mesh alpha from `trailAlpha` (-1: trail not drawn this frame, alpha unchanged). */
   private fadeTrails(): void {
@@ -781,46 +799,50 @@ export class VanKiemTramMa {
 
   /** A single, elliptical pressure front. The old crater remains beneath local fissures and dust. */
   private drawImpact(): void {
-    const q = this.t[1], k = this.k, end = this.timeline[5];
+    /* zero-gc:begin VanKiemTramMa.drawImpact */
+    const q = this.t[1], k = this.k, end = this.timeline[5], v = this.impact.rows, at = this.impactAt;
     const w = Math.min(1, Math.max(0, q / VK_WAVE_MS)), s = 1 - w;
     const radius = VK_WAVE_ORIGIN + (VK_WAVE_RADIUS - VK_WAVE_ORIGIN) * (1 - s * s * s);
-    const sc = radius / this.waveTextureRadius;
-    this.put(RING, sc, sc, 0, !this.wavePockets.length && q >= 0 ? .96 * s * Math.sqrt(s) : 0);
+    const sc = radius / this.waveTextureRadius, solo = this.soloT, ro = RING * 4;
+    // put(RING, ...) written in place: a non-inlined put() boxes its four doubles.
+    solo[ro] = sc; solo[ro + 1] = sc; solo[ro + 2] = 0; solo[ro + 3] = !this.wavePockets.length && q >= 0 ? .96 * s * Math.sqrt(s) : 0;
     if (this.wavePockets.length) this.drawPressureFront();
     const tail = Math.min(1, Math.max(0, (end - (q + this.timeline[3])) / 340));
     for (let i = 0; i < this.fissures.length; i++) {
-      const edge = this.fissures[i], a = q - (15 + 19 * i);
-      if (a <= 0) { show(edge, 0); continue; }
+      const o = i * SPRITE_STRIDE, a = q - (15 + 19 * i);
+      if (a <= 0) { v[o + COL_ALPHA] = 0; continue; }
       const u = Math.min(1, a / 165);
       const e = 1 - (1 - u) * (1 - u) * (1 - u);
-      edge.scale.set(e * (.51 + .25 * hash(i + 71)), .80);
-      show(edge, Math.min(1, u * 5) * (.31 + .43 * Math.exp(-a / 640)) * tail);
+      v[o + COL_SCALE_X] = e * this.fissureWidth[i]; v[o + COL_SCALE_Y] = .80;
+      v[o + COL_ALPHA] = Math.min(1, u * 5) * (.31 + .43 * Math.exp(-a / 640)) * tail;
     }
     for (let i = 0; i < 2; i++) {
-      const foot = this.pulses[i]; if (!foot) continue;
+      if (at[i] < 0) continue;
       const a = (q - this.waveCue[i]) / 115;
-      show(foot, a >= 0 && a < 1 ? .70 * (1 - a) * (1 - a) : 0);
+      v[at[i] * SPRITE_STRIDE + COL_ALPHA] = a >= 0 && a < 1 ? .70 * (1 - a) * (1 - a) : 0;
     }
     // Three staggered weld glints travel from hilt to tip while the small swords join.
     for (let i = 0; i < 3; i++) {
       const orbit = this.orbitRear.length > 0;
       const local = this.t[0] - (orbit ? this.orbitWeld[i] - 38 : this.blade[2] + MERGE_MS - 62 + i * 102);
       const length = orbit ? 76 : 140;
-      show(this.mergeLights[i], local >= 0 && local < length ? (orbit ? .58 : .70) * Math.sin(Math.PI * local / length) : 0);
+      v[(at[2] + i) * SPRITE_STRIDE + COL_ALPHA] = local >= 0 && local < length ? (orbit ? .58 : .70) * Math.sin(Math.PI * local / length) : 0;
     }
-    if (this.tipContact) {
+    if (at[3] >= 0) {
       // Use real cast time: this short contact light decays during the frozen pose.
       const u = (this.climax.now[0] - this.timeline[2]) / 74;
-      show(this.tipContact, u >= 0 && u < 1 ? .95 * (1 - u * u) : 0);
+      v[at[3] * SPRITE_STRIDE + COL_ALPHA] = u >= 0 && u < 1 ? .95 * (1 - u * u) : 0;
     }
     const a = q >= 0 && q < 320 ? 5 * k * (1 - q / 320) * (1 - q / 320) : 0;
     this.shake[0] = a * Math.sin(q * 0.11); this.shake[1] = a * 0.6 * Math.cos(q * 0.137);
+    /* zero-gc:end */
   }
 
   private drawPressureFront(): void {
     const q = this.t[1], phase = Math.min(1, Math.max(0, q / VK_WAVE_MS)), v = 1 - phase;
     const radius = VK_WAVE_ORIGIN + (VK_WAVE_RADIUS - VK_WAVE_ORIGIN) * (1 - v * v * v);
-    const envelope = q <= 0 ? 0 : smoothUnit(q / 43) * v * Math.sqrt(v);
+    // smoothUnit(q / 43) written out: a non-inlined smoothUnit returns a boxed double (measured in the gate, polish path).
+    const su = Math.min(1, Math.max(0, q / 43)), envelope = q <= 0 ? 0 : su * su * (3 - 2 * su) * v * Math.sqrt(v);
     const table = this.wavePocketPose, w = this.polishT, base = this.polishAt[2];
     for (let i = 0; i < this.wavePockets.length; i++) {
       const o = (base + i) * 6, j = i * 4;

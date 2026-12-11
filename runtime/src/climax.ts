@@ -7,6 +7,7 @@
 import * as PIXI from 'pixi.js';
 import type { Container, Texture } from 'pixi.js';
 import { setBlend, v8 } from './compat.js';
+import { COL_ALPHA, COL_SCALE_X, COL_SCALE_Y, COL_X, COL_Y, SPRITE_STRIDE, SpriteTable } from './zero-gc.js';
 
 /** Total freeze at the sword impact, ms. The baked hold frames are retimed to fill it; it is never added on top of them. */
 export const VK_HIT_STOP_MS = 150;
@@ -259,11 +260,11 @@ export class ClimaxPlayback {
   /** Composite skills can fade in the airborne weapon without changing any ground rows. */
   airborneWeaponAlpha = 1;
   private readonly frames: Texture[];
-  private readonly underSprites: PIXI.Sprite[] = [];
-  private readonly overSprites: PIXI.Sprite[] = [];
-  /** `underSprites` then `overSprites`, and the alpha each drawn one gets this frame (written after the row loop). */
-  private readonly pool: PIXI.Sprite[];
-  private readonly poolAlpha: Float64Array;
+  /** Row sprites: `nUnder` under the actors, then `nOver` over them (0 when `over` is `under`). Draw code writes the
+   * table; `SpriteTable.flush` is the one place that touches these sprites (ZeroGCPixiHelper, docs/zero-gc-pixi-helper.md). */
+  private readonly table: SpriteTable;
+  private readonly nUnder: number;
+  private readonly nOver: number;
   private readonly flashFilters: any[] = [];
   private readonly flashTargets: (Container | null)[] = [];
   private readonly flashTimes = new Float64Array(CLIMAX_TARGETS);
@@ -285,9 +286,16 @@ export class ClimaxPlayback {
     cells.forEach((c, i) => { this.frames[i] = options.textures[c]; this.tipY[i] = options.textures[c].frame.height / 2; });
     this.ix = options.impact.x; this.iy = options.impact.y; this.k = options.scale ?? 1;
     const over = options.over ?? options.under;
-    for (let i = 0; i < h.peakUnder + (over === options.under ? h.peakOver : 0); i++) this.underSprites.push(this.sprite(options.under));
-    if (over !== options.under) for (let i = 0; i < h.peakOver; i++) this.overSprites.push(this.sprite(over));
-    this.pool = [...this.underSprites, ...this.overSprites]; this.poolAlpha = new Float64Array(this.pool.length);
+    this.nUnder = h.peakUnder + (over === options.under ? h.peakOver : 0);
+    this.nOver = over !== options.under ? h.peakOver : 0;
+    const parents: Container[] = [];
+    for (let i = 0; i < this.nUnder; i++) parents.push(options.under);
+    for (let i = 0; i < this.nOver; i++) parents.push(over);
+    // Anchor 0.5 for every cell (fixed); alpha -1 hides an unused row by `visible` while a drawn row at alpha 0 stays visible,
+    // exactly as before the migration.
+    this.table = new SpriteTable({ frames: this.frames, parents, Sprite: PIXI.Sprite, hideAlpha: -1, hide: 'visible', init: s => setBlend(s, false) });
+    const rows = this.table.rows;
+    for (let i = 0; i < parents.length; i++) { rows[i * SPRITE_STRIDE + COL_SCALE_X] = this.k; rows[i * SPRITE_STRIDE + COL_SCALE_Y] = this.k; }
     this.ribbon = options.ribbon === false ? null : new ClimaxRibbon(options.ribbon);
     if (this.ribbon) over.addChild(this.ribbon.mesh);
     for (let t = 0; t < CLIMAX_TARGETS; t++) {
@@ -306,10 +314,6 @@ export class ClimaxPlayback {
     this.restart();
   }
   private onEvent?: (event: ClimaxEvent) => void;
-  private sprite(parent: Container): PIXI.Sprite {
-    const s = new PIXI.Sprite(this.frames[0]); s.anchor.set(0.5); s.scale.set(this.k, this.k); s.visible = false; setBlend(s, false);
-    parent.addChild(s); return s;
-  }
   get durationMs(): number { return this.clock.durationMs; }
   /** True during the 150 ms impact freeze. */
   get frozen(): boolean { return this.phase === 1; }
@@ -354,40 +358,34 @@ export class ClimaxPlayback {
       }
     }
     if (this.phase === 4) return false; // an event handler destroyed the cast
+    /* zero-gc:begin ClimaxPlayback.advance rows */
+    const table = this.table, v = table.rows, cellOf = table.frame, nUnder = this.nUnder, split = this.nOver > 0, k = this.k;
     let under = 0, over = 0;
     if (frame <= h.frameCount) {
-      const split = this.overSprites.length > 0;
       for (let r = h.offsets[frame - 1], end = h.offsets[frame]; r < end; r++) {
         const isOver = h.layer[r] === 0 && frame < CLIMAX_FRAGMENTS_UNDER_FROM;
-        const s = isOver && split ? this.overSprites[over++] : this.underSprites[under++];
-        const tex = this.frames[h.cell[r]];
-        if (s.texture !== tex) s.texture = tex;
-        s.position.set(this.ix + h.x[r] * this.k, this.iy + h.y[r] * this.k);
-        this.poolAlpha[isOver && split ? this.underSprites.length + over - 1 : under - 1] =
-          isOver && this.phase === 0 ? h.alpha[r] * this.airborneWeaponAlpha : h.alpha[r];
+        const slot = isOver && split ? nUnder + over++ : under++, o = slot * SPRITE_STRIDE;
+        const x = this.ix + h.x[r] * k, y = this.iy + h.y[r] * k;
+        cellOf[slot] = h.cell[r]; v[o + COL_X] = x; v[o + COL_Y] = y;
+        v[o + COL_ALPHA] = isOver && this.phase === 0 ? h.alpha[r] * this.airborneWeaponAlpha : h.alpha[r];
         // The ribbon follows the sword tip (bottom of the trimmed weapon cell) from the top of the descent to contact.
         if (this.ribbon && h.layer[r] === 0 && this.phase === 0 && frame >= h.descentFrame) {
           const head = this.ribbon.head;
-          head[0] = s.position.x; head[1] = s.position.y + this.tipY[h.cell[r]] * this.k;
+          head[0] = x; head[1] = y + this.tipY[h.cell[r]] * k;
           this.ribbon.pushHead();
         }
       }
     }
-    // One alpha and one visible write site for the whole pool (under sprites, then over): each inlined Pixi setter costs
-    // TurboFan inlining budget, and a double setter left out of the budget boxes its argument.
-    const pool = this.pool, alpha = this.poolAlpha, nUnder = this.underSprites.length;
-    for (let i = 0; i < pool.length; i++) {
-      const shown = i < nUnder ? i < under : i - nUnder < over, s = pool[i];
-      if (shown) s.alpha = alpha[i];
-      s.visible = shown;
-    }
+    // Rows not drawn this frame are hidden (alpha -1); the table's flush is the one Pixi write site for the pool.
+    for (let i = under; i < nUnder; i++) v[i * SPRITE_STRIDE + COL_ALPHA] = -1;
+    for (let i = nUnder + over; i < nUnder + this.nOver; i++) v[i * SPRITE_STRIDE + COL_ALPHA] = -1;
+    /* zero-gc:end */
+    table.flush();
     if (frame > h.frameCount) { this.phase = 3; this.ribbon?.reset(); this.event.tMs = tMs; this.emit('end', -1); return false; }
     return true;
   }
   destroy(): void {
-    for (const s of this.underSprites) s.destroy();
-    for (const s of this.overSprites) s.destroy();
-    this.underSprites.length = this.overSprites.length = 0;
+    this.table.destroy();
     this.ribbon?.destroy();
     // Detach the flash filters so repeated casts on the same targets do not grow their filter lists.
     this.flashFilters.forEach((f, t) => {
