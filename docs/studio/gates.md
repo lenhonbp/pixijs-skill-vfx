@@ -80,7 +80,7 @@ decisions change with run order, so the gate runs a primed second session.
 
 The lint rules Z1-Z9 are written out in `docs/zero-gc-pixi-helper.md` section 3.
 
-## Gate 2: VRAM < 45 MiB & A15 Safari WebKit (19.44 ms)
+## Gate 2: VRAM < 45,000,000 B & A15 Safari WebKit (19.44 ms)
 
 Pass condition: the VRAM check passes for every new or changed pack, and the A15 items that apply to the change are
 recorded or explicitly marked not run (a "not run" item blocks a Merge only where the verdict rules below say so).
@@ -91,16 +91,22 @@ Decoded size is width × height × 4 bytes, summed over every resident RGBA8 pag
 tool counts them). It is texture payload arithmetic, not a physical GPU residency measurement. The limit protects the
 iPhone 13 mini from iOS jetsam.
 
-Two byte figures are in force today. Both are "45", and they differ by 2,185,920 B:
+**Studio limit: strictly below 45,000,000 B** of decoded RGBA8 per VFX pack / resident direction and per prop or tile
+atlas bake, in every repository. The Founder & CTO set this figure on 2026-12-11 for all of Le Nhon Studio: it is 45 MB
+in decimal bytes (about 42.9 MiB) and keeps a safety margin against iOS jetsam on A15 Safari. 47,185,920 B (45 MiB) is not
+an accepted limit anywhere.
 
-| Where | Limit | Rule | Command |
+| Where | Rule | Command | Code today |
 | --- | --- | --- | --- |
-| VFX packs (pixijs-vfx-factory, this repository's instanced releases) | strictly below **45,000,000 B** per pack / resident direction | factory HR-4.6, HR-4.7, divergence D1; `docs/pack-format.md` | factory `npm run vfxgate:vram`, `npm run verify:budget`; here `npm run check:instanced` |
-| Prop atlases (iso-prop-tile-baker, "Gate 04") | strictly below **45 MiB = 47,185,920 B** per bake | baker `CLAUDE.md`, `AGENTS.md` | baker `npm test` (runs `npm run qa:vram`), `npm run vram:check` on a new atlas |
+| VFX packs (pixijs-vfx-factory, this repository's instanced releases) | factory HR-4.6, HR-4.7; `docs/pack-format.md` | factory `npm run vfxgate:vram`, `npm run verify:budget`; here `npm run check:instanced` | gates at 45,000,000 B |
+| Prop and tile atlases (iso-prop-tile-baker, "Gate 04") | this section | baker `npm test` (runs `npm run qa:vram`), `npm run vram:check` on a new atlas | **gates at 47,185,920 B** (`scripts/vram-estimate.mjs`, `budgetBytes = 45*1024*1024`) |
 
-The factory rulebook forbids relaxing its gate to 47,185,920 B (HR-4.7). A scene that holds one VFX pack and prop atlases
-at once is not covered by either check alone; until a combined budget is set, report both totals side by side. Never add a
-bake to `scripts/vram-budget-exceptions.json` (baker) to pass.
+Known gap: on main (aa15b0b) the baker's check and its `CLAUDE.md` and `AGENTS.md` still state 45 MiB, so a bake between
+45,000,000 B and 47,185,919 B passes the baker's own check but fails this gate. Until the baker's check is changed,
+reviewers read the bake's decoded total from `npm run vram:check` and hold it to 45,000,000 B by hand.
+
+A scene that holds one VFX pack and prop atlases at once is not covered by either check alone; until a combined budget is
+set, report both totals side by side. Never add a bake to `scripts/vram-budget-exceptions.json` (baker) to pass.
 
 ### 2b. A15 Safari WebKit device run
 

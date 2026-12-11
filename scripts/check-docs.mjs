@@ -26,6 +26,6 @@ for (const file of indexDocs) {
   }
 }
 const gates = readFileSync('docs/studio/gates.md', 'utf8');
-for (const term of ['0.5 B/frame', '45,000,000 B', '47,185,920 B', '19.44', 'Merge', 'Request Changes', 'Reject'])
+for (const term of ['0.5 B/frame', 'strictly below 45,000,000 B', '19.44', 'Merge', 'Request Changes', 'Reject'])
   if (!gates.includes(term)) throw new Error(`docs/studio/gates.md must state ${term}`);
 console.log('Documentation checks passed (runtime README, pack format, showcase docs, agent skill catalog, iso map contract, studio index).');
