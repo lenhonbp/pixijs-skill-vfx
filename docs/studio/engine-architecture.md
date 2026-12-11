@@ -7,8 +7,10 @@ Gate thresholds and the verdict format are in [gates.md](gates.md); per-frame co
 [asset-handoff-spec.md](asset-handoff-spec.md); who does what: [agent-orchestration.md](agent-orchestration.md).
 
 Status (2026-12-11): every number in this page was measured in Node V8 12.4 (Node 22) with Pixi 8.23.0 on a Linux CI-class
-machine. Nothing here has run in headless Chromium or on the iPhone 13 mini (A15) yet: Chromium could not be downloaded
-where this was built. Section 6 says what to run and section 7 what the A15 run must check.
+machine, with a simulated GPU where frames in flight matter. `--chromium-like` is still Node, with V8's background
+compiler on and Pixi's render group emulated; it is not Chromium. Nothing here has run in headless Chromium or on the
+iPhone 13 mini (A15) yet: Chromium could not be downloaded where this was built. Section 6 says what to run and section 7
+what the A15 run must check.
 
 ## 1. Layout
 
@@ -58,23 +60,47 @@ Rules, in the order they apply (the code's header says the same):
    not ready, like a cooldown).
 6. **Never.** A request whose smallest tier cannot fit even with everything else evicted (next to external
    reservations) answers `VRQ_NEVER` and counts in `counters[VC_NEVER]`.
+7. **Pressure.** After serving the queue, `frame()` rates the manager in `pressure[VP_LEVEL]` (`level`):
+   `PRESSURE_NORMAL`; `PRESSURE_HIGH` when committed plus reserved bytes reach `highWaterBytes` (default 80 % of the
+   budget, 36,000,000 B) or a request waits; `PRESSURE_CRITICAL` when a waiting request has found no room for
+   `criticalAfterFrames` frames in a row (default 15, `pressure[VP_STALL_FRAMES]` counts them) and nothing could make room:
+   every candidate is pinned, loading or of higher priority. A candidate that is only not idle long enough yet does not
+   count (it will be evictable), so a busy but healthy combo stays HIGH. At CRITICAL, (a) a waiting request takes the best
+   lower tier that fits, whatever its policy except `'refuse'`; (b) a new request of priority at or below `shedPriority`
+   (default 128, -1 never sheds) that does not fit answers `VRQ_BUSY` at once instead of queueing (`counters[VC_SHED]`):
+   the caller shows the skill as not ready, as for a cooldown; a request already waiting keeps its place; (c) owners read
+   the level and shed procedural detail (section 3). `counters[VC_CRITICAL_FRAMES]` counts frames spent at CRITICAL. This
+   is the fallback instead of an out-of-memory kill: nothing is ever admitted past the budget, so under pressure the
+   choice is a lower tier, a refused cast or fewer particles, never a larger committed total.
+8. **Deferred loads.** A resource registered with `deferred: true` does not return a promise from `load`: its owner
+   calls `finishLoad(i, gen)` or `failLoad(i, error, gen)` when the decode ends (`gen` from `generation(i)` at load
+   time; a stale generation is ignored). No promise and no closure per load, so the stress gate can load and evict every
+   frame inside the measured window.
 
 Per frame, `frame()` runs in the after-render phase. It reads pins, stamps integers in typed arrays and serves the queue.
-It allocates only when an event happens (a load starts, a delayed destroy runs): load-time work, outside the zero-GC
-budget by design and said to be so.
+Eviction, the release countdown, the queue's priority order, admission, the pressure rating, shedding and deferred loads
+allocate nothing (gate scenario `vram-stress`, section 6). A load or a destroy allocates what the owner's `load` and
+`destroy` callbacks allocate (decode, texture upload): load-time work, outside the zero-GC budget by design. A promise
+load also allocates its `then` callbacks. `verify()` audits the ledger without allocating: it recounts committed and
+releasing bytes, waiting requests and states, and returns `VRV_OK` or the first broken invariant (`VRV_COMMITTED`,
+`VRV_RELEASING`, `VRV_WAITING`, `VRV_BUDGET`, `VRV_BYTES`, `VRV_STATE`). The stress suite calls it every frame, also
+from inside load callbacks.
 
 API in short (`runtime/src/core/vram-manager.ts`):
 
 | Call | Effect |
 | --- | --- |
-| `new VramManager({ budgetBytes, capacity, releaseFrames, minIdleFrames, starveFrames })` | Defaults: 45,000,000 B, 64, 3, 30, 60 |
-| `register(spec)` | `{ name, tiers, priority, onFull, degradeAfterFrames, load, detach, destroy, onReady, onError }`, returns the index |
+| `new VramManager({ budgetBytes, capacity, releaseFrames, minIdleFrames, starveFrames, highWaterBytes, criticalAfterFrames, shedPriority })` | Defaults: 45,000,000 B, 64, 3, 30, 60, 80 % of the budget, 15, 128 |
+| `register(spec)` | `{ name, tiers, priority, onFull, degradeAfterFrames, deferred, load, detach, destroy, onReady, onError }`, returns the index |
 | `request(i, tier)` | `VRQ_RESIDENT`, `VRQ_LOADING`, `VRQ_WAITING`, `VRQ_BUSY` or `VRQ_NEVER` |
 | `want(i)` / `cancel(i)` | Queue without an immediate answer / leave the queue |
 | `pins[i]`, `pin(i)`, `unpin(i)`, `use(i)` | Pinned: never evicted. `use` stamps the LRU clock. Writers may set `pins[i]` each frame (live casts) |
 | `evict(i)` | Explicit eviction of an idle resource (same two-phase release) |
 | `reserve(name, bytes)` / `unreserve(name)` | Memory the manager does not load but must count (render targets, a font atlas); released with the same delay |
 | `frame()` | Once per frame after the renderer submitted |
+| `finishLoad(i, gen)` / `failLoad(i, error, gen)` / `generation(i)` | End of a deferred load (rule 8) |
+| `level`, `pressure` | Pressure level and stall frames (rule 7) |
+| `verify()` | Ledger audit, `VRV_OK` or the broken invariant; allocates nothing |
 | `ledger`, `counters`, `committedBytes`, `peakBytes`, `freeBytes`, `waitingRequests` | Telemetry, all integers |
 
 Error codes: VRM-100 bad option, VRM-101 bad resource spec, VRM-102 name taken, VRM-103 a tier can never fit the budget,
@@ -87,8 +113,19 @@ VRM-104 capacity full, VRM-105 bad or impossible reservation, VRM-109 manager de
 tier (its decoded bytes) and policy `'queue'`. Live casts pin it (`pins = live > 0`), a load runs the skill's loader and
 then spawns its runtime, an eviction destroys the runtime at once (detach) and unloads its textures three frames later
 (destroy). Pass `manager` in the options to share the engine's manager with atlas and UI pages; without it the residency
-owns a private one with the same budget. Its error codes (SKF-120 to SKF-124) and its `request()` / `frame()` contract
-are unchanged, so `XianxiaSkillHost.loadResident` works as before.
+owns a private one with the same budget. Its `frame()` contract is unchanged, so `XianxiaSkillHost.loadResident` works as before. Additions for rule 7:
+
+- **Tiers hook.** Option `tiers: (skill) => readonly number[]` registers a skill with lower tiers (decoded bytes per
+  tier, the first one must be its full `decodedBytes`, else SKF-125). `loader.load(skill, tier)` and
+  `loader.unload(skill, textures, tier)` receive the tier. No pack ships a lower tier yet: Art has to bake half-resolution
+  sheets ([asset-handoff-spec.md](asset-handoff-spec.md), section 3.4). Without the hook a skill has one tier and degrade
+  can only shed casts and particles.
+- **Busy.** `request()` can answer `REQ_BUSY` (= `VRQ_BUSY`) when the manager sheds at CRITICAL: show the skill as not
+  ready. Options `onFull` and `degradeAfterFrames` pass through to the manager.
+- **Detail.** When the level changes, the residency calls `setDetail(level)` on every live runtime and on each runtime it
+  spawns. A factory `SkillRuntime` draws every second particle at CRITICAL (`SkillState.particleShift` 1; measured:
+  Băng Phong Tuyết Vực peaks at 20 particle sprites in full detail, 10 at CRITICAL) and all of them again below it. This
+  eases fill rate and CPU; it frees no decoded bytes, because the sheets stay resident.
 
 ## 4. Zero-GC core standards
 
@@ -122,6 +159,20 @@ Boxing sweep findings (measured in Node V8 unless said):
    the same on the base branch. Under the gate; not proven to be boxing.
 3. **Open: `VfxPlayer` in `runtime/src/index.ts`.** Devin's Chromium runs measured 0.022 to 0.293 B/frame residue there.
    Not changed in this branch: a change needs a Chromium run to prove, and no Chromium was available.
+4. **Fixed: closure context in `VramManager.startLoad`.** The promise path's `then` callbacks captured `i` and the
+   generation, and V8 allocates that closure's context when the function is entered, on every load, also a deferred one
+   that never makes a promise: 1.35 and 1.03 B/frame in `vram-stress` at 1 and 3 casts (`--chromium-like`, before the
+   fix). The wiring moved to a separate method (`watch`) that only the promise path calls. After: 0 B/frame.
+5. **Fixed (registry, not GC): waiting flag during a load callback.** A request admitted from the queue started its load
+   before leaving the queue, so a `load` callback that read the ledger (or called `verify()`) saw a resource marked both
+   waiting and loading. The re-entrancy fuzz caught it; admission now leaves the queue first.
+6. **Open: `TimelinePool.advance` under `--chromium-like` telemetry.** One full telemetry run of four measured 22.9 B/frame
+   (82,520 B over 3,600 frames) in `advance` for `engine-core` at 1 cast; the next run of the same 36 rows, 4 more
+   `engine-core` telemetry runs and 12 gate runs (`--chromium-like --runs 6 --casts 1,3`) measured 0. `advance` reads a
+   double per live slot; when it runs unoptimized in the window, each sum is a heap number. Same function as finding 2.
+   Not caused by this branch's code (it does not touch `pools.ts`), not proven either way, and it can fail the CI
+   telemetry step at random. The failing report is kept as
+   [telemetry-chromium-like-flake.json](../../benchmarks/telemetry/telemetry-chromium-like-flake.json).
 
 ## 5. FrameLoop
 
@@ -172,19 +223,83 @@ CI (`.github/workflows/ci.yml`) runs `npm run check:core`, the gate at `--casts 
 `--chromium-like` with `--gate`, and telemetry `--browser` after Playwright is installed; reports go to the
 `test-artifacts/` upload.
 
-Measured on this branch (Node V8 12.4, Pixi 8.23.0, Linux x64, 2026-12-11):
+Measured on `claude/project-thread-p2d7ub` (Node V8 12.4, Pixi 8.23.0, Linux x64, 2026-12-11), reports committed in
+[benchmarks/telemetry/](../../benchmarks/telemetry/):
+
+- Zero-GC gate, 12 scenarios (with `vram-stress`), default casts 1, 3, 8: PASS. `vram-stress` 0 B/frame at casts 1, 3, 8,
+  Node and `--chromium-like --runs 3` (9 of 9 rows). Gate at `--casts 1,3`: PASS, the only non-zero row `van-kiem` 3 casts
+  at 0.184 B/frame (finding 2). `--chromium-like --runs 3 --casts 1,3` for `vram-stress`, `engine-core`, `xianxia-host`
+  and `xianxia-host-residency`: 24 of 24 rows 0 B/frame.
+- Telemetry `--gate`, casts 1, 3, 8, 30,000 warm-up frames, 3,600-frame windows: Node 36 of 36 rows PASS
+  ([telemetry-node.json](../../benchmarks/telemetry/telemetry-node.json)); `--chromium-like` 36 of 36 rows PASS
+  ([telemetry-chromium-like.json](../../benchmarks/telemetry/telemetry-chromium-like.json)) on the second full run, the
+  first failed one row (finding 6). Every row gated 0 B/frame and 0 GC events in the timing window.
+- `vram-stress` rows (counters include warm-up, 37,200 frames in all): 1 cast: 1,166 loads, 1,164 evictions, 234 lower
+  tiers, 609 shed casts, 13,335 frames at CRITICAL; 3 casts: 757 loads, 754 evictions, 225 lower tiers, 3,491 shed,
+  26,401 at CRITICAL; 8 casts: 598 loads, 596 evictions, 185 lower tiers, 5,585 shed, 29,493 at CRITICAL. Peak
+  44,000,000 B in all three, under 45,000,000 B. Whole process 4.2 to 4.7 B/frame: the harness's `drive` loop, outside the
+  gate.
+- `xianxia-host-residency` sits at CRITICAL for the whole window (two pinned skills, a third waiting): particles at half
+  detail, still 0 B/frame, VRAM peak 33,554,432 B.
+
+Earlier figures, branch `claude/project-thread-472csf` (same host):
 
 - Zero-GC gate, all 11 scenarios at casts 1, 3, 8 (default priming): 0 B/frame in every row. Again at casts 1, 3:
   0 B/frame except `van-kiem` 3 casts at 0.18 B/frame (finding 2). `--chromium-like --runs 3` for `engine-core`, `xianxia-host` and
   `xianxia-host-residency`: 27 of 27 rows 0 B/frame.
 - `engine-core` VRAM peak 24,000,000 B (8 pages of 3 MB) with a 22 MB request waiting every frame: no load and no
-  eviction in the measured window, as designed (its pages stay pinned).
+  eviction in the measured window, as designed (its pages stay pinned). Since rule 7 it reports CRITICAL at 3 and 8
+  casts (every page pinned, the request has no room) and HIGH at 1 cast (some page is always unpinned).
 - Telemetry, Node host, casts 1, 3, 8, 30,000 warm-up frames, 3,600-frame windows: 33 of 33 rows PASS, gated 0 B/frame,
   control seen in every row, whole process 4.5 to 4.8 B/frame (Pixi and the harness, outside the gate), 0 GC events in
   every timing window, frame step p99 at most 0.11 ms (no rendering in this host: CPU of the skill code only).
   `xianxia-host-residency` VRAM peak 33,554,432 B. Same run with `--chromium-like`: 33 of 33 rows PASS, gated 0 B/frame,
   0 GC events, frame step p99 at most 0.21 ms. CI writes `test-artifacts/telemetry-node.json` and
   `telemetry-chromium-like.json`; frame times there are the CI machine's.
+
+## 6a. Pressure cases measured (stress suite)
+
+`npm run check:vram-stress` (`runtime/test/vram-manager-stress.test.mjs`) drives the manager with a model of the GPU:
+a page drawn at frame f may be sampled until f + 3; its memory counts as physical from load start until 3 frames after its
+destroy, and the test fails if physical bytes ever exceed what the ledger says is committed. Every frame it also checks
+`verify()` and committed < 45,000,000 B, and that no pinned resource is detached or destroyed. Packs: 20,000,000,
+22,000,000, 23,500,000, 25,000,000 and 21,000,000 B (standard and climax caps), the 23.5 MB and 21 MB ones with a quarter
+tier. A player model casts a focus skill and an alternate (switching every 30 to 120 frames, 0 to 3 attempts a frame; a
+cast pins a resident pack 10 to 50 frames). JSON summary: `test-artifacts/vram-manager-stress.json` in CI,
+[vram-manager-stress.json](../../benchmarks/telemetry/vram-manager-stress.json) for this run.
+
+| Case | Frames | Peak committed | Loads / evictions | Lower tier / shed | At CRITICAL | Delay detach → destroy |
+| --- | --- | --- | --- | --- | --- | --- |
+| 3 packs spammed, 6 seeds | 18,000 | 43,500,000 B | 178 / 167 | 23 / 325 | 12,095 | 3 frames, every eviction |
+| 4 packs spammed, 6 seeds | 18,000 | 43,500,000 B | 374 / 362 | 150 / 377 | 9,547 | 3 frames |
+| 5 packs spammed, 6 seeds | 18,000 | 44,500,000 B | 495 / 485 | 128 / 793 | 9,628 | 3 frames |
+| 5 packs, promise loads, 6 decode failures, completion in reverse order | 1,500 | 44,500,000 B | 55 / 48 | 0 / 248 | 1,070 | 3 frames |
+| Same-frame race: 50 requests in one frame, then storms | 400 | 44,500,000 B | 44 / 43 | 0 / 0 | 1 | 3 frames |
+| Re-entrancy fuzz: callbacks request, cancel, use and evict, 10 seeds | 20,000 | 44,776,547 B (seed 1) | 27 / 19 (seed 1) | 5 / 0 | 3 | 3 frames |
+
+Physical peak equals committed peak in every spam case and stays below it in the fuzz (44,716,390 B): the ledger never
+reported memory free while a frame in flight could still sample it. No case reached VRQ_NEVER, no pinned pack was
+detached, and in the race test no skill was loaded twice.
+
+Single cases:
+
+- **Safe eviction.** Pack A (25 MB) drawn last at frame 34, idle from then; B (25 MB) requested. A is detached at frame
+  37 (`minIdleFrames` reached), destroyed at frame 40, and B's load starts at frame 40, when A's bytes leave the ledger.
+  Control: the same run with `releaseFrames` 0 is caught by the GPU model (the page is freed while a frame in flight
+  samples it).
+- **Pinned never evicted.** A 25 MB pack pinned by long casts and a 22 MB one requested (47 MB together): over 600
+  frames no detach, the 22 MB request waits and the manager reports CRITICAL.
+- **Degrade to a lower tier.** 20 MB pinned, a 25 MB pack with a 9.5 MB tier waits; at frame 15 (CRITICAL) it loads the
+  9.5 MB tier: 29,500,000 B committed.
+- **Shed.** At CRITICAL a new priority-128 request that does not fit answers `VRQ_BUSY`; a priority-200 request queues
+  as before; a request already waiting keeps its place.
+- **Residency detail.** Skills of 20 and 22 MB casting, 21 MB requested, through `VramResidency`: both runtimes get
+  `setDetail(2)` when the manager goes CRITICAL (frame 15) and lower detail back once a cast ends, the idle skill is
+  evicted and the 21 MB one loads. Runtimes spawned during CRITICAL also get the level (code path, not asserted by a test).
+
+Design consequence found by the race test: a low-priority request never evicts an idle resident of higher priority
+(rule 2), so it can wait as long as that resident stays; the manager then goes CRITICAL and degrades or sheds instead.
+Give skills of one combo the same priority.
 
 ## 7. What the A15 run must check
 
@@ -196,6 +311,8 @@ None of this replaces the device gate ([gates.md](gates.md), Gate 2). On iPhone 
 2. No texture sampled after `destroy` (no black or garbage frame on eviction).
 3. JavaScriptCore allocation: Safari has no sampling heap profiler, so compare GC activity in the timeline with casts on
    and off. A JSC number goes in the bench folder labelled with device, iOS and WebKit version, workload and method.
+4. The pressure path: spam 4 to 5 packs until `level` reads CRITICAL; confirm no jetsam, that shed casts show as not
+   ready, and how half particle detail looks. None of this has run outside Node.
 
 ## 8. Tests
 
@@ -203,11 +320,14 @@ None of this replaces the device gate ([gates.md](gates.md), Gate 2). On iPhone 
   FIFO queue, backfill and starvation, 8 concurrent 12 MB requests under 45,000,000 B, degrade, refuse, never,
   reservations, failed loads, destroy, a 5-seed fuzz with a model of frames in flight that checks the physical peak, a
   control proving `releaseFrames` 0 and 2 are caught) and `runtime/test/telemetry.test.mjs` (report shape).
+- `npm run check:vram-stress`: section 6a, 18 tests, writes the JSON summary (`$VRAM_STRESS_JSON` sets the path).
 - `npm run check:skill-factory`: the residency's chain-cast simulation, now on the manager.
 - `npm run gate:zero-gc` and `npm run lint:zero-gc`: core modules are gated and linted with the scenarios.
 
 ## 9. Branch and merge order
 
-Branch `claude/project-thread-472csf` builds on `claude/project-thread-ji8v1m`. Merge order:
+Branch `claude/project-thread-472csf` builds on `claude/project-thread-ji8v1m`; `claude/project-thread-p2d7ub`
+(pressure, degrade, stress suite) builds on `claude/project-thread-w2ezg9`. Merge order:
 `claude/project-thread-105j5i` → `claude/project-thread-jn0vmx` → `claude/docs-architecture-index` →
-`claude/project-thread-ji8v1m` → `claude/project-thread-472csf`.
+`claude/project-thread-ji8v1m` → `claude/project-thread-472csf` → `claude/project-thread-w2ezg9` →
+`claude/project-thread-p2d7ub`.

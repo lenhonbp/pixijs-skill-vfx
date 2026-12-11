@@ -31,6 +31,12 @@ jobs:
       - run: npm run check:skill-factory
       # Engine core (docs/studio/engine-architecture.md): VramManager, pools, FrameLoop, and the telemetry runner's report shape.
       - run: npm run check:core
+      # VramManager under pressure (docs/studio/engine-architecture.md section 8): 3-5 packs of 20-25.6 MB spammed past
+      # 45,000,000 B, release exactly 3 frames after the last draw, degrade/shed at CRITICAL, same-frame cast races.
+      - name: VramManager stress suite
+        run: |
+          mkdir -p test-artifacts
+          VRAM_STRESS_JSON=test-artifacts/vram-manager-stress.json npm run check:vram-stress
       # ZeroGCPixiHelper gate (docs/zero-gc-pixi-helper.md): every scenario in runtime/test/zero-gc-scenarios, 1/3/8 casts, Node V8
       # + Pixi 8.23.0, after a primed cast (second session). Exits 1 when a skill's own code reaches 0.5 B/frame.
       - name: Zero-GC gate (Node V8, every skill scenario)
@@ -53,6 +59,8 @@ jobs:
         run: |
           npm run gate:zero-gc -- van-kiem --chromium-like --runs 3 --verbose --json test-artifacts/zero-gc-gate-van-kiem-rg.json
           npm run gate:zero-gc -- van-kiem --chromium-like --flags polish --runs 3 --verbose --json test-artifacts/zero-gc-gate-van-kiem-polish-rg.json
+          # VramManager eviction, queue, priority sort and degrade under pressure, 1 and 3 casts (the counts that hid boxing).
+          npm run gate:zero-gc -- vram-stress --chromium-like --runs 3 --casts 1,3 --verbose --json test-artifacts/zero-gc-gate-vram-stress-rg.json
       - name: Restore hosted Free packs for the smoke tests
         uses: actions/cache@v4
         with:

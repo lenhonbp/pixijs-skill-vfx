@@ -86,9 +86,10 @@ global ceiling, the `VramManager` (`runtime/src/core/vram-manager.ts`) and the s
    pack that is not resident is refused like a cooldown, never waited on mid-frame.
 
 **Degrade needs a second tier from the artist.** The manager can drop a resource to a lower quality tier (up to 4 tiers),
-but the skill residency registers each skill with one tier today (its full decoded bytes), so degrade mode has nothing to
-fall back to for skills. To make it work, `asset` delivers a reduced tier (section 3.4, **proposed**), and `runtime`
-registers it; until both exist, concurrency is handled by eviction and queueing only.
+and the skill residency can now register lower tiers per skill (its `tiers` hook, engine-architecture.md section 3), but
+no pack ships one, so for skills degrade mode today sheds casts (`REQ_BUSY`) and halves procedural particles at critical
+pressure; it frees no decoded bytes. To drop a skill to fewer bytes, `asset` delivers a reduced tier (section 3.4,
+**proposed**) and the loader reads it.
 
 ## 3. The `.vfxb` container and its header metadata
 
@@ -156,7 +157,8 @@ packs already do.
 ### 3.4 Reduced tier for degrade (proposed)
 
 `"vram": { …, "tiers": [{ "scale": 0.5, "pages": [ … ], "sheets": [ … ] }] }`: a second set of sheets at half resolution,
-same cell names, rectangles and anchors scaled. Needs a residency change to register more than one tier; not implemented.
+same cell names, rectangles and anchors scaled. The residency side exists (`tiers` hook, `loader.load(skill, tier)`); the
+format field, its validator and the baked sheets do not.
 
 ## 4. Atlas packing
 

@@ -65,6 +65,12 @@ export class SkillState {
   /** Live casts currently inside their hit-stop: freeze the actors while > 0 (HR-3.10). */
   frozenCount = 0;
   /**
+   * Procedural detail under VRAM pressure (engine-architecture.md section 2, rule 7): particle modules draw one particle in
+   * `1 << particleShift` (0: all, 1: every second, 2: every fourth), the others hidden. The ring and fan layouts keep their
+   * spacing because the kept particles keep their index. Set between frames (`SkillRuntime.setDetail`), an integer.
+   */
+  particleShift = 0;
+  /**
    * Audio schedule per slot: for cue i of slot s, `cues[(s * cueCount + i) * 2]` is the visual ms and `+ 1` the trigger ms,
    * both from the cast origin (NaN: skipped, a whiff's contact and impact cues). Written by the first `clock()` after
    * `cast()`; the slots set up this frame are `cueSlots[0 .. cueSlotCount)`. Hand them to the audio scheduler then.
@@ -292,6 +298,7 @@ export class SkillState {
     const spread = p[P + P_SPREAD], turns = p[P + P_TURNS], arc = p[P + P_ARC] * k, stagger = p[P + P_STAGGER], jitter = p[P + P_JITTER];
     const fps = p[P + P_FPS], spin = p[P + P_SPIN], full = spread >= TAU - 1e-6, noise = this.noise;
     const pool = this.pool, castClock = ints[I + I_CLOCK_CAST] === 1, onHit = ints[I + I_ON_HIT] === 1;
+    const skip = count > 1 ? (1 << this.particleShift) - 1 : 0; // never hide a module's only particle
     for (let j = 0; j < pool.liveCount; j++) {
       const slot = pool.live[j], base = (slot * rpc + row0), tm = (castClock ? pool.time[slot] : this.anim[slot]) - start;
       const u = tm / dur, hidden = u < 0 || u >= 1 || (onHit && this.whiff[slot] === 1);
@@ -301,6 +308,7 @@ export class SkillState {
       const oy = this.sockets[so + 1] + (p[P + P_OFF_ALONG] * k * hs + p[P + P_OFF_ACROSS] * k * hc) * SQ - p[P + P_OFF_Z] * k;
       const head = Math.atan2(hs, hc), sd = this.seed[slot], ft = fps > 0 ? (tm * fps / 1000) | 0 : 0, hb = this.heading[slot] * nf;
       for (let i = 0; i < count; i++) {
+        if ((i & skip) !== 0) { v[(base + i) * SPRITE_STRIDE + COL_ALPHA] = -1; continue; } // degraded detail: hidden
         const o = (base + i) * SPRITE_STRIDE, n1 = noise[(sd + i * 7 + m * 131) & NOISE_MASK], n2 = noise[(sd + i * 13 + m * 71 + 512) & NOISE_MASK];
         const d = count > 1 ? stagger * i / (count - 1) : 0;
         let w = d < 1 ? (u - d) / (1 - d) : 0;

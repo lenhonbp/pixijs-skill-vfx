@@ -1,0 +1,3096 @@
+{
+  "schema": "lenhon-telemetry/1",
+  "generated": "2026-12-11T07:19:46.282Z",
+  "git": {
+    "commit": "1579355b7b513ac9431863c6f5b1879f434fc300",
+    "branch": "claude/project-thread-p2d7ub",
+    "dirty": true
+  },
+  "host": {
+    "host": "node-chromium-like",
+    "engine": "Node v22.23.5 (V8 12.4.254.21-node.57)",
+    "pixi": "8.23.0",
+    "renderer": "render group CPU pass emulated, no GPU",
+    "v8Flags": [
+      "--expose-gc"
+    ],
+    "os": "linux 6.18.44-fc-v1523",
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpuCount": 4,
+    "ci": false
+  },
+  "budgets": {
+    "zeroGcBytesPerFrame": 0.5,
+    "vramBytes": 45000000
+  },
+  "methodology": {
+    "warmupFrames": 30000,
+    "frames": 3600,
+    "runs": 1,
+    "casts": [
+      1,
+      3,
+      8
+    ],
+    "frameTime": "wall time of one scenario step per frame (plus the render-group CPU pass or app.renderer.render, per host); GPU time not included",
+    "heap": "used heap after a forced GC before the timing window; deltaBytes = after the window without GC (garbage plus growth, timer loop included); harnessDeltaBytes = the same loop with no frame in it; netDeltaPerFrame = (deltaBytes - harnessDeltaBytes) / frames, an estimate (the two loops can compile differently); retainedDeltaBytes = after a forced GC",
+    "gc": "Node PerformanceObserver gc entries during the timing window",
+    "alloc": "V8 sampling heap profiler, 32 B interval, collected objects included, in a separate window; gated = allocating frame in the scenario files, runtime/src/zero-gc.ts or runtime/src/core/*.ts",
+    "gate": "exit 1 unless every row: gated < 0.5 B/frame, control seen, VRAM peak (if reported) < 45,000,000 B",
+    "notA15": "V8 numbers on this host. Not iPhone 13 mini (A15) Safari: JavaScriptCore has no sampling heap profiler and boxes differently."
+  },
+  "rows": [
+    {
+      "scenario": "climax",
+      "casts": 1,
+      "run": 1,
+      "flags": [],
+      "warmupFrames": 30000,
+      "frames": 3600,
+      "frameTimeMs": {
+        "mean": 0.0004,
+        "p50": 0.0003,
+        "p95": 0.0007,
+        "p99": 0.0009,
+        "max": 0.0389,
+        "over16_7ms": 0,
+        "over33_3ms": 0
+      },
+      "heap": {
+        "beforeBytes": 31930720,
+        "afterBytes": 32812960,
+        "deltaBytes": 882240,
+        "retainedDeltaBytes": 8640,
+        "deltaPerFrame": 245.067,
+        "harnessDeltaBytes": 718688,
+        "netDeltaPerFrame": 45.431,
+        "retainedDeltaPerFrame": 2.4
+      },
+      "gc": {
+        "events": 0,
+        "minor": 0,
+        "major": 0,
+        "totalMs": 0,
+        "maxMs": 0,
+        "byType": {}
+      },
+      "alloc": {
+        "gatedFiles": [
+          "runtime/src/climax.ts",
+          "runtime/src/zero-gc.ts",
+          "runtime/src/core/budget.ts",
+          "runtime/src/core/sprite-table.ts"
+        ],
+        "gatedBytes": 0,
+        "gatedPerFrame": 0,
+        "wholePerFrame": 172.2,
+        "byFile": {},
+        "top": [],
+        "outside": [
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs (anonymous)",
+            "bytes": 602784,
+            "perFrame": 167.44
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs drive",
+            "bytes": 14400,
+            "perFrame": 4
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/telemetry.mjs sample",
+            "bytes": 720,
+            "perFrame": 0.2
+          },
+          {
+            "site": "node:inspector post",
+            "bytes": 520,
+            "perFrame": 0.144
+          },
+          {
+            "site": "node:inspector #onMessage",
+            "bytes": 240,
+            "perFrame": 0.067
+          }
+        ],
+        "controlBytes": 445024,
+        "controlOk": true
+      },
+      "stats": null,
+      "pass": true
+    },
+    {
+      "scenario": "climax",
+      "casts": 3,
+      "run": 1,
+      "flags": [],
+      "warmupFrames": 30000,
+      "frames": 3600,
+      "frameTimeMs": {
+        "mean": 0.0007,
+        "p50": 0.0006,
+        "p95": 0.0014,
+        "p99": 0.0019,
+        "max": 0.0293,
+        "over16_7ms": 0,
+        "over33_3ms": 0
+      },
+      "heap": {
+        "beforeBytes": 32019280,
+        "afterBytes": 32819624,
+        "deltaBytes": 800344,
+        "retainedDeltaBytes": 10248,
+        "deltaPerFrame": 222.318,
+        "harnessDeltaBytes": 191176,
+        "netDeltaPerFrame": 169.213,
+        "retainedDeltaPerFrame": 2.847
+      },
+      "gc": {
+        "events": 0,
+        "minor": 0,
+        "major": 0,
+        "totalMs": 0,
+        "maxMs": 0,
+        "byType": {}
+      },
+      "alloc": {
+        "gatedFiles": [
+          "runtime/src/climax.ts",
+          "runtime/src/zero-gc.ts",
+          "runtime/src/core/budget.ts",
+          "runtime/src/core/sprite-table.ts"
+        ],
+        "gatedBytes": 0,
+        "gatedPerFrame": 0,
+        "wholePerFrame": 171.8,
+        "byFile": {},
+        "top": [],
+        "outside": [
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs (anonymous)",
+            "bytes": 601608,
+            "perFrame": 167.113
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs drive",
+            "bytes": 14688,
+            "perFrame": 4.08
+          },
+          {
+            "site": "node:inspector post",
+            "bytes": 416,
+            "perFrame": 0.116
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/telemetry.mjs sample",
+            "bytes": 400,
+            "perFrame": 0.111
+          },
+          {
+            "site": "node:inspector #onMessage",
+            "bytes": 240,
+            "perFrame": 0.067
+          }
+        ],
+        "controlBytes": 302960,
+        "controlOk": true
+      },
+      "stats": null,
+      "pass": true
+    },
+    {
+      "scenario": "climax",
+      "casts": 8,
+      "run": 1,
+      "flags": [],
+      "warmupFrames": 30000,
+      "frames": 3600,
+      "frameTimeMs": {
+        "mean": 0.0015,
+        "p50": 0.0013,
+        "p95": 0.0024,
+        "p99": 0.0026,
+        "max": 0.0742,
+        "over16_7ms": 0,
+        "over33_3ms": 0
+      },
+      "heap": {
+        "beforeBytes": 30450312,
+        "afterBytes": 31239280,
+        "deltaBytes": 788968,
+        "retainedDeltaBytes": -3816,
+        "deltaPerFrame": 219.158,
+        "harnessDeltaBytes": 191376,
+        "netDeltaPerFrame": 165.998,
+        "retainedDeltaPerFrame": -1.06
+      },
+      "gc": {
+        "events": 0,
+        "minor": 0,
+        "major": 0,
+        "totalMs": 0,
+        "maxMs": 0,
+        "byType": {}
+      },
+      "alloc": {
+        "gatedFiles": [
+          "runtime/src/climax.ts",
+          "runtime/src/zero-gc.ts",
+          "runtime/src/core/budget.ts",
+          "runtime/src/core/sprite-table.ts"
+        ],
+        "gatedBytes": 0,
+        "gatedPerFrame": 0,
+        "wholePerFrame": 171.4,
+        "byFile": {},
+        "top": [],
+        "outside": [
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs (anonymous)",
+            "bytes": 600264,
+            "perFrame": 166.74
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs drive",
+            "bytes": 14592,
+            "perFrame": 4.053
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/telemetry.mjs sample",
+            "bytes": 400,
+            "perFrame": 0.111
+          },
+          {
+            "site": "node:inspector post",
+            "bytes": 392,
+            "perFrame": 0.109
+          },
+          {
+            "site": "node:inspector #onMessage",
+            "bytes": 336,
+            "perFrame": 0.093
+          }
+        ],
+        "controlBytes": 300552,
+        "controlOk": true
+      },
+      "stats": null,
+      "pass": true
+    },
+    {
+      "scenario": "engine-core",
+      "casts": 1,
+      "run": 1,
+      "flags": [],
+      "warmupFrames": 30000,
+      "frames": 3600,
+      "frameTimeMs": {
+        "mean": 0.0002,
+        "p50": 0.0002,
+        "p95": 0.0003,
+        "p99": 0.0004,
+        "max": 0.028,
+        "over16_7ms": 0,
+        "over33_3ms": 0
+      },
+      "heap": {
+        "beforeBytes": 41485552,
+        "afterBytes": 41666160,
+        "deltaBytes": 180608,
+        "retainedDeltaBytes": 6528,
+        "deltaPerFrame": 50.169,
+        "harnessDeltaBytes": 173600,
+        "netDeltaPerFrame": 1.947,
+        "retainedDeltaPerFrame": 1.813
+      },
+      "gc": {
+        "events": 0,
+        "minor": 0,
+        "major": 0,
+        "totalMs": 0,
+        "maxMs": 0,
+        "byType": {}
+      },
+      "alloc": {
+        "gatedFiles": [
+          "runtime/src/core/frame.ts",
+          "runtime/src/core/pools.ts",
+          "runtime/src/core/vram-manager.ts",
+          "runtime/src/zero-gc.ts",
+          "runtime/src/core/budget.ts"
+        ],
+        "gatedBytes": 0,
+        "gatedPerFrame": 0,
+        "wholePerFrame": 4.5,
+        "byFile": {},
+        "top": [],
+        "outside": [
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs drive",
+            "bytes": 14160,
+            "perFrame": 3.933
+          },
+          {
+            "site": "node:inspector post",
+            "bytes": 496,
+            "perFrame": 0.138
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/telemetry.mjs sample",
+            "bytes": 400,
+            "perFrame": 0.111
+          },
+          {
+            "site": "node:inspector #onMessage",
+            "bytes": 360,
+            "perFrame": 0.1
+          },
+          {
+            "site": "(V8 / GC / host) Promise",
+            "bytes": 216,
+            "perFrame": 0.06
+          }
+        ],
+        "controlBytes": 427336,
+        "controlOk": true
+      },
+      "stats": {
+        "vramCommittedBytes": 24000000,
+        "vramPeakBytes": 24000000,
+        "vramLoads": 8,
+        "vramEvictions": 0,
+        "vramWaiting": 1,
+        "vramLevel": 1,
+        "vramCriticalFrames": 45
+      },
+      "pass": true
+    },
+    {
+      "scenario": "engine-core",
+      "casts": 3,
+      "run": 1,
+      "flags": [],
+      "warmupFrames": 30000,
+      "frames": 3600,
+      "frameTimeMs": {
+        "mean": 0.0003,
+        "p50": 0.0003,
+        "p95": 0.0003,
+        "p99": 0.0004,
+        "max": 0.0301,
+        "over16_7ms": 0,
+        "over33_3ms": 0
+      },
+      "heap": {
+        "beforeBytes": 41575800,
+        "afterBytes": 41750984,
+        "deltaBytes": 175184,
+        "retainedDeltaBytes": -256,
+        "deltaPerFrame": 48.662,
+        "harnessDeltaBytes": 173600,
+        "netDeltaPerFrame": 0.44,
+        "retainedDeltaPerFrame": -0.071
+      },
+      "gc": {
+        "events": 0,
+        "minor": 0,
+        "major": 0,
+        "totalMs": 0,
+        "maxMs": 0,
+        "byType": {}
+      },
+      "alloc": {
+        "gatedFiles": [
+          "runtime/src/core/frame.ts",
+          "runtime/src/core/pools.ts",
+          "runtime/src/core/vram-manager.ts",
+          "runtime/src/zero-gc.ts",
+          "runtime/src/core/budget.ts"
+        ],
+        "gatedBytes": 0,
+        "gatedPerFrame": 0,
+        "wholePerFrame": 4.7,
+        "byFile": {},
+        "top": [],
+        "outside": [
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs drive",
+            "bytes": 14832,
+            "perFrame": 4.12
+          },
+          {
+            "site": "node:inspector post",
+            "bytes": 416,
+            "perFrame": 0.116
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/telemetry.mjs sample",
+            "bytes": 400,
+            "perFrame": 0.111
+          },
+          {
+            "site": "node:inspector #onMessage",
+            "bytes": 344,
+            "perFrame": 0.096
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/telemetry.mjs (anonymous)",
+            "bytes": 200,
+            "perFrame": 0.056
+          }
+        ],
+        "controlBytes": 297912,
+        "controlOk": true
+      },
+      "stats": {
+        "vramCommittedBytes": 24000000,
+        "vramPeakBytes": 24000000,
+        "vramLoads": 8,
+        "vramEvictions": 0,
+        "vramWaiting": 1,
+        "vramLevel": 2,
+        "vramCriticalFrames": 37186
+      },
+      "pass": true
+    },
+    {
+      "scenario": "engine-core",
+      "casts": 8,
+      "run": 1,
+      "flags": [],
+      "warmupFrames": 30000,
+      "frames": 3600,
+      "frameTimeMs": {
+        "mean": 0.0004,
+        "p50": 0.0004,
+        "p95": 0.0006,
+        "p99": 0.0006,
+        "max": 0.0302,
+        "over16_7ms": 0,
+        "over33_3ms": 0
+      },
+      "heap": {
+        "beforeBytes": 41057704,
+        "afterBytes": 41234904,
+        "deltaBytes": 177200,
+        "retainedDeltaBytes": 504,
+        "deltaPerFrame": 49.222,
+        "harnessDeltaBytes": 115384,
+        "netDeltaPerFrame": 17.171,
+        "retainedDeltaPerFrame": 0.14
+      },
+      "gc": {
+        "events": 0,
+        "minor": 0,
+        "major": 0,
+        "totalMs": 0,
+        "maxMs": 0,
+        "byType": {}
+      },
+      "alloc": {
+        "gatedFiles": [
+          "runtime/src/core/frame.ts",
+          "runtime/src/core/pools.ts",
+          "runtime/src/core/vram-manager.ts",
+          "runtime/src/zero-gc.ts",
+          "runtime/src/core/budget.ts"
+        ],
+        "gatedBytes": 0,
+        "gatedPerFrame": 0,
+        "wholePerFrame": 4.6,
+        "byFile": {},
+        "top": [],
+        "outside": [
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs drive",
+            "bytes": 14496,
+            "perFrame": 4.027
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/telemetry.mjs sample",
+            "bytes": 400,
+            "perFrame": 0.111
+          },
+          {
+            "site": "node:inspector post",
+            "bytes": 392,
+            "perFrame": 0.109
+          },
+          {
+            "site": "node:inspector #onMessage",
+            "bytes": 344,
+            "perFrame": 0.096
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/telemetry.mjs (anonymous)",
+            "bytes": 200,
+            "perFrame": 0.056
+          }
+        ],
+        "controlBytes": 300872,
+        "controlOk": true
+      },
+      "stats": {
+        "vramCommittedBytes": 24000000,
+        "vramPeakBytes": 24000000,
+        "vramLoads": 8,
+        "vramEvictions": 0,
+        "vramWaiting": 1,
+        "vramLevel": 2,
+        "vramCriticalFrames": 37186
+      },
+      "pass": true
+    },
+    {
+      "scenario": "sword-qi",
+      "casts": 1,
+      "run": 1,
+      "flags": [],
+      "warmupFrames": 30000,
+      "frames": 3600,
+      "frameTimeMs": {
+        "mean": 0.0025,
+        "p50": 0.0023,
+        "p95": 0.0027,
+        "p99": 0.004,
+        "max": 0.0587,
+        "over16_7ms": 0,
+        "over33_3ms": 0
+      },
+      "heap": {
+        "beforeBytes": 53034128,
+        "afterBytes": 53838760,
+        "deltaBytes": 804632,
+        "retainedDeltaBytes": 23936,
+        "deltaPerFrame": 223.509,
+        "harnessDeltaBytes": 173600,
+        "netDeltaPerFrame": 175.287,
+        "retainedDeltaPerFrame": 6.649
+      },
+      "gc": {
+        "events": 0,
+        "minor": 0,
+        "major": 0,
+        "totalMs": 0,
+        "maxMs": 0,
+        "byType": {}
+      },
+      "alloc": {
+        "gatedFiles": [
+          "runtime/examples/sword-qi-burst.ts",
+          "runtime/src/zero-gc.ts",
+          "runtime/src/core/budget.ts",
+          "runtime/src/core/sprite-table.ts",
+          "runtime/src/core/pools.ts",
+          "runtime/src/core/frame.ts"
+        ],
+        "gatedBytes": 0,
+        "gatedPerFrame": 0,
+        "wholePerFrame": 171.8,
+        "byFile": {},
+        "top": [],
+        "outside": [
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs frame",
+            "bytes": 602112,
+            "perFrame": 167.253
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs drive",
+            "bytes": 14304,
+            "perFrame": 3.973
+          },
+          {
+            "site": "node:inspector post",
+            "bytes": 400,
+            "perFrame": 0.111
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/telemetry.mjs sample",
+            "bytes": 400,
+            "perFrame": 0.111
+          },
+          {
+            "site": "node:inspector #onMessage",
+            "bytes": 336,
+            "perFrame": 0.093
+          }
+        ],
+        "controlBytes": 442944,
+        "controlOk": true
+      },
+      "stats": null,
+      "pass": true
+    },
+    {
+      "scenario": "sword-qi",
+      "casts": 3,
+      "run": 1,
+      "flags": [],
+      "warmupFrames": 30000,
+      "frames": 3600,
+      "frameTimeMs": {
+        "mean": 0.0065,
+        "p50": 0.0063,
+        "p95": 0.0069,
+        "p99": 0.011,
+        "max": 0.0648,
+        "over16_7ms": 0,
+        "over33_3ms": 0
+      },
+      "heap": {
+        "beforeBytes": 53116384,
+        "afterBytes": 53915464,
+        "deltaBytes": 799080,
+        "retainedDeltaBytes": 7936,
+        "deltaPerFrame": 221.967,
+        "harnessDeltaBytes": 173600,
+        "netDeltaPerFrame": 173.744,
+        "retainedDeltaPerFrame": 2.204
+      },
+      "gc": {
+        "events": 0,
+        "minor": 0,
+        "major": 0,
+        "totalMs": 0,
+        "maxMs": 0,
+        "byType": {}
+      },
+      "alloc": {
+        "gatedFiles": [
+          "runtime/examples/sword-qi-burst.ts",
+          "runtime/src/zero-gc.ts",
+          "runtime/src/core/budget.ts",
+          "runtime/src/core/sprite-table.ts",
+          "runtime/src/core/pools.ts",
+          "runtime/src/core/frame.ts"
+        ],
+        "gatedBytes": 0,
+        "gatedPerFrame": 0,
+        "wholePerFrame": 172,
+        "byFile": {},
+        "top": [],
+        "outside": [
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs frame",
+            "bytes": 602616,
+            "perFrame": 167.393
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs drive",
+            "bytes": 14200,
+            "perFrame": 3.944
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/telemetry.mjs sample",
+            "bytes": 400,
+            "perFrame": 0.111
+          },
+          {
+            "site": "node:inspector #onMessage",
+            "bytes": 360,
+            "perFrame": 0.1
+          },
+          {
+            "site": "node:inspector post",
+            "bytes": 336,
+            "perFrame": 0.093
+          }
+        ],
+        "controlBytes": 303248,
+        "controlOk": true
+      },
+      "stats": null,
+      "pass": true
+    },
+    {
+      "scenario": "sword-qi",
+      "casts": 8,
+      "run": 1,
+      "flags": [],
+      "warmupFrames": 30000,
+      "frames": 3600,
+      "frameTimeMs": {
+        "mean": 0.0163,
+        "p50": 0.0159,
+        "p95": 0.018,
+        "p99": 0.0307,
+        "max": 0.09,
+        "over16_7ms": 0,
+        "over33_3ms": 0
+      },
+      "heap": {
+        "beforeBytes": 52860616,
+        "afterBytes": 53641304,
+        "deltaBytes": 780688,
+        "retainedDeltaBytes": 8384,
+        "deltaPerFrame": 216.858,
+        "harnessDeltaBytes": 115384,
+        "netDeltaPerFrame": 184.807,
+        "retainedDeltaPerFrame": 2.329
+      },
+      "gc": {
+        "events": 0,
+        "minor": 0,
+        "major": 0,
+        "totalMs": 0,
+        "maxMs": 0,
+        "byType": {}
+      },
+      "alloc": {
+        "gatedFiles": [
+          "runtime/examples/sword-qi-burst.ts",
+          "runtime/src/zero-gc.ts",
+          "runtime/src/core/budget.ts",
+          "runtime/src/core/sprite-table.ts",
+          "runtime/src/core/pools.ts",
+          "runtime/src/core/frame.ts"
+        ],
+        "gatedBytes": 0,
+        "gatedPerFrame": 0,
+        "wholePerFrame": 171.5,
+        "byFile": {},
+        "top": [],
+        "outside": [
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs frame",
+            "bytes": 600600,
+            "perFrame": 166.833
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs drive",
+            "bytes": 14544,
+            "perFrame": 4.04
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/telemetry.mjs sample",
+            "bytes": 400,
+            "perFrame": 0.111
+          },
+          {
+            "site": "node:inspector post",
+            "bytes": 288,
+            "perFrame": 0.08
+          },
+          {
+            "site": "node:inspector #onMessage",
+            "bytes": 288,
+            "perFrame": 0.08
+          }
+        ],
+        "controlBytes": 301728,
+        "controlOk": true
+      },
+      "stats": null,
+      "pass": true
+    },
+    {
+      "scenario": "van-kiem",
+      "casts": 1,
+      "run": 1,
+      "flags": [],
+      "warmupFrames": 30000,
+      "frames": 3600,
+      "frameTimeMs": {
+        "mean": 0.0064,
+        "p50": 0.0062,
+        "p95": 0.0114,
+        "p99": 0.015,
+        "max": 0.3203,
+        "over16_7ms": 0,
+        "over33_3ms": 0
+      },
+      "heap": {
+        "beforeBytes": 65752560,
+        "afterBytes": 71954752,
+        "deltaBytes": 6202192,
+        "retainedDeltaBytes": 54288,
+        "deltaPerFrame": 1722.831,
+        "harnessDeltaBytes": 173600,
+        "netDeltaPerFrame": 1674.609,
+        "retainedDeltaPerFrame": 15.08
+      },
+      "gc": {
+        "events": 0,
+        "minor": 0,
+        "major": 0,
+        "totalMs": 0,
+        "maxMs": 0,
+        "byType": {}
+      },
+      "alloc": {
+        "gatedFiles": [
+          "runtime/src/van-kiem.ts",
+          "runtime/src/climax.ts",
+          "runtime/src/zero-gc.ts",
+          "runtime/src/core/budget.ts",
+          "runtime/src/core/sprite-table.ts"
+        ],
+        "gatedBytes": 0,
+        "gatedPerFrame": 0,
+        "wholePerFrame": 1959.9,
+        "byFile": {},
+        "top": [],
+        "outside": [
+          {
+            "site": "node_modules/pixi.js/lib/scene/container/utils/updateRenderGroupTransforms.mjs updateRenderGroupTransforms",
+            "bytes": 7019120,
+            "perFrame": 1949.756
+          },
+          {
+            "site": "node_modules/pixi.js/lib/scene/container/Container.mjs set alpha",
+            "bytes": 19680,
+            "perFrame": 5.467
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs drive",
+            "bytes": 14592,
+            "perFrame": 4.053
+          },
+          {
+            "site": "node:inspector post",
+            "bytes": 456,
+            "perFrame": 0.127
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/telemetry.mjs sample",
+            "bytes": 400,
+            "perFrame": 0.111
+          }
+        ],
+        "controlBytes": 429648,
+        "controlOk": true
+      },
+      "stats": null,
+      "pass": true
+    },
+    {
+      "scenario": "van-kiem",
+      "casts": 3,
+      "run": 1,
+      "flags": [],
+      "warmupFrames": 30000,
+      "frames": 3600,
+      "frameTimeMs": {
+        "mean": 0.0189,
+        "p50": 0.0174,
+        "p95": 0.0324,
+        "p99": 0.0432,
+        "max": 0.4761,
+        "over16_7ms": 0,
+        "over33_3ms": 0
+      },
+      "heap": {
+        "beforeBytes": 66028584,
+        "afterBytes": 66406744,
+        "deltaBytes": 378160,
+        "retainedDeltaBytes": 17808,
+        "deltaPerFrame": 105.044,
+        "harnessDeltaBytes": 173600,
+        "netDeltaPerFrame": 56.822,
+        "retainedDeltaPerFrame": 4.947
+      },
+      "gc": {
+        "events": 0,
+        "minor": 0,
+        "major": 0,
+        "totalMs": 0,
+        "maxMs": 0,
+        "byType": {}
+      },
+      "alloc": {
+        "gatedFiles": [
+          "runtime/src/van-kiem.ts",
+          "runtime/src/climax.ts",
+          "runtime/src/zero-gc.ts",
+          "runtime/src/core/budget.ts",
+          "runtime/src/core/sprite-table.ts"
+        ],
+        "gatedBytes": 0,
+        "gatedPerFrame": 0,
+        "wholePerFrame": 5542.2,
+        "byFile": {},
+        "top": [],
+        "outside": [
+          {
+            "site": "node_modules/pixi.js/lib/scene/container/utils/updateRenderGroupTransforms.mjs updateRenderGroupTransforms",
+            "bytes": 19934888,
+            "perFrame": 5537.469
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs drive",
+            "bytes": 14640,
+            "perFrame": 4.067
+          },
+          {
+            "site": "node:inspector post",
+            "bytes": 432,
+            "perFrame": 0.12
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/telemetry.mjs sample",
+            "bytes": 400,
+            "perFrame": 0.111
+          },
+          {
+            "site": "node:inspector #onMessage",
+            "bytes": 344,
+            "perFrame": 0.096
+          }
+        ],
+        "controlBytes": 296784,
+        "controlOk": true
+      },
+      "stats": null,
+      "pass": true
+    },
+    {
+      "scenario": "van-kiem",
+      "casts": 8,
+      "run": 1,
+      "flags": [],
+      "warmupFrames": 30000,
+      "frames": 3600,
+      "frameTimeMs": {
+        "mean": 0.0475,
+        "p50": 0.0456,
+        "p95": 0.0662,
+        "p99": 0.1038,
+        "max": 0.7249,
+        "over16_7ms": 0,
+        "over33_3ms": 0
+      },
+      "heap": {
+        "beforeBytes": 67758088,
+        "afterBytes": 78407544,
+        "deltaBytes": 10649456,
+        "retainedDeltaBytes": 18800,
+        "deltaPerFrame": 2958.182,
+        "harnessDeltaBytes": 115384,
+        "netDeltaPerFrame": 2926.131,
+        "retainedDeltaPerFrame": 5.222
+      },
+      "gc": {
+        "events": 0,
+        "minor": 0,
+        "major": 0,
+        "totalMs": 0,
+        "maxMs": 0,
+        "byType": {}
+      },
+      "alloc": {
+        "gatedFiles": [
+          "runtime/src/van-kiem.ts",
+          "runtime/src/climax.ts",
+          "runtime/src/zero-gc.ts",
+          "runtime/src/core/budget.ts",
+          "runtime/src/core/sprite-table.ts"
+        ],
+        "gatedBytes": 0,
+        "gatedPerFrame": 0,
+        "wholePerFrame": 14479.1,
+        "byFile": {},
+        "top": [],
+        "outside": [
+          {
+            "site": "node_modules/pixi.js/lib/scene/container/utils/updateRenderGroupTransforms.mjs updateRenderGroupTransforms",
+            "bytes": 52102312,
+            "perFrame": 14472.864
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs drive",
+            "bytes": 14544,
+            "perFrame": 4.04
+          },
+          {
+            "site": "node:inspector post",
+            "bytes": 6144,
+            "perFrame": 1.707
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/telemetry.mjs sample",
+            "bytes": 400,
+            "perFrame": 0.111
+          },
+          {
+            "site": "node:inspector #onMessage",
+            "bytes": 296,
+            "perFrame": 0.082
+          }
+        ],
+        "controlBytes": 293304,
+        "controlOk": true
+      },
+      "stats": null,
+      "pass": true
+    },
+    {
+      "scenario": "vram-stress",
+      "casts": 1,
+      "run": 1,
+      "flags": [],
+      "warmupFrames": 30000,
+      "frames": 3600,
+      "frameTimeMs": {
+        "mean": 0.0002,
+        "p50": 0.0001,
+        "p95": 0.0005,
+        "p99": 0.0008,
+        "max": 0.027,
+        "over16_7ms": 0,
+        "over33_3ms": 0
+      },
+      "heap": {
+        "beforeBytes": 75559432,
+        "afterBytes": 75735080,
+        "deltaBytes": 175648,
+        "retainedDeltaBytes": 1032,
+        "deltaPerFrame": 48.791,
+        "harnessDeltaBytes": 173600,
+        "netDeltaPerFrame": 0.569,
+        "retainedDeltaPerFrame": 0.287
+      },
+      "gc": {
+        "events": 0,
+        "minor": 0,
+        "major": 0,
+        "totalMs": 0,
+        "maxMs": 0,
+        "byType": {}
+      },
+      "alloc": {
+        "gatedFiles": [
+          "runtime/src/core/vram-manager.ts",
+          "runtime/src/zero-gc.ts",
+          "runtime/src/core/budget.ts"
+        ],
+        "gatedBytes": 0,
+        "gatedPerFrame": 0,
+        "wholePerFrame": 4.7,
+        "byFile": {},
+        "top": [],
+        "outside": [
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs drive",
+            "bytes": 14544,
+            "perFrame": 4.04
+          },
+          {
+            "site": "node:inspector post",
+            "bytes": 424,
+            "perFrame": 0.118
+          },
+          {
+            "site": "node:inspector #onMessage",
+            "bytes": 400,
+            "perFrame": 0.111
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/telemetry.mjs sample",
+            "bytes": 400,
+            "perFrame": 0.111
+          },
+          {
+            "site": "(V8 / GC / host) Promise",
+            "bytes": 216,
+            "perFrame": 0.06
+          }
+        ],
+        "controlBytes": 425712,
+        "controlOk": true
+      },
+      "stats": {
+        "vramCommittedBytes": 24000000,
+        "vramPeakBytes": 44000000,
+        "vramLoads": 1166,
+        "vramEvictions": 1164,
+        "vramDegraded": 234,
+        "vramBusy": 609,
+        "vramShed": 609,
+        "vramCriticalFrames": 13335,
+        "vramDestroyed": 1164,
+        "vramWaiting": 1,
+        "frames": 37200
+      },
+      "pass": true
+    },
+    {
+      "scenario": "vram-stress",
+      "casts": 3,
+      "run": 1,
+      "flags": [],
+      "warmupFrames": 30000,
+      "frames": 3600,
+      "frameTimeMs": {
+        "mean": 0.0002,
+        "p50": 0.0002,
+        "p95": 0.0005,
+        "p99": 0.0008,
+        "max": 0.0247,
+        "over16_7ms": 0,
+        "over33_3ms": 0
+      },
+      "heap": {
+        "beforeBytes": 75585728,
+        "afterBytes": 75761312,
+        "deltaBytes": 175584,
+        "retainedDeltaBytes": 456,
+        "deltaPerFrame": 48.773,
+        "harnessDeltaBytes": 173600,
+        "netDeltaPerFrame": 0.551,
+        "retainedDeltaPerFrame": 0.127
+      },
+      "gc": {
+        "events": 0,
+        "minor": 0,
+        "major": 0,
+        "totalMs": 0,
+        "maxMs": 0,
+        "byType": {}
+      },
+      "alloc": {
+        "gatedFiles": [
+          "runtime/src/core/vram-manager.ts",
+          "runtime/src/zero-gc.ts",
+          "runtime/src/core/budget.ts"
+        ],
+        "gatedBytes": 0,
+        "gatedPerFrame": 0,
+        "wholePerFrame": 4.5,
+        "byFile": {},
+        "top": [],
+        "outside": [
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs drive",
+            "bytes": 14248,
+            "perFrame": 3.958
+          },
+          {
+            "site": "node:inspector #onMessage",
+            "bytes": 400,
+            "perFrame": 0.111
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/telemetry.mjs sample",
+            "bytes": 400,
+            "perFrame": 0.111
+          },
+          {
+            "site": "node:inspector post",
+            "bytes": 312,
+            "perFrame": 0.087
+          },
+          {
+            "site": "node:internal/util fn",
+            "bytes": 216,
+            "perFrame": 0.06
+          }
+        ],
+        "controlBytes": 300496,
+        "controlOk": true
+      },
+      "stats": {
+        "vramCommittedBytes": 44000000,
+        "vramPeakBytes": 44000000,
+        "vramLoads": 757,
+        "vramEvictions": 754,
+        "vramDegraded": 225,
+        "vramBusy": 3491,
+        "vramShed": 3491,
+        "vramCriticalFrames": 26401,
+        "vramDestroyed": 754,
+        "vramWaiting": 0,
+        "frames": 37200
+      },
+      "pass": true
+    },
+    {
+      "scenario": "vram-stress",
+      "casts": 8,
+      "run": 1,
+      "flags": [],
+      "warmupFrames": 30000,
+      "frames": 3600,
+      "frameTimeMs": {
+        "mean": 0.0003,
+        "p50": 0.0002,
+        "p95": 0.0005,
+        "p99": 0.0012,
+        "max": 0.0289,
+        "over16_7ms": 0,
+        "over33_3ms": 0
+      },
+      "heap": {
+        "beforeBytes": 75103640,
+        "afterBytes": 75279224,
+        "deltaBytes": 175584,
+        "retainedDeltaBytes": 440,
+        "deltaPerFrame": 48.773,
+        "harnessDeltaBytes": 115384,
+        "netDeltaPerFrame": 16.722,
+        "retainedDeltaPerFrame": 0.122
+      },
+      "gc": {
+        "events": 0,
+        "minor": 0,
+        "major": 0,
+        "totalMs": 0,
+        "maxMs": 0,
+        "byType": {}
+      },
+      "alloc": {
+        "gatedFiles": [
+          "runtime/src/core/vram-manager.ts",
+          "runtime/src/zero-gc.ts",
+          "runtime/src/core/budget.ts"
+        ],
+        "gatedBytes": 0,
+        "gatedPerFrame": 0,
+        "wholePerFrame": 4.6,
+        "byFile": {},
+        "top": [],
+        "outside": [
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs drive",
+            "bytes": 14544,
+            "perFrame": 4.04
+          },
+          {
+            "site": "node:inspector post",
+            "bytes": 432,
+            "perFrame": 0.12
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/telemetry.mjs sample",
+            "bytes": 400,
+            "perFrame": 0.111
+          },
+          {
+            "site": "node:inspector #onMessage",
+            "bytes": 280,
+            "perFrame": 0.078
+          },
+          {
+            "site": "(V8 / GC / host) Promise",
+            "bytes": 216,
+            "perFrame": 0.06
+          }
+        ],
+        "controlBytes": 303160,
+        "controlOk": true
+      },
+      "stats": {
+        "vramCommittedBytes": 25500000,
+        "vramPeakBytes": 44000000,
+        "vramLoads": 598,
+        "vramEvictions": 596,
+        "vramDegraded": 185,
+        "vramBusy": 5585,
+        "vramShed": 5585,
+        "vramCriticalFrames": 29493,
+        "vramDestroyed": 596,
+        "vramWaiting": 1,
+        "frames": 37200
+      },
+      "pass": true
+    },
+    {
+      "scenario": "xianxia-bang-phong-tuyet-vuc",
+      "casts": 1,
+      "run": 1,
+      "flags": [],
+      "warmupFrames": 30000,
+      "frames": 3600,
+      "frameTimeMs": {
+        "mean": 0.0031,
+        "p50": 0.0027,
+        "p95": 0.0062,
+        "p99": 0.0069,
+        "max": 0.0711,
+        "over16_7ms": 0,
+        "over33_3ms": 0
+      },
+      "heap": {
+        "beforeBytes": 88356856,
+        "afterBytes": 89153672,
+        "deltaBytes": 796816,
+        "retainedDeltaBytes": 17144,
+        "deltaPerFrame": 221.338,
+        "harnessDeltaBytes": 173600,
+        "netDeltaPerFrame": 173.116,
+        "retainedDeltaPerFrame": 4.762
+      },
+      "gc": {
+        "events": 0,
+        "minor": 0,
+        "major": 0,
+        "totalMs": 0,
+        "maxMs": 0,
+        "byType": {}
+      },
+      "alloc": {
+        "gatedFiles": [
+          "runtime/src/skill-factory/state.ts",
+          "runtime/src/skill-factory/runtime.ts",
+          "runtime/src/skill-factory/recipe.ts",
+          "runtime/src/zero-gc.ts",
+          "runtime/src/core/budget.ts",
+          "runtime/src/core/sprite-table.ts",
+          "runtime/src/core/pools.ts",
+          "runtime/src/core/frame.ts",
+          "runtime/src/core/vram-manager.ts"
+        ],
+        "gatedBytes": 0,
+        "gatedPerFrame": 0,
+        "wholePerFrame": 172,
+        "byFile": {},
+        "top": [],
+        "outside": [
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs frame",
+            "bytes": 602280,
+            "perFrame": 167.3
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs drive",
+            "bytes": 14400,
+            "perFrame": 4
+          },
+          {
+            "site": "node:inspector post",
+            "bytes": 480,
+            "perFrame": 0.133
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/telemetry.mjs sample",
+            "bytes": 400,
+            "perFrame": 0.111
+          },
+          {
+            "site": "node:inspector #onMessage",
+            "bytes": 336,
+            "perFrame": 0.093
+          }
+        ],
+        "controlBytes": 445528,
+        "controlOk": true
+      },
+      "stats": null,
+      "pass": true
+    },
+    {
+      "scenario": "xianxia-bang-phong-tuyet-vuc",
+      "casts": 3,
+      "run": 1,
+      "flags": [],
+      "warmupFrames": 30000,
+      "frames": 3600,
+      "frameTimeMs": {
+        "mean": 0.0085,
+        "p50": 0.0077,
+        "p95": 0.0119,
+        "p99": 0.0254,
+        "max": 0.231,
+        "over16_7ms": 0,
+        "over33_3ms": 0
+      },
+      "heap": {
+        "beforeBytes": 87914928,
+        "afterBytes": 88718952,
+        "deltaBytes": 804024,
+        "retainedDeltaBytes": 26880,
+        "deltaPerFrame": 223.34,
+        "harnessDeltaBytes": 173600,
+        "netDeltaPerFrame": 175.118,
+        "retainedDeltaPerFrame": 7.467
+      },
+      "gc": {
+        "events": 0,
+        "minor": 0,
+        "major": 0,
+        "totalMs": 0,
+        "maxMs": 0,
+        "byType": {}
+      },
+      "alloc": {
+        "gatedFiles": [
+          "runtime/src/skill-factory/state.ts",
+          "runtime/src/skill-factory/runtime.ts",
+          "runtime/src/skill-factory/recipe.ts",
+          "runtime/src/zero-gc.ts",
+          "runtime/src/core/budget.ts",
+          "runtime/src/core/sprite-table.ts",
+          "runtime/src/core/pools.ts",
+          "runtime/src/core/frame.ts",
+          "runtime/src/core/vram-manager.ts"
+        ],
+        "gatedBytes": 0,
+        "gatedPerFrame": 0,
+        "wholePerFrame": 171.5,
+        "byFile": {},
+        "top": [],
+        "outside": [
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs frame",
+            "bytes": 601104,
+            "perFrame": 166.973
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs drive",
+            "bytes": 14352,
+            "perFrame": 3.987
+          },
+          {
+            "site": "node:inspector #onMessage",
+            "bytes": 400,
+            "perFrame": 0.111
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/telemetry.mjs sample",
+            "bytes": 400,
+            "perFrame": 0.111
+          },
+          {
+            "site": "(V8 / GC / host) Promise",
+            "bytes": 216,
+            "perFrame": 0.06
+          }
+        ],
+        "controlBytes": 303616,
+        "controlOk": true
+      },
+      "stats": null,
+      "pass": true
+    },
+    {
+      "scenario": "xianxia-bang-phong-tuyet-vuc",
+      "casts": 8,
+      "run": 1,
+      "flags": [],
+      "warmupFrames": 30000,
+      "frames": 3600,
+      "frameTimeMs": {
+        "mean": 0.0153,
+        "p50": 0.0147,
+        "p95": 0.0178,
+        "p99": 0.0321,
+        "max": 0.1144,
+        "over16_7ms": 0,
+        "over33_3ms": 0
+      },
+      "heap": {
+        "beforeBytes": 88247288,
+        "afterBytes": 89032888,
+        "deltaBytes": 785600,
+        "retainedDeltaBytes": 496,
+        "deltaPerFrame": 218.222,
+        "harnessDeltaBytes": 115384,
+        "netDeltaPerFrame": 186.171,
+        "retainedDeltaPerFrame": 0.138
+      },
+      "gc": {
+        "events": 0,
+        "minor": 0,
+        "major": 0,
+        "totalMs": 0,
+        "maxMs": 0,
+        "byType": {}
+      },
+      "alloc": {
+        "gatedFiles": [
+          "runtime/src/skill-factory/state.ts",
+          "runtime/src/skill-factory/runtime.ts",
+          "runtime/src/skill-factory/recipe.ts",
+          "runtime/src/zero-gc.ts",
+          "runtime/src/core/budget.ts",
+          "runtime/src/core/sprite-table.ts",
+          "runtime/src/core/pools.ts",
+          "runtime/src/core/frame.ts",
+          "runtime/src/core/vram-manager.ts"
+        ],
+        "gatedBytes": 0,
+        "gatedPerFrame": 0,
+        "wholePerFrame": 171.5,
+        "byFile": {},
+        "top": [],
+        "outside": [
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs frame",
+            "bytes": 600600,
+            "perFrame": 166.833
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs drive",
+            "bytes": 14544,
+            "perFrame": 4.04
+          },
+          {
+            "site": "node:inspector post",
+            "bytes": 432,
+            "perFrame": 0.12
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/telemetry.mjs sample",
+            "bytes": 400,
+            "perFrame": 0.111
+          },
+          {
+            "site": "node:inspector #onMessage",
+            "bytes": 336,
+            "perFrame": 0.093
+          }
+        ],
+        "controlBytes": 299120,
+        "controlOk": true
+      },
+      "stats": null,
+      "pass": true
+    },
+    {
+      "scenario": "xianxia-hoa-phuong-lieu-nguyen",
+      "casts": 1,
+      "run": 1,
+      "flags": [],
+      "warmupFrames": 30000,
+      "frames": 3600,
+      "frameTimeMs": {
+        "mean": 0.0039,
+        "p50": 0.004,
+        "p95": 0.0056,
+        "p99": 0.0077,
+        "max": 0.0704,
+        "over16_7ms": 0,
+        "over33_3ms": 0
+      },
+      "heap": {
+        "beforeBytes": 99925344,
+        "afterBytes": 100722160,
+        "deltaBytes": 796816,
+        "retainedDeltaBytes": 17144,
+        "deltaPerFrame": 221.338,
+        "harnessDeltaBytes": 173600,
+        "netDeltaPerFrame": 173.116,
+        "retainedDeltaPerFrame": 4.762
+      },
+      "gc": {
+        "events": 0,
+        "minor": 0,
+        "major": 0,
+        "totalMs": 0,
+        "maxMs": 0,
+        "byType": {}
+      },
+      "alloc": {
+        "gatedFiles": [
+          "runtime/src/skill-factory/state.ts",
+          "runtime/src/skill-factory/runtime.ts",
+          "runtime/src/skill-factory/recipe.ts",
+          "runtime/src/zero-gc.ts",
+          "runtime/src/core/budget.ts",
+          "runtime/src/core/sprite-table.ts",
+          "runtime/src/core/pools.ts",
+          "runtime/src/core/frame.ts",
+          "runtime/src/core/vram-manager.ts"
+        ],
+        "gatedBytes": 0,
+        "gatedPerFrame": 0,
+        "wholePerFrame": 171.6,
+        "byFile": {},
+        "top": [],
+        "outside": [
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs frame",
+            "bytes": 601104,
+            "perFrame": 166.973
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs drive",
+            "bytes": 14352,
+            "perFrame": 3.987
+          },
+          {
+            "site": "node:inspector post",
+            "bytes": 432,
+            "perFrame": 0.12
+          },
+          {
+            "site": "node:inspector #onMessage",
+            "bytes": 400,
+            "perFrame": 0.111
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/telemetry.mjs sample",
+            "bytes": 400,
+            "perFrame": 0.111
+          }
+        ],
+        "controlBytes": 440200,
+        "controlOk": true
+      },
+      "stats": null,
+      "pass": true
+    },
+    {
+      "scenario": "xianxia-hoa-phuong-lieu-nguyen",
+      "casts": 3,
+      "run": 1,
+      "flags": [],
+      "warmupFrames": 30000,
+      "frames": 3600,
+      "frameTimeMs": {
+        "mean": 0.0083,
+        "p50": 0.0078,
+        "p95": 0.0104,
+        "p99": 0.0202,
+        "max": 0.1055,
+        "over16_7ms": 0,
+        "over33_3ms": 0
+      },
+      "heap": {
+        "beforeBytes": 99485536,
+        "afterBytes": 100284672,
+        "deltaBytes": 799136,
+        "retainedDeltaBytes": 10096,
+        "deltaPerFrame": 221.982,
+        "harnessDeltaBytes": 173600,
+        "netDeltaPerFrame": 173.76,
+        "retainedDeltaPerFrame": 2.804
+      },
+      "gc": {
+        "events": 0,
+        "minor": 0,
+        "major": 0,
+        "totalMs": 0,
+        "maxMs": 0,
+        "byType": {}
+      },
+      "alloc": {
+        "gatedFiles": [
+          "runtime/src/skill-factory/state.ts",
+          "runtime/src/skill-factory/runtime.ts",
+          "runtime/src/skill-factory/recipe.ts",
+          "runtime/src/zero-gc.ts",
+          "runtime/src/core/budget.ts",
+          "runtime/src/core/sprite-table.ts",
+          "runtime/src/core/pools.ts",
+          "runtime/src/core/frame.ts",
+          "runtime/src/core/vram-manager.ts"
+        ],
+        "gatedBytes": 0,
+        "gatedPerFrame": 0,
+        "wholePerFrame": 171.7,
+        "byFile": {},
+        "top": [],
+        "outside": [
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs frame",
+            "bytes": 601440,
+            "perFrame": 167.067
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs drive",
+            "bytes": 14544,
+            "perFrame": 4.04
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/telemetry.mjs sample",
+            "bytes": 400,
+            "perFrame": 0.111
+          },
+          {
+            "site": "node:inspector post",
+            "bytes": 360,
+            "perFrame": 0.1
+          },
+          {
+            "site": "node:inspector #onMessage",
+            "bytes": 360,
+            "perFrame": 0.1
+          }
+        ],
+        "controlBytes": 301736,
+        "controlOk": true
+      },
+      "stats": null,
+      "pass": true
+    },
+    {
+      "scenario": "xianxia-hoa-phuong-lieu-nguyen",
+      "casts": 8,
+      "run": 1,
+      "flags": [],
+      "warmupFrames": 30000,
+      "frames": 3600,
+      "frameTimeMs": {
+        "mean": 0.0196,
+        "p50": 0.0191,
+        "p95": 0.0239,
+        "p99": 0.0365,
+        "max": 0.1031,
+        "over16_7ms": 0,
+        "over33_3ms": 0
+      },
+      "heap": {
+        "beforeBytes": 99988984,
+        "afterBytes": 100769520,
+        "deltaBytes": 780536,
+        "retainedDeltaBytes": -768,
+        "deltaPerFrame": 216.816,
+        "harnessDeltaBytes": 115384,
+        "netDeltaPerFrame": 184.764,
+        "retainedDeltaPerFrame": -0.213
+      },
+      "gc": {
+        "events": 0,
+        "minor": 0,
+        "major": 0,
+        "totalMs": 0,
+        "maxMs": 0,
+        "byType": {}
+      },
+      "alloc": {
+        "gatedFiles": [
+          "runtime/src/skill-factory/state.ts",
+          "runtime/src/skill-factory/runtime.ts",
+          "runtime/src/skill-factory/recipe.ts",
+          "runtime/src/zero-gc.ts",
+          "runtime/src/core/budget.ts",
+          "runtime/src/core/sprite-table.ts",
+          "runtime/src/core/pools.ts",
+          "runtime/src/core/frame.ts",
+          "runtime/src/core/vram-manager.ts"
+        ],
+        "gatedBytes": 0,
+        "gatedPerFrame": 0,
+        "wholePerFrame": 171.5,
+        "byFile": {},
+        "top": [],
+        "outside": [
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs frame",
+            "bytes": 601104,
+            "perFrame": 166.973
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs drive",
+            "bytes": 14304,
+            "perFrame": 3.973
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/telemetry.mjs sample",
+            "bytes": 400,
+            "perFrame": 0.111
+          },
+          {
+            "site": "node:inspector post",
+            "bytes": 376,
+            "perFrame": 0.104
+          },
+          {
+            "site": "node:inspector #onMessage",
+            "bytes": 280,
+            "perFrame": 0.078
+          }
+        ],
+        "controlBytes": 299864,
+        "controlOk": true
+      },
+      "stats": null,
+      "pass": true
+    },
+    {
+      "scenario": "xianxia-host-residency",
+      "casts": 1,
+      "run": 1,
+      "flags": [],
+      "warmupFrames": 30000,
+      "frames": 3600,
+      "frameTimeMs": {
+        "mean": 0.0071,
+        "p50": 0.007,
+        "p95": 0.0117,
+        "p99": 0.0196,
+        "max": 0.0978,
+        "over16_7ms": 0,
+        "over33_3ms": 0
+      },
+      "heap": {
+        "beforeBytes": 112606816,
+        "afterBytes": 115953160,
+        "deltaBytes": 3346344,
+        "retainedDeltaBytes": 17160,
+        "deltaPerFrame": 929.54,
+        "harnessDeltaBytes": 173600,
+        "netDeltaPerFrame": 881.318,
+        "retainedDeltaPerFrame": 4.767
+      },
+      "gc": {
+        "events": 0,
+        "minor": 0,
+        "major": 0,
+        "totalMs": 0,
+        "maxMs": 0,
+        "byType": {}
+      },
+      "alloc": {
+        "gatedFiles": [
+          "runtime/src/skill-factory/state.ts",
+          "runtime/src/skill-factory/runtime.ts",
+          "runtime/src/skill-factory/recipe.ts",
+          "runtime/src/skill-factory/residency.ts",
+          "runtime/examples/xianxia-skill-host.ts",
+          "runtime/src/zero-gc.ts",
+          "runtime/src/core/budget.ts",
+          "runtime/src/core/sprite-table.ts",
+          "runtime/src/core/pools.ts",
+          "runtime/src/core/frame.ts",
+          "runtime/src/core/vram-manager.ts"
+        ],
+        "gatedBytes": 0,
+        "gatedPerFrame": 0,
+        "wholePerFrame": 1018.7,
+        "byFile": {},
+        "top": [],
+        "outside": [
+          {
+            "site": "node_modules/pixi.js/lib/scene/container/utils/updateRenderGroupTransforms.mjs updateTransformAndChildren",
+            "bytes": 3048336,
+            "perFrame": 846.76
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs frame",
+            "bytes": 602280,
+            "perFrame": 167.3
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs drive",
+            "bytes": 14536,
+            "perFrame": 4.038
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/telemetry.mjs sample",
+            "bytes": 400,
+            "perFrame": 0.111
+          },
+          {
+            "site": "node:inspector post",
+            "bytes": 328,
+            "perFrame": 0.091
+          }
+        ],
+        "controlBytes": 424808,
+        "controlOk": true
+      },
+      "stats": {
+        "vramCommittedBytes": 33554432,
+        "vramPeakBytes": 33554432,
+        "vramLoads": 2,
+        "vramEvictions": 0,
+        "vramWaiting": 1,
+        "vramLevel": 2,
+        "vramCriticalFrames": 37186
+      },
+      "pass": true
+    },
+    {
+      "scenario": "xianxia-host-residency",
+      "casts": 3,
+      "run": 1,
+      "flags": [],
+      "warmupFrames": 30000,
+      "frames": 3600,
+      "frameTimeMs": {
+        "mean": 0.0158,
+        "p50": 0.0152,
+        "p95": 0.0299,
+        "p99": 0.0401,
+        "max": 0.6548,
+        "over16_7ms": 0,
+        "over33_3ms": 0
+      },
+      "heap": {
+        "beforeBytes": 112179336,
+        "afterBytes": 120627672,
+        "deltaBytes": 8448336,
+        "retainedDeltaBytes": 7344,
+        "deltaPerFrame": 2346.76,
+        "harnessDeltaBytes": 173600,
+        "netDeltaPerFrame": 2298.538,
+        "retainedDeltaPerFrame": 2.04
+      },
+      "gc": {
+        "events": 0,
+        "minor": 0,
+        "major": 0,
+        "totalMs": 0,
+        "maxMs": 0,
+        "byType": {}
+      },
+      "alloc": {
+        "gatedFiles": [
+          "runtime/src/skill-factory/state.ts",
+          "runtime/src/skill-factory/runtime.ts",
+          "runtime/src/skill-factory/recipe.ts",
+          "runtime/src/skill-factory/residency.ts",
+          "runtime/examples/xianxia-skill-host.ts",
+          "runtime/src/zero-gc.ts",
+          "runtime/src/core/budget.ts",
+          "runtime/src/core/sprite-table.ts",
+          "runtime/src/core/pools.ts",
+          "runtime/src/core/frame.ts",
+          "runtime/src/core/vram-manager.ts"
+        ],
+        "gatedBytes": 0,
+        "gatedPerFrame": 0,
+        "wholePerFrame": 2724.8,
+        "byFile": {},
+        "top": [],
+        "outside": [
+          {
+            "site": "node_modules/pixi.js/lib/scene/container/utils/updateRenderGroupTransforms.mjs updateTransformAndChildren",
+            "bytes": 9191504,
+            "perFrame": 2553.196
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs frame",
+            "bytes": 601104,
+            "perFrame": 166.973
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs drive",
+            "bytes": 14448,
+            "perFrame": 4.013
+          },
+          {
+            "site": "node:inspector post",
+            "bytes": 480,
+            "perFrame": 0.133
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/telemetry.mjs sample",
+            "bytes": 400,
+            "perFrame": 0.111
+          }
+        ],
+        "controlBytes": 300920,
+        "controlOk": true
+      },
+      "stats": {
+        "vramCommittedBytes": 33554432,
+        "vramPeakBytes": 33554432,
+        "vramLoads": 2,
+        "vramEvictions": 0,
+        "vramWaiting": 1,
+        "vramLevel": 2,
+        "vramCriticalFrames": 37186
+      },
+      "pass": true
+    },
+    {
+      "scenario": "xianxia-host-residency",
+      "casts": 8,
+      "run": 1,
+      "flags": [],
+      "warmupFrames": 30000,
+      "frames": 3600,
+      "frameTimeMs": {
+        "mean": 0.0386,
+        "p50": 0.0367,
+        "p95": 0.0759,
+        "p99": 0.1039,
+        "max": 0.9441,
+        "over16_7ms": 0,
+        "over33_3ms": 0
+      },
+      "heap": {
+        "beforeBytes": 112789640,
+        "afterBytes": 117486392,
+        "deltaBytes": 4696752,
+        "retainedDeltaBytes": 5712,
+        "deltaPerFrame": 1304.653,
+        "harnessDeltaBytes": 115384,
+        "netDeltaPerFrame": 1272.602,
+        "retainedDeltaPerFrame": 1.587
+      },
+      "gc": {
+        "events": 0,
+        "minor": 0,
+        "major": 0,
+        "totalMs": 0,
+        "maxMs": 0,
+        "byType": {}
+      },
+      "alloc": {
+        "gatedFiles": [
+          "runtime/src/skill-factory/state.ts",
+          "runtime/src/skill-factory/runtime.ts",
+          "runtime/src/skill-factory/recipe.ts",
+          "runtime/src/skill-factory/residency.ts",
+          "runtime/examples/xianxia-skill-host.ts",
+          "runtime/src/zero-gc.ts",
+          "runtime/src/core/budget.ts",
+          "runtime/src/core/sprite-table.ts",
+          "runtime/src/core/pools.ts",
+          "runtime/src/core/frame.ts",
+          "runtime/src/core/vram-manager.ts"
+        ],
+        "gatedBytes": 0,
+        "gatedPerFrame": 0,
+        "wholePerFrame": 6989.6,
+        "byFile": {},
+        "top": [],
+        "outside": [
+          {
+            "site": "node_modules/pixi.js/lib/scene/container/utils/updateRenderGroupTransforms.mjs updateTransformAndChildren",
+            "bytes": 24544304,
+            "perFrame": 6817.862
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs frame",
+            "bytes": 601776,
+            "perFrame": 167.16
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs drive",
+            "bytes": 14344,
+            "perFrame": 3.984
+          },
+          {
+            "site": "node:inspector post",
+            "bytes": 432,
+            "perFrame": 0.12
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/telemetry.mjs sample",
+            "bytes": 400,
+            "perFrame": 0.111
+          }
+        ],
+        "controlBytes": 296296,
+        "controlOk": true
+      },
+      "stats": {
+        "vramCommittedBytes": 33554432,
+        "vramPeakBytes": 33554432,
+        "vramLoads": 2,
+        "vramEvictions": 0,
+        "vramWaiting": 1,
+        "vramLevel": 2,
+        "vramCriticalFrames": 37186
+      },
+      "pass": true
+    },
+    {
+      "scenario": "xianxia-host",
+      "casts": 1,
+      "run": 1,
+      "flags": [],
+      "warmupFrames": 30000,
+      "frames": 3600,
+      "frameTimeMs": {
+        "mean": 0.0095,
+        "p50": 0.0093,
+        "p95": 0.0174,
+        "p99": 0.0289,
+        "max": 0.124,
+        "over16_7ms": 0,
+        "over33_3ms": 0
+      },
+      "heap": {
+        "beforeBytes": 124033504,
+        "afterBytes": 129571584,
+        "deltaBytes": 5538080,
+        "retainedDeltaBytes": 16992,
+        "deltaPerFrame": 1538.356,
+        "harnessDeltaBytes": 173600,
+        "netDeltaPerFrame": 1490.133,
+        "retainedDeltaPerFrame": 4.72
+      },
+      "gc": {
+        "events": 0,
+        "minor": 0,
+        "major": 0,
+        "totalMs": 0,
+        "maxMs": 0,
+        "byType": {}
+      },
+      "alloc": {
+        "gatedFiles": [
+          "runtime/src/skill-factory/state.ts",
+          "runtime/src/skill-factory/runtime.ts",
+          "runtime/src/skill-factory/recipe.ts",
+          "runtime/examples/xianxia-skill-host.ts",
+          "runtime/src/zero-gc.ts",
+          "runtime/src/core/budget.ts",
+          "runtime/src/core/sprite-table.ts",
+          "runtime/src/core/pools.ts",
+          "runtime/src/core/frame.ts",
+          "runtime/src/core/vram-manager.ts"
+        ],
+        "gatedBytes": 0,
+        "gatedPerFrame": 0,
+        "wholePerFrame": 1753.6,
+        "byFile": {},
+        "top": [],
+        "outside": [
+          {
+            "site": "node_modules/pixi.js/lib/scene/container/utils/updateRenderGroupTransforms.mjs updateRenderGroupTransforms",
+            "bytes": 5651808,
+            "perFrame": 1569.947
+          },
+          {
+            "site": "node_modules/pixi.js/lib/scene/container/utils/updateRenderGroupTransforms.mjs updateColorBlendVisibility",
+            "bytes": 644688,
+            "perFrame": 179.08
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs drive",
+            "bytes": 14448,
+            "perFrame": 4.013
+          },
+          {
+            "site": "node:inspector post",
+            "bytes": 424,
+            "perFrame": 0.118
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/telemetry.mjs sample",
+            "bytes": 400,
+            "perFrame": 0.111
+          }
+        ],
+        "controlBytes": 430312,
+        "controlOk": true
+      },
+      "stats": null,
+      "pass": true
+    },
+    {
+      "scenario": "xianxia-host",
+      "casts": 3,
+      "run": 1,
+      "flags": [],
+      "warmupFrames": 30000,
+      "frames": 3600,
+      "frameTimeMs": {
+        "mean": 0.0214,
+        "p50": 0.0226,
+        "p95": 0.0437,
+        "p99": 0.0579,
+        "max": 0.1483,
+        "over16_7ms": 0,
+        "over33_3ms": 0
+      },
+      "heap": {
+        "beforeBytes": 123603680,
+        "afterBytes": 138615808,
+        "deltaBytes": 15012128,
+        "retainedDeltaBytes": 14936,
+        "deltaPerFrame": 4170.036,
+        "harnessDeltaBytes": 173600,
+        "netDeltaPerFrame": 4121.813,
+        "retainedDeltaPerFrame": 4.149
+      },
+      "gc": {
+        "events": 0,
+        "minor": 0,
+        "major": 0,
+        "totalMs": 0,
+        "maxMs": 0,
+        "byType": {}
+      },
+      "alloc": {
+        "gatedFiles": [
+          "runtime/src/skill-factory/state.ts",
+          "runtime/src/skill-factory/runtime.ts",
+          "runtime/src/skill-factory/recipe.ts",
+          "runtime/examples/xianxia-skill-host.ts",
+          "runtime/src/zero-gc.ts",
+          "runtime/src/core/budget.ts",
+          "runtime/src/core/sprite-table.ts",
+          "runtime/src/core/pools.ts",
+          "runtime/src/core/frame.ts",
+          "runtime/src/core/vram-manager.ts"
+        ],
+        "gatedBytes": 0,
+        "gatedPerFrame": 0,
+        "wholePerFrame": 4929.3,
+        "byFile": {},
+        "top": [],
+        "outside": [
+          {
+            "site": "node_modules/pixi.js/lib/scene/container/utils/updateRenderGroupTransforms.mjs updateRenderGroupTransforms",
+            "bytes": 15790968,
+            "perFrame": 4386.38
+          },
+          {
+            "site": "node_modules/pixi.js/lib/scene/container/utils/updateRenderGroupTransforms.mjs updateColorBlendVisibility",
+            "bytes": 1937808,
+            "perFrame": 538.28
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs drive",
+            "bytes": 14448,
+            "perFrame": 4.013
+          },
+          {
+            "site": "node:inspector post",
+            "bytes": 480,
+            "perFrame": 0.133
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/telemetry.mjs sample",
+            "bytes": 400,
+            "perFrame": 0.111
+          }
+        ],
+        "controlBytes": 356128,
+        "controlOk": true
+      },
+      "stats": null,
+      "pass": true
+    },
+    {
+      "scenario": "xianxia-host",
+      "casts": 8,
+      "run": 1,
+      "flags": [],
+      "warmupFrames": 30000,
+      "frames": 3600,
+      "frameTimeMs": {
+        "mean": 0.0544,
+        "p50": 0.0551,
+        "p95": 0.1159,
+        "p99": 0.1672,
+        "max": 0.8035,
+        "over16_7ms": 0,
+        "over33_3ms": 0
+      },
+      "heap": {
+        "beforeBytes": 124208904,
+        "afterBytes": 129951688,
+        "deltaBytes": 5742784,
+        "retainedDeltaBytes": 17448,
+        "deltaPerFrame": 1595.218,
+        "harnessDeltaBytes": 115384,
+        "netDeltaPerFrame": 1563.167,
+        "retainedDeltaPerFrame": 4.847
+      },
+      "gc": {
+        "events": 0,
+        "minor": 0,
+        "major": 0,
+        "totalMs": 0,
+        "maxMs": 0,
+        "byType": {}
+      },
+      "alloc": {
+        "gatedFiles": [
+          "runtime/src/skill-factory/state.ts",
+          "runtime/src/skill-factory/runtime.ts",
+          "runtime/src/skill-factory/recipe.ts",
+          "runtime/examples/xianxia-skill-host.ts",
+          "runtime/src/zero-gc.ts",
+          "runtime/src/core/budget.ts",
+          "runtime/src/core/sprite-table.ts",
+          "runtime/src/core/pools.ts",
+          "runtime/src/core/frame.ts",
+          "runtime/src/core/vram-manager.ts"
+        ],
+        "gatedBytes": 0,
+        "gatedPerFrame": 0,
+        "wholePerFrame": 12851.8,
+        "byFile": {},
+        "top": [],
+        "outside": [
+          {
+            "site": "node_modules/pixi.js/lib/scene/container/utils/updateRenderGroupTransforms.mjs updateRenderGroupTransforms",
+            "bytes": 41045496,
+            "perFrame": 11401.527
+          },
+          {
+            "site": "node_modules/pixi.js/lib/scene/container/utils/updateRenderGroupTransforms.mjs updateColorBlendVisibility",
+            "bytes": 5204352,
+            "perFrame": 1445.653
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs drive",
+            "bytes": 14592,
+            "perFrame": 4.053
+          },
+          {
+            "site": "node:inspector #onMessage",
+            "bytes": 400,
+            "perFrame": 0.111
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/telemetry.mjs sample",
+            "bytes": 400,
+            "perFrame": 0.111
+          }
+        ],
+        "controlBytes": 299640,
+        "controlOk": true
+      },
+      "stats": null,
+      "pass": true
+    },
+    {
+      "scenario": "xianxia-hu-khong-pha",
+      "casts": 1,
+      "run": 1,
+      "flags": [],
+      "warmupFrames": 30000,
+      "frames": 3600,
+      "frameTimeMs": {
+        "mean": 0.0058,
+        "p50": 0.0056,
+        "p95": 0.0107,
+        "p99": 0.0135,
+        "max": 0.3751,
+        "over16_7ms": 0,
+        "over33_3ms": 0
+      },
+      "heap": {
+        "beforeBytes": 134749048,
+        "afterBytes": 135541488,
+        "deltaBytes": 792440,
+        "retainedDeltaBytes": 1200,
+        "deltaPerFrame": 220.122,
+        "harnessDeltaBytes": 173600,
+        "netDeltaPerFrame": 171.9,
+        "retainedDeltaPerFrame": 0.333
+      },
+      "gc": {
+        "events": 0,
+        "minor": 0,
+        "major": 0,
+        "totalMs": 0,
+        "maxMs": 0,
+        "byType": {}
+      },
+      "alloc": {
+        "gatedFiles": [
+          "runtime/src/skill-factory/state.ts",
+          "runtime/src/skill-factory/runtime.ts",
+          "runtime/src/skill-factory/recipe.ts",
+          "runtime/src/zero-gc.ts",
+          "runtime/src/core/budget.ts",
+          "runtime/src/core/sprite-table.ts",
+          "runtime/src/core/pools.ts",
+          "runtime/src/core/frame.ts",
+          "runtime/src/core/vram-manager.ts"
+        ],
+        "gatedBytes": 0,
+        "gatedPerFrame": 0,
+        "wholePerFrame": 171.9,
+        "byFile": {},
+        "top": [],
+        "outside": [
+          {
+            "site": "node_modules/pixi.js/lib/scene/container/utils/updateRenderGroupTransforms.mjs updateRenderGroupTransforms",
+            "bytes": 601944,
+            "perFrame": 167.207
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs drive",
+            "bytes": 14640,
+            "perFrame": 4.067
+          },
+          {
+            "site": "node:inspector post",
+            "bytes": 496,
+            "perFrame": 0.138
+          },
+          {
+            "site": "node:inspector #onMessage",
+            "bytes": 400,
+            "perFrame": 0.111
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/telemetry.mjs sample",
+            "bytes": 400,
+            "perFrame": 0.111
+          }
+        ],
+        "controlBytes": 445760,
+        "controlOk": true
+      },
+      "stats": null,
+      "pass": true
+    },
+    {
+      "scenario": "xianxia-hu-khong-pha",
+      "casts": 3,
+      "run": 1,
+      "flags": [],
+      "warmupFrames": 30000,
+      "frames": 3600,
+      "frameTimeMs": {
+        "mean": 0.0121,
+        "p50": 0.0125,
+        "p95": 0.0156,
+        "p99": 0.0278,
+        "max": 0.0812,
+        "over16_7ms": 0,
+        "over33_3ms": 0
+      },
+      "heap": {
+        "beforeBytes": 134314288,
+        "afterBytes": 135113720,
+        "deltaBytes": 799432,
+        "retainedDeltaBytes": 9936,
+        "deltaPerFrame": 222.064,
+        "harnessDeltaBytes": 173600,
+        "netDeltaPerFrame": 173.842,
+        "retainedDeltaPerFrame": 2.76
+      },
+      "gc": {
+        "events": 0,
+        "minor": 0,
+        "major": 0,
+        "totalMs": 0,
+        "maxMs": 0,
+        "byType": {}
+      },
+      "alloc": {
+        "gatedFiles": [
+          "runtime/src/skill-factory/state.ts",
+          "runtime/src/skill-factory/runtime.ts",
+          "runtime/src/skill-factory/recipe.ts",
+          "runtime/src/zero-gc.ts",
+          "runtime/src/core/budget.ts",
+          "runtime/src/core/sprite-table.ts",
+          "runtime/src/core/pools.ts",
+          "runtime/src/core/frame.ts",
+          "runtime/src/core/vram-manager.ts"
+        ],
+        "gatedBytes": 0,
+        "gatedPerFrame": 0,
+        "wholePerFrame": 171.9,
+        "byFile": {},
+        "top": [],
+        "outside": [
+          {
+            "site": "node_modules/pixi.js/lib/scene/container/utils/updateRenderGroupTransforms.mjs updateRenderGroupTransforms",
+            "bytes": 602280,
+            "perFrame": 167.3
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs drive",
+            "bytes": 14688,
+            "perFrame": 4.08
+          },
+          {
+            "site": "node:inspector #onMessage",
+            "bytes": 400,
+            "perFrame": 0.111
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/telemetry.mjs sample",
+            "bytes": 400,
+            "perFrame": 0.111
+          },
+          {
+            "site": "node:inspector post",
+            "bytes": 368,
+            "perFrame": 0.102
+          }
+        ],
+        "controlBytes": 314088,
+        "controlOk": true
+      },
+      "stats": null,
+      "pass": true
+    },
+    {
+      "scenario": "xianxia-hu-khong-pha",
+      "casts": 8,
+      "run": 1,
+      "flags": [],
+      "warmupFrames": 30000,
+      "frames": 3600,
+      "frameTimeMs": {
+        "mean": 0.03,
+        "p50": 0.0291,
+        "p95": 0.0359,
+        "p99": 0.0498,
+        "max": 0.1588,
+        "over16_7ms": 0,
+        "over33_3ms": 0
+      },
+      "heap": {
+        "beforeBytes": 134928488,
+        "afterBytes": 135709024,
+        "deltaBytes": 780536,
+        "retainedDeltaBytes": -8,
+        "deltaPerFrame": 216.816,
+        "harnessDeltaBytes": 115384,
+        "netDeltaPerFrame": 184.764,
+        "retainedDeltaPerFrame": -0.002
+      },
+      "gc": {
+        "events": 0,
+        "minor": 0,
+        "major": 0,
+        "totalMs": 0,
+        "maxMs": 0,
+        "byType": {}
+      },
+      "alloc": {
+        "gatedFiles": [
+          "runtime/src/skill-factory/state.ts",
+          "runtime/src/skill-factory/runtime.ts",
+          "runtime/src/skill-factory/recipe.ts",
+          "runtime/src/zero-gc.ts",
+          "runtime/src/core/budget.ts",
+          "runtime/src/core/sprite-table.ts",
+          "runtime/src/core/pools.ts",
+          "runtime/src/core/frame.ts",
+          "runtime/src/core/vram-manager.ts"
+        ],
+        "gatedBytes": 0,
+        "gatedPerFrame": 0,
+        "wholePerFrame": 171.4,
+        "byFile": {},
+        "top": [],
+        "outside": [
+          {
+            "site": "node_modules/pixi.js/lib/scene/container/utils/updateRenderGroupTransforms.mjs updateRenderGroupTransforms",
+            "bytes": 600600,
+            "perFrame": 166.833
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs drive",
+            "bytes": 14448,
+            "perFrame": 4.013
+          },
+          {
+            "site": "node:inspector post",
+            "bytes": 400,
+            "perFrame": 0.111
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/telemetry.mjs sample",
+            "bytes": 400,
+            "perFrame": 0.111
+          },
+          {
+            "site": "node:inspector #onMessage",
+            "bytes": 264,
+            "perFrame": 0.073
+          }
+        ],
+        "controlBytes": 432608,
+        "controlOk": true
+      },
+      "stats": null,
+      "pass": true
+    },
+    {
+      "scenario": "xianxia-kim-cang-ho-the",
+      "casts": 1,
+      "run": 1,
+      "flags": [],
+      "warmupFrames": 30000,
+      "frames": 3600,
+      "frameTimeMs": {
+        "mean": 0.0023,
+        "p50": 0.0017,
+        "p95": 0.0052,
+        "p99": 0.006,
+        "max": 0.0619,
+        "over16_7ms": 0,
+        "over33_3ms": 0
+      },
+      "heap": {
+        "beforeBytes": 146005960,
+        "afterBytes": 146798184,
+        "deltaBytes": 792224,
+        "retainedDeltaBytes": 1032,
+        "deltaPerFrame": 220.062,
+        "harnessDeltaBytes": 173600,
+        "netDeltaPerFrame": 171.84,
+        "retainedDeltaPerFrame": 0.287
+      },
+      "gc": {
+        "events": 0,
+        "minor": 0,
+        "major": 0,
+        "totalMs": 0,
+        "maxMs": 0,
+        "byType": {}
+      },
+      "alloc": {
+        "gatedFiles": [
+          "runtime/src/skill-factory/state.ts",
+          "runtime/src/skill-factory/runtime.ts",
+          "runtime/src/skill-factory/recipe.ts",
+          "runtime/src/zero-gc.ts",
+          "runtime/src/core/budget.ts",
+          "runtime/src/core/sprite-table.ts",
+          "runtime/src/core/pools.ts",
+          "runtime/src/core/frame.ts",
+          "runtime/src/core/vram-manager.ts"
+        ],
+        "gatedBytes": 0,
+        "gatedPerFrame": 0,
+        "wholePerFrame": 171.6,
+        "byFile": {},
+        "top": [],
+        "outside": [
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs frame",
+            "bytes": 601104,
+            "perFrame": 166.973
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs drive",
+            "bytes": 14448,
+            "perFrame": 4.013
+          },
+          {
+            "site": "node:inspector post",
+            "bytes": 424,
+            "perFrame": 0.118
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/telemetry.mjs sample",
+            "bytes": 400,
+            "perFrame": 0.111
+          },
+          {
+            "site": "node:inspector #onMessage",
+            "bytes": 336,
+            "perFrame": 0.093
+          }
+        ],
+        "controlBytes": 442128,
+        "controlOk": true
+      },
+      "stats": null,
+      "pass": true
+    },
+    {
+      "scenario": "xianxia-kim-cang-ho-the",
+      "casts": 3,
+      "run": 1,
+      "flags": [],
+      "warmupFrames": 30000,
+      "frames": 3600,
+      "frameTimeMs": {
+        "mean": 0.0041,
+        "p50": 0.0028,
+        "p95": 0.0067,
+        "p99": 0.0088,
+        "max": 0.0692,
+        "over16_7ms": 0,
+        "over33_3ms": 0
+      },
+      "heap": {
+        "beforeBytes": 145583776,
+        "afterBytes": 146371368,
+        "deltaBytes": 787592,
+        "retainedDeltaBytes": 10248,
+        "deltaPerFrame": 218.776,
+        "harnessDeltaBytes": 173600,
+        "netDeltaPerFrame": 170.553,
+        "retainedDeltaPerFrame": 2.847
+      },
+      "gc": {
+        "events": 0,
+        "minor": 0,
+        "major": 0,
+        "totalMs": 0,
+        "maxMs": 0,
+        "byType": {}
+      },
+      "alloc": {
+        "gatedFiles": [
+          "runtime/src/skill-factory/state.ts",
+          "runtime/src/skill-factory/runtime.ts",
+          "runtime/src/skill-factory/recipe.ts",
+          "runtime/src/zero-gc.ts",
+          "runtime/src/core/budget.ts",
+          "runtime/src/core/sprite-table.ts",
+          "runtime/src/core/pools.ts",
+          "runtime/src/core/frame.ts",
+          "runtime/src/core/vram-manager.ts"
+        ],
+        "gatedBytes": 0,
+        "gatedPerFrame": 0,
+        "wholePerFrame": 171.7,
+        "byFile": {},
+        "top": [],
+        "outside": [
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs frame",
+            "bytes": 601104,
+            "perFrame": 166.973
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs drive",
+            "bytes": 14640,
+            "perFrame": 4.067
+          },
+          {
+            "site": "node:inspector post",
+            "bytes": 432,
+            "perFrame": 0.12
+          },
+          {
+            "site": "node:inspector #onMessage",
+            "bytes": 400,
+            "perFrame": 0.111
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/telemetry.mjs sample",
+            "bytes": 400,
+            "perFrame": 0.111
+          }
+        ],
+        "controlBytes": 300784,
+        "controlOk": true
+      },
+      "stats": null,
+      "pass": true
+    },
+    {
+      "scenario": "xianxia-kim-cang-ho-the",
+      "casts": 8,
+      "run": 1,
+      "flags": [],
+      "warmupFrames": 30000,
+      "frames": 3600,
+      "frameTimeMs": {
+        "mean": 0.0086,
+        "p50": 0.0081,
+        "p95": 0.012,
+        "p99": 0.0219,
+        "max": 0.1146,
+        "over16_7ms": 0,
+        "over33_3ms": 0
+      },
+      "heap": {
+        "beforeBytes": 145583608,
+        "afterBytes": 146380576,
+        "deltaBytes": 796968,
+        "retainedDeltaBytes": 16304,
+        "deltaPerFrame": 221.38,
+        "harnessDeltaBytes": 115384,
+        "netDeltaPerFrame": 189.329,
+        "retainedDeltaPerFrame": 4.529
+      },
+      "gc": {
+        "events": 0,
+        "minor": 0,
+        "major": 0,
+        "totalMs": 0,
+        "maxMs": 0,
+        "byType": {}
+      },
+      "alloc": {
+        "gatedFiles": [
+          "runtime/src/skill-factory/state.ts",
+          "runtime/src/skill-factory/runtime.ts",
+          "runtime/src/skill-factory/recipe.ts",
+          "runtime/src/zero-gc.ts",
+          "runtime/src/core/budget.ts",
+          "runtime/src/core/sprite-table.ts",
+          "runtime/src/core/pools.ts",
+          "runtime/src/core/frame.ts",
+          "runtime/src/core/vram-manager.ts"
+        ],
+        "gatedBytes": 0,
+        "gatedPerFrame": 0,
+        "wholePerFrame": 171.9,
+        "byFile": {},
+        "top": [],
+        "outside": [
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs frame",
+            "bytes": 602280,
+            "perFrame": 167.3
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs drive",
+            "bytes": 14352,
+            "perFrame": 3.987
+          },
+          {
+            "site": "node:inspector #onMessage",
+            "bytes": 400,
+            "perFrame": 0.111
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/telemetry.mjs sample",
+            "bytes": 400,
+            "perFrame": 0.111
+          },
+          {
+            "site": "node:inspector post",
+            "bytes": 368,
+            "perFrame": 0.102
+          }
+        ],
+        "controlBytes": 428376,
+        "controlOk": true
+      },
+      "stats": null,
+      "pass": true
+    },
+    {
+      "scenario": "xianxia-loi-kiem-tram",
+      "casts": 1,
+      "run": 1,
+      "flags": [],
+      "warmupFrames": 30000,
+      "frames": 3600,
+      "frameTimeMs": {
+        "mean": 0.0032,
+        "p50": 0.0026,
+        "p95": 0.0065,
+        "p99": 0.0078,
+        "max": 0.0561,
+        "over16_7ms": 0,
+        "over33_3ms": 0
+      },
+      "heap": {
+        "beforeBytes": 157408800,
+        "afterBytes": 158201240,
+        "deltaBytes": 792440,
+        "retainedDeltaBytes": 1200,
+        "deltaPerFrame": 220.122,
+        "harnessDeltaBytes": 173600,
+        "netDeltaPerFrame": 171.9,
+        "retainedDeltaPerFrame": 0.333
+      },
+      "gc": {
+        "events": 0,
+        "minor": 0,
+        "major": 0,
+        "totalMs": 0,
+        "maxMs": 0,
+        "byType": {}
+      },
+      "alloc": {
+        "gatedFiles": [
+          "runtime/src/skill-factory/state.ts",
+          "runtime/src/skill-factory/runtime.ts",
+          "runtime/src/skill-factory/recipe.ts",
+          "runtime/src/zero-gc.ts",
+          "runtime/src/core/budget.ts",
+          "runtime/src/core/sprite-table.ts",
+          "runtime/src/core/pools.ts",
+          "runtime/src/core/frame.ts",
+          "runtime/src/core/vram-manager.ts"
+        ],
+        "gatedBytes": 0,
+        "gatedPerFrame": 0,
+        "wholePerFrame": 171.8,
+        "byFile": {},
+        "top": [],
+        "outside": [
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs frame",
+            "bytes": 601608,
+            "perFrame": 167.113
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs drive",
+            "bytes": 14352,
+            "perFrame": 3.987
+          },
+          {
+            "site": "node:inspector post",
+            "bytes": 472,
+            "perFrame": 0.131
+          },
+          {
+            "site": "node:inspector #onMessage",
+            "bytes": 400,
+            "perFrame": 0.111
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/telemetry.mjs sample",
+            "bytes": 400,
+            "perFrame": 0.111
+          }
+        ],
+        "controlBytes": 443848,
+        "controlOk": true
+      },
+      "stats": null,
+      "pass": true
+    },
+    {
+      "scenario": "xianxia-loi-kiem-tram",
+      "casts": 3,
+      "run": 1,
+      "flags": [],
+      "warmupFrames": 30000,
+      "frames": 3600,
+      "frameTimeMs": {
+        "mean": 0.0075,
+        "p50": 0.0065,
+        "p95": 0.0115,
+        "p99": 0.02,
+        "max": 0.3182,
+        "over16_7ms": 0,
+        "over33_3ms": 0
+      },
+      "heap": {
+        "beforeBytes": 156985672,
+        "afterBytes": 157773264,
+        "deltaBytes": 787592,
+        "retainedDeltaBytes": 10248,
+        "deltaPerFrame": 218.776,
+        "harnessDeltaBytes": 173600,
+        "netDeltaPerFrame": 170.553,
+        "retainedDeltaPerFrame": 2.847
+      },
+      "gc": {
+        "events": 0,
+        "minor": 0,
+        "major": 0,
+        "totalMs": 0,
+        "maxMs": 0,
+        "byType": {}
+      },
+      "alloc": {
+        "gatedFiles": [
+          "runtime/src/skill-factory/state.ts",
+          "runtime/src/skill-factory/runtime.ts",
+          "runtime/src/skill-factory/recipe.ts",
+          "runtime/src/zero-gc.ts",
+          "runtime/src/core/budget.ts",
+          "runtime/src/core/sprite-table.ts",
+          "runtime/src/core/pools.ts",
+          "runtime/src/core/frame.ts",
+          "runtime/src/core/vram-manager.ts"
+        ],
+        "gatedBytes": 0,
+        "gatedPerFrame": 0,
+        "wholePerFrame": 171.7,
+        "byFile": {},
+        "top": [],
+        "outside": [
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs frame",
+            "bytes": 601608,
+            "perFrame": 167.113
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs drive",
+            "bytes": 14592,
+            "perFrame": 4.053
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/telemetry.mjs sample",
+            "bytes": 400,
+            "perFrame": 0.111
+          },
+          {
+            "site": "node:inspector #onMessage",
+            "bytes": 336,
+            "perFrame": 0.093
+          },
+          {
+            "site": "node:inspector post",
+            "bytes": 312,
+            "perFrame": 0.087
+          }
+        ],
+        "controlBytes": 295832,
+        "controlOk": true
+      },
+      "stats": null,
+      "pass": true
+    },
+    {
+      "scenario": "xianxia-loi-kiem-tram",
+      "casts": 8,
+      "run": 1,
+      "flags": [],
+      "warmupFrames": 30000,
+      "frames": 3600,
+      "frameTimeMs": {
+        "mean": 0.0167,
+        "p50": 0.0162,
+        "p95": 0.021,
+        "p99": 0.0346,
+        "max": 0.1753,
+        "over16_7ms": 0,
+        "over33_3ms": 0
+      },
+      "heap": {
+        "beforeBytes": 157322144,
+        "afterBytes": 158114224,
+        "deltaBytes": 792080,
+        "retainedDeltaBytes": -592,
+        "deltaPerFrame": 220.022,
+        "harnessDeltaBytes": 115384,
+        "netDeltaPerFrame": 187.971,
+        "retainedDeltaPerFrame": -0.164
+      },
+      "gc": {
+        "events": 0,
+        "minor": 0,
+        "major": 0,
+        "totalMs": 0,
+        "maxMs": 0,
+        "byType": {}
+      },
+      "alloc": {
+        "gatedFiles": [
+          "runtime/src/skill-factory/state.ts",
+          "runtime/src/skill-factory/runtime.ts",
+          "runtime/src/skill-factory/recipe.ts",
+          "runtime/src/zero-gc.ts",
+          "runtime/src/core/budget.ts",
+          "runtime/src/core/sprite-table.ts",
+          "runtime/src/core/pools.ts",
+          "runtime/src/core/frame.ts",
+          "runtime/src/core/vram-manager.ts"
+        ],
+        "gatedBytes": 0,
+        "gatedPerFrame": 0,
+        "wholePerFrame": 171.9,
+        "byFile": {},
+        "top": [],
+        "outside": [
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs frame",
+            "bytes": 602112,
+            "perFrame": 167.253
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/lib/scenario-host.mjs drive",
+            "bytes": 14400,
+            "perFrame": 4
+          },
+          {
+            "site": "node:inspector post",
+            "bytes": 432,
+            "perFrame": 0.12
+          },
+          {
+            "site": "node:inspector #onMessage",
+            "bytes": 400,
+            "perFrame": 0.111
+          },
+          {
+            "site": "file:///home/user/pixijs-skill-vfx/runtime/test/telemetry.mjs sample",
+            "bytes": 400,
+            "perFrame": 0.111
+          }
+        ],
+        "controlBytes": 295208,
+        "controlOk": true
+      },
+      "stats": null,
+      "pass": true
+    }
+  ],
+  "pass": true
+}

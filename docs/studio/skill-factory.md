@@ -143,6 +143,7 @@ Rules checked at load (a broken recipe never reaches a frame):
 | SKF-110 to 113 | missing texture for a cell at spawn, duplicate or unknown skill id, missing sheet in a `.vfxb` | load |
 | SKF-114 | `XianxiaSkillHost.load`: the whole loadout is not below 45,000,000 B (use `loadResident`) | load |
 | SKF-120 to 124 | residency: skill can never fit, reservation refused, count broken (bug), too many skills, sheet headers larger than the VRAM plan | load / event |
+| SKF-125 | residency: the `tiers` hook's list does not start with the skill's decoded bytes, or a tier is invalid | load |
 
 ## 6. The five skills
 

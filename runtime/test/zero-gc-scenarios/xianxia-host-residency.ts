@@ -75,7 +75,7 @@ const scenario: GateScenario = {
   teardown() { host?.destroy(); root?.destroy({ children: true }); host = null; root = null; },
   stats() {
     const m = host!.residency!.manager;
-    return { vramCommittedBytes: m.committedBytes, vramPeakBytes: m.peakBytes, vramLoads: m.counters[0], vramEvictions: m.counters[1], vramWaiting: m.waitingRequests };
+    return { vramCommittedBytes: m.committedBytes, vramPeakBytes: m.peakBytes, vramLoads: m.counters[0], vramEvictions: m.counters[1], vramWaiting: m.waitingRequests, vramLevel: m.level, vramCriticalFrames: m.counters[9] };
   },
 };
 export default scenario;

@@ -1,0 +1,669 @@
+{
+  "schema": "lenhon-vram-stress/1",
+  "host": "Node 22.23.5 (V8 12.4.254.21-node.57), simulated GPU",
+  "budgetBytes": 45000000,
+  "graceFrames": 3,
+  "runs": [
+    {
+      "test": "spam",
+      "skills": 3,
+      "seeds": [
+        {
+          "name": "spam-3-seed-1",
+          "frames": 3000,
+          "peakCommittedBytes": 43500000,
+          "peakPhysicalBytes": 43500000,
+          "loads": 29,
+          "evictions": 27,
+          "destroyed": 27,
+          "degraded": 7,
+          "busy": 0,
+          "shed": 0,
+          "never": 0,
+          "criticalFrames": 1835,
+          "waitFrames": 2579,
+          "framesAtLevel": {
+            "normal": 335,
+            "high": 830,
+            "critical": 1835
+          },
+          "evictionDelayFrames": {
+            "min": 3,
+            "max": 3
+          },
+          "detachedWhilePinned": 0,
+          "destroyedWhilePinned": 0
+        },
+        {
+          "name": "spam-3-seed-2",
+          "frames": 3000,
+          "peakCommittedBytes": 43500000,
+          "peakPhysicalBytes": 43500000,
+          "loads": 26,
+          "evictions": 24,
+          "destroyed": 24,
+          "degraded": 1,
+          "busy": 107,
+          "shed": 107,
+          "never": 0,
+          "criticalFrames": 2344,
+          "waitFrames": 2713,
+          "framesAtLevel": {
+            "normal": 23,
+            "high": 633,
+            "critical": 2344
+          },
+          "evictionDelayFrames": {
+            "min": 3,
+            "max": 3
+          },
+          "detachedWhilePinned": 0,
+          "destroyedWhilePinned": 0
+        },
+        {
+          "name": "spam-3-seed-3",
+          "frames": 3000,
+          "peakCommittedBytes": 43500000,
+          "peakPhysicalBytes": 43500000,
+          "loads": 29,
+          "evictions": 28,
+          "destroyed": 28,
+          "degraded": 5,
+          "busy": 34,
+          "shed": 34,
+          "never": 0,
+          "criticalFrames": 2040,
+          "waitFrames": 2603,
+          "framesAtLevel": {
+            "normal": 159,
+            "high": 801,
+            "critical": 2040
+          },
+          "evictionDelayFrames": {
+            "min": 3,
+            "max": 3
+          },
+          "detachedWhilePinned": 0,
+          "destroyedWhilePinned": 0
+        },
+        {
+          "name": "spam-3-seed-4",
+          "frames": 3000,
+          "peakCommittedBytes": 43500000,
+          "peakPhysicalBytes": 43500000,
+          "loads": 32,
+          "evictions": 30,
+          "destroyed": 30,
+          "degraded": 4,
+          "busy": 68,
+          "shed": 68,
+          "never": 0,
+          "criticalFrames": 1919,
+          "waitFrames": 2420,
+          "framesAtLevel": {
+            "normal": 122,
+            "high": 959,
+            "critical": 1919
+          },
+          "evictionDelayFrames": {
+            "min": 3,
+            "max": 3
+          },
+          "detachedWhilePinned": 0,
+          "destroyedWhilePinned": 0
+        },
+        {
+          "name": "spam-3-seed-5",
+          "frames": 3000,
+          "peakCommittedBytes": 43500000,
+          "peakPhysicalBytes": 43500000,
+          "loads": 27,
+          "evictions": 25,
+          "destroyed": 25,
+          "degraded": 2,
+          "busy": 15,
+          "shed": 15,
+          "never": 0,
+          "criticalFrames": 2059,
+          "waitFrames": 2497,
+          "framesAtLevel": {
+            "normal": 115,
+            "high": 826,
+            "critical": 2059
+          },
+          "evictionDelayFrames": {
+            "min": 3,
+            "max": 3
+          },
+          "detachedWhilePinned": 0,
+          "destroyedWhilePinned": 0
+        },
+        {
+          "name": "spam-3-seed-6",
+          "frames": 3000,
+          "peakCommittedBytes": 43500000,
+          "peakPhysicalBytes": 43500000,
+          "loads": 35,
+          "evictions": 33,
+          "destroyed": 33,
+          "degraded": 4,
+          "busy": 101,
+          "shed": 101,
+          "never": 0,
+          "criticalFrames": 1898,
+          "waitFrames": 2477,
+          "framesAtLevel": {
+            "normal": 201,
+            "high": 901,
+            "critical": 1898
+          },
+          "evictionDelayFrames": {
+            "min": 3,
+            "max": 3
+          },
+          "detachedWhilePinned": 0,
+          "destroyedWhilePinned": 0
+        }
+      ]
+    },
+    {
+      "test": "spam",
+      "skills": 4,
+      "seeds": [
+        {
+          "name": "spam-4-seed-1",
+          "frames": 3000,
+          "peakCommittedBytes": 43500000,
+          "peakPhysicalBytes": 43500000,
+          "loads": 66,
+          "evictions": 64,
+          "destroyed": 64,
+          "degraded": 36,
+          "busy": 45,
+          "shed": 45,
+          "never": 0,
+          "criticalFrames": 1584,
+          "waitFrames": 2992,
+          "framesAtLevel": {
+            "normal": 537,
+            "high": 879,
+            "critical": 1584
+          },
+          "evictionDelayFrames": {
+            "min": 3,
+            "max": 3
+          },
+          "detachedWhilePinned": 0,
+          "destroyedWhilePinned": 0
+        },
+        {
+          "name": "spam-4-seed-2",
+          "frames": 3000,
+          "peakCommittedBytes": 43500000,
+          "peakPhysicalBytes": 43500000,
+          "loads": 58,
+          "evictions": 55,
+          "destroyed": 55,
+          "degraded": 19,
+          "busy": 87,
+          "shed": 87,
+          "never": 0,
+          "criticalFrames": 1603,
+          "waitFrames": 2652,
+          "framesAtLevel": {
+            "normal": 657,
+            "high": 740,
+            "critical": 1603
+          },
+          "evictionDelayFrames": {
+            "min": 3,
+            "max": 3
+          },
+          "detachedWhilePinned": 0,
+          "destroyedWhilePinned": 0
+        },
+        {
+          "name": "spam-4-seed-3",
+          "frames": 3000,
+          "peakCommittedBytes": 43500000,
+          "peakPhysicalBytes": 43500000,
+          "loads": 65,
+          "evictions": 63,
+          "destroyed": 63,
+          "degraded": 21,
+          "busy": 32,
+          "shed": 32,
+          "never": 0,
+          "criticalFrames": 1345,
+          "waitFrames": 2899,
+          "framesAtLevel": {
+            "normal": 705,
+            "high": 950,
+            "critical": 1345
+          },
+          "evictionDelayFrames": {
+            "min": 3,
+            "max": 3
+          },
+          "detachedWhilePinned": 0,
+          "destroyedWhilePinned": 0
+        },
+        {
+          "name": "spam-4-seed-4",
+          "frames": 3000,
+          "peakCommittedBytes": 43500000,
+          "peakPhysicalBytes": 43500000,
+          "loads": 57,
+          "evictions": 55,
+          "destroyed": 55,
+          "degraded": 27,
+          "busy": 44,
+          "shed": 44,
+          "never": 0,
+          "criticalFrames": 1743,
+          "waitFrames": 2943,
+          "framesAtLevel": {
+            "normal": 366,
+            "high": 891,
+            "critical": 1743
+          },
+          "evictionDelayFrames": {
+            "min": 3,
+            "max": 3
+          },
+          "detachedWhilePinned": 0,
+          "destroyedWhilePinned": 0
+        },
+        {
+          "name": "spam-4-seed-5",
+          "frames": 3000,
+          "peakCommittedBytes": 43500000,
+          "peakPhysicalBytes": 43500000,
+          "loads": 66,
+          "evictions": 64,
+          "destroyed": 64,
+          "degraded": 22,
+          "busy": 105,
+          "shed": 105,
+          "never": 0,
+          "criticalFrames": 1612,
+          "waitFrames": 3172,
+          "framesAtLevel": {
+            "normal": 407,
+            "high": 981,
+            "critical": 1612
+          },
+          "evictionDelayFrames": {
+            "min": 3,
+            "max": 3
+          },
+          "detachedWhilePinned": 0,
+          "destroyedWhilePinned": 0
+        },
+        {
+          "name": "spam-4-seed-6",
+          "frames": 3000,
+          "peakCommittedBytes": 43500000,
+          "peakPhysicalBytes": 43500000,
+          "loads": 62,
+          "evictions": 61,
+          "destroyed": 61,
+          "degraded": 25,
+          "busy": 64,
+          "shed": 64,
+          "never": 0,
+          "criticalFrames": 1660,
+          "waitFrames": 2913,
+          "framesAtLevel": {
+            "normal": 470,
+            "high": 870,
+            "critical": 1660
+          },
+          "evictionDelayFrames": {
+            "min": 3,
+            "max": 3
+          },
+          "detachedWhilePinned": 0,
+          "destroyedWhilePinned": 0
+        }
+      ]
+    },
+    {
+      "test": "spam",
+      "skills": 5,
+      "seeds": [
+        {
+          "name": "spam-5-seed-1",
+          "frames": 3000,
+          "peakCommittedBytes": 44500000,
+          "peakPhysicalBytes": 44500000,
+          "loads": 86,
+          "evictions": 85,
+          "destroyed": 84,
+          "degraded": 21,
+          "busy": 92,
+          "shed": 92,
+          "never": 0,
+          "criticalFrames": 1482,
+          "waitFrames": 3787,
+          "framesAtLevel": {
+            "normal": 208,
+            "high": 1310,
+            "critical": 1482
+          },
+          "evictionDelayFrames": {
+            "min": 3,
+            "max": 3
+          },
+          "detachedWhilePinned": 0,
+          "destroyedWhilePinned": 0
+        },
+        {
+          "name": "spam-5-seed-2",
+          "frames": 3000,
+          "peakCommittedBytes": 44500000,
+          "peakPhysicalBytes": 44500000,
+          "loads": 84,
+          "evictions": 82,
+          "destroyed": 82,
+          "degraded": 25,
+          "busy": 90,
+          "shed": 90,
+          "never": 0,
+          "criticalFrames": 1535,
+          "waitFrames": 3804,
+          "framesAtLevel": {
+            "normal": 211,
+            "high": 1254,
+            "critical": 1535
+          },
+          "evictionDelayFrames": {
+            "min": 3,
+            "max": 3
+          },
+          "detachedWhilePinned": 0,
+          "destroyedWhilePinned": 0
+        },
+        {
+          "name": "spam-5-seed-3",
+          "frames": 3000,
+          "peakCommittedBytes": 44500000,
+          "peakPhysicalBytes": 44500000,
+          "loads": 76,
+          "evictions": 74,
+          "destroyed": 74,
+          "degraded": 22,
+          "busy": 121,
+          "shed": 121,
+          "never": 0,
+          "criticalFrames": 1686,
+          "waitFrames": 4177,
+          "framesAtLevel": {
+            "normal": 116,
+            "high": 1198,
+            "critical": 1686
+          },
+          "evictionDelayFrames": {
+            "min": 3,
+            "max": 3
+          },
+          "detachedWhilePinned": 0,
+          "destroyedWhilePinned": 0
+        },
+        {
+          "name": "spam-5-seed-4",
+          "frames": 3000,
+          "peakCommittedBytes": 44500000,
+          "peakPhysicalBytes": 44500000,
+          "loads": 82,
+          "evictions": 80,
+          "destroyed": 80,
+          "degraded": 18,
+          "busy": 108,
+          "shed": 108,
+          "never": 0,
+          "criticalFrames": 1552,
+          "waitFrames": 4612,
+          "framesAtLevel": {
+            "normal": 300,
+            "high": 1148,
+            "critical": 1552
+          },
+          "evictionDelayFrames": {
+            "min": 3,
+            "max": 3
+          },
+          "detachedWhilePinned": 0,
+          "destroyedWhilePinned": 0
+        },
+        {
+          "name": "spam-5-seed-5",
+          "frames": 3000,
+          "peakCommittedBytes": 44500000,
+          "peakPhysicalBytes": 44500000,
+          "loads": 102,
+          "evictions": 100,
+          "destroyed": 100,
+          "degraded": 26,
+          "busy": 103,
+          "shed": 103,
+          "never": 0,
+          "criticalFrames": 1318,
+          "waitFrames": 3851,
+          "framesAtLevel": {
+            "normal": 392,
+            "high": 1290,
+            "critical": 1318
+          },
+          "evictionDelayFrames": {
+            "min": 3,
+            "max": 3
+          },
+          "detachedWhilePinned": 0,
+          "destroyedWhilePinned": 0
+        },
+        {
+          "name": "spam-5-seed-6",
+          "frames": 3000,
+          "peakCommittedBytes": 44500000,
+          "peakPhysicalBytes": 44500000,
+          "loads": 65,
+          "evictions": 64,
+          "destroyed": 64,
+          "degraded": 16,
+          "busy": 279,
+          "shed": 279,
+          "never": 0,
+          "criticalFrames": 2055,
+          "waitFrames": 3441,
+          "framesAtLevel": {
+            "normal": 48,
+            "high": 897,
+            "critical": 2055
+          },
+          "evictionDelayFrames": {
+            "min": 3,
+            "max": 3
+          },
+          "detachedWhilePinned": 0,
+          "destroyedWhilePinned": 0
+        }
+      ]
+    },
+    {
+      "test": "spam-promise-loads",
+      "name": "spam-promise-loads",
+      "frames": 1500,
+      "peakCommittedBytes": 44500000,
+      "peakPhysicalBytes": 44500000,
+      "loads": 55,
+      "evictions": 48,
+      "destroyed": 48,
+      "degraded": 0,
+      "busy": 248,
+      "shed": 248,
+      "never": 0,
+      "criticalFrames": 1070,
+      "waitFrames": 3252,
+      "framesAtLevel": {
+        "normal": 10,
+        "high": 420,
+        "critical": 1070
+      },
+      "evictionDelayFrames": {
+        "min": 3,
+        "max": 3
+      },
+      "detachedWhilePinned": 0,
+      "destroyedWhilePinned": 0,
+      "failed": 6
+    },
+    {
+      "test": "safe-eviction",
+      "detachFrame": 37,
+      "destroyFrame": 40,
+      "loadOfWaiterFrame": 40,
+      "name": "safe-eviction",
+      "frames": 40,
+      "peakCommittedBytes": 25000000,
+      "peakPhysicalBytes": 25000000,
+      "loads": 2,
+      "evictions": 1,
+      "destroyed": 1,
+      "degraded": 0,
+      "busy": 0,
+      "shed": 0,
+      "never": 0,
+      "criticalFrames": 0,
+      "waitFrames": 10,
+      "framesAtLevel": {
+        "normal": 31,
+        "high": 9,
+        "critical": 0
+      },
+      "evictionDelayFrames": {
+        "min": 3,
+        "max": 3
+      },
+      "detachedWhilePinned": 0,
+      "destroyedWhilePinned": 0
+    },
+    {
+      "test": "degrade-lower-tier",
+      "criticalAt": 15,
+      "name": "degrade-lower-tier",
+      "frames": 16,
+      "peakCommittedBytes": 29500000,
+      "peakPhysicalBytes": 29500000,
+      "loads": 2,
+      "evictions": 0,
+      "destroyed": 0,
+      "degraded": 1,
+      "busy": 0,
+      "shed": 0,
+      "never": 0,
+      "criticalFrames": 1,
+      "waitFrames": 15,
+      "framesAtLevel": {
+        "normal": 1,
+        "high": 14,
+        "critical": 1
+      },
+      "evictionDelayFrames": null,
+      "detachedWhilePinned": 0,
+      "destroyedWhilePinned": 0
+    },
+    {
+      "test": "degrade-shed",
+      "name": "degrade-shed",
+      "frames": 328,
+      "peakCommittedBytes": 44000000,
+      "peakPhysicalBytes": 44000000,
+      "loads": 4,
+      "evictions": 1,
+      "destroyed": 1,
+      "degraded": 0,
+      "busy": 2,
+      "shed": 2,
+      "never": 0,
+      "criticalFrames": 292,
+      "waitFrames": 605,
+      "framesAtLevel": {
+        "normal": 0,
+        "high": 36,
+        "critical": 292
+      },
+      "evictionDelayFrames": {
+        "min": 3,
+        "max": 3
+      },
+      "detachedWhilePinned": 0,
+      "destroyedWhilePinned": 0
+    },
+    {
+      "test": "residency-detail",
+      "detailChanges": 6
+    },
+    {
+      "test": "particle-detail",
+      "skill": "bang-phong-tuyet-vuc",
+      "maxSpritesFull": 20,
+      "maxSpritesCritical": 10
+    },
+    {
+      "test": "race-same-frame",
+      "name": "race-same-frame",
+      "frames": 400,
+      "peakCommittedBytes": 44500000,
+      "peakPhysicalBytes": 44500000,
+      "loads": 44,
+      "evictions": 43,
+      "destroyed": 43,
+      "degraded": 0,
+      "busy": 0,
+      "shed": 0,
+      "never": 0,
+      "criticalFrames": 1,
+      "waitFrames": 714,
+      "framesAtLevel": {
+        "normal": 67,
+        "high": 332,
+        "critical": 1
+      },
+      "evictionDelayFrames": {
+        "min": 3,
+        "max": 3
+      },
+      "detachedWhilePinned": 0,
+      "destroyedWhilePinned": 0
+    },
+    {
+      "test": "re-entrancy",
+      "name": "reentrancy-seed-1",
+      "frames": 2000,
+      "peakCommittedBytes": 44776547,
+      "peakPhysicalBytes": 44716390,
+      "loads": 27,
+      "evictions": 19,
+      "destroyed": 19,
+      "degraded": 5,
+      "busy": 138,
+      "shed": 0,
+      "never": 0,
+      "criticalFrames": 3,
+      "waitFrames": 56,
+      "framesAtLevel": {
+        "normal": 2,
+        "high": 1995,
+        "critical": 3
+      },
+      "evictionDelayFrames": {
+        "min": 3,
+        "max": 3
+      },
+      "detachedWhilePinned": 0,
+      "destroyedWhilePinned": 0
+    }
+  ],
+  "generatedAt": "2026-12-11T07:20:06.516Z"
+}

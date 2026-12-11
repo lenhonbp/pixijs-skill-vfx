@@ -26,8 +26,20 @@
 //     `degradeAfterFrames`; 'refuse' never waits (REQ result BUSY: show it as not ready, like a cooldown).
 //  6. A request that cannot fit even with every resource evicted (its smallest tier next to external reservations)
 //     is refused for good: NEVER.
-// Per frame: `frame()` reads pins and stamps integers in typed arrays; it allocates only when an event happens in it
-// (a load starts, a delayed destroy runs), and those are load-time costs, excluded from the zero-GC gate by design.
+//  7. Pressure. Every frame the manager rates itself NORMAL, HIGH (committed at or above `highWaterBytes`, or a request
+//     waiting) or CRITICAL (a waiting request has found no room for `criticalAfterFrames` frames in a row and nothing it
+//     may ever evict: every resident it could take is pinned or of higher priority; a resource that is merely not idle
+//     long enough yet does not count as a stall). At CRITICAL it degrades instead of piling up: a waiting request with a lower tier takes it
+//     whatever its policy ('refuse' aside), and a new request of priority at or below `shedPriority` that does not fit
+//     now is refused (BUSY, counted in VC_SHED) instead of queued. Owners read `pressure[VP_LEVEL]` to shed their own
+//     load (the skill residency halves procedural particles). Nothing here ever lets committed bytes reach the budget.
+//  8. Deferred loads. A resource registered with `deferred: true` is not given a promise: its owner calls
+//     `finishLoad(i)` or `failLoad(i, error)` when the decode is done. That path allocates nothing in the manager, so a
+//     streaming decoder that reports completion by index keeps the whole admit / evict / load cycle allocation-free.
+// Per frame: `frame()` reads pins and stamps integers in typed arrays. Evicting, queueing, priority picking, admitting and
+// deferred loads allocate nothing in the manager (runtime/test/zero-gc-scenarios/vram-stress.ts gates it under churn);
+// what the owners' `load` / `detach` / `destroy` callbacks allocate (promises, decoded images) is theirs, load-time work.
+// `verify()` checks the ledger against the per-resource arrays without allocating; the stress tests call it every frame.
 import { GPU_FRAMES_IN_FLIGHT, VRAM_BUDGET_BYTES } from './budget.js';
 
 /** Resource states (`state[i]`). RELEASING: detached, GPU texture not destroyed yet, bytes still committed. */
@@ -40,10 +52,19 @@ export const ON_FULL_QUEUE = 0, ON_FULL_DEGRADE = 1, ON_FULL_REFUSE = 2;
 export const VL_COMMITTED = 0, VL_EXTERNAL = 1, VL_PEAK = 2, VL_FRAME = 3, VL_RELEASING = 4;
 /** `counters` columns. */
 export const VC_LOADS = 0, VC_EVICTIONS = 1, VC_NEVER = 2, VC_DEGRADED = 3, VC_BUSY = 4, VC_FAILED = 5, VC_DESTROYED = 6, VC_WAIT_FRAMES = 7;
+/** More `counters` columns: requests refused at CRITICAL (load shedding, also counted in VC_BUSY), frames spent at CRITICAL. */
+export const VC_SHED = 8, VC_CRITICAL_FRAMES = 9;
+/** `pressure` columns: the level (PRESSURE_*), consecutive frames a waiting request found no room. */
+export const VP_LEVEL = 0, VP_STALL_FRAMES = 1;
+/** Pressure levels (rule 7). */
+export const PRESSURE_NORMAL = 0, PRESSURE_HIGH = 1, PRESSURE_CRITICAL = 2;
+/** `verify()` results: 0 is a consistent ledger; anything else names the first broken invariant (a bug). */
+export const VRV_OK = 0, VRV_COMMITTED = 1, VRV_RELEASING = 2, VRV_WAITING = 3, VRV_BUDGET = 4, VRV_BYTES = 5, VRV_STATE = 6;
 /** Quality tiers per resource. */
 export const MAX_TIERS = 4;
 
-const FIT = 0, SOON = 1, NO = 2;
+/** makeRoom / admit results. LATER: no room now, but an unpinned resource will be idle long enough to evict soon. */
+const FIT = 0, SOON = 1, NO = 2, LATER = 3;
 
 export class VramError extends Error {
   constructor(readonly code: string, message: string) { super(`${code}: ${message}`); this.name = 'VramError'; }
@@ -73,6 +94,11 @@ export interface VramResourceSpec {
   detach?(tier: number, index: number): void;
   /** Destroys the GPU textures (unbind, delete), `releaseFrames` frames after `detach`. */
   destroy(tier: number, index: number): void;
+  /**
+   * The owner reports the end of a load with `finishLoad(i)` / `failLoad(i, error)` instead of returning a promise
+   * (rule 8). `load`'s return value is then ignored.
+   */
+  deferred?: boolean;
   /** A load finished: resident at `tier`. */
   onReady?(tier: number, index: number): void;
   /** A load failed: the resource is unloaded again and its bytes are free. */
@@ -92,6 +118,12 @@ export interface VramManagerOptions {
   starveFrames?: number;
   /** External reservations that may be releasing at once (default 32). */
   externalCapacity?: number;
+  /** Committed bytes from which the level is at least HIGH (default 80% of the budget: 36,000,000 B). */
+  highWaterBytes?: number;
+  /** Consecutive frames a waiting request finds no room before the level is CRITICAL (default 15, 250 ms at 60 FPS). */
+  criticalAfterFrames?: number;
+  /** At CRITICAL, new requests of this priority or lower that do not fit now are refused, not queued (default 128). */
+  shedPriority?: number;
 }
 
 export class VramManager {
@@ -100,6 +132,9 @@ export class VramManager {
   readonly releaseFrames: number;
   readonly minIdleFrames: number;
   readonly starveFrames: number;
+  readonly highWaterBytes: number;
+  readonly criticalAfterFrames: number;
+  readonly shedPriority: number;
   readonly names: string[] = [];
   readonly index: Record<string, number> = {};
   /** Per resource (integers only, all typed arrays): */
@@ -129,10 +164,13 @@ export class VramManager {
    * [VL_FRAME] frames run; [VL_RELEASING] bytes on their way out (resources and reservations). */
   readonly ledger = new Int32Array(5);
   /** VC_* counters, for telemetry and tests. */
-  readonly counters = new Int32Array(8);
+  readonly counters = new Int32Array(10);
+  /** [VP_LEVEL] PRESSURE_* this frame, [VP_STALL_FRAMES] frames in a row a waiting request found no room (rule 7). */
+  readonly pressure = new Int32Array(2);
   private readonly specs: VramResourceSpec[] = [];
   private readonly gen: Int32Array;
   private readonly tried: Uint8Array;
+  private readonly deferred: Uint8Array;
   private readonly external = new Map<string, number>();
   private readonly extBytes: Int32Array;
   private readonly extAt: Int32Array;
@@ -143,6 +181,8 @@ export class VramManager {
   private blockedBy = -1;
   /** 1 when room may have opened or a request became eligible: `frame()` serves the queue once. */
   private freed = 0;
+  /** 1 when the last attempt for a waiting request found no room (makeRoom NO, not SOON): the stall clock runs. */
+  private noRoom = 0;
   private destroyed = false;
 
   constructor(options: VramManagerOptions = {}) {
@@ -154,12 +194,16 @@ export class VramManager {
     this.minIdleFrames = nonNegative(options.minIdleFrames ?? 30, 'minIdleFrames');
     this.starveFrames = nonNegative(options.starveFrames ?? 60, 'starveFrames');
     const e = nonNegative(options.externalCapacity ?? 32, 'externalCapacity');
+    this.highWaterBytes = nonNegative(options.highWaterBytes ?? Math.floor(budget * 0.8), 'highWaterBytes');
+    this.criticalAfterFrames = nonNegative(options.criticalAfterFrames ?? 15, 'criticalAfterFrames');
+    const sp = this.shedPriority = options.shedPriority ?? 128;
+    if (!Number.isSafeInteger(sp) || sp < -1 || sp > 255) throw new VramError('VRM-100', 'shedPriority must be an integer -1-255 (-1: never shed)');
     this.state = new Uint8Array(c); this.tier = new Uint8Array(c); this.bytes = new Int32Array(c); this.pins = new Int32Array(c);
     this.lastUse = new Int32Array(c); this.waiting = new Uint8Array(c); this.wantTier = new Uint8Array(c);
     this.waitSince = new Int32Array(c); this.waitSeq = new Int32Array(c); this.priority = new Uint8Array(c);
     this.policy = new Uint8Array(c); this.degradeAfter = new Int32Array(c); this.releaseAt = new Int32Array(c);
     this.tierBytes = new Int32Array(c * MAX_TIERS); this.tierCount = new Uint8Array(c);
-    this.gen = new Int32Array(c); this.tried = new Uint8Array(c);
+    this.gen = new Int32Array(c); this.tried = new Uint8Array(c); this.deferred = new Uint8Array(c);
     this.extBytes = new Int32Array(e); this.extAt = new Int32Array(e);
   }
 
@@ -172,6 +216,10 @@ export class VramManager {
   get freeBytes(): number { return this.budgetBytes - 1 - this.committedBytes; }
   /** Requests waiting for room. */
   get waitingRequests(): number { return this.waitingCount; }
+  /** PRESSURE_NORMAL, PRESSURE_HIGH or PRESSURE_CRITICAL, as of the last `frame()` (rule 7). */
+  get level(): number { return this.pressure[VP_LEVEL]; }
+  /** Load generation of `i`: pass it to `finishLoad` / `failLoad` to ignore a completion of an older load. */
+  generation(i: number): number { return this.gen[i]; }
   indexOf(name: string): number { const i = this.index[name]; return i === undefined ? -1 : i; }
 
   /** Load time: adds a resource (unloaded). Throws VRM-101..103 when its tiers are invalid, VRM-104 when full. */
@@ -194,6 +242,7 @@ export class VramManager {
     this.tierCount[i] = t.length; this.priority[i] = pr;
     this.policy[i] = spec.onFull === 'degrade' ? ON_FULL_DEGRADE : spec.onFull === 'refuse' ? ON_FULL_REFUSE : ON_FULL_QUEUE;
     this.degradeAfter[i] = spec.degradeAfterFrames ?? -1;
+    this.deferred[i] = spec.deferred === true ? 1 : 0;
     this.state[i] = VR_UNLOADED; this.lastUse[i] = this.ledger[VL_FRAME];
     return i;
   }
@@ -221,11 +270,15 @@ export class VramManager {
     if (st === VR_RELEASING) return this.enqueue(i, tier); // load again once its old textures are gone
     // A starved request of the same or higher priority holds the room it is gathering: nobody jumps it (rule 4).
     const b = this.blockedBy, jumps = b >= 0 && b !== i && this.priority[b] >= this.priority[i];
-    if (!jumps && this.admit(i, tier, this.policy[i] === ON_FULL_DEGRADE)) {
+    const critical = this.pressure[VP_LEVEL] === PRESSURE_CRITICAL && this.policy[i] !== ON_FULL_REFUSE;
+    const r = jumps ? LATER : this.admit(i, tier, this.policy[i] === ON_FULL_DEGRADE || critical);
+    if (r === FIT) {
       this.clearWaiting(i);
       return this.state[i] === VR_RESIDENT ? VRQ_RESIDENT : VRQ_LOADING;
     }
     if (this.policy[i] === ON_FULL_REFUSE) { this.counters[VC_BUSY]++; return VRQ_BUSY; }
+    if (this.waiting[i] === 0 && this.shed(i)) return VRQ_BUSY; // rule 7: shed load at CRITICAL rather than queue it
+    if (r === NO) this.noRoom = 1;
     return this.enqueue(i, tier);
   }
 
@@ -235,7 +288,7 @@ export class VramManager {
    */
   want(i: number): void {
     const st = this.state[i];
-    if (this.waiting[i] === 0 && this.policy[i] !== ON_FULL_REFUSE && (st === VR_UNLOADED || st === VR_RELEASING)) {
+    if (this.waiting[i] === 0 && this.policy[i] !== ON_FULL_REFUSE && (st === VR_UNLOADED || st === VR_RELEASING) && !this.shed(i)) {
       this.waiting[i] = 1; this.wantTier[i] = 0; this.waitSince[i] = this.ledger[VL_FRAME]; this.waitSeq[i] = ++this.seq;
       this.waitingCount++; this.freed = 1;
     }
@@ -316,7 +369,48 @@ export class VramManager {
       this.extCount = k;
     }
     if (this.waitingCount > 0 && this.freed === 1) { this.freed = 0; this.serve(); } else this.freed = 0;
+    // Rule 7: rate the pressure for this frame. The stall clock runs while a waiting request found no room last time.
+    const P = this.pressure;
+    if (this.waitingCount > 0 && this.noRoom === 1) P[VP_STALL_FRAMES]++; else { P[VP_STALL_FRAMES] = 0; if (this.waitingCount === 0) this.noRoom = 0; }
+    const was = P[VP_LEVEL];
+    P[VP_LEVEL] = P[VP_STALL_FRAMES] >= this.criticalAfterFrames && P[VP_STALL_FRAMES] > 0 ? PRESSURE_CRITICAL
+      : this.waitingCount > 0 || L[VL_COMMITTED] + L[VL_EXTERNAL] >= this.highWaterBytes ? PRESSURE_HIGH : PRESSURE_NORMAL;
+    if (P[VP_LEVEL] === PRESSURE_CRITICAL) {
+      this.counters[VC_CRITICAL_FRAMES]++;
+      if (was !== PRESSURE_CRITICAL && this.waitingCount > 0) this.serve(); // a stalled request may take a lower tier now
+    }
     /* zero-gc:end */
+  }
+
+  /**
+   * Rule 8: the decode of a `deferred` resource finished; it is resident now. `gen` (from `generation(i)` when the load
+   * started) makes a late completion of an older load a no-op; -1 skips that check. Allocation-free.
+   */
+  finishLoad(i: number, gen = -1): void { this.loaded(i, gen < 0 ? this.gen[i] : gen); }
+  /** Rule 8: the decode of a `deferred` resource failed: it is unloaded again and its bytes are free. */
+  failLoad(i: number, error: unknown = null, gen = -1): void { this.loadFailed(i, gen < 0 ? this.gen[i] : gen, error); }
+
+  /**
+   * Recounts the ledger from the per-resource arrays and checks every invariant: committed and releasing bytes match the
+   * resources (plus reservations), the waiting count matches the flags, committed stays below the budget, each resource's
+   * bytes are its tier's (0 when unloaded). Returns VRV_OK or the first VRV_* that fails. Allocation-free.
+   */
+  verify(): number {
+    const n = this.names.length, L = this.ledger;
+    let committed = 0, releasing = 0, waiting = 0;
+    for (let i = 0; i < n; i++) {
+      const s = this.state[i], b = this.bytes[i];
+      if (s > VR_RELEASING) return VRV_STATE;
+      if (s === VR_UNLOADED) { if (b !== 0) return VRV_BYTES; }
+      else { if (b !== this.tierBytes[i * MAX_TIERS + this.tier[i]]) return VRV_BYTES; committed += b; if (s === VR_RELEASING) releasing += b; }
+      if (this.waiting[i] === 1) { waiting++; if (s === VR_LOADING || s === VR_RESIDENT) return VRV_STATE; }
+    }
+    for (let e = 0; e < this.extCount; e++) releasing += this.extBytes[e];
+    if (committed !== L[VL_COMMITTED]) return VRV_COMMITTED;
+    if (releasing !== L[VL_RELEASING]) return VRV_RELEASING;
+    if (waiting !== this.waitingCount) return VRV_WAITING;
+    if (!(L[VL_COMMITTED] + L[VL_EXTERNAL] < this.budgetBytes) || L[VL_PEAK] >= this.budgetBytes) return VRV_BUDGET;
+    return VRV_OK;
   }
 
   /** Detaches and destroys everything now (scene exit). Pending loads are destroyed when they finish. */
@@ -337,7 +431,8 @@ export class VramManager {
   private serve(): void {
     const n = this.names.length, tried = this.tried, tick = this.ledger[VL_FRAME];
     for (let i = 0; i < n; i++) tried[i] = 0;
-    this.blockedBy = -1;
+    this.blockedBy = -1; this.noRoom = 0;
+    const critical = this.pressure[VP_LEVEL] === PRESSURE_CRITICAL;
     for (;;) {
       let pick = -1;
       for (let i = 0; i < n; i++) {
@@ -348,21 +443,42 @@ export class VramManager {
       tried[pick] = 1;
       if (this.state[pick] === VR_RELEASING) { if (tick - this.waitSince[pick] >= this.starveFrames) { this.blockedBy = pick; return; } continue; }
       const t = this.wantTier[pick], pol = this.policy[pick], w = tick - this.waitSince[pick];
-      const lower = pol === ON_FULL_DEGRADE || (pol === ON_FULL_QUEUE && this.degradeAfter[pick] >= 0 && w >= this.degradeAfter[pick]);
-      if (this.admit(pick, t, lower)) { this.clearWaiting(pick); continue; }
+      const lower = pol === ON_FULL_DEGRADE || critical || (pol === ON_FULL_QUEUE && this.degradeAfter[pick] >= 0 && w >= this.degradeAfter[pick]);
+      const r = this.admit(pick, t, lower);
+      if (r === FIT) { this.clearWaiting(pick); continue; }
+      if (r === NO) this.noRoom = 1;
       if (w >= this.starveFrames) { this.blockedBy = pick; return; } // starved: hold the room for it, admit nothing behind it
     }
   }
 
-  /** Starts the load of the best tier from `tier` (down to the last when `lower`) that fits now. */
-  private admit(i: number, tier: number, lower: boolean): boolean {
+  /** Rule 7: at CRITICAL a new request of priority at or below `shedPriority` that does not fit now is refused. */
+  private shed(i: number): boolean {
+    if (this.pressure[VP_LEVEL] !== PRESSURE_CRITICAL || this.priority[i] > this.shedPriority) return false;
+    this.counters[VC_SHED]++; this.counters[VC_BUSY]++;
+    return true;
+  }
+
+  /**
+   * Starts the load of the best tier from `tier` (down to the last when `lower`) that fits now. FIT: started. SOON: the
+   * tier fits once releasing bytes are destroyed (wait for it rather than degrade). NO: no room, nothing evictable.
+   */
+  private admit(i: number, tier: number, lower: boolean): number {
     const last = lower ? this.tierCount[i] - 1 : tier, pr = this.priority[i];
+    let later = NO;
     for (let k = tier; k <= last; k++) {
       const r = this.makeRoom(this.tierBytes[i * MAX_TIERS + k], i, pr);
-      if (r === FIT) { if (k > tier) this.counters[VC_DEGRADED]++; this.startLoad(i, k); return true; }
-      if (r === SOON) return false; // this tier fits once the releasing bytes are gone: wait for it rather than degrade
+      if (r === FIT) {
+        // Leave the queue before the load callback runs, so an owner that calls back into the manager sees a consistent
+        // registry (a loading resource is never also waiting).
+        this.clearWaiting(i);
+        if (k > tier) this.counters[VC_DEGRADED]++;
+        this.startLoad(i, k);
+        return FIT;
+      }
+      if (r === SOON) return SOON;
+      if (r === LATER) later = LATER;
     }
-    return false;
+    return later;
   }
 
   private enqueue(i: number, tier: number): number {
@@ -376,7 +492,8 @@ export class VramManager {
   /**
    * Evicts idle resources (unpinned, unused for minIdleFrames, priority not above `pr`), lowest priority then least
    * recently used first, until `need` more bytes fit strictly below the budget. FIT: fits now. SOON: fits once the
-   * releasing bytes are destroyed. NO: cannot make room now.
+   * releasing bytes are destroyed. LATER: no room now, but an unpinned resident it may take is not idle long enough yet.
+   * NO: no room, and every resident it could take is pinned, loading or of higher priority.
    */
   private makeRoom(need: number, except: number, pr: number): number {
     const L = this.ledger, budget = this.budgetBytes;
@@ -390,7 +507,12 @@ export class VramManager {
         if (i === except || this.state[i] !== VR_RESIDENT || this.pins[i] > 0 || this.lastUse[i] > idleBefore || this.priority[i] > pr) continue;
         if (pick < 0 || this.priority[i] < this.priority[pick] || (this.priority[i] === this.priority[pick] && this.lastUse[i] < this.lastUse[pick])) pick = i;
       }
-      if (pick < 0) return NO;
+      if (pick < 0) {
+        for (let i = 0; i < this.names.length; i++) {
+          if (i !== except && this.state[i] === VR_RESIDENT && this.pins[i] === 0 && this.priority[i] <= pr) return LATER;
+        }
+        return NO;
+      }
       this.unloadAt(pick);
     }
   }
@@ -401,10 +523,24 @@ export class VramManager {
     this.ledger[VL_COMMITTED] += b; this.counters[VC_LOADS]++; this.note();
     this.lastUse[i] = this.ledger[VL_FRAME];
     const g = ++this.gen[i], spec = this.specs[i];
+    if (this.deferred[i] === 1) {
+      try { spec.load(k, i); } catch (e) { this.loadFailed(i, g, e); }
+      return; // rule 8: the owner calls finishLoad / failLoad
+    }
     let p: PromiseLike<unknown> | void;
     try { p = spec.load(k, i); } catch (e) { this.loadFailed(i, g, e); return; }
-    if (p && typeof (p as PromiseLike<unknown>).then === 'function') (p as PromiseLike<unknown>).then(() => this.loaded(i, g), e => this.loadFailed(i, g, e));
+    if (p && typeof (p as PromiseLike<unknown>).then === 'function') this.watch(p as PromiseLike<unknown>, i, g);
     else this.loaded(i, g);
+  }
+
+  /**
+   * Waits for a load's promise. Kept out of `startLoad` on purpose: V8 allocates the context of any closure that captures
+   * a function's locals when that function is entered, whichever branch runs, so closures written in `startLoad` cost a
+   * context object on every load, deferred and synchronous ones included (the vram-stress gate measured it: 1.0-1.3
+   * B/frame under churn). Here only promise loads pay it, and they allocate the promise anyway.
+   */
+  private watch(p: PromiseLike<unknown>, i: number, g: number): void {
+    p.then(() => this.loaded(i, g), e => this.loadFailed(i, g, e));
   }
 
   private loaded(i: number, g: number): void {

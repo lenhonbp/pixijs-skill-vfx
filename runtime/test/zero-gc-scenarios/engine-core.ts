@@ -61,7 +61,7 @@ const scenario: GateScenario = {
   teardown() { vram?.destroy(); loop?.stop(); vram = null; loop = null; },
   stats() {
     const m = vram!;
-    return { vramCommittedBytes: m.committedBytes, vramPeakBytes: m.peakBytes, vramLoads: m.counters[0], vramEvictions: m.counters[1], vramWaiting: m.waitingRequests };
+    return { vramCommittedBytes: m.committedBytes, vramPeakBytes: m.peakBytes, vramLoads: m.counters[0], vramEvictions: m.counters[1], vramWaiting: m.waitingRequests, vramLevel: m.level, vramCriticalFrames: m.counters[9] };
   },
 };
 export default scenario;

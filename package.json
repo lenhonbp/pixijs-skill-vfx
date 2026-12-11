@@ -30,6 +30,7 @@
     "lint:zero-gc": "node scripts/lint-zero-gc.mjs",
     "gate:zero-gc": "node runtime/test/zero-gc-gate.mjs",
     "check:core": "node --test runtime/test/core.test.mjs runtime/test/telemetry.test.mjs",
+    "check:vram-stress": "node --test runtime/test/vram-manager-stress.test.mjs",
     "telemetry": "node runtime/test/telemetry.mjs",
     "check:fetch": "node --test skills/lenhon-vfx/scripts/fetch-packs.test.mjs",
     "check:stick": "node --test showcase/test/stick-core.test.mjs",

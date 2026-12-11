@@ -8,6 +8,6 @@ export type { SkillStateOptions } from './state.js';
 export { SkillFactory, SkillRuntime } from './runtime.js';
 export type { SkillRuntimeOptions } from './runtime.js';
 export { checkSheetBytes, imageHeaderSize, loadSkillContainer, parseRecipe, readSkillContainer, texturesFromAtlas, writeSkillContainer } from './vfxb.js';
-export { REQ_LOADING, REQ_NEVER, REQ_RESIDENT, REQ_WAITING, RES_LOADING, RES_RELEASING, RES_RESIDENT, RES_UNLOADED, VramResidency } from './residency.js';
+export { REQ_BUSY, REQ_LOADING, REQ_NEVER, REQ_RESIDENT, REQ_WAITING, RES_LOADING, RES_RELEASING, RES_RESIDENT, RES_UNLOADED, VramResidency } from './residency.js';
 export type { ResidencyLoader, VramResidencyOptions } from './residency.js';
 export type { SkillAtlas } from './vfxb.js';

@@ -5,6 +5,7 @@
 // mesh per procedural strand per cast slot), so a cast and a frame create nothing. Built only from the ZeroGCPixiHelper
 // patterns that passed Devin's Chromium bench at 0 B/frame: SpriteTable in `'fold'` mode with created sprites (never
 // `adopt`, which the Van Kiem polish path uses and which spiked to 34-35 B/frame there), TimelinePool, FramePasses.
+import { PRESSURE_CRITICAL } from '../core/vram-manager.js';
 import * as PIXI from 'pixi.js';
 import type { Container, Sprite, Texture } from 'pixi.js';
 import { v8 } from '../compat.js';
@@ -137,6 +138,11 @@ export class SkillRuntime {
   advance(): void { this.passes.run(); }
   /** Live casts, counting ones that ended on the last frame until the next `advance()` releases them. */
   get live(): number { return this.state.live; }
+  /**
+   * VRAM pressure level (PRESSURE_* of core/vram-manager.ts) → procedural detail: at PRESSURE_CRITICAL particle modules
+   * draw every second particle. Event time (the residency calls it when the level changes), not per frame.
+   */
+  setDetail(level: number): void { this.state.particleShift = level >= PRESSURE_CRITICAL ? 1 : 0; }
   get frozenCount(): number { return this.state.frozenCount; }
   get cueSlotCount(): number { return this.state.cueSlotCount; }
   get passCount(): number { return this.passes.size; }

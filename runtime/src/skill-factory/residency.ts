@@ -1,8 +1,9 @@
 // Copyright (c) 2026 Le Nhon Studio <contact@lenhon.dev> — https://github.com/lenhonbp/pixijs-skill-vfx
 // SPDX-License-Identifier: MIT
 // VRAM residency for factory skills: the skill-shaped view of the engine's VramManager (runtime/src/core/vram-manager.ts).
-// A skill is one resource with one tier (its recipe's `vram.pages`, width × height × 4, × 4/3 with mips); its live
-// casts pin it; a cast of a skill that is not resident is refused and the skill is wanted. Everything else (admission
+// A skill is one resource with one tier by default (its recipe's `vram.pages`, width × height × 4, × 4/3 with mips), or
+// with the lower tiers the `tiers` hook returns (half-resolution sheets from Art, asset-handoff-spec.md section 3.4); its
+// live casts pin it; a cast of a skill that is not resident is refused and the skill is wanted. Everything else (admission
 // before decode, LRU eviction of idle skills after `minIdleFrames`, the two-phase release over `releaseFrames`, the
 // queue) is the manager's, shared with any other module that decodes textures when a `manager` is passed in.
 // docs/studio/skill-factory.md section 8 and docs/studio/engine-architecture.md section 2 have the design.
@@ -13,18 +14,32 @@
 //
 // Per frame: `frame()` copies live cast counts into the manager's pins and calls `VramManager.frame()` (no allocation,
 // typed arrays only). Loads and unloads happen on events and allocate then, like any load.
+//
+// Degrade (engine-architecture.md section 2, rule 7): when the manager reports PRESSURE_CRITICAL (a skill has waited
+// with no room and nothing evictable for `criticalAfterFrames`), (1) a waiting skill with a lower tier loads that tier,
+// (2) a new request of a skill at or below the manager's `shedPriority` is refused (REQ_BUSY: show it as not ready, like
+// a cooldown) instead of queued, and (3) every runtime gets `setDetail(level)`: factory skills draw every second
+// particle until the level drops. (3) eases fill rate and CPU, not decoded bytes; (1) and (2) are what keep VRAM down.
 import type { Texture } from 'pixi.js';
-import { VR_LOADING, VR_RELEASING, VR_RESIDENT, VR_UNLOADED, VRQ_BUSY, VRQ_LOADING, VRQ_NEVER, VRQ_RESIDENT, VRQ_WAITING, VramManager } from '../core/vram-manager.js';
+import { VP_LEVEL, VR_LOADING, VR_RELEASING, VR_RESIDENT, VR_UNLOADED, VRQ_BUSY, VRQ_LOADING, VRQ_NEVER, VRQ_RESIDENT, VRQ_WAITING, VramManager } from '../core/vram-manager.js';
 import { RecipeError, VRAM_LIMIT_BYTES, type CompiledSkill } from './recipe.js';
 import type { SkillRuntime } from './runtime.js';
 
 /** What the residency needs of a spawned skill: its live cast count (a live cast pins it) and a way to destroy it. */
-export interface ResidentRuntime { readonly live: number; destroy(): void }
+export interface ResidentRuntime {
+  readonly live: number;
+  destroy(): void;
+  /** Optional: the manager's pressure level changed (PRESSURE_*); shed procedural detail at CRITICAL. Event time. */
+  setDetail?(level: number): void;
+}
 
 /** Residency state of a skill (same values as the manager's VR_*). RELEASING: unloaded, bytes still counted. */
 export const RES_UNLOADED = VR_UNLOADED, RES_LOADING = VR_LOADING, RES_RESIDENT = VR_RESIDENT, RES_RELEASING = VR_RELEASING;
-/** Result of `request()`: resident now, load started or still running, waiting for room, can never fit. */
-export const REQ_RESIDENT = VRQ_RESIDENT, REQ_LOADING = VRQ_LOADING, REQ_WAITING = VRQ_WAITING, REQ_NEVER = VRQ_NEVER;
+/**
+ * Result of `request()`: resident now, load started or still running, waiting for room, can never fit, refused for now
+ * (PRESSURE_CRITICAL load shedding, or a skill registered with `onFull: 'refuse'`: not ready, like a cooldown).
+ */
+export const REQ_RESIDENT = VRQ_RESIDENT, REQ_LOADING = VRQ_LOADING, REQ_WAITING = VRQ_WAITING, REQ_NEVER = VRQ_NEVER, REQ_BUSY = VRQ_BUSY;
 
 export interface ResidencyLoader {
   /**
@@ -32,9 +47,9 @@ export interface ResidencyLoader {
    * only after the skill's bytes are committed. Check the page sizes from the image headers before decoding
    * (`checkSheetBytes` in vfxb.ts): a page larger than the recipe declares would break the count.
    */
-  load(skill: CompiledSkill): Promise<Readonly<Record<string, Texture>>>;
+  load(skill: CompiledSkill, tier: number): Promise<Readonly<Record<string, Texture>>>;
   /** Frees what `load` decoded: GPU textures and any decoded copy, `releaseFrames` frames after the runtime was destroyed. */
-  unload(skill: CompiledSkill, textures: Readonly<Record<string, Texture>>): void;
+  unload(skill: CompiledSkill, textures: Readonly<Record<string, Texture>>, tier: number): void;
 }
 
 export interface VramResidencyOptions<R extends ResidentRuntime = SkillRuntime> {
@@ -60,6 +75,16 @@ export interface VramResidencyOptions<R extends ResidentRuntime = SkillRuntime> 
   minIdleFrames?: number;
   /** Priority of the skills in a shared manager (0-255, default 128). */
   priority?: number;
+  /**
+   * Decoded bytes per quality tier of a skill, tier 0 first and equal to `skill.decodedBytes`, each next one smaller (up
+   * to 4). Default: `[skill.decodedBytes]`, no lower tier. Return the reduced sheets' bytes once Art delivers them
+   * (asset-handoff-spec.md section 3.4); `loader.load(skill, tier)` must then decode the sheets of that tier.
+   */
+  tiers?: (skill: CompiledSkill) => readonly number[];
+  /** What a request does when there is no room (the manager's policy): 'queue' (default), 'degrade', 'refuse'. */
+  onFull?: 'queue' | 'degrade' | 'refuse';
+  /** 'queue' only: frames a skill waits before a lower tier is accepted (default -1: only at PRESSURE_CRITICAL). */
+  degradeAfterFrames?: number;
   /** A skill's runtime appeared (resident) or went away (unloaded, `null`). Event time, not per frame. */
   onChange?: (index: number, runtime: R | null) => void;
   /** A load failed: the skill is unloaded again and its bytes are free. */
@@ -85,6 +110,11 @@ export class VramResidency<R extends ResidentRuntime = SkillRuntime> {
   private readonly onError?: (index: number, error: unknown) => void;
   private readonly priority: number;
   private readonly owned: boolean;
+  private readonly tiersOf?: (skill: CompiledSkill) => readonly number[];
+  private readonly onFull: 'queue' | 'degrade' | 'refuse';
+  private readonly degradeAfterFrames: number;
+  /** Pressure level last handed to the runtimes (`setDetail`). */
+  private detailLevel = 0;
 
   constructor(options: VramResidencyOptions<R>) {
     this.capacity = options.capacity ?? 32;
@@ -99,7 +129,13 @@ export class VramResidency<R extends ResidentRuntime = SkillRuntime> {
     this.priority = options.priority ?? 128;
     this.loader = options.loader; this.spawn = options.spawn;
     this.onChange = options.onChange; this.onError = options.onError;
+    this.tiersOf = options.tiers; this.onFull = options.onFull ?? 'queue'; this.degradeAfterFrames = options.degradeAfterFrames ?? -1;
   }
+
+  /** The manager's pressure level (PRESSURE_*) as of its last frame. */
+  get level(): number { return this.manager.pressure[VP_LEVEL]; }
+  /** Tier skill `i` is loaded at (valid while loading, resident or releasing). */
+  tierOf(i: number): number { return this.manager.tier[this.slot[i]]; }
 
   /** Per skill: RES_* state (the manager's, by skill index when the manager is its own). */
   get state(): Uint8Array { return this.owned ? this.manager.state : this.view(this.manager.state); }
@@ -120,30 +156,40 @@ export class VramResidency<R extends ResidentRuntime = SkillRuntime> {
     if (skill.id in this.index) throw new RecipeError('SKF-111', `skill ${skill.id} is already in the residency`);
     if (this.skills.length >= this.capacity) throw new RecipeError('SKF-123', `residency holds at most ${this.capacity} skills`);
     if (!(skill.decodedBytes < this.limitBytes)) throw new RecipeError('SKF-120', `skill ${skill.id} decodes to ${skill.decodedBytes} B, not below ${this.limitBytes} B`);
+    const tiers = this.tiersOf ? this.tiersOf(skill) : [skill.decodedBytes];
+    if (!tiers || tiers.length < 1 || tiers[0] !== skill.decodedBytes) throw new RecipeError('SKF-125', `skill ${skill.id}: tiers must start with its decoded bytes ${skill.decodedBytes}`);
     const i = this.skills.length;
     this.skills.push(skill); this.runtimes.push(null); this.textures.push(null); this.index[skill.id] = i;
-    const r = this.manager.register({
-      name: `skill:${skill.id}`, tiers: [skill.decodedBytes], priority: this.priority, onFull: 'queue',
-      load: () => this.loader.load(skill).then(textures => {
-        if (this.manager.state[this.slot[i]] !== VR_LOADING) { this.loader.unload(skill, textures); return; }
-        let rt: R;
-        try { rt = this.spawn(skill, textures); } catch (e) { this.loader.unload(skill, textures); throw e; }
-        this.textures[i] = textures; this.runtimes[i] = rt;
-        this.onChange?.(i, rt);
-      }),
-      detach: () => {
-        const rt = this.runtimes[i];
-        this.runtimes[i] = null;
-        if (rt) { rt.destroy(); this.onChange?.(i, null); }
-      },
-      destroy: () => {
-        const rt = this.runtimes[i], tex = this.textures[i];
-        this.runtimes[i] = null; this.textures[i] = null;
-        if (rt) { rt.destroy(); this.onChange?.(i, null); } // a load that finished after the manager was destroyed
-        if (tex) this.loader.unload(skill, tex);
-      },
-      onError: e => this.onError?.(i, e),
-    });
+    let r: number;
+    try {
+      r = this.manager.register({
+        name: `skill:${skill.id}`, tiers, priority: this.priority, onFull: this.onFull, degradeAfterFrames: this.degradeAfterFrames,
+        load: tier => this.loader.load(skill, tier).then(textures => {
+          if (this.manager.state[this.slot[i]] !== VR_LOADING) { this.loader.unload(skill, textures, tier); return; }
+          let rt: R;
+          try { rt = this.spawn(skill, textures); } catch (e) { this.loader.unload(skill, textures, tier); throw e; }
+          this.textures[i] = textures; this.runtimes[i] = rt;
+          if (this.detailLevel !== 0) rt.setDetail?.(this.detailLevel);
+          this.onChange?.(i, rt);
+        }),
+        detach: () => {
+          const rt = this.runtimes[i];
+          this.runtimes[i] = null;
+          if (rt) { rt.destroy(); this.onChange?.(i, null); }
+        },
+        destroy: tier => {
+          const rt = this.runtimes[i], tex = this.textures[i];
+          this.runtimes[i] = null; this.textures[i] = null;
+          if (rt) { rt.destroy(); this.onChange?.(i, null); } // a load that finished after the manager was destroyed
+          if (tex) this.loader.unload(skill, tex, tier);
+        },
+        onError: e => this.onError?.(i, e),
+      });
+    } catch (e) {
+      // A bad tier list (VRM-101 / VRM-103): undo the skill's entry so the residency stays in step with the manager.
+      this.skills.pop(); this.runtimes.pop(); this.textures.pop(); delete this.index[skill.id];
+      throw new RecipeError('SKF-125', `skill ${skill.id}: ${(e as Error).message}`);
+    }
     if (this.owned && r !== i) throw Error('VramResidency: own manager out of step');
     this.slot[i] = r;
     return i;
@@ -164,11 +210,10 @@ export class VramResidency<R extends ResidentRuntime = SkillRuntime> {
   /** Marks a skill wanted, without allocating: `frame()` requests it. For the cast path of a skill that is not resident. */
   want(i: number): void { this.manager.want(this.slot[i]); }
 
-  /** Asks for a skill to be resident (equip screen, preload, or a refused cast). Returns REQ_*. */
+  /** Asks for a skill to be resident (equip screen, preload, or a refused cast). Returns REQ_* (REQ_BUSY: shed at CRITICAL). */
   request(i: number): number {
     this.syncPins();
-    const r = this.manager.request(this.slot[i]);
-    return r === VRQ_BUSY ? REQ_WAITING : r;
+    return this.manager.request(this.slot[i]);
   }
 
   /** Unloads a skill now. Refused (false) while it loads or has a live cast. */
@@ -179,7 +224,14 @@ export class VramResidency<R extends ResidentRuntime = SkillRuntime> {
     /* zero-gc:begin VramResidency.frame */
     this.syncPins();
     this.manager.frame();
+    if (this.manager.pressure[VP_LEVEL] !== this.detailLevel) this.applyDetail(); // event time: the level changed
     /* zero-gc:end */
+  }
+
+  /** Hands the new pressure level to every runtime (`setDetail`). Runs when the level changes, not per frame. */
+  private applyDetail(): void {
+    const lvl = this.detailLevel = this.manager.pressure[VP_LEVEL], rts = this.runtimes;
+    for (let i = 0; i < rts.length; i++) { const rt = rts[i]; if (rt !== null && rt.setDetail) rt.setDetail(lvl); }
   }
 
   /** Unloads everything (scene exit): the whole manager when it is its own, else this residency's skills. */
