@@ -142,10 +142,14 @@ try {
   await page.goto(`http://127.0.0.1:${server.address().port}/`);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('HeapProfiler.enable');
+  // Frames are stepped in chunks of 60 from Node: one long window.step(7200) is optimized on-stack inside the measured window,
+  // and V8 finalizes that code at the next interrupt, which the sampling profiler charges to whatever JS frame runs, often
+  // a skill function. A game steps one frame per requestAnimationFrame callback, so chunks are also closer to it.
+  const drive = async n => { for (let i = 0; i < n; i += 60) await page.evaluate(k => window.step(k), Math.min(60, n - i)); };
   async function sample(n) {
     await page.evaluate(() => globalThis.gc?.());
     await cdp.send('HeapProfiler.startSampling', { samplingInterval: 32, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
-    await page.evaluate(k => window.step(k), n);
+    await drive(n);
     const { profile } = await cdp.send('HeapProfiler.stopSampling');
     const byNode = new Map(), walk = x => { byNode.set(x.id, x); x.children.forEach(walk); }; walk(profile.head);
     let total = 0; const runtime = {}, byLine = {}, byFn = {};
@@ -174,7 +178,7 @@ try {
   const FOCUS = ['drawSheetFour (van-kiem.ts)', 'drawSwords (van-kiem.ts)', 'drawOrbitSwords (van-kiem.ts)'];
   for (const n of castList) for (let run = 1; run <= runs; run++) {
     const { duration, version } = await page.evaluate(([k, p]) => window.setup(k, p), [n, polish]);
-    await page.evaluate(k => window.step(k), warmup);
+    await drive(warmup);
     const r = await sample(frames);
     const bytes = Object.values(r.runtime).reduce((a, b) => a + b, 0), per = bytes / frames, pass = per < 0.5;
     ok &&= pass;
