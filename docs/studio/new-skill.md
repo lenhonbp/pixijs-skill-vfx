@@ -1,7 +1,9 @@
 # Le Nhon Studio: a new skill with ZeroGCPixiHelper and the automated bench
 
 The path from an empty file to a verdict for a new PixiJS 8 skill. The helper's design, API and measurements are in
-`docs/zero-gc-pixi-helper.md`; this page is the order of work and what CI does by itself. Runtime owner: Devin.
+`docs/zero-gc-pixi-helper.md`; this page is the order of work and what CI does by itself. Runtime owner: the Runtime SWE & Headless CI Runner role.
+Roles: names in this page (Devin, Dot, Claude Duet, the `devin` / `dot` owner tokens) are the role holders of
+2026-12-11; read them as the roles in [roles.md](roles.md) ([agent-orchestration.md](agent-orchestration.md)).
 
 A skill made only of the factory's module types (particles, ribbon, bolt, ring, flash, baked flipbook) needs no code:
 write a recipe and follow [xianxia-preflight.md](xianxia-preflight.md) instead. This page is for a skill that needs its

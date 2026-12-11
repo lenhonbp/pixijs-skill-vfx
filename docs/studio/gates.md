@@ -2,14 +2,15 @@
 
 Every change to skill code, runtime code or a baked pack goes through three gates, in order. A change that fails a gate
 does not reach the next one. The gates apply to all three studio repositories; each section names the commands per
-repository. Owner of this document: Technical Architect (Claude Duet). Gate thresholds are set by the Founder & CTO and
-change only on the Founder & CTO's word.
+repository. Owner of this document: the Chief Architect & Gatekeeper role. Gate thresholds are set by the Founder & CTO
+and change only on the Founder & CTO's word. Roles are defined in [agent-orchestration.md](agent-orchestration.md); who
+fills each one today is in [roles.md](roles.md).
 
 | Gate | Question | Evidence | Owner of the evidence |
 | --- | --- | --- | --- |
-| 1. Static code & Zero-GC | Does the hot path allocate less than 0.5 B/frame, and does the code obey the rules the tools cannot see? | Lint, typecheck, unit tests, allocation gate JSON, review of the diff | Devin (runtime), Dot (bake tooling) |
-| 2. VRAM & A15 Safari WebKit | Does it fit the A15 memory budget and keep its timing on the device? | VRAM report, device run record, audio offset test | Dot (VRAM of packs), Devin (device run, audio) |
-| 3. Verdict | Merge, Request Changes or Reject | Verdict record (below) | Claude Duet |
+| 1. Static code & Zero-GC | Does the hot path allocate less than 0.5 B/frame, and does the code obey the rules the tools cannot see? | Lint, typecheck, unit tests, allocation gate JSON, review of the diff | Runtime SWE & Headless CI Runner (runtime), Technical Artist & Asset Baker (bake tooling) |
+| 2. VRAM & A15 Performance | Does it fit the A15 memory budget and keep its timing on the device? | VRAM report, device run record, audio offset test | Technical Artist & Asset Baker (VRAM of packs), Runtime SWE & Headless CI Runner (device run, audio) |
+| 3. Studio Acceptance | Merge, Request Changes or Reject, then the Founder & CTO's acceptance | Verdict record (below) | Chief Architect & Gatekeeper (verdict), Founder & CTO (acceptance) |
 
 ## Rules for every number
 
@@ -83,7 +84,7 @@ decisions change with run order, so the gate runs a primed second session.
 
 The lint rules Z1-Z9 are written out in `docs/zero-gc-pixi-helper.md` section 3.
 
-## Gate 2: VRAM < 45,000,000 B & A15 Safari WebKit (19.44 ms)
+## Gate 2: VRAM & A15 Performance (< 45,000,000 B, 19.44 ms)
 
 Pass condition: the VRAM check passes for every new or changed pack, and the A15 items that apply to the change are
 recorded or explicitly marked not run (a "not run" item blocks a Merge only where the verdict rules below say so).
@@ -111,6 +112,11 @@ were released validly under the old 45 MiB gate: `son-mach-giang-ho-atlas-v3.1.1
 unchanged; any rebake of it must be below 45,000,000 B. The 2026-12-11 run on the baker branch: 109 atlases checked,
 95 below 45,000,000 B, 14 pinned. Until both branches are merged, reviewers on baker main read the bake's decoded total
 from `npm run vram:check` and hold it to 45,000,000 B by hand.
+
+Skill packs also have a per-pack ceiling set by the Founder & CTO on 2026-12-11: at most 22,000,000 B for a standard
+skill and at most 26,000,000 B for a climax / ultimate skill, inside the 45,000,000 B global active ceiling that the
+`VramManager` enforces at runtime. Classes, measured packs and the delivery rules: [asset-handoff-spec.md](asset-handoff-spec.md).
+No code checks the per-pack ceilings yet; reviewers hold the VRAM report to them by hand.
 
 A scene that holds one VFX pack and prop atlases at once is not covered by either check alone; until a combined budget is
 set, report both totals side by side. Never add a new bake to `scripts/vram-budget-exceptions.json` (baker) to pass;
@@ -146,9 +152,11 @@ trigger_audio_timestamp = visual_event_time_ms - sfx.sync_anchor_ms + INK_A15_SU
   value comes from the ink foley schedule on the A15 and has not been re-measured for later casts. Other device tiers need
   their own measurement (factory `docs/ink-foley-compensation.md`).
 
-## Gate 3: Verdict
+## Gate 3: Studio Acceptance
 
-The Technical Architect gives one verdict per change, after reading the diff itself, the gate JSON and the device record.
+The Chief Architect & Gatekeeper gives one verdict per change, after reading the diff itself, the gate JSON and the
+device record. A Merge verdict then goes to the Founder & CTO, who accepts and merges or sends it back; nothing reaches
+`main` without both ([agent-orchestration.md](agent-orchestration.md), section 3).
 
 | Verdict | When |
 | --- | --- |

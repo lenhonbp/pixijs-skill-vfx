@@ -3,6 +3,8 @@
 Architecture for spawning any skill from metadata (`lenhon-skill/1` recipe, as JSON or inside an LVFX `.vfxb`) with no
 per-skill code, and the first five skills built on it. Owner: Claude Duet (architecture). Runtime: Devin. Bakes: Dot.
 Written 2026-12-11 on branch `claude/project-thread-ji8v1m`.
+Roles: names in this page (Devin, Dot, Claude Duet, the `devin` / `dot` owner tokens) are the role holders of
+2026-12-11; read them as the roles in [roles.md](roles.md) ([agent-orchestration.md](agent-orchestration.md)).
 
 **Status of the numbers.** Cự Kiếm (Climax) and Vạn Kiếm are the engine references. The Founder & CTO confirmed the
 hit-stop, camera shake and VRAM plan of each of the five new skills on 2026-12-11. Still proposals: the beat lengths
@@ -301,7 +303,13 @@ visual contact, plus 19.44 ms on WebKit.
   needs one of them evicted first, or a smaller Vạn Kiếm pack. This is a design decision for the Founder & CTO.
 - **No three of the five fit at once** (smallest three: 12.58 + 20.97 + 20.97 = 54.5 MB). A combo of a third skill
   therefore waits for one of the two resident skills to go idle and release: section 8 does this without ever going
-  over the ceiling. To make three resident together, the packs must shrink to under 15,000,000 B each.
+  over the ceiling. Three resident together would need packs under 15,000,000 B each; the Founder & CTO decided on
+  2026-12-11 not to ask the art for that: concurrency is the `VramManager`'s job ([asset-handoff-spec.md](asset-handoff-spec.md),
+  section 2).
+- Per-pack ceilings (Founder & CTO, 2026-12-11): at most 22,000,000 B for a standard skill, at most 26,000,000 B for a
+  climax / ultimate skill ([asset-handoff-spec.md](asset-handoff-spec.md), section 1). The recipes above still carry
+  `vram.budgetBytes` 22,500,000 B, and Hỏa Phượng's plan (22,020,096 B) is over the standard ceiling until its class is
+  decided; no code checks the ceilings yet.
 - The plans assume no mipmaps (mips add a third). The figure that counts is Dot's packed atlas, checked with the pack
   tools; the recipe's `vram.pages` must be updated to the real pages, and `SKF-052/054` then gates it at load.
 

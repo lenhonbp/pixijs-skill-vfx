@@ -3,7 +3,8 @@
 Read this before you touch `runtime/src/core/`, `runtime/src/skill-factory/residency.ts`, anything that decodes GPU
 textures, the zero-GC gate (`runtime/test/zero-gc-gate.mjs`) or the telemetry runner (`runtime/test/telemetry.mjs`).
 Gate thresholds and the verdict format are in [gates.md](gates.md); per-frame coding patterns in
-[../zero-gc-pixi-helper.md](../zero-gc-pixi-helper.md); the skill factory in [skill-factory.md](skill-factory.md).
+[../zero-gc-pixi-helper.md](../zero-gc-pixi-helper.md); the skill factory in [skill-factory.md](skill-factory.md). What a skill pack must deliver for the VRAM manager:
+[asset-handoff-spec.md](asset-handoff-spec.md); who does what: [agent-orchestration.md](agent-orchestration.md).
 
 Status (2026-12-11): every number in this page was measured in Node V8 12.4 (Node 22) with Pixi 8.23.0 on a Linux CI-class
 machine. Nothing here has run in headless Chromium or on the iPhone 13 mini (A15) yet: Chromium could not be downloaded

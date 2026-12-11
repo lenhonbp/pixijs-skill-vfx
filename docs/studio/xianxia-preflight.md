@@ -2,7 +2,9 @@
 
 Checklist before a skill played by the skill factory goes to review, and the files Devin and Dot copy. Architecture,
 the five xianxia skills and the reasons for their numbers: [skill-factory.md](skill-factory.md). Gates and the verdict
-format: [gates.md](gates.md). A factory skill needs no skill code: it is a recipe, a pack, sounds and a one-line gate
+format: [gates.md](gates.md). Asset delivery rules: [asset-handoff-spec.md](asset-handoff-spec.md).
+Roles: names in this page (Devin, Dot, Claude Duet, the `devin` / `dot` owner tokens) are the role holders of
+2026-12-11; read them as the roles in [roles.md](roles.md) ([agent-orchestration.md](agent-orchestration.md)). A factory skill needs no skill code: it is a recipe, a pack, sounds and a one-line gate
 scenario.
 
 ## A. Preflight checklist
@@ -28,8 +30,9 @@ Tick every line with its evidence (a command's output, a JSON report, a receipt)
 - [ ] Alpha-clipped, no halo on a dark and a light background (visual review).
 - [ ] Every Dot cell named in a `particles` module (motes, sparks, shards, the Kim Cang bell) is in the pack.
 - [ ] Packed pages ≤ 2048 px; decoded RGBA8 (W × H × 4 per page, × 4/3 with mips) written into `vram.pages`; total
-      strictly below 45,000,000 B and within `vram.budgetBytes` (22,500,000 B for the five xianxia skills). Never added
-      to an exception list.
+      strictly below 45,000,000 B, within `vram.budgetBytes`, and at or below the pack's class ceiling (22,000,000 B
+      standard, 26,000,000 B climax; [asset-handoff-spec.md](asset-handoff-spec.md) section 1; the xianxia recipes still
+      say 22,500,000 B). Never added to an exception list.
 - [ ] `.vfxb` built with `writeSkillContainer` (or the baker), its `atlas` block listing each cell's sheet, rectangle
       and pivot; `readSkillContainer` reads it back without SKF-113.
 - [ ] Provenance and licence of every bake recorded (bake receipt).
