@@ -1,49 +1,58 @@
-# pixijs-skill-vfx agent guide
+# pixijs-skill-vfx: Le Nhon Studio index
 
-Le Nhon Studio runtime and showcase. This file holds the review rules for skill code. Design and measurements of the
-zero-GC helper are in `docs/zero-gc-pixi-helper.md`.
+Start here. This file is the studio's navigation index: each row says when a document applies. Open every file whose row
+matches the work before you change anything. The rules live in those files; this page holds only what is always on.
 
-## Studio gates
+## Where to read
 
-- Zero-GC: a skill's own per-frame code allocates less than 0.5 B/frame in steady state, averaged over a documented window
-  (warm-up excluded), at 1, 3 and 8 concurrent casts. Load and setup are excluded and said to be excluded.
-- The release target is iPhone 13 mini (A15) Safari/WebKit. Node and Chromium numbers are V8 numbers: label them with
-  host, engine version, workload and method, and never present them as A15 results.
-- Decoded RGBA8 VRAM under 45 MiB; iso pitch 35.264° (atan(1/√2)), yaw 45°, ground squash 1/√3 (`docs/iso-map-contract.md`).
+| When you… | Read |
+| --- | --- |
+| review or merge any change, or need a gate threshold, command or the verdict format | [docs/studio/gates.md](docs/studio/gates.md) |
+| need to know who owns a task, a gate or a hand-off, or which repository holds what | [docs/studio/roles.md](docs/studio/roles.md) |
+| write a new skill, add its allocation gate scenario, or run the bench | [docs/studio/new-skill.md](docs/studio/new-skill.md) |
+| touch per-frame skill code, `runtime/src/zero-gc.ts`, the lint or the allocation gate | [docs/zero-gc-pixi-helper.md](docs/zero-gc-pixi-helper.md) |
+| read past zero-GC bench results | [benchmarks/](benchmarks/) |
+| change the iso camera, ground squash, directions or the map handoff | [docs/iso-map-contract.md](docs/iso-map-contract.md) |
+| change the pack format, transport or VRAM budget of a pack | [docs/pack-format.md](docs/pack-format.md), [docs/pack-hosting.md](docs/pack-hosting.md) |
+| use or change the runtime API (Climax, Van Kiem, SFX, instanced) | [runtime/README.md](runtime/README.md) |
+| replace a showcase effect or change the store catalogue | [docs/showcase-migration.md](docs/showcase-migration.md), [docs/storefront-catalog.md](docs/storefront-catalog.md) |
+| change the hub site | [hub/README.md](hub/README.md) |
+| change the agent skill that ships packs | [skills/lenhon-vfx/SKILL.md](skills/lenhon-vfx/SKILL.md) |
+| bake a VFX pack, or need a hybrid rule (HR-*) | pixijs-vfx-factory: `docs/HYBRID_VFX_RULEBOOK.md` |
+| bake props or tiles, sockets, atlas QA, or Iso Props releases | iso-prop-tile-baker: `AGENTS.md`, `CLAUDE.md`, `VERIFICATION.md` |
+
+## Always on
+
+- **Three gates, in order.** Gate 1 Static code & Zero-GC, Gate 2 VRAM & A15 Safari WebKit, Gate 3 Verdict (Merge /
+  Request Changes / Reject). A change that fails a gate stops there ([gates](docs/studio/gates.md)).
+- **Zero-GC.** A skill's own per-frame code allocates less than 0.5 B/frame in steady state, averaged over a documented
+  window (warm-up excluded), at 1, 3 and 8 concurrent casts. Load and setup are excluded and said to be excluded. Reuse
+  typed arrays, fixed-capacity pools, no boxed doubles across calls.
+- **VRAM.** Decoded RGBA8 (width × height × 4, every resident page and pass): VFX packs strictly under 45,000,000 B per
+  pack / direction (factory HR-4.6, HR-4.7); prop atlases strictly under 45 MiB = 47,185,920 B (baker Gate 04). Both are
+  in force; see Gate 2a.
+- **Iso camera.** Pitch 35.264° (atan(1/√2)), yaw 45°, ground squash 1/√3 (`ISO_GROUND_SQUASH`), eight directions.
+  Prop and tile bakes produce four passes per view: albedo, shadow, depth, normal (iso-prop-tile-baker `CLAUDE.md`).
+- **A15 is the target.** iPhone 13 mini (A15) Safari/WebKit. Node and Chromium numbers are V8 numbers: label them with
+  host, engine version, workload and method, and never present them as A15 results. Never invent a device benchmark.
+- **Audio.** Pre-decoded AudioBuffers in fixed pools; trigger at `visual - sync_anchor_ms + 19.44 ms` on WebKit's audio
+  clock only, applied once (`runtime/src/sfx-pool.ts`, factory HR-6.11 to HR-6.13).
+- **No gate games.** A failing gate is fixed in the code or the bake, never by raising `--budget`, shortening the window,
+  turning off priming, or adding an exception.
+- **Roles.** Devin: runtime engine & code. Dot: art & sprite sheets. Claude Duet: architecture & gatekeeper
+  ([roles](docs/studio/roles.md)).
 
 ## Checks to run
 
 ```sh
 npm run typecheck                 # runtime, examples, gate scenarios, showcase
+npm run check:docs                # docs present, iso contract numbers, links in this index
 npm run check:zero-gc             # helper unit tests (incl. real-Pixi parity) + hot-region lint
 npm run gate:zero-gc -- --verbose # allocation gate, every scenario, 1/3/8 casts
 npm run gate:zero-gc -- van-kiem --flags polish
 ```
 
-A failing gate is fixed in the skill, never by raising `--budget`, shortening the window or turning off priming.
-
-## Zero-GC review checklist
-
-A change that touches per-frame skill code is reviewed against every line. "Measured 0 once" is not enough: V8's inlining
-decisions change with run order, so the gate runs a primed second session.
-
-1. Per-frame functions sit inside `/* zero-gc:begin NAME */ … /* zero-gc:end */`; Pixi writes sit only in
-   `/* zero-gc:flush NAME */` regions (normally `SpriteTable.flush`). New hot code without markers is a Request Changes.
-2. No `new`, literal, closure, spread, template string, `for-of`, allocating array builtin, `Math.hypot`, `copyWithin` or
-   anchor write per frame (lint Z1-Z5).
-3. No double crosses a call per frame (Z7): inputs through typed-array fields, results into typed arrays, fractional helpers
-   (`hash`, easing) precomputed at construction or written out.
-4. Sprites that move every frame are driven by a `SpriteTable`; texture swaps that need another anchor use
-   `anchorMode: 'fold'` or `frameAnchors`, never `anchor.set`.
-5. Hide by alpha unless the pool stays hidden for long spans (Z8).
-6. Pools have a fixed capacity set at construction; a full pool returns -1 and the caller handles it (Z9).
-7. Every `// zero-gc-ok:` waiver has a reason a reviewer accepts; waivers inside draw code are rare.
-8. A new skill adds a gate scenario in `runtime/test/zero-gc-scenarios/` and its row passes.
-9. A change to an existing skill's look is proved with `runtime/test/scene-diff.mjs` (0 frames differ) or the diff is
-   explained.
-10. A Pixi upgrade passes the `SpriteTable` parity test before merge; if Pixi renamed the fields, `direct` turns false and
-    the gate shows the setter cost.
-11. Before a skill is called zero-GC on the A15, the device run in `docs/zero-gc-pixi-helper.md` section 8 is recorded.
+The Zero-GC review checklist (11 lines) is in [docs/studio/gates.md](docs/studio/gates.md), Gate 1.
 
 ## Repository rules
 

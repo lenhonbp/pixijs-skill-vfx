@@ -17,7 +17,7 @@ being imported: a skill can still box a double in its own draw code. So the stud
 | --- | --- | --- |
 | Hot-region lint | No allocating syntax and no Pixi setter inside marked per-frame code | `scripts/lint-zero-gc.mjs` |
 | Allocation gate | Measured bytes per frame from the skill's own files under real Pixi 8, 1/3/8 casts, after a primed cast | `runtime/test/zero-gc-gate.mjs` |
-| Review checklist | The rules the tools cannot see (Z7-Z9) | `AGENTS.md` |
+| Review checklist | The rules the tools cannot see (Z7-Z9) | `docs/studio/gates.md`, Gate 1 |
 
 Neither the Node gate nor the Chromium gate is the A15. JavaScriptCore does not box doubles the way V8 does and its inliner
 has other budgets. The release gate for A15 Safari is a device run (section 8). Until it exists, every number in this
@@ -97,7 +97,7 @@ table.flush();
     the flush then uses the public setters and the gate reports what that costs. `pixiFields: false` forces that path.
   - A unit test plays 200 random frames through both paths in every mode and requires identical local transforms,
     alpha, visibility, texture, update flags and change ticks on real Pixi.
-  - A Pixi upgrade must pass that test before merge (AGENTS.md).
+  - A Pixi upgrade must pass that test before merge (`docs/studio/gates.md`, checklist line 10).
 
 ### TypedRing
 
