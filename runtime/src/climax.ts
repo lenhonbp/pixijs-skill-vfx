@@ -161,11 +161,16 @@ export class ClimaxRibbon {
     for (let i = 0; i < h.length; i++) h[i] = 0;
     this.count = 0; this.mesh.visible = false;
   }
+  /** Head sample for `pushHead()`: write x, y here so the hot path passes no double through a call. */
+  readonly head = new Float64Array(2);
   /** New head sample; the history shifts one step to the tail. */
-  push(x: number, y: number): void {
-    const h = this.history;
+  push(x: number, y: number): void { this.head[0] = x; this.head[1] = y; this.pushHead(); }
+  /** `push` of the sample held in `head`; per-frame callers use this (a non-inlined `push(x, y)` boxes both doubles). */
+  pushHead(): void {
+    const h = this.history, x = this.head[0], y = this.head[1];
     if (this.count && h[0] === x && h[1] === y) return;
-    h.copyWithin(2, 0, h.length - 2); h[0] = x; h[1] = y;
+    for (let i = h.length - 1; i >= 2; i--) h[i] = h[i - 2]; // copyWithin(2, 0, length - 2) with no builtin call: TurboFan boxed its length argument
+    h[0] = x; h[1] = y;
     if (this.count < this.points) this.count++;
     this.build();
   }
@@ -190,8 +195,8 @@ export interface ClimaxTrailOptions extends ClimaxRibbonOptions {
   maxAgeMs: number;
 }
 /**
- * Ribbon whose samples expire: write the cast time into `now[0]` before each `push`. A separate class so the
- * Climax descent ribbon's `push` stays small enough to inline into `ClimaxPlayback.advance` (no boxed doubles).
+ * Ribbon whose samples expire: write the cast time into `now[0]` before each `push` or `pushHead`. A separate class so the
+ * Climax descent ribbon's `pushHead` stays small enough to inline into `ClimaxPlayback.advance` (no boxed doubles).
  */
 export class ClimaxTrail extends ClimaxRibbon {
   readonly now = new Float64Array(1);
@@ -208,12 +213,14 @@ export class ClimaxTrail extends ClimaxRibbon {
     for (let i = 0; i < tm.length; i++) tm[i] = 0;
     super.reset();
   }
-  push(x: number, y: number): void {
-    const h = this.history, tm = this.times, now = this.now[0];
+  pushHead(): void {
+    const h = this.history, tm = this.times, now = this.now[0], x = this.head[0], y = this.head[1];
     if (this.count && now < tm[0]) this.count = 0; // the clock went back (restart, scrub): no stale stamps
     if (this.count && h[0] === x && h[1] === y) tm[0] = now;
     else {
-      h.copyWithin(2, 0, h.length - 2); tm.copyWithin(1, 0, tm.length - 1); h[0] = x; h[1] = y; tm[0] = now;
+      for (let i = h.length - 1; i >= 2; i--) h[i] = h[i - 2]; // copyWithin with no builtin call (its length argument boxes)
+      for (let i = tm.length - 1; i >= 1; i--) tm[i] = tm[i - 1];
+      h[0] = x; h[1] = y; tm[0] = now;
       if (this.count < this.points) this.count++;
     }
     const max = this.maxAgeMs;
@@ -254,6 +261,9 @@ export class ClimaxPlayback {
   private readonly frames: Texture[];
   private readonly underSprites: PIXI.Sprite[] = [];
   private readonly overSprites: PIXI.Sprite[] = [];
+  /** `underSprites` then `overSprites`, and the alpha each drawn one gets this frame (written after the row loop). */
+  private readonly pool: PIXI.Sprite[];
+  private readonly poolAlpha: Float64Array;
   private readonly flashFilters: any[] = [];
   private readonly flashTargets: (Container | null)[] = [];
   private readonly flashTimes = new Float64Array(CLIMAX_TARGETS);
@@ -277,6 +287,7 @@ export class ClimaxPlayback {
     const over = options.over ?? options.under;
     for (let i = 0; i < h.peakUnder + (over === options.under ? h.peakOver : 0); i++) this.underSprites.push(this.sprite(options.under));
     if (over !== options.under) for (let i = 0; i < h.peakOver; i++) this.overSprites.push(this.sprite(over));
+    this.pool = [...this.underSprites, ...this.overSprites]; this.poolAlpha = new Float64Array(this.pool.length);
     this.ribbon = options.ribbon === false ? null : new ClimaxRibbon(options.ribbon);
     if (this.ribbon) over.addChild(this.ribbon.mesh);
     for (let t = 0; t < CLIMAX_TARGETS; t++) {
@@ -296,7 +307,8 @@ export class ClimaxPlayback {
   }
   private onEvent?: (event: ClimaxEvent) => void;
   private sprite(parent: Container): PIXI.Sprite {
-    const s = new PIXI.Sprite(this.frames[0]); s.anchor.set(0.5); s.visible = false; setBlend(s, false); parent.addChild(s); return s;
+    const s = new PIXI.Sprite(this.frames[0]); s.anchor.set(0.5); s.scale.set(this.k, this.k); s.visible = false; setBlend(s, false);
+    parent.addChild(s); return s;
   }
   get durationMs(): number { return this.clock.durationMs; }
   /** True during the 150 ms impact freeze. */
@@ -351,16 +363,24 @@ export class ClimaxPlayback {
         const tex = this.frames[h.cell[r]];
         if (s.texture !== tex) s.texture = tex;
         s.position.set(this.ix + h.x[r] * this.k, this.iy + h.y[r] * this.k);
-        s.scale.set(this.k, this.k);
-        s.alpha = isOver && this.phase === 0 ? h.alpha[r] * this.airborneWeaponAlpha : h.alpha[r];
-        s.visible = true;
+        this.poolAlpha[isOver && split ? this.underSprites.length + over - 1 : under - 1] =
+          isOver && this.phase === 0 ? h.alpha[r] * this.airborneWeaponAlpha : h.alpha[r];
         // The ribbon follows the sword tip (bottom of the trimmed weapon cell) from the top of the descent to contact.
-        if (this.ribbon && h.layer[r] === 0 && this.phase === 0 && frame >= h.descentFrame)
-          this.ribbon.push(s.position.x, s.position.y + this.tipY[h.cell[r]] * this.k);
+        if (this.ribbon && h.layer[r] === 0 && this.phase === 0 && frame >= h.descentFrame) {
+          const head = this.ribbon.head;
+          head[0] = s.position.x; head[1] = s.position.y + this.tipY[h.cell[r]] * this.k;
+          this.ribbon.pushHead();
+        }
       }
     }
-    for (let i = under; i < this.underSprites.length; i++) this.underSprites[i].visible = false;
-    for (let i = over; i < this.overSprites.length; i++) this.overSprites[i].visible = false;
+    // One alpha and one visible write site for the whole pool (under sprites, then over): each inlined Pixi setter costs
+    // TurboFan inlining budget, and a double setter left out of the budget boxes its argument.
+    const pool = this.pool, alpha = this.poolAlpha, nUnder = this.underSprites.length;
+    for (let i = 0; i < pool.length; i++) {
+      const shown = i < nUnder ? i < under : i - nUnder < over, s = pool[i];
+      if (shown) s.alpha = alpha[i];
+      s.visible = shown;
+    }
     if (frame > h.frameCount) { this.phase = 3; this.ribbon?.reset(); this.event.tMs = tMs; this.emit('end', -1); return false; }
     return true;
   }

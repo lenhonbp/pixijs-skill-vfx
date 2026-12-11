@@ -5,7 +5,11 @@
 // per display frame attributed to the two runtime sources after warm-up (strict gate: < 0.5 B/frame per run, every run).
 // --capture writes a contact sheet: the five beats (columns) for every staged heading (rows).
 //   node runtime/test/bench-van-kiem.mjs [--pixi 8|7] [--casts 1,3,8] [--frames 3600] [--warmup 12000] [--capture out.png]
-//                                        [--out benchmarks/zero-gc-van-kiem.md]
+//                                        [--out benchmarks/zero-gc-van-kiem.md] [--polish] [--runs 1] [--json out.json] [--verbose]
+// --polish runs the store preview's path (`orbitBehindActors`, as showcase/src/tram-ma-preview.ts passes it). --runs repeats
+// every cast count on a fresh setup and gates each run. Every row prints B/frame per runtime function (drawSheetFour and
+// drawSwords always, with drawSwords' polish branch drawOrbitSwords); --verbose adds the top sampled source lines. --json
+// writes the rows. Exit code 1 when any run reaches 0.5 B/frame or the audit fails, so CI can gate on it.
 // --out writes the run as a Markdown report (lenhon.dev reads it for the Vạn Kiếm Trảm Ma badge and refuses anything but a PASS).
 // Headless SwiftShader says nothing about A15 Safari residency or frame time; it checks allocation and the beat clock only.
 import { build } from 'esbuild';
@@ -20,6 +24,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const args = process.argv.slice(2), opt = (n, d) => { const i = args.indexOf(n); return i < 0 ? d : args[i + 1]; };
 const pixi = Number(opt('--pixi', 8)), frames = Number(opt('--frames', 3600)), warmup = Number(opt('--warmup', 12000));
 const castList = String(opt('--casts', '1,3,8')).split(',').map(Number), capture = opt('--capture', null), out = opt('--out', null);
+const polish = args.includes('--polish'), runs = Math.max(1, Number(opt('--runs', 1))), jsonOut = opt('--json', null);
 const HEADINGS = [0, 45, 90, 135, 180, 225, 270, 315];
 const bundle = await build({
   stdin: { resolveDir: root, loader: 'ts', contents: `
@@ -37,19 +42,19 @@ const bundle = await build({
       art ??= await loadVanKiemAtlas('/staging/van-kiem-tram-ma/atlas.json');
       for (const d of ${JSON.stringify(HEADINGS)}) headings[d] ??= decodeClimaxHeading(await (await fetch('/staging/climax-sword-impact/' + climaxHeadingFile(d))).json(), Object.keys(textures));
     }
-    function cast(stage, d, x, y, scale, onEvent) {
+    function cast(stage, d, x, y, scale, onEvent, polish = false) {
       const world = new PIXI.Container(), under = new PIXI.Container(), actors = new PIXI.Container(), over = new PIXI.Container();
       world.position.set(x, y); world.addChild(under, actors, over); stage.addChild(world);
       const targets = [0, 1, 2].map(i => { const s = new PIXI.Sprite(PIXI.Texture.WHITE); s.tint = 0x445566; s.width = 40 * scale; s.height = 90 * scale; s.anchor.set(0.5, 1); s.position.set((-160 + i * 160) * scale, 60 * scale); actors.addChild(s); return s; });
-      return { world, fx: new VanKiemTramMa({ textures, art, heading: headings[d], impact: { x: 0, y: 0 }, under, over, scale, targets, colorMatrixFilter: CMF, onEvent }) };
+      return { world, fx: new VanKiemTramMa({ textures, art, heading: headings[d], impact: { x: 0, y: 0 }, under, over, scale, targets, colorMatrixFilter: CMF, onEvent, orbitBehindActors: polish ? under : undefined }) };
     }
-    window.setup = async n => {
+    window.setup = async (n, polish) => {
       if (!app) { app = await makeApp(960, 540); await load(); }
       for (const c of casts) { c.fx.destroy(); c.world.destroy({ children: true }); }
       casts = []; starts = []; t = 0;
       for (let i = 0; i < n; i++) {
         const col = i % 4, row = Math.floor(i / 4);
-        casts.push(cast(app.stage, ${JSON.stringify(HEADINGS)}[i % 8], 130 + col * 230, 330 + row * 200, 0.4, null));
+        casts.push(cast(app.stage, ${JSON.stringify(HEADINGS)}[i % 8], 130 + col * 230, 330 + row * 200, 0.4, null, polish));
         starts.push(-i * 397); // staggered clocks so beats overlap across casts
       }
       return { duration: casts[0].fx.durationMs, timeline: Array.from(casts[0].fx.timeline), version: PIXI.VERSION };
@@ -143,15 +148,18 @@ try {
     await page.evaluate(k => window.step(k), n);
     const { profile } = await cdp.send('HeapProfiler.stopSampling');
     const byNode = new Map(), walk = x => { byNode.set(x.id, x); x.children.forEach(walk); }; walk(profile.head);
-    let total = 0; const runtime = {}, byLine = {};
+    let total = 0; const runtime = {}, byLine = {}, byFn = {};
     for (const s of profile.samples) {
       total += s.size;
       const x = byNode.get(s.nodeId), f = x && x.callFrame.url.endsWith('/bench.js') ? fileOf(x.callFrame.lineNumber) : undefined;
-      if (f) { runtime[f] = (runtime[f] ?? 0) + s.size; const key = `${x.callFrame.lineNumber}:${x.callFrame.functionName}`; byLine[key] = (byLine[key] ?? 0) + s.size; }
+      if (f) {
+        runtime[f] = (runtime[f] ?? 0) + s.size; const key = `${x.callFrame.lineNumber}:${x.callFrame.functionName}`; byLine[key] = (byLine[key] ?? 0) + s.size;
+        const fn = `${x.callFrame.functionName || '(anonymous)'} (${f.replace(/.*runtime\/src\//, '')})`; byFn[fn] = (byFn[fn] ?? 0) + s.size;
+      }
     }
     if (args.includes('--verbose')) for (const [key, b] of Object.entries(byLine).sort((a, b) => b[1] - a[1]).slice(0, 8))
       console.log(`  ${b} B at ${key}: ${lines[Number(key.split(':')[0])].trim().slice(0, 140)}`);
-    return { total, runtime };
+    return { total, runtime, byFn };
   }
   const audit = await page.evaluate(() => window.audit());
   const beats = audit.events.filter(e => e.type === 'beat').map(e => `${e.beat}@${e.tMs.toFixed(1)}`).join(' ');
@@ -163,14 +171,18 @@ try {
     && Math.abs(tl[3] - tl[2] - 150) < 1e-9 && held > 150 - 1000 / 60 - 1e-6 && held < 150 && audit.events.filter(e => e.type === 'beat').length === 5;
   console.log(`audit ${auditOk ? 'PASS' : 'FAIL'}`); ok &&= auditOk;
   auditLine = `${auditOk ? 'PASS' : 'FAIL'}: 5 beats, impact ${tl[2].toFixed(1)} ms, release ${tl[3].toFixed(1)} ms (a ${(tl[3] - tl[2]).toFixed(0)} ms freeze), end ${tl[5].toFixed(1)} ms, ${audit.pools.blades} swords with ${audit.maxTrails} trails at peak, ${audit.pools.motes} motes, ${audit.pools.embers} embers`;
-  for (const n of castList) {
-    const { duration, version } = await page.evaluate(k => window.setup(k), n);
+  const FOCUS = ['drawSheetFour (van-kiem.ts)', 'drawSwords (van-kiem.ts)', 'drawOrbitSwords (van-kiem.ts)'];
+  for (const n of castList) for (let run = 1; run <= runs; run++) {
+    const { duration, version } = await page.evaluate(([k, p]) => window.setup(k, p), [n, polish]);
     await page.evaluate(k => window.step(k), warmup);
     const r = await sample(frames);
     const bytes = Object.values(r.runtime).reduce((a, b) => a + b, 0), per = bytes / frames, pass = per < 0.5;
     ok &&= pass;
-    rows.push({ version, n, bytes, per, pass, page: r.total / frames, duration });
-    console.log(`pixi ${version} casts ${n}: ${bytes} B sampled in van-kiem.ts + climax.ts over ${frames} frames = ${per.toFixed(3)} B/frame [gate < 0.5] ${pass ? 'PASS' : 'FAIL'}; whole page ${(r.total / frames).toFixed(1)} B/frame; cast ${duration.toFixed(1)} ms`);
+    const byFunction = Object.fromEntries(Object.entries(r.byFn).sort((a, b) => b[1] - a[1]).map(([k, b]) => [k, +(b / frames).toFixed(3)]));
+    for (const k of FOCUS) byFunction[k] ??= 0;
+    rows.push({ version, n, run, polish, bytes, per, pass, page: r.total / frames, duration, byFunction });
+    console.log(`pixi ${version} casts ${n}${polish ? ' polish' : ''}${runs > 1 ? ` run ${run}` : ''}: ${bytes} B sampled in van-kiem.ts + climax.ts over ${frames} frames = ${per.toFixed(3)} B/frame [gate < 0.5] ${pass ? 'PASS' : 'FAIL'}; whole page ${(r.total / frames).toFixed(1)} B/frame; cast ${duration.toFixed(1)} ms`);
+    console.log(`  per function, B/frame: ${Object.entries(byFunction).map(([k, v]) => `${k} ${v}`).join(', ')}`);
   }
   if (capture) {
     const t = audit.timeline, labels = ['1 Buildup', '2 Telegraph', '3 Hold', '4 Hit', '5 Embers'];
@@ -180,6 +192,11 @@ try {
     console.log(`contact sheet: ${capture}`);
   }
 } finally { await browser.close(); server.close(); }
+if (jsonOut) {
+  await writeFile(resolve(process.cwd(), jsonOut), JSON.stringify({ chromium: browserVersion, pixi, polish, warmup, frames, gateBytesPerFrame: 0.5, audit: auditLine, pass: ok,
+    rows: rows.map(r => ({ casts: r.n, run: r.run, pixi: r.version, bytes: r.bytes, bytesPerFrame: +r.per.toFixed(3), pass: r.pass, pageBytesPerFrame: +r.page.toFixed(1), castMs: +r.duration.toFixed(1), byFunction: r.byFunction })) }, null, 2));
+  console.log(`wrote ${jsonOut}`);
+}
 if (out) {
   const sh = c => { try { return execSync(c, { cwd: root, encoding: 'utf8' }).trim(); } catch { return ''; } };
   const commit = sh('git rev-parse --short HEAD') + (sh('git status --porcelain -- runtime') ? '-dirty' : '');
@@ -198,4 +215,5 @@ if (out) {
   console.log(`wrote ${out}`);
 }
 console.log(ok ? 'PASS' : 'FAIL');
+process.exitCode = ok ? 0 : 1;
 process.exitCode = ok ? 0 : 1;

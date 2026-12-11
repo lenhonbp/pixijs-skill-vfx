@@ -48,6 +48,13 @@ jobs:
           VFX_MOBILE_SCREENSHOT: test-artifacts/free-mobile.png
           VFX_CATALOG_SCREENSHOT: test-artifacts/library-desktop.png
           VFX_CATALOG_MOBILE_SCREENSHOT: test-artifacts/library-mobile.png
+      # Zero-GC gate for Van Kiem Tram Ma (runtime/src/van-kiem.ts + climax.ts): exits 1 when any run reaches 0.5 B/frame.
+      # Both paths: the default one and the store preview's polish path. The long warm-up keeps tier-up compiles out of the window.
+      - name: Van Kiem zero-GC gate (headless Chromium, V8 sampling heap profiler)
+        run: |
+          mkdir -p test-artifacts
+          npm run bench:van-kiem -- --casts 1,3,8 --warmup 30000 --frames 7200 --runs 2 --verbose --json test-artifacts/zero-gc-van-kiem.json
+          npm run bench:van-kiem -- --polish --casts 1,3,8 --warmup 30000 --frames 7200 --runs 2 --verbose --json test-artifacts/zero-gc-van-kiem-polish.json
       - name: Storefront screenshots
         if: always()
         uses: actions/upload-artifact@v4
