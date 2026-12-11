@@ -17,7 +17,7 @@ const RESIDENT = ['hu-khong-pha', 'kim-cang-ho-the'], WANTED = 'loi-kiem-tram';
 
 class CountingSink implements CueSink {
   readonly stats = new Float64Array(2);
-  trigger(soundId: number, atSeconds: number): void { this.stats[0] += 1; this.stats[1] = atSeconds + soundId; }
+  triggerFrom(soundId: number, times: Float64Array, k: number): void { this.stats[0] += 1; this.stats[1] = times[k] + soundId; }
 }
 
 let host: XianxiaSkillHost | null = null, root: Container | null = null, target = 0, whiffEvery = 0, wanted = 0;
@@ -73,5 +73,9 @@ const scenario: GateScenario = {
     if (rts[wanted] !== null) throw Error('steady state broken: the wanted skill loaded during the window');
   },
   teardown() { host?.destroy(); root?.destroy({ children: true }); host = null; root = null; },
+  stats() {
+    const m = host!.residency!.manager;
+    return { vramCommittedBytes: m.committedBytes, vramPeakBytes: m.peakBytes, vramLoads: m.counters[0], vramEvictions: m.counters[1], vramWaiting: m.waitingRequests };
+  },
 };
 export default scenario;

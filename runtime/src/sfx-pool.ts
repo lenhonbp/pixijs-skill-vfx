@@ -164,6 +164,16 @@ export class SfxVoices {
     // A time already past starts at the next render quantum (Web Audio clamps it); reading currentTime would allocate.
     this.lanes[this.lane].setValueAtTime(id + 1 + this.seq * 1024, at);
   }
+  /**
+   * `trigger(id, times[k])` for a caller in a hot loop: the time stays in its Float64Array up to the Web Audio call, so
+   * the caller passes no computed double (V8 boxes one per call it does not inline). `setValueAtTime` itself still takes
+   * the time as a heap number: one per cue, at event rate, not per frame.
+   */
+  triggerFrom(id: number, times: Float64Array, k: number): void {
+    this.lane = (this.lane + 1) & 3;
+    if (!this.lane) this.seq ^= 1;
+    this.lanes[this.lane].setValueAtTime(id + 1 + this.seq * 1024, times[k]);
+  }
   /** Schedules sound `id` for a visual event `visualEventTimeMs` after the visual clock origin, which is `originTime` (s) on the audio clock. */
   triggerAtVisual(id: number, visualEventTimeMs: number, originTime: number, submitAfterOutputMs = INK_A15_SUBMIT_AFTER_OUTPUT_MS): void {
     this.trigger(id, originTime + triggerAudioTimestampMs(visualEventTimeMs, this.pool.syncAnchorMs[id], submitAfterOutputMs) / 1000);

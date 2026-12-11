@@ -6,6 +6,8 @@
 // Architecture and the five xianxia recipes: docs/studio/skill-factory.md. Rule ids (HR-*) are the factory rulebook,
 // pixijs-vfx-factory docs/HYBRID_VFX_RULEBOOK.md. This file has no Pixi import: it is tested in plain Node.
 
+import { VRAM_BUDGET_BYTES } from '../core/budget.js';
+
 export const SKILL_FORMAT = 'lenhon-skill';
 export const SKILL_VERSION = 1;
 /** Five beats in order (HR-6.14). `hold` is the hit-stop. */
@@ -18,7 +20,7 @@ export type Tier = keyof typeof HIT_STOP_BANDS;
 /** Camera shake limits (HR-3.8). */
 export const SHAKE_MAX_PX = 12, SHAKE_MIN_DECAY_MS = 120, SHAKE_MAX_DECAY_MS = 350;
 /** Studio VRAM limit: decoded RGBA8 bytes of one pack / resident direction, strictly below (gates.md Gate 2a, HR-4.6). */
-export const VRAM_LIMIT_BYTES = 45_000_000;
+export const VRAM_LIMIT_BYTES = VRAM_BUDGET_BYTES;
 /** Largest atlas page edge (docs/pack-format.md). */
 export const MAX_PAGE_PX = 2048;
 /** A15 Safari submit-after-output residual (sfx-pool.ts, HR-6.11 to HR-6.13). */

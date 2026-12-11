@@ -14,8 +14,12 @@
 import type { Container, Sprite, Texture } from 'pixi.js';
 import { IN_STRIDE, RecipeError, SkillFactory, VRAM_LIMIT_BYTES, VramResidency, type ResidencyLoader, type SkillRecipe, type SkillRuntime } from '../src/skill-factory/index.js';
 
-/** Where scheduled cues go: `SfxVoices` (runtime/src/sfx-pool.ts) fits, or any sink with the same `trigger`. */
-export interface CueSink { trigger(soundId: number, atSeconds: number): void }
+/**
+ * Where scheduled cues go: `SfxVoices` (runtime/src/sfx-pool.ts) fits, or any sink with the same `triggerFrom`. The time
+ * (s, audio clock) is `times[k]`, not a parameter: a computed double passed to a call V8 does not inline is a new heap
+ * number per cue (measured: 0.7-2.3 B/frame in XianxiaSkillHost.frame, zero-GC gate primed at 3 casts).
+ */
+export interface CueSink { triggerFrom(soundId: number, times: Float64Array, k: number): void }
 
 export interface XianxiaHostOptions {
   /** Ground_Decal (under actors), Actor_Socket (y-sorted with actors), Screen_FX (camera space). */
@@ -68,6 +72,8 @@ export class XianxiaSkillHost {
   requestCount = 0;
   private readonly cueSound: Int32Array[] = [];
   private sink: CueSink | null = null;
+  /** The cue time handed to the sink (`times[0]`). */
+  private readonly cueTime = new Float64Array(1);
 
   /** `queueCapacity`: cast requests a frame can hold (fixed). */
   constructor(readonly queueCapacity = 16) {
@@ -149,12 +155,12 @@ export class XianxiaSkillHost {
       // on WebKit, the 19.44 ms offset. A skipped cue (whiff) is NaN.
       const n = rt.cueSlotCount;
       if (n === 0 || sink === null) continue;
-      const cues = rt.cues, slots = rt.cueSlots, sound = this.cueSound[r], nc = sound.length;
+      const cues = rt.cues, slots = rt.cueSlots, sound = this.cueSound[r], nc = sound.length, ct = this.cueTime;
       for (let j = 0; j < n; j++) {
         const base = slots[j] * nc;
         for (let i = 0; i < nc; i++) {
           const at = cues[(base + i) * 2 + 1];
-          if (sound[i] >= 0 && at === at) sink.trigger(sound[i], origin + at / 1000);
+          if (sound[i] >= 0 && at === at) { ct[0] = origin + at / 1000; sink.triggerFrom(sound[i], ct, 0); }
         }
       }
     }

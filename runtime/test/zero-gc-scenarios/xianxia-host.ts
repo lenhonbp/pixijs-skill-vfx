@@ -15,7 +15,7 @@ const LOADOUT = ['runtime/recipes/xianxia/hu-khong-pha.skill.json', 'runtime/rec
 /** Counts triggers and keeps the last time, so the scheduling work is not optimized away. */
 class CountingSink implements CueSink {
   readonly stats = new Float64Array(2);
-  trigger(soundId: number, atSeconds: number): void { this.stats[0] += 1; this.stats[1] = atSeconds + soundId; }
+  triggerFrom(soundId: number, times: Float64Array, k: number): void { this.stats[0] += 1; this.stats[1] = times[k] + soundId; }
 }
 
 let host: XianxiaSkillHost | null = null, root: Container | null = null, target = 0, whiffEvery = 0;

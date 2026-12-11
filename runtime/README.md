@@ -162,8 +162,8 @@ app.ticker.add(function step() {
 - **Hit-flash**: each of the three targets turns pure white for one display frame (16 ms at 60 Hz) at its staged flash cue,
   through one preallocated `ColorMatrixFilter` per target that is only enabled and disabled. `fx.hitFlash(i)` flashes on demand.
 - **Audio** (SFX Manifest Sync Protocol, `lenhon-sfx/1`): `validateSfxManifest` rejects cues off the -14 LUFS target, over a
-  -1 dBTP true-peak limit or with an onset tolerance of 5 ms or more. `SfxVoices.trigger(id, time)` schedules one AudioParam
-  event on a worklet node that mixes the pooled PCM in fixed voice slots, from each file's measured onset.
+  -1 dBTP true-peak limit or with an onset tolerance of 5 ms or more. `SfxVoices.trigger(id, time)` (or `triggerFrom(id, times, k)`
+  from a hot loop, the time read from a Float64Array so the caller boxes nothing) schedules one AudioParam event on a worklet node that mixes the pooled PCM in fixed voice slots, from each file's measured onset.
   `triggerAudioTimestampMs(visual, sync_anchor_ms)` is `visual - sync_anchor_ms + INK_A15_SUBMIT_AFTER_OUTPUT_MS` (19.44 ms).
 
 `npm run check:climax` tests the timeline, clock, ribbon, flash and SFX contract against the staged files.

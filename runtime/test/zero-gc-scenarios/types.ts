@@ -19,11 +19,16 @@ export interface GateHost {
 export interface GateScenario {
   name: string;
   /** Repository paths of the skill's runtime sources whose allocations count against the 0.5 B/frame budget.
-   * The gate always adds runtime/src/zero-gc.ts. */
+   * The gate always adds runtime/src/zero-gc.ts and the engine core modules in the bundle (runtime/src/core/*.ts). */
   files: string[];
   /** Builds `casts` concurrent plays. Called again (after `teardown`) for each cast count. Allocation here is not gated. */
   setup(host: GateHost, casts: number, flags: Record<string, boolean>): Promise<{ durationMs: number }>;
   /** Advances `frames` display frames at 60 FPS. Steady state: casts that end restart in place. Must allocate nothing itself. */
   step(frames: number): void;
   teardown(): void;
+  /**
+   * Optional numbers the telemetry runner (runtime/test/telemetry.mjs) adds to its row after the window, e.g. the VRAM
+   * ledger: `vramCommittedBytes`, `vramPeakBytes` (checked against 45,000,000 B with --gate), loads, evictions. Not per frame.
+   */
+  stats?(): Record<string, number>;
 }

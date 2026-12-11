@@ -10,8 +10,8 @@
 // gate runs every scenario in that folder. For each scenario and cast count it runs `warmup` unmeasured frames (pools fill,
 // V8 tiers up), then `frames` frames under V8's sampling heap profiler (32 B interval, objects already collected by minor and
 // major GC included), and sums the sampled bytes whose allocating JS frame is a line of the skill's files or of
-// runtime/src/zero-gc.ts. Gate: that sum / frames < budget (0.5 B/frame). A positive control (zeroGcControl allocates a known
-// amount in zero-gc.ts) must then be seen and attributed, or the row fails: an empty profile proves nothing.
+// runtime/src/zero-gc.ts or of an engine core module in the bundle (runtime/src/core/*.ts). Gate: that sum / frames <
+// budget (0.5 B/frame). A positive control (zeroGcControl allocates a known amount in zero-gc.ts) must then be seen and attributed, or the row fails: an empty profile proves nothing.
 //
 // Hosts:
 //  - Node (default): Node V8 + real Pixi, no renderer (TextureSource without GPU, DOM shims), --single-threaded so the
@@ -27,16 +27,12 @@
 //    `npx playwright install chromium`.
 // Neither host is the A15: JavaScriptCore does not box doubles the way V8 does and Safari exposes no sampling heap profiler.
 // The release gate for iPhone 13 mini (A15) Safari is a device run (docs/zero-gc-pixi-helper.md, "Device gate").
-import { build } from 'esbuild';
 import { spawnSync } from 'node:child_process';
-import { readFileSync, readdirSync, writeFileSync, mkdtempSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
-import { createServer } from 'node:http';
+import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+import { CHROMIUM_ARGS, CONTROL_CALLS, CONTROL_MIN_BYTES, HELPER, SAMPLING, SCENARIO_DIR, attribute, bundle, drive, gatedFiles, imageSize, installDomShims, renderGroupStep, root, servePage } from './lib/scenario-host.mjs';
 const args = process.argv.slice(2), browserMode = args.includes('--browser'), chromiumLike = args.includes('--chromium-like');
 if (browserMode && chromiumLike) throw Error('--browser and --chromium-like are two hosts: pick one');
 // The Node host re-executes itself with deterministic V8 flags.
@@ -52,56 +48,9 @@ const casts = String(opt('--casts', '1,3,8')).split(',').map(Number), warmup = +
 const runs = +opt('--runs', 1), budget = +opt('--budget', 0.5), json = opt('--json', null), verbose = args.includes('--verbose');
 const flags = Object.fromEntries(String(opt('--flags', '')).split(',').filter(Boolean).map(f => [f, true]));
 if (casts.some(n => !Number.isSafeInteger(n) || n < 1) || ![warmup, frames, runs].every(n => Number.isSafeInteger(n) && n > 0) || !(budget > 0)) throw Error('Invalid --casts/--warmup/--frames/--runs/--budget');
-const dir = join(root, 'runtime/test/zero-gc-scenarios');
+const dir = SCENARIO_DIR;
 const scenarioFiles = (names.length ? names : readdirSync(dir).filter(f => f.endsWith('.ts') && !['types.ts', 'atlas.ts'].includes(f)).map(f => f.slice(0, -3)))
   .map(n => n.endsWith('.ts') ? resolve(n) : join(dir, n + '.ts'));
-const HELPER = 'runtime/src/zero-gc.ts', CONTROL_CALLS = 4096, CONTROL_MIN_BYTES = 32 * 1024;
-
-async function bundle(file, format) {
-  const out = await build({
-    stdin: { resolveDir: root, loader: 'ts', sourcefile: 'gate-entry.ts', contents: `
-      import scenario from ${JSON.stringify('./' + relative(root, file).split(sep).join('/'))};
-      import { zeroGcControl } from './runtime/src/zero-gc';
-      import * as PIXI from 'pixi.js';
-      (globalThis as any).__gate = { scenario, control: zeroGcControl, PIXI };` },
-    bundle: true, write: false, format, platform: 'browser', minify: false, logLevel: 'error', nodePaths: [join(root, 'node_modules')],
-  });
-  const code = out.outputFiles[0].text, lines = code.split('\n'), marks = [];
-  // esbuild marks each module with a "// path" comment line; a module's lines run to the next mark.
-  for (let i = 0; i < lines.length; i++) { const m = /^\s*\/\/ (\S+\.(?:ts|js|mjs))$/.exec(lines[i]); if (m) marks.push({ file: m[1], start: i }); }
-  marks.forEach((m, i) => { m.end = i + 1 < marks.length ? marks[i + 1].start : lines.length; });
-  return { code, lines, marks };
-}
-function attribute(profile, isBundle, marks, files) {
-  const byNode = new Map(), walk = n => { byNode.set(n.id, n); n.children.forEach(walk); }; walk(profile.head);
-  const ranges = marks.filter(m => files.includes(m.file));
-  let total = 0, bytes = 0; const byFile = {}, bySite = {}, outside = {};
-  for (const s of profile.samples) {
-    total += s.size;
-    const n = byNode.get(s.nodeId);
-    const inBundle = n && isBundle(n.callFrame.url), line = n ? n.callFrame.lineNumber : -1;
-    const r = inBundle ? ranges.find(x => line >= x.start && line < x.end) : undefined;
-    if (!r) {
-      // Not gated: Pixi, the scenario driver, the host, V8 internals. Reported so a skill's indirect cost stays visible.
-      const mod = inBundle ? (marks.find(x => line >= x.start && line < x.end)?.file ?? 'bundle') : (n?.callFrame.url || '(V8 / GC / host)');
-      const k = `${mod} ${n?.callFrame.functionName || '(anonymous)'}`; outside[k] = (outside[k] ?? 0) + s.size;
-      continue;
-    }
-    bytes += s.size; byFile[r.file] = (byFile[r.file] ?? 0) + s.size;
-    const k = `${n.callFrame.functionName || '(anonymous)'}@${line}`; bySite[k] = (bySite[k] ?? 0) + s.size;
-  }
-  return { total, bytes, byFile, bySite, outside };
-}
-/**
- * Steps `n` frames in chunks of CHUNK, from one driver that warmup has already made hot. One long `step(7200)` call is
- * entered in the interpreter and optimized on-stack (OSR) inside the measured window; V8 then finalizes that code on the main
- * thread at the next interrupt check, and the sampling profiler charges those allocations to whichever JS frame is running,
- * often a skill function. A game steps one frame per requestAnimationFrame callback, so chunks are also closer to it.
- */
-const CHUNK = 60;
-async function drive(h, n) { for (let i = 0; i < n; i += CHUNK) await h.step(Math.min(CHUNK, n - i)); }
-const SAMPLING = { samplingInterval: 32, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true };
-
 // ---------- Node host ----------
 async function nodeHost(file) {
   const { code, lines, marks } = await bundle(file, 'iife');
@@ -127,56 +76,11 @@ async function nodeHost(file) {
     setup: (n, f) => scenario.setup(host, n, f),
     step,
     teardown: () => scenario.teardown(),
-    sample: async run => { globalThis.gc?.(); await session.post('HeapProfiler.startSampling', SAMPLING); await run(); const { profile } = await session.post('HeapProfiler.stopSampling'); return attribute(profile, isBundle, marks, [...scenario.files, HELPER]); },
+    sample: async run => { globalThis.gc?.(); await session.post('HeapProfiler.startSampling', SAMPLING); await run(); const { profile } = await session.post('HeapProfiler.stopSampling'); return attribute(profile, isBundle, marks, gatedFiles(scenario, marks)); },
     control: n => control(n),
     close: () => session.disconnect(),
   };
 }
-/**
- * --chromium-like: one frame of RenderGroupSystem._updateRenderGroups without a GPU (pixi.js 8.23.0,
- * rendering/renderers/shared/renderGroup/RenderGroupSystem.mjs): onRender hooks, transforms, then the structure / view-update
- * resets, so Pixi setters take the branches they take under a real renderer. Renderable updates go to no-op pipes.
- */
-function renderGroupStep(stage, PIXI, scenario) {
-  if (typeof PIXI.updateRenderGroupTransforms !== 'function') throw Error('--chromium-like needs Pixi 8 (updateRenderGroupTransforms)');
-  stage.enableRenderGroup();
-  const renderer = {}, pipe = { updateRenderable() {}, validateRenderable() { return false; } };
-  const pipes = new Proxy({}, { get: () => pipe });
-  const clear = (list, from) => { for (let j = from; j < list.length; j++) { if (list[j]) list[j] = null; else break; } };
-  const frame = () => {
-    const rg = stage.renderGroup;
-    rg.runOnRender(renderer); rg.instructionSet.renderPipes = pipes;
-    if (rg.structureDidChange) clear(rg.childrenRenderablesToUpdate.list, 0);
-    PIXI.updateRenderGroupTransforms(rg, true);
-    if (rg.structureDidChange) rg.structureDidChange = false;
-    else {
-      const { list, index } = rg.childrenRenderablesToUpdate;
-      for (let i = 0; i < index; i++) { const c = list[i]; if (c.didViewUpdate && c.globalDisplayStatus >= 7) c.didViewUpdate = false; }
-      clear(list, index);
-    }
-    rg.childrenRenderablesToUpdate.index = 0;
-  };
-  return n => { for (let i = 0; i < n; i++) { scenario.step(1); frame(); } };
-}
-function installDomShims() {
-  class HTMLCanvasElement {
-    constructor() { this.width = 1; this.height = 1; this.style = {}; }
-    getContext() { const n = () => {}; return new Proxy({ createImageData: (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }), getImageData: (x, y, w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }), createRadialGradient: () => ({ addColorStop: n }), createLinearGradient: () => ({ addColorStop: n }), measureText: () => ({ width: 0 }) }, { get: (o, k) => k in o ? o[k] : n, set: () => true }); }
-    addEventListener() {} removeEventListener() {}
-  }
-  globalThis.HTMLCanvasElement ??= HTMLCanvasElement; globalThis.window ??= globalThis;
-  globalThis.document ??= { createElement: () => new HTMLCanvasElement(), baseURI: 'http://localhost/', addEventListener() {} };
-}
-/** Pixel size of a WebP or PNG page from its header (the Node host never decodes images). */
-function imageSize(path) {
-  const b = readFileSync(path);
-  if (b.toString('ascii', 1, 4) === 'PNG') return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) };
-  const c = b.toString('ascii', 12, 16);
-  if (c === 'VP8X') return { w: 1 + b.readUIntLE(24, 3), h: 1 + b.readUIntLE(27, 3) };
-  if (c === 'VP8L') { const v = b.readUInt32LE(21); return { w: (v & 0x3fff) + 1, h: ((v >> 14) & 0x3fff) + 1 }; }
-  return { w: b.readUInt16LE(26) & 0x3fff, h: b.readUInt16LE(28) & 0x3fff };
-}
-
 // ---------- Chromium host ----------
 async function browserHost(file) {
   const { chromium } = await import('playwright');
@@ -194,20 +98,11 @@ async function browserHost(file) {
       globalThis.__control = n => globalThis.__gate.control(n);
       globalThis.__env = () => { const gl = app.renderer.gl; return 'Chromium ' + navigator.userAgent.match(/Chrome\\/([\\d.]+)/)?.[1] + ', Pixi ' + PIXI.VERSION + ', ' + gl.getParameter(gl.RENDERER); };
     })();`;
-  const types = { '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.js': 'text/javascript' };
-  const server = createServer(async (req, res) => {
-    const u = decodeURIComponent(req.url.split('?')[0]);
-    if (u === '/') { res.setHeader('content-type', 'text/html'); return res.end('<!doctype html><body><script src="/gate.js"></script>'); }
-    if (u === '/gate.js') { res.setHeader('content-type', 'text/javascript'); return res.end(page_); }
-    const f = resolve(root, '.' + u);
-    if (!f.startsWith(root + sep)) { res.statusCode = 403; return res.end(); }
-    try { const body = await readFile(f); res.setHeader('content-type', types[extname(u)] ?? 'application/octet-stream'); res.end(body); } catch { res.statusCode = 404; res.end(); }
-  }).listen(0, '127.0.0.1');
-  await new Promise(r => server.once('listening', r));
-  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--js-flags=--expose-gc'] });
+  const server = await servePage(page_);
+  const browser = await chromium.launch({ args: CHROMIUM_ARGS });
   const page = await browser.newPage();
   page.on('pageerror', e => console.error('page error:', e.message));
-  await page.goto(`http://127.0.0.1:${server.address().port}/`);
+  await page.goto(server.url);
   const cdp = await page.context().newCDPSession(page); await cdp.send('HeapProfiler.enable');
   const scenario = { files: await page.evaluate(() => globalThis.__gate.scenario.files), name: await page.evaluate(() => globalThis.__gate.scenario.name) };
   let env = '';
@@ -216,7 +111,7 @@ async function browserHost(file) {
     setup: async (n, f) => { const r = await page.evaluate(([a, b]) => globalThis.__setup(a, b), [n, f]); env = await page.evaluate(() => globalThis.__env()); return r; },
     step: n => page.evaluate(k => globalThis.__step(k), n),
     teardown: () => page.evaluate(() => globalThis.__teardown()),
-    sample: async run => { await page.evaluate(() => globalThis.gc?.()); await cdp.send('HeapProfiler.startSampling', SAMPLING); await run(); const { profile } = await cdp.send('HeapProfiler.stopSampling'); return attribute(profile, u => u.endsWith('/gate.js'), marks, [...scenario.files, HELPER]); },
+    sample: async run => { await page.evaluate(() => globalThis.gc?.()); await cdp.send('HeapProfiler.startSampling', SAMPLING); await run(); const { profile } = await cdp.send('HeapProfiler.stopSampling'); return attribute(profile, u => u.endsWith('/gate.js'), marks, gatedFiles(scenario, marks)); },
     control: n => page.evaluate(k => globalThis.__control(k), n),
     close: async () => { await browser.close(); server.close(); },
   };
@@ -227,7 +122,7 @@ const rows = [];
 let failed = false;
 for (const file of scenarioFiles) {
   const h = browserMode ? await browserHost(file) : await nodeHost(file);
-  const sc = h.scenario, files = [...sc.files, HELPER];
+  const sc = h.scenario, files = gatedFiles(sc, h.marks);
   const missing = files.filter(f => !h.marks.some(m => m.file === f));
   if (missing.length) throw Error(`${sc.name}: ${missing.join(', ')} not found in the bundle (check the scenario's files)`);
   // Priming pass, not measured: one full setup/warmup/teardown at the largest cast count, under the profiler. The first

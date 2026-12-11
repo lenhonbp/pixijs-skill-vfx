@@ -12,6 +12,7 @@ matches the work before you change anything. The rules live in those files; this
 | write a new skill, add its allocation gate scenario, or run the bench | [docs/studio/new-skill.md](docs/studio/new-skill.md) |
 | spawn a skill from metadata (recipe JSON / `.vfxb`), or build one of the five xianxia skills | [docs/studio/skill-factory.md](docs/studio/skill-factory.md), [docs/studio/xianxia-preflight.md](docs/studio/xianxia-preflight.md) |
 | touch per-frame skill code, `runtime/src/zero-gc.ts`, the lint or the allocation gate | [docs/zero-gc-pixi-helper.md](docs/zero-gc-pixi-helper.md) |
+| touch the engine core (`runtime/src/core/`: pools, `FrameLoop`, `VramManager`), texture residency, or the telemetry runner | [docs/studio/engine-architecture.md](docs/studio/engine-architecture.md) |
 | read past zero-GC bench results | [benchmarks/](benchmarks/) |
 | change the iso camera, ground squash, directions or the map handoff | [docs/iso-map-contract.md](docs/iso-map-contract.md) |
 | change the pack format, transport or VRAM budget of a pack | [docs/pack-format.md](docs/pack-format.md), [docs/pack-hosting.md](docs/pack-hosting.md) |

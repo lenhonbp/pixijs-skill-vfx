@@ -1,7 +1,9 @@
 // Copyright (c) 2026 Le Nhon Studio <contact@lenhon.dev> — MIT
 // VRAM residency (runtime/src/skill-factory/residency.ts): chain casts never push the decoded total to 45,000,000 B.
-// The loader here is a model: it counts a skill's bytes from the moment its decode starts until `releaseFrames` frames
-// after its textures are destroyed (the GPU's frames in flight), and every frame the test checks that physical total.
+// The loader here is a model: it counts a skill's bytes from the moment its decode starts until the GPU lets go of them,
+// which is the later of `loader.unload` (textures destroyed) and `grace` more frames submitted after the runtime was
+// detached (the last frame that sampled them is done). The world counts its own submitted frames. Every frame the test
+// checks that physical total against the residency's count.
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
@@ -30,7 +32,7 @@ const LIMIT = 45_000_000, VAN_KIEM = 25_600_000; // Van Kiem's pack, ~24.4 MiB d
 function world({ seed = 1, grace = 3, failEvery = 0, countFrames = grace } = {}) {
   let rnd = seed >>> 0;
   const rand = () => (rnd = (Math.imul(rnd, 1664525) + 1013904223) >>> 0) / 4294967296;
-  const w = { frame: 0, physical: 0, peak: 0, inflight: [], frees: [], lastRt: new Map(), loads: 0, unloadedLive: 0 };
+  const w = { frame: 0, rendered: 0, physical: 0, peak: 0, inflight: [], frees: [], lastRt: new Map(), detachedAt: new Map(), loads: 0, unloadedLive: 0 };
   const loader = {
     load(skill) {
       w.loads++; w.physical += skill.decodedBytes; // decode starts now: count it
@@ -39,23 +41,32 @@ function world({ seed = 1, grace = 3, failEvery = 0, countFrames = grace } = {})
     unload(skill) {
       const rt = w.lastRt.get(skill.id);
       if (rt && rt.live > 0) w.unloadedLive++;
-      w.frees.push({ at: w.frame + grace, bytes: skill.decodedBytes });
+      const d = w.detachedAt.get(skill.id), at = d === undefined ? w.rendered : d + grace; // never spawned: never sampled
+      if (at <= w.rendered) w.physical -= skill.decodedBytes; // the frames that sampled it are done: freed by the delete
+      else w.frees.push({ at, bytes: skill.decodedBytes });
     },
   };
   const spawn = skill => ({ id: skill.id, live: 0, ends: [], destroy() { this.dead = true; } });
-  const res = new f.VramResidency({ loader, spawn, releaseFrames: countFrames, onChange: (i, rt) => { if (rt) w.lastRt.set(res.skills[i].id, rt); } });
+  const res = new f.VramResidency({ loader, spawn, releaseFrames: countFrames, onChange: (i, rt) => {
+    const id = res.skills[i].id;
+    if (rt) { w.lastRt.set(id, rt); w.detachedAt.delete(id); return; }
+    const old = w.lastRt.get(id);
+    if (old && old.live > 0) w.unloadedLive++; // detached under a live cast
+    w.detachedAt.set(id, w.rendered); // frames submitted so far may sample it
+  } });
   for (const s of skills) res.add(s);
   w.res = res; w.rand = rand;
   w.tick = async () => {
     w.frame++;
     for (const r of res.runtimes) if (r) { r.ends = r.ends.filter(t => t > w.frame); r.live = r.ends.length; }
-    for (const q of w.frees.filter(q => q.at <= w.frame)) w.physical -= q.bytes;
-    w.frees = w.frees.filter(q => q.at > w.frame);
     const due = w.inflight.filter(q => q.at <= w.frame); w.inflight = w.inflight.filter(q => q.at > w.frame);
     for (const q of due) {
       if (q.fail) { w.physical -= q.skill.decodedBytes; q.reject(Error('decode failed')); } else q.resolve({});
     }
     await Promise.resolve(); await Promise.resolve();
+    w.rendered++; // the frame is submitted, then the residency's afterRender pass runs
+    for (const q of w.frees.filter(q => q.at <= w.rendered)) w.physical -= q.bytes;
+    w.frees = w.frees.filter(q => q.at > w.rendered);
     res.frame();
     w.peak = Math.max(w.peak, w.physical);
     assert.ok(res.committedBytes < LIMIT, `frame ${w.frame}: committed ${res.committedBytes}`);
@@ -85,11 +96,13 @@ test('chain casts over the five skills never decode 45,000,000 B at once, and ne
   }
 });
 
-test('control: the model catches a residency that stops counting before the GPU lets go', async () => {
-  const w = world({ seed: 7, grace: 3, countFrames: 0 });
-  await assert.rejects(async () => {
-    for (let i = 0; i < 6000; i++) { if (w.rand() < 0.08) w.cast(Math.floor(w.rand() * skills.length)); await w.tick(); }
-  }, /physical/);
+test('control: the model catches a residency that stops counting before the GPU lets go (0 or 2 frames for 3)', async () => {
+  for (const countFrames of [0, 2]) {
+    const w = world({ seed: 7, grace: 3, countFrames });
+    await assert.rejects(async () => {
+      for (let i = 0; i < 6000; i++) { if (w.rand() < 0.08) w.cast(Math.floor(w.rand() * skills.length)); await w.tick(); }
+    }, /physical/, `releaseFrames ${countFrames} must be caught`);
+  }
 });
 
 test('with Van Kiem resident, only a skill that fits beside it loads; the others are refused for good', async () => {
@@ -151,7 +164,9 @@ test('rules: a skill that can never fit is refused at add; reservations and dupl
   const k = skills.find(s => s.id === 'kim-cang-ho-the'); r.add(k);
   assert.throws(() => r.add(k), e => e.code === 'SKF-111');
   assert.throws(() => r.reserve('big', 20_000_000), e => e.code === 'SKF-121');
-  assert.equal(r.reserve('ui', 1_000_000), true); r.unreserve('ui'); assert.equal(r.committedBytes, 0);
+  assert.equal(r.reserve('ui', 1_000_000), true); r.unreserve('ui');
+  for (let i = 0; i < r.releaseFrames; i++) { assert.equal(r.committedBytes, 1_000_000, 'counted while frames in flight may sample it'); r.frame(); }
+  assert.equal(r.committedBytes, 0);
 });
 
 test('sheet headers: decoded size is read before decoding and checked against the VRAM plan', () => {

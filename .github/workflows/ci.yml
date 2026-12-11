@@ -29,6 +29,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run check:zero-gc
       - run: npm run check:skill-factory
+      # Engine core (docs/studio/engine-architecture.md): VramManager, pools, FrameLoop, and the telemetry runner's report shape.
+      - run: npm run check:core
       # ZeroGCPixiHelper gate (docs/zero-gc-pixi-helper.md): every scenario in runtime/test/zero-gc-scenarios, 1/3/8 casts, Node V8
       # + Pixi 8.23.0, after a primed cast (second session). Exits 1 when a skill's own code reaches 0.5 B/frame.
       - name: Zero-GC gate (Node V8, every skill scenario)
@@ -36,6 +38,15 @@ jobs:
           mkdir -p test-artifacts
           npm run gate:zero-gc -- --verbose --json test-artifacts/zero-gc-gate.json
           npm run gate:zero-gc -- van-kiem --flags polish --verbose --json test-artifacts/zero-gc-gate-van-kiem-polish.json
+          # The gate primes at the largest cast count, which can hide a path that only boxes with fewer casts (the cue-time
+          # double in XianxiaSkillHost.frame measured 0.7-2.3 B/frame primed at 3 casts and 0 primed at 8): run 1,3 alone too.
+          npm run gate:zero-gc -- --casts 1,3 --verbose --json test-artifacts/zero-gc-gate-casts-1-3.json
+      # Telemetry JSON (frame time, heap delta, GC events, attributed allocation, VRAM ledger) for every scenario; --gate
+      # fails on gated allocation >= 0.5 B/frame or a VRAM peak >= 45,000,000 B. Frame times are this runner's, not an A15's.
+      - name: Telemetry (Node V8 and Chromium-like)
+        run: |
+          npm run telemetry -- --gate --out test-artifacts/telemetry-node.json
+          npm run telemetry -- --chromium-like --gate --out test-artifacts/telemetry-chromium-like.json
       # Same gate with Pixi's render group emulated and V8's background compiler on, as Chromium runs it. This is the host
       # that reproduces the 34-35 B/frame Chromium measured in van-kiem.ts drawSheetFour; rows vary run to run, so 3 runs.
       - name: Zero-GC gate (Node V8, Chromium-like render group)
@@ -70,6 +81,9 @@ jobs:
           mkdir -p test-artifacts
           npm run bench:van-kiem -- --casts 1,3,8 --warmup 30000 --frames 7200 --runs 2 --verbose --json test-artifacts/zero-gc-van-kiem.json
           npm run bench:van-kiem -- --polish --casts 1,3,8 --warmup 30000 --frames 7200 --runs 2 --verbose --json test-artifacts/zero-gc-van-kiem-polish.json
+      # Same telemetry in headless Chromium (WebGL on SwiftShader), trace-event GC counts and CDP heap usage.
+      - name: Telemetry (headless Chromium)
+        run: npm run telemetry -- --browser --gate --out test-artifacts/telemetry-chromium.json
       - name: Storefront screenshots
         if: always()
         uses: actions/upload-artifact@v4
