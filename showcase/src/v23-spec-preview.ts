@@ -524,6 +524,8 @@ export class V23SpecPreview implements PreviewSkill {
     evaluateCameraDirector(spec.cameraProfile, ms, t.impactMs, trajRad, this.cameraState);
     const frozen = this.cameraState[CameraDirectorField.HitStopActive] === 1;
     const dimFactor = this.cameraState[CameraDirectorField.AmbientDimFactor];
+    // Hold the visual clock at impactMs during hit-stop so shockwaves, halos, and lights freeze with the bolt.
+    const vMs = frozen ? t.impactMs : ms;
 
     if (this.dimVeil) {
       const dimAlpha = Math.max(0, Math.min(0.75, 1 - dimFactor));
@@ -554,13 +556,13 @@ export class V23SpecPreview implements PreviewSkill {
     if (this.magicCircleWrap && this.magicCircleSprite) {
       const circleStart = t.telegraphEndMs;
       const circleEnd = t.impactMs + t.impactDurationMs;
-      if (ms >= circleStart && ms <= circleEnd) {
-        const enter = applyEasing((ms - circleStart) / Math.max(1, t.descentStartMs - circleStart), 'easeOutCubic');
-        const fadeOut = ms > t.impactMs ? Math.max(0, 1 - (ms - t.impactMs) / Math.max(1, t.impactDurationMs)) : 1;
+      if (vMs >= circleStart && vMs <= circleEnd) {
+        const enter = applyEasing((vMs - circleStart) / Math.max(1, t.descentStartMs - circleStart), 'easeOutCubic');
+        const fadeOut = vMs > t.impactMs ? Math.max(0, 1 - (vMs - t.impactMs) / Math.max(1, t.impactDurationMs)) : 1;
         const s = 0.35 + enter * 0.65;
         this.magicCircleWrap.position.set(casterX, casterY);
         this.magicCircleWrap.scale.set(s, s * squash);
-        this.magicCircleSprite.rotation = (ms - circleStart) * 0.0024;
+        this.magicCircleSprite.rotation = (vMs - circleStart) * 0.0024;
         this.magicCircleSprite.alpha = Math.min(1, enter * 1.2) * fadeOut;
         this.magicCircleWrap.visible = this.magicCircleSprite.alpha > 0.005;
       } else {
@@ -569,9 +571,9 @@ export class V23SpecPreview implements PreviewSkill {
     }
 
     // 3. GROUND_DECAL: Ground-zero scorch & shockwave
-    const postImpact = ms - t.impactMs;
+    const postImpact = vMs - t.impactMs;
     if (this.scorchSprite) {
-      if (postImpact >= 0 && ms < t.totalDurationMs) {
+      if (postImpact >= 0 && vMs < t.totalDurationMs) {
         const grow = applyEasing(Math.min(1, postImpact / 120), 'easeOutBack');
         const remain = 1 - postImpact / Math.max(1, t.totalDurationMs - t.impactMs);
         const fade = remain < 0.3 ? remain / 0.3 : 1;
@@ -601,20 +603,20 @@ export class V23SpecPreview implements PreviewSkill {
     if (this.rearHaloWrap && this.rearHaloSprite && this.rearHaloOuterWrap && this.rearHaloOuterSprite) {
       const haloStart = t.descentStartMs;
       const haloEnd = t.impactMs + t.hitStopMs + 420;
-      if (ms >= haloStart && ms <= haloEnd) {
-        const buildup = Math.min(1, (ms - haloStart) / Math.max(1, t.impactMs - haloStart));
+      if (vMs >= haloStart && vMs <= haloEnd) {
+        const buildup = Math.min(1, (vMs - haloStart) / Math.max(1, t.impactMs - haloStart));
         const decay = postImpact > t.hitStopMs ? Math.max(0, 1 - (postImpact - t.hitStopMs) / 420) : 1;
         const s1 = 0.45 + buildup * 0.55 + (postImpact >= 0 ? Math.min(0.45, (postImpact / 280) * 0.45) : 0);
         this.rearHaloWrap.position.set(targetX, targetY);
         this.rearHaloWrap.scale.set(s1, s1 * squash * 1.15);
-        this.rearHaloSprite.rotation = ms * 0.004;
+        this.rearHaloSprite.rotation = vMs * 0.004;
         this.rearHaloSprite.alpha = (0.35 + buildup * 0.55) * decay;
         this.rearHaloWrap.visible = this.rearHaloSprite.alpha > 0.005;
 
         const s2 = s1 * 1.38;
         this.rearHaloOuterWrap.position.set(targetX, targetY);
         this.rearHaloOuterWrap.scale.set(s2, s2 * squash * 0.95);
-        this.rearHaloOuterSprite.rotation = -ms * 0.003;
+        this.rearHaloOuterSprite.rotation = -vMs * 0.003;
         this.rearHaloOuterSprite.alpha = this.rearHaloSprite.alpha * 0.6;
         this.rearHaloOuterWrap.visible = this.rearHaloOuterSprite.alpha > 0.005;
       } else {
@@ -627,10 +629,10 @@ export class V23SpecPreview implements PreviewSkill {
     const slices = spec.meshSlices?.[0]?.slices ?? 16;
     const pillarEnd = t.impactMs + t.hitStopMs + t.impactDurationMs;
     if (this.pillarGlowSprite && this.boltGraphics && this.impactFlashSprite) {
-      if (ms >= t.descentStartMs && ms <= pillarEnd) {
+      if (vMs >= t.descentStartMs && vMs <= pillarEnd) {
         const skyY = groundY - 460;
-        const isDescent = ms < t.impactMs;
-        const descentU = isDescent ? applyEasing((ms - t.descentStartMs) / Math.max(1, t.descentDurationMs), 'easeInCubic') : 1;
+        const isDescent = vMs < t.impactMs;
+        const descentU = isDescent ? applyEasing((vMs - t.descentStartMs) / Math.max(1, t.descentDurationMs), 'easeInCubic') : 1;
         const impactFade = postImpact > t.hitStopMs ? Math.max(0, 1 - (postImpact - t.hitStopMs) / Math.max(1, t.impactDurationMs)) : 1;
         const tipY = skyY + (groundY - skyY) * descentU;
 
@@ -644,7 +646,7 @@ export class V23SpecPreview implements PreviewSkill {
         // N-slice segmented lightning bolt (holds pose during hit-stop!)
         const g = this.boltGraphics;
         g.clear();
-        const jitterStep = frozen ? Math.floor(t.impactMs / 33) : Math.floor(ms / 33);
+        const jitterStep = Math.floor(vMs / 33);
         const outerW = isDescent ? 7 : 18 * (0.35 + 0.65 * impactFade);
         const coreW = isDescent ? 2.5 : 7.5 * (0.35 + 0.65 * impactFade);
         const amp = isDescent ? 18 : 26;
@@ -709,7 +711,7 @@ export class V23SpecPreview implements PreviewSkill {
 
     // 6. BODY_RESIDUAL: Crackling arcs clinging to target chest
     if (this.residualGraphics) {
-      const resElapsed = ms - t.residualStartMs;
+      const resElapsed = vMs - t.residualStartMs;
       if (resElapsed >= 0 && resElapsed < t.residualDurationMs) {
         const resFade = 1 - resElapsed / Math.max(1, t.residualDurationMs);
         const g = this.residualGraphics;
@@ -767,7 +769,7 @@ export class V23SpecPreview implements PreviewSkill {
     }
 
     // 8. Dynamic Light Emitters (1/4-res ambient light buffer pass)
-    const activeLights = evaluateLightEmitters(spec.lightEmitters, this.socketPositions, ms, this.lightBuffer);
+    const activeLights = evaluateLightEmitters(spec.lightEmitters, this.socketPositions, vMs, this.lightBuffer);
     const data = this.lightBuffer.data;
     for (let i = 0; i < this.lightSprites.length; i++) {
       const sp = this.lightSprites[i];

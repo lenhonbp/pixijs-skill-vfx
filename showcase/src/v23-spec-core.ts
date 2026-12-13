@@ -309,19 +309,25 @@ export function evaluateCameraDirector(
     out[CameraDirectorField.HitStopActive] = 0;
     return out;
   }
+  const hitStopMs = profile.hit_stop_ms ?? 0;
+  const hitStopActive = hitStopMs > 0 && elapsedMs >= impactMs && elapsedMs < impactMs + hitStopMs ? 1 : 0;
+  out[CameraDirectorField.HitStopMs] = hitStopMs;
+  out[CameraDirectorField.HitStopActive] = hitStopActive;
+
+  const zoomMs = hitStopActive ? impactMs : elapsedMs;
   let zoomPct = 100;
   const timeline = profile.fov_zoom_timeline;
   if (timeline && timeline.length > 0) {
     const first = timeline[0];
     const last = timeline[timeline.length - 1];
-    if (elapsedMs <= first.timeMs) zoomPct = first.zoomPct;
-    else if (elapsedMs >= last.timeMs) zoomPct = last.zoomPct;
+    if (zoomMs <= first.timeMs) zoomPct = first.zoomPct;
+    else if (zoomMs >= last.timeMs) zoomPct = last.zoomPct;
     else {
       for (let i = 0; i < timeline.length - 1; i++) {
         const a = timeline[i], b = timeline[i + 1];
-        if (elapsedMs >= a.timeMs && elapsedMs <= b.timeMs) {
+        if (zoomMs >= a.timeMs && zoomMs <= b.timeMs) {
           const span = b.timeMs - a.timeMs;
-          const t = span > 0 ? applyEasing((elapsedMs - a.timeMs) / span, b.easing) : 1;
+          const t = span > 0 ? applyEasing((zoomMs - a.timeMs) / span, b.easing) : 1;
           zoomPct = a.zoomPct + (b.zoomPct - a.zoomPct) * t;
           break;
         }
@@ -329,11 +335,6 @@ export function evaluateCameraDirector(
     }
   }
   out[CameraDirectorField.ZoomPct] = zoomPct;
-
-  const hitStopMs = profile.hit_stop_ms ?? 0;
-  const hitStopActive = hitStopMs > 0 && elapsedMs >= impactMs && elapsedMs < impactMs + hitStopMs ? 1 : 0;
-  out[CameraDirectorField.HitStopMs] = hitStopMs;
-  out[CameraDirectorField.HitStopActive] = hitStopActive;
 
   let shakeX = 0, shakeY = 0;
   const sv = profile.shake_vector;
