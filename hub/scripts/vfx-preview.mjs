@@ -39,7 +39,15 @@ const args = process.argv.slice(2), opt = k => { const i = args.indexOf(k); retu
 const hasFlag = k => args.includes(k);
 const skill = opt('--skill') ?? 'van-kiem-tram-ma', out = opt('--out') ?? `vfx-${skill}`, gapMs = Number(opt('--gap-ms') ?? 600);
 const outDir = opt('--out-dir') ? resolve(root, opt('--out-dir')) : resolve(root, 'hub/public/media');
-const recordPath = hasFlag('--no-record') ? null : resolve(root, opt('--record') ?? 'hub/src/data/vfx-preview.json');
+const hubRecordPath = resolve(root, 'hub/src/data/vfx-preview.json');
+const hubSkill = existsSync(hubRecordPath) ? JSON.parse(readFileSync(hubRecordPath, 'utf8')).skill : null;
+const recordPath = hasFlag('--no-record')
+  ? null
+  : opt('--record')
+    ? resolve(root, opt('--record'))
+    : (!hubSkill || hubSkill === skill)
+      ? hubRecordPath
+      : join(outDir, `${out}.json`);
 const emitGif = hasFlag('--gif');
 const posterAt = opt('--poster-ms') === undefined ? null : Number(opt('--poster-ms'));
 const aim = Number(opt('--aim') ?? 45);
