@@ -17,6 +17,7 @@ import type { CatalogProduct, ProductDefinition } from './catalog';
 import instancedCatalog from './instanced-catalog.json';
 import stagedCatalog from './staged-catalog.json';
 import type { TramMaPreview } from './tram-ma-preview';
+import type { V23SpecPreview } from './v23-spec-preview';
 import { sampleTramMaCamera } from './tram-ma-camera';
 import { createCatalogView } from './catalog-view';
 import { zip } from './zip';
@@ -106,6 +107,8 @@ interface Entry extends Variant {
   audio?: { metadata: string; stems: HostedFile[]; foley?: HostedFile }; extras?: HostedFile[];
   // How far the effect rises above the target's feet over the cast ([ms, px] keyframes, measured on the eight bakes), how far it reaches
   // below them, and how far it rises above the caster's feet at any time.
+  // Staged V23 SkillSpec v2 preview path relative to fx/.
+  spec?: string;
   stageRange?: number;
   camera?: { above: number[][]; below: number; casterAbove: number };
 }
@@ -114,6 +117,7 @@ const isInstanced = (p: Entry) => p.format === 'lenhon-vfx-instanced';
 // Staged previews (showcase/src/staged-catalog.json): a runtime-composed skill played from same-origin fx/ assets, with no download.
 const stagedPacks = stagedCatalog.packs as Entry[];
 const isStaged = (p: Entry) => p.format === 'lenhon-vfx-staged-preview';
+const isV23Spec = (p: Entry) => isStaged(p) && typeof p.spec === 'string' && p.spec.length > 0;
 const instancedUrl = (p: Entry, file: string) => `${p.base!.replace(/\/+$/, '')}/${p.release}/${file}`;
 // The app root is the folder that holds assets/ and packs/. An effect's own page (`<id>/index.html`) loads the same bundle from one
 // level down, so the root is taken from where the bundle lives, not from the page's URL.
@@ -425,6 +429,7 @@ function showProduct(product: CatalogProduct, play = true) {
   ++request;
   current?.stop(); current = undefined; stopInstanced(); stopSwordAudio(); scene.reset(); loading(false);
   if (product.tier !== 'free' || product.packId !== tramMaId) leaveTramMa();
+  if (product.tier !== 'free' || v23Spec?.id !== product.packId) leaveV23Spec();
   activeProduct = product;
   if (product.tier === 'free') {
     selected = packs.find(p => p.id === product.packId)!;
@@ -486,7 +491,10 @@ function renderSelection() {
   el('product-includes-title').textContent = staged ? 'In this preview' : 'In the download kit';
   showSpec(staged || isInstanced(selected) ? null : selected, variant);
   if (staged) {
-    el('product-includes').replaceChildren(...['Live preview in all eight directions', 'Mastered sound stem (Sound)', 'No download: this skill is preview-only'].map(text => Object.assign(document.createElement('li'), { textContent: text })));
+    const items = isV23Spec(selected)
+      ? ['Live preview in all eight directions', 'Schema-driven V23 SkillSpec v2 runtime', 'No download: this skill is preview-only']
+      : ['Live preview in all eight directions', 'Mastered sound stem (Sound)', 'No download: this skill is preview-only'];
+    el('product-includes').replaceChildren(...items.map(text => Object.assign(document.createElement('li'), { textContent: text })));
     el('product-compatibility').replaceChildren(Object.assign(document.createElement('li'), { textContent: 'PixiJS 8 · source runtime' }));
     catalogView.updateSelection(activeProduct); return;
   }
@@ -512,7 +520,7 @@ async function cast() {
   if (activeProduct.tier !== 'free') return;
   const token = ++request, id = selectedId();
   current?.stop(); current = undefined; stopInstanced(); stopSwordAudio(); scene.reset(); loading(true); unloadOthers(id);
-  if (isStaged(selected)) { releaseInstanced(); return castTramMa(token); }
+  if (isStaged(selected)) { releaseInstanced(); return isV23Spec(selected) ? castV23Spec(token) : castTramMa(token); }
   if (isInstanced(selected)) {
     if (el<HTMLInputElement>('sound').checked) await enableAudio().catch(() => {});
     if (token === request) return castInstanced(token);
@@ -702,9 +710,56 @@ async function castTramMa(token: number) {
     el('status').textContent = 'Could not play. Replay to retry.'; console.warn(error);
   }
 }
+// Schema-driven V23 SkillSpec v2 staged previews: lazy-loaded only when a spec-backed staged entry is chosen.
+let v23Spec: V23SpecPreview | undefined, v23Disposal: Promise<void> | undefined, v23Playing = false;
+function moveV23Camera(fx: V23SpecPreview) {
+  const home = homeShot();
+  const baseZoom = 580 / (home.bottom - home.top);
+  const zoom = baseZoom * (fx.active ? fx.cameraZoom : 1);
+  const cx = home.x + (fx.active ? fx.cameraShakeX : 0);
+  const cy = (home.top + home.bottom) / 2 + (fx.active ? fx.cameraShakeY : 0);
+  camera.x = cx; camera.top = cy - 290 / zoom; camera.bottom = cy + 290 / zoom;
+  app.stage.scale.set(zoom); app.stage.pivot.set(cx, cy); app.stage.position.set(500, 290);
+  scene.backdropEdge.alpha = Math.min(1, Math.max(0, ((camera.bottom - camera.top) / (home.bottom - home.top) - 1) * 5));
+}
+function leaveV23Spec() {
+  v23Playing = false;
+  if (!v23Spec) return;
+  const old = v23Spec; v23Spec = undefined;
+  v23Disposal = old.destroy().catch(error => { console.warn(error); });
+}
+async function v23Instance(entry: Entry) {
+  const { V23SpecPreview } = await import('./v23-spec-preview');
+  await v23Disposal;
+  if (v23Spec && v23Spec.id !== entry.id) { leaveV23Spec(); await v23Disposal; }
+  return v23Spec ??= new V23SpecPreview({ world, under: fxUnder, over: fxOver, caster: from, impact: to, dummy: scene.dummy, loop: el<HTMLInputElement>('loop'), shake: el<HTMLInputElement>('shake') }, entry.id, entry.spec!);
+}
+async function castV23Spec(token: number) {
+  v23Playing = false; v23Spec?.stop();
+  try {
+    const skill = await v23Instance(selected);
+    if (token !== request || !isV23Spec(selected)) return;
+    scene.prepare({ move: 'open', windup: 0, release: skill.descentStartMs });
+    await skill.start(castDirection());
+    if (token !== request) return;
+    loading(false); v23Playing = true;
+    el('status').textContent = 'Playing · ' + sizeLabel();
+  } catch (error) {
+    if (token !== request) return;
+    loading(false); leaveV23Spec(); scene.reset();
+    el('status').textContent = 'Could not play. Replay to retry.'; console.warn(error);
+  }
+}
 const swordPose = swordStagePose();
 const handAnchor = { x: 0, y: 0 }; // the pack's hand_r anchor, reused every frame: the caster's right hand goes there at the release
 app.ticker.add((ticker: any) => {
+  if (v23Spec && isV23Spec(selected)) {
+    const elapsed = v23Spec.tick(performance.now()), frozen = v23Spec.frozen;
+    moveV23Camera(v23Spec);
+    if (v23Playing && !v23Spec.active) { v23Playing = false; el('status').textContent = 'Ready · ' + sizeLabel(); }
+    scene.animate(frozen ? 0 : ticker.deltaMS, undefined, undefined, elapsed < 0 ? undefined : elapsed);
+    return;
+  }
   if (tramMa && isStaged(selected)) {
     const elapsed = tramMa.tick(performance.now()), frozen = tramMa.frozen;
     moveTramMaCamera(elapsed);
@@ -884,8 +939,13 @@ if (activeProduct.tier === 'free' && isStaged(selected)) {
   loading(true);
   const initialToken = ++request;
   try {
-    const skill = await tramMaInstance();
-    await skill.init(castDirection());
+    if (isV23Spec(selected)) {
+      const skill = await v23Instance(selected);
+      await skill.init(castDirection());
+    } else {
+      const skill = await tramMaInstance();
+      await skill.init(castDirection());
+    }
     if (initialToken === request) { loading(false); el('status').textContent = 'Ready · ' + sizeLabel(); }
   } catch (error) {
     if (initialToken === request) { loading(false); el('status').textContent = 'Preview download failed. Tap Replay to retry.'; console.warn(error); }
@@ -914,7 +974,9 @@ if (activeProduct.tier === 'free' && isStaged(selected)) {
     if (initialToken === request) { loading(false); el('status').textContent = 'Pack download failed. Tap Replay to retry.'; }
   }
 } else app.stop();
-(window as any).__showcase = { vfx, app, packs: packs.filter(p => !isInstanced(p) && !isStaged(p)), instancedPacks, stagedPacks, products, from, to, world, scene, animate: scene.animate, cast, setBackground, get current() { return current; }, instanced: () => instancedRun && { id: instancedRun.playback.pack.manifest.id, direction: instancedRun.playback.pack.manifest.direction, frame: instancedRun.playback.frame, ms: instancedRun.ms, sprites: [...fxUnder.children, ...fxOver.children].filter(c => c.visible).length, audio: !!instancedRun.source }, audioState: () => audio?.state, preview: () => tramMa && { id: tramMaId, heading: tramMa.directionDeg, frame: tramMa.frame, active: tramMa.active, frozen: tramMa.frozen, sound: tramMa.soundPlaying }, select(id: string) {
+(window as any).__showcase = { vfx, app, packs: packs.filter(p => !isInstanced(p) && !isStaged(p)), instancedPacks, stagedPacks, products, from, to, world, scene, animate: scene.animate, cast, setBackground, get current() { return current; }, instanced: () => instancedRun && { id: instancedRun.playback.pack.manifest.id, direction: instancedRun.playback.pack.manifest.direction, frame: instancedRun.playback.frame, ms: instancedRun.ms, sprites: [...fxUnder.children, ...fxOver.children].filter(c => c.visible).length, audio: !!instancedRun.source }, audioState: () => audio?.state, preview: () => (v23Spec && isV23Spec(selected))
+  ? { id: v23Spec.id, heading: v23Spec.directionDeg, frame: v23Spec.frame, active: v23Spec.active, frozen: v23Spec.frozen, sound: v23Spec.soundPlaying }
+  : tramMa && { id: tramMaId, heading: tramMa.directionDeg, frame: tramMa.frame, active: tramMa.active, frozen: tramMa.frozen, sound: tramMa.soundPlaying }, select(id: string) {
   const product = products.find(p => p.id === id);
   if (!product) throw new Error('Unknown catalog product: ' + id);
   showProduct(product, false);
@@ -943,7 +1005,7 @@ phone.addEventListener('change', placePreviewControls);
 studioQuery.addEventListener('change', placePreviewControls);
 window.addEventListener('pagehide', event => {
   if (event.persisted) return;
-  leaveTramMa(); releaseInstanced(); resize.disconnect(); vfx.destroy(); stopSwordAudio(); void audio?.close(); app.destroy(true, { children: true });
+  leaveV23Spec(); leaveTramMa(); releaseInstanced(); resize.disconnect(); vfx.destroy(); stopSwordAudio(); void audio?.close(); app.destroy(true, { children: true });
 }, { once: true });
 }
 void startShowcase().catch(error => {

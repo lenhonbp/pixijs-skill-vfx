@@ -28,7 +28,7 @@
 import { chromium } from 'playwright';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join, resolve, sep } from 'node:path';
@@ -36,7 +36,11 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const args = process.argv.slice(2), opt = k => { const i = args.indexOf(k); return i < 0 ? undefined : args[i + 1]; };
+const hasFlag = k => args.includes(k);
 const skill = opt('--skill') ?? 'van-kiem-tram-ma', out = opt('--out') ?? `vfx-${skill}`, gapMs = Number(opt('--gap-ms') ?? 600);
+const outDir = opt('--out-dir') ? resolve(root, opt('--out-dir')) : resolve(root, 'hub/public/media');
+const recordPath = hasFlag('--no-record') ? null : resolve(root, opt('--record') ?? 'hub/src/data/vfx-preview.json');
+const emitGif = hasFlag('--gif');
 const posterAt = opt('--poster-ms') === undefined ? null : Number(opt('--poster-ms'));
 const aim = Number(opt('--aim') ?? 45);
 if (!(Number.isInteger(aim) && aim % 45 === 0 && aim > -180 && aim <= 180)) throw Error(`--aim ${opt('--aim')}: one of the store's eight aims, -135 to 180 in steps of 45`);
@@ -146,7 +150,8 @@ try {
 
 // The stage is 1000 x 580: its centre 1.6:1 crop, scaled to 960 x 600 (the card's frame).
 const cropW = Math.round(canvas.height * W / H / 2) * 2, scale = `crop=${cropW}:${canvas.height},scale=${W}:${H}:flags=lanczos`;
-const media = resolve(root, 'hub/public/media'), files = { mp4: join(media, `${out}.mp4`), webm: join(media, `${out}.webm`), poster: join(media, `${out}.webp`) };
+mkdirSync(outDir, { recursive: true });
+const files = { mp4: join(outDir, `${out}.mp4`), webm: join(outDir, `${out}.webm`), poster: join(outDir, `${out}.webp`), ...(emitGif ? { gif: join(outDir, `${out}.gif`) } : {}) };
 const ff = (...a) => execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...a], { stdio: 'inherit' });
 const seq = ['-framerate', String(SIM_FPS / KEEP), '-i', join(dir, 'f%05d.png'), '-vf', scale];
 // Two passes at the average bitrate that fills 90% of the budget over the clip's length: the rest is room for the container.
@@ -159,6 +164,10 @@ ff(...seq, ...vp9, '-pass', '1', '-f', 'null', '/dev/null');
 ff(...seq, ...vp9, '-pass', '2', files.webm);
 for (const f of [files.mp4, files.webm]) if (readFileSync(f).length > MEDIA_BUDGET) throw Error(`${basename(f)} is ${readFileSync(f).length} B, over the ${MEDIA_BUDGET} B budget`);
 ff('-i', join(dir, 'poster.png'), '-vf', scale, '-c:v', 'libwebp', '-quality', '82', files.poster);
+if (emitGif && files.gif) {
+  const gifFilter = `fps=20,crop=${cropW}:${canvas.height},scale=720:450:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=192:stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=3`;
+  ff('-framerate', String(SIM_FPS / KEEP), '-i', join(dir, 'f%05d.png'), '-lavfi', gifFilter, '-loop', '0', files.gif);
+}
 rmSync(dir, { recursive: true, force: true });
 
 const file = p => { const b = readFileSync(p); return { path: '/media/' + basename(p), bytes: b.length, sha256: sha(b) }; };
@@ -173,7 +182,10 @@ const record = {
   recordedWith: { runtime: version('runtime/package.json'), pixi: version('node_modules/pixi.js/package.json'), browser: `Chromium ${browser.version()} headless, SwiftShader WebGL`,
     stage: `${canvas.width} x ${canvas.height} canvas, centre ${cropW} x ${canvas.height} crop scaled to ${W} x ${H}`, clock: 'Playwright fake clock, ticker stepped at 60 FPS, every second frame kept' },
   date: new Date().toISOString().slice(0, 10),
-  files: { mp4: file(files.mp4), webm: file(files.webm), poster: file(files.poster) },
+  files: { mp4: file(files.mp4), webm: file(files.webm), poster: file(files.poster), ...(emitGif && files.gif ? { gif: file(files.gif) } : {}) },
 };
-writeFileSync(resolve(root, 'hub/src/data/vfx-preview.json'), JSON.stringify(record, null, 2) + '\n');
-console.log(JSON.stringify({ frames, durationMs: record.durationMs, castMs, posterMs: record.posterMs, hitStopMs, hitStopSteps: frozenFrames, kbps, aim, heading, canvas, mp4: record.files.mp4.bytes, webm: record.files.webm.bytes, poster: record.files.poster.bytes }));
+if (recordPath) {
+  mkdirSync(dirname(recordPath), { recursive: true });
+  writeFileSync(recordPath, JSON.stringify(record, null, 2) + '\n');
+}
+console.log(JSON.stringify({ frames, durationMs: record.durationMs, castMs, posterMs: record.posterMs, hitStopMs, hitStopSteps: frozenFrames, kbps, aim, heading, canvas, mp4: record.files.mp4.bytes, webm: record.files.webm.bytes, poster: record.files.poster.bytes, ...(record.files.gif ? { gif: record.files.gif.bytes } : {}) }));

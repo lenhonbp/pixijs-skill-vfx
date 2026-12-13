@@ -150,6 +150,37 @@
         "qa": "https://qa-vfx.vfx-store.pages.dev/",
         "art": "lenhonbp/pixijs-vfx-factory handoff Van-Kiem-Tram-Ma-Factory 29a9f9d"
       }
+    },
+    {
+      "id": "loi-than-giang-the",
+      "name": {
+        "en": "Thunder God's Descent",
+        "vi": "Lôi Thần Giáng Thế"
+      },
+      "element": "loi",
+      "category": "aoe",
+      "format": "lenhon-vfx-staged-preview",
+      "base": "fx",
+      "spec": "loi-than-giang-the/loi-than-giang-the.skill.v2.json",
+      "stageRange": 280,
+      "bytes": 12943,
+      "files": [
+        {
+          "file": "loi-than-giang-the/loi-than-giang-the.skill.v2.json",
+          "bytes": 5415,
+          "sha256": "2b53f31dc35a1dbea01f46f649ceec7c81cee18c1ec3c2dde1901a99159c713c"
+        },
+        {
+          "file": "loi-than-giang-the/loi-than-debris-micro.webp",
+          "bytes": 7528,
+          "sha256": "8ddcaa23e29be44149584e7e8adde458ea59e81921e8d19d19c6841aa44ce9d8"
+        }
+      ],
+      "source": {
+        "repo": "lenhonbp/pixijs-vfx-factory",
+        "branch": "feat/v23-grand-xianxia-vfx-architecture",
+        "commit": "64774c5893556ad955573ff9d68bdce96b2a0852"
+      }
     }
   ],
   "products": [
@@ -160,6 +191,14 @@
       "tier": "free",
       "status": "available",
       "description": "A sword domain gathers over the caster and a single sovereign blade drives down onto the target. The contact holds for 133 ms, a ground wave cracks outward and strikes the bodies beside the target. Live preview in all eight directions, with one mastered sound stem. This preview is not available as a download."
+    },
+    {
+      "id": "loi-than-giang-the",
+      "packId": "loi-than-giang-the",
+      "collectionId": "free-collection",
+      "tier": "free",
+      "status": "available",
+      "description": "V23 SkillSpec v2 pilot preview: ambient telegraph dim, isometric caster magic circle, 16-slice descending lightning pillar, 83.3 ms heavy hit-stop with vertical camera shake, 610 ms body residual arcs, 1/4-res dynamic light emitters, and 96-particle SoA rock debris."
     }
   ]
 }
