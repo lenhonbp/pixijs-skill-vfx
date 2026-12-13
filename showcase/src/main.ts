@@ -110,6 +110,7 @@ interface Entry extends Variant {
   // Staged V23 SkillSpec v2 preview path relative to fx/.
   spec?: string;
   stageRange?: number;
+  sound?: { file: string; bytes: number; sha256: string };
   camera?: { above: number[][]; below: number; casterAbove: number };
 }
 const instancedPacks = instancedCatalog.packs as Entry[];
