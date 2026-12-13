@@ -181,7 +181,7 @@ test('staged previews list exactly the QA assets they play, by size and SHA-256'
   assert.ok(staged.packs.length >= 1);
   assert.deepEqual(staged.products.map(p => p.packId), staged.packs.map(p => p.id));
   // The same filter showcase/staged-fx.ts emits under fx/.
-  const fxFilter = /^(atlas.*\.json|heading-\d{3}\.json|.*\.skill\.v2\.json|.*\.webp|tram-ma-vang-nhe-[a-f0-9]{12}\.wav)$/;
+  const fxFilter = /^(atlas.*\.json|.*\.atlas\.json|heading-\d{3}\.json|.*\.skill\.v2\.json|.*\.webp|[a-z0-9-]+-[a-f0-9]{12}\.wav)$/;
   for (const pack of staged.packs) {
     assert.equal(pack.format, 'lenhon-vfx-staged-preview');
     const dirs = [...new Set(pack.files.map(f => f.file.split('/')[0]))];

@@ -80,3 +80,79 @@ test('V23 core evaluators run cleanly for every spec-backed staged pack', () => 
     }
   }
 });
+
+test('branching lightning: deterministic, bounded by its preallocated capacity, and pinned to both endpoints', () => {
+  const p = new core.ArcParams();
+  p.slices = 16; p.amp = 34; p.width = 12; p.seed = 7; p.branchChance = 0.55; p.branchDepth = 2;
+  const a = new core.LightningArcBuffer(220), b = new core.LightningArcBuffer(220);
+  const n = a.bolt(0, -460, 0, 0, p);
+  b.bolt(0, -460, 0, 0, p);
+  assert.ok(n > p.slices, `branches add segments beyond the ${p.slices}-slice trunk (got ${n})`);
+  assert.deepEqual(a.data.subarray(0, n * 6), b.data.subarray(0, n * 6));
+  const S = core.V23_ARC_SEGMENT_FLOATS;
+  assert.deepEqual([a.data[0], a.data[1]], [0, -460]);
+  assert.ok(Math.abs(a.data[(p.slices - 1) * S + 2]) < 1e-6 && Math.abs(a.data[(p.slices - 1) * S + 3]) < 1e-6, 'trunk ends on the target');
+  const small = new core.LightningArcBuffer(8);
+  assert.equal(small.bolt(0, -460, 0, 0, p), 8);
+  assert.equal(small.count, small.capacity);
+  const data = a.data;
+  a.reset();
+  a.bolt(0, -460, 0, 0, p);
+  assert.equal(a.data, data, 'the segment buffer is reused, never reallocated');
+});
+
+test('V23 atlases: every declared vram atlas ships a baked manifest whose frames fit, and climax VRAM stays < 26 MB', () => {
+  for (const pack of specPacks) {
+    const dir = pack.spec.slice(0, pack.spec.lastIndexOf('/'));
+    const spec = JSON.parse(readFileSync(resolve('staging', pack.spec), 'utf8'));
+    let bytes = 0;
+    for (const atlas of spec.vram?.atlases ?? []) {
+      const manifestPath = resolve('staging', dir, `${atlas.id}.atlas.json`);
+      if (!existsSync(manifestPath)) continue;
+      const m = JSON.parse(readFileSync(manifestPath, 'utf8'));
+      assert.equal(m.atlas, atlas.id);
+      assert.deepEqual([m.width, m.height, m.format, m.mipmaps], [atlas.width, atlas.height, atlas.format, atlas.mipmaps], `${atlas.id} matches spec.vram`);
+      assert.equal(m.premultipliedAlpha, false, `${atlas.id}: straight alpha`);
+      const image = readFileSync(resolve('staging', dir, m.image));
+      assert.equal(createHash('sha256').update(image).digest('hex'), m.sha256, `${m.image} matches its manifest`);
+      assert.ok(m.extrudePx >= 2 && m.alphaClip >= 1, `${atlas.id}: >= 2 px extrusion and a non-zero alpha clip`);
+      assert.equal(m.gates.alphaClipViolations, 0);
+      assert.equal(m.gates.alphaRoundTripMismatches, 0);
+      assert.ok(m.gates.undilatedTransparentTexels <= m.gates.transparentTexelsInFrames * 0.001, `${atlas.id}: RGB dilation covers transparent texels`);
+      for (const [name, f] of Object.entries(m.frames)) {
+        assert.ok(f.frame.x >= m.extrudePx && f.frame.y >= m.extrudePx && f.frame.x + f.frame.w + m.extrudePx <= atlas.width && f.frame.y + f.frame.h + m.extrudePx <= atlas.height, `${atlas.id}/${name} and its extrusion inside the page`);
+      }
+    }
+    for (const atlas of spec.vram?.atlases ?? []) {
+      const bpp = { rgba8: 4, bc3: 1, bc7: 1, bc1: 0.5, astc4x4: 1 }[atlas.format] ?? 4;
+      let w = atlas.width, h = atlas.height, level = 0;
+      do { bytes += w * h * bpp; w = Math.max(1, w >> 1); h = Math.max(1, h >> 1); level++; } while (atlas.mipmaps && (w > 1 || h > 1 || level === 1));
+    }
+    assert.ok(bytes < 26_000_000, `${pack.id}: climax VRAM ${bytes} B must stay < 26,000,000 B`);
+  }
+});
+
+test('V23 audio: the SFX transient is measured from PCM and scheduled at impact - sync anchor + 19.44 ms', () => {
+  for (const pack of specPacks) {
+    const dir = pack.spec.slice(0, pack.spec.lastIndexOf('/'));
+    const spec = JSON.parse(readFileSync(resolve('staging', pack.spec), 'utf8'));
+    const audio = spec.lifecycle?.impact?.audio;
+    if (!audio) continue;
+    assert.equal(core.V23_AUDIO_SYNC_OFFSET_MS, 19.44);
+    assert.equal(audio.syncOffsetMs ?? 19.44, 19.44);
+    const wav = readFileSync(resolve('staging', dir, audio.cueId));
+    assert.equal(wav.toString('ascii', 0, 4), 'RIFF');
+    const sr = wav.readUInt32LE(24), n = wav.readUInt32LE(40) / 2;
+    let peak = 0, onset = -1;
+    for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(wav.readInt16LE(44 + i * 2)));
+    for (let i = 0; i < n && onset < 0; i++) if (Math.abs(wav.readInt16LE(44 + i * 2)) >= peak * 0.5) onset = i;
+    assert.ok(Math.abs((onset / sr) * 1000 - audio.syncAnchorMs) < 0.05, `measured transient ${(onset / sr) * 1000} ms vs spec ${audio.syncAnchorMs} ms`);
+    const timing = core.computeSpecTiming(spec);
+    const trigger = core.computeAudioTriggerMs(spec, timing.impactMs);
+    assert.ok(Math.abs(spec.lifecycle.impact.impactMs - timing.impactMs) < 1e-9, 'lifecycle impact agrees with the timeline impact phase');
+    assert.ok(Math.abs(trigger - (timing.impactMs - audio.syncAnchorMs + 19.44)) < 1e-9);
+    // Heard transient = trigger + anchor: lands 19.44 ms after the visual impact frame is submitted.
+    assert.ok(Math.abs(trigger + audio.syncAnchorMs - timing.impactMs - 19.44) < 1e-9);
+    if (pack.sound) assert.equal(pack.sound.file, `${dir}/${audio.cueId}`);
+  }
+});

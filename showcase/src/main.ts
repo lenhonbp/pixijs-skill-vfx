@@ -738,13 +738,15 @@ async function v23Instance(entry: Entry) {
 async function castV23Spec(token: number) {
   v23Playing = false; v23Spec?.stop();
   try {
+    const sound = el<HTMLInputElement>('sound').checked && !!selected.sound;
+    if (sound) await enableAudio().catch(() => {});
     const skill = await v23Instance(selected);
     if (token !== request || !isV23Spec(selected)) return;
     scene.prepare({ move: 'open', windup: 0, release: skill.descentStartMs });
-    await skill.start(castDirection());
+    await skill.start(castDirection(), sound ? audio : undefined);
     if (token !== request) return;
     loading(false); v23Playing = true;
-    el('status').textContent = 'Playing · ' + sizeLabel();
+    el('status').textContent = 'Playing · ' + sizeLabel() + (sound && !skill.soundPlaying ? ' · Sound unavailable' : '');
   } catch (error) {
     if (token !== request) return;
     loading(false); leaveV23Spec(); scene.reset();

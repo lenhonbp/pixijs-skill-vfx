@@ -111,6 +111,31 @@ export interface SkillSpecV2 {
   lightEmitters?: LightEmitterSpec[];
   sockets?: Partial<Record<StandardSocketName, string>>;
   proceduralDebris?: ProceduralDebrisSpec;
+  lifecycle?: SpecLifecycle;
+}
+
+/** Subset of the factory four-phase lifecycle the preview reads: the impact beat and its SFX sync anchor. */
+export interface SpecLifecycle {
+  fps?: number;
+  impact: {
+    impactFrame: number;
+    impactMs?: number;
+    hitStopMs?: number;
+    audio?: { syncAnchorMs: number; syncOffsetMs?: number; cueId?: string };
+  };
+}
+
+/** A15 WebKit audio sync offset (factory FOUR_PHASE_AUDIO_SYNC_OFFSET_MS). */
+export const V23_AUDIO_SYNC_OFFSET_MS = 19.44;
+
+/** trigger_audio_timestamp = visual_event_time_ms - sfx.sync_anchor_ms + syncOffsetMs (default 19.44 ms). */
+export function computeAudioTriggerMs(spec: SkillSpecV2, fallbackImpactMs: number): number | undefined {
+  const impact = spec.lifecycle?.impact;
+  const audio = impact?.audio;
+  if (!impact || !audio) return undefined;
+  const fps = spec.lifecycle?.fps ?? 60;
+  const visualMs = impact.impactMs ?? (Number.isFinite(impact.impactFrame) ? (impact.impactFrame * 1000) / fps : fallbackImpactMs);
+  return visualMs - audio.syncAnchorMs + (audio.syncOffsetMs ?? V23_AUDIO_SYNC_OFFSET_MS);
 }
 
 export interface SpecTiming {
@@ -189,6 +214,22 @@ export class IsoDepthSandwichPool {
     this.freeStack = new Uint32Array(capacity);
     this.freeTop = capacity;
     for (let i = 0; i < capacity; i++) this.freeStack[i] = capacity - 1 - i;
+  }
+
+  /** {@link acquire} at the (x, y) pair `positions[offset]`: integer arguments only, so per-frame calls box nothing. */
+  acquireAt(positions: Float32Array, offset: number, worldZ: number, slotRank: number): number {
+    if (this.freeTop === 0) return -1;
+    const worldX = positions[offset], worldY = positions[offset + 1];
+    const idx = this.freeStack[--this.freeTop];
+    this.posX[idx] = worldX;
+    this.posY[idx] = worldY;
+    this.posZ[idx] = worldZ;
+    this.slotRank[idx] = slotRank;
+    this.alpha[idx] = 1;
+    this.active[idx] = 1;
+    this.sortKey[idx] = isoDepthSortKey(worldX, worldY, slotRank, this.tileWidth, this.tileHeight);
+    this.sortedIndices[this.activeCount++] = idx;
+    return idx;
   }
 
   acquire(worldX: number, worldY: number, worldZ: number, slotRank: number): number {
@@ -272,26 +313,34 @@ export function createCameraDirectorState(): Float32Array {
   return out;
 }
 
+const easingScratch = new Float64Array(1);
+
 export function applyEasing(t: number, easing: EasingName | undefined): number {
+  easingScratch[0] = t;
+  applyEasingIo(easingScratch, easing);
+  return easingScratch[0];
+}
+
+/** {@link applyEasing} in place on io[0]: per-frame callers pass and receive no boxed double. */
+export function applyEasingIo(io: Float64Array, easing: EasingName | undefined): void {
+  const t = io[0];
   const u = t <= 0 ? 0 : t >= 1 ? 1 : t;
   switch (easing) {
-    case 'easeIn': return u * u;
-    case 'easeOut': return 1 - (1 - u) * (1 - u);
-    case 'easeInOut': return u < 0.5 ? 2 * u * u : 1 - 2 * (1 - u) * (1 - u);
-    case 'easeInCubic': return u * u * u;
-    case 'easeOutCubic': { const k = 1 - u; return 1 - k * k * k; }
-    case 'easeOutBack': { const c1 = 1.70158; const c3 = c1 + 1; const k = u - 1; return 1 + c3 * k * k * k + c1 * k * k; }
-    case 'steps': return u < 1 ? 0 : 1;
-    default: return u;
+    case 'easeIn': io[0] = u * u; break;
+    case 'easeOut': io[0] = 1 - (1 - u) * (1 - u); break;
+    case 'easeInOut': io[0] = u < 0.5 ? 2 * u * u : 1 - 2 * (1 - u) * (1 - u); break;
+    case 'easeInCubic': io[0] = u * u * u; break;
+    case 'easeOutCubic': { const k = 1 - u; io[0] = 1 - k * k * k; break; }
+    case 'easeOutBack': { const c1 = 1.70158; const c3 = c1 + 1; const k = u - 1; io[0] = 1 + c3 * k * k * k + c1 * k * k; break; }
+    case 'steps': io[0] = u < 1 ? 0 : 1; break;
+    default: io[0] = u;
   }
 }
 
-function evalDecay(u: number, decay: 'linear' | 'quadratic' | 'exponential' | undefined): number {
-  const inv = 1 - (u <= 0 ? 0 : u >= 1 ? 1 : u);
-  if (decay === 'linear') return inv;
-  if (decay === 'exponential') return Math.exp(-4.5 * u) * (u < 1 ? 1 : 0);
-  return inv * inv;
-}
+/** Inputs of {@link evaluateCameraDirectorFrame}: [elapsedMs, impactMs, trajectoryAngleRad]. */
+export const CAMERA_CLOCK_FLOATS = 3 as const;
+const cameraClockScratch = new Float64Array(CAMERA_CLOCK_FLOATS);
+const cameraEaseScratch = new Float64Array(1);
 
 export function evaluateCameraDirector(
   profile: CameraProfile | undefined,
@@ -300,6 +349,18 @@ export function evaluateCameraDirector(
   trajectoryAngleRad: number,
   out: Float32Array,
 ): Float32Array {
+  cameraClockScratch[0] = elapsedMs;
+  cameraClockScratch[1] = impactMs;
+  cameraClockScratch[2] = trajectoryAngleRad;
+  return evaluateCameraDirectorFrame(profile, cameraClockScratch, out);
+}
+
+/**
+ * Per-frame form of {@link evaluateCameraDirector}: its doubles arrive in a typed array, so a caller's optimized code
+ * passes no boxed number across the (not inlined) call.
+ */
+export function evaluateCameraDirectorFrame(profile: CameraProfile | undefined, clock: Float64Array, out: Float32Array): Float32Array {
+  const elapsedMs = clock[0], impactMs = clock[1], trajectoryAngleRad = clock[2];
   if (!profile) {
     out[CameraDirectorField.ZoomPct] = 100;
     out[CameraDirectorField.ShakeOffsetX] = 0;
@@ -315,26 +376,30 @@ export function evaluateCameraDirector(
   out[CameraDirectorField.HitStopActive] = hitStopActive;
 
   const zoomMs = hitStopActive ? impactMs : elapsedMs;
-  let zoomPct = 100;
+  out[CameraDirectorField.ZoomPct] = 100; // each branch writes the slot: a merged local would box the eased value
   const timeline = profile.fov_zoom_timeline;
   if (timeline && timeline.length > 0) {
     const first = timeline[0];
     const last = timeline[timeline.length - 1];
-    if (zoomMs <= first.timeMs) zoomPct = first.zoomPct;
-    else if (zoomMs >= last.timeMs) zoomPct = last.zoomPct;
+    if (zoomMs <= first.timeMs) out[CameraDirectorField.ZoomPct] = first.zoomPct;
+    else if (zoomMs >= last.timeMs) out[CameraDirectorField.ZoomPct] = last.zoomPct;
     else {
       for (let i = 0; i < timeline.length - 1; i++) {
         const a = timeline[i], b = timeline[i + 1];
         if (zoomMs >= a.timeMs && zoomMs <= b.timeMs) {
           const span = b.timeMs - a.timeMs;
-          const t = span > 0 ? applyEasing((zoomMs - a.timeMs) / span, b.easing) : 1;
-          zoomPct = a.zoomPct + (b.zoomPct - a.zoomPct) * t;
+          let t = 1;
+          if (span > 0) {
+            cameraEaseScratch[0] = (zoomMs - a.timeMs) / span;
+            applyEasingIo(cameraEaseScratch, b.easing);
+            t = cameraEaseScratch[0];
+          }
+          out[CameraDirectorField.ZoomPct] = a.zoomPct + (b.zoomPct - a.zoomPct) * t;
           break;
         }
       }
     }
   }
-  out[CameraDirectorField.ZoomPct] = zoomPct;
 
   let shakeX = 0, shakeY = 0;
   const sv = profile.shake_vector;
@@ -342,7 +407,9 @@ export function evaluateCameraDirector(
     const shakeElapsed = elapsedMs - (impactMs + hitStopMs);
     if (shakeElapsed >= 0 && shakeElapsed < sv.durationMs) {
       const u = shakeElapsed / sv.durationMs;
-      const env = evalDecay(u, sv.decay) * sv.intensityPx;
+      const inv = 1 - (u <= 0 ? 0 : u >= 1 ? 1 : u);
+      const decay = sv.decay === 'linear' ? inv : sv.decay === 'exponential' ? Math.exp(-4.5 * u) * (u < 1 ? 1 : 0) : inv * inv;
+      const env = decay * sv.intensityPx;
       const freq = sv.frequencyHz ?? 32;
       const phase = (shakeElapsed * 0.001) * freq * Math.PI * 2;
       if (sv.pattern === 'vertical') {
@@ -351,12 +418,12 @@ export function evaluateCameraDirector(
       } else if (sv.pattern === 'trajectory') {
         const cosA = Math.cos(trajectoryAngleRad), sinA = Math.sin(trajectoryAngleRad);
         const osc = Math.sin(phase) * env;
-        const mag = Math.hypot(sv.x, sv.y) || 1;
+        const mag = Math.sqrt(sv.x * sv.x + sv.y * sv.y) || 1;
         const lx = (sv.x / mag) * osc, ly = (sv.y / mag) * osc;
         shakeX = lx * cosA - ly * sinA;
         shakeY = lx * sinA + ly * cosA;
       } else {
-        const mag = Math.hypot(sv.x, sv.y) || 1;
+        const mag = Math.sqrt(sv.x * sv.x + sv.y * sv.y) || 1;
         shakeX = Math.sin(phase) * (sv.x / mag) * env;
         shakeY = Math.cos(phase * 1.37) * (sv.y / mag) * env;
       }
@@ -414,16 +481,7 @@ export class DynamicLightBuffer {
   }
 }
 
-function evalLightDecay(u: number, decay: LightDecayCurve): number {
-  const clamped = u <= 0 ? 0 : u >= 1 ? 1 : u;
-  const inv = 1 - clamped;
-  switch (decay) {
-    case 'linear': return inv;
-    case 'quadratic': return inv * inv;
-    case 'exponential': return Math.exp(-4 * clamped) * (clamped < 1 ? 1 : 0);
-    case 'pulse': return Math.sin(clamped * Math.PI);
-  }
-}
+const lightClockScratch = new Float64Array(1);
 
 export function evaluateLightEmitters(
   lights: readonly LightEmitterSpec[] | undefined,
@@ -431,6 +489,18 @@ export function evaluateLightEmitters(
   elapsedMs: number,
   outBuffer: DynamicLightBuffer,
 ): number {
+  lightClockScratch[0] = elapsedMs;
+  return evaluateLightEmittersFrame(lights, socketPositions, lightClockScratch, outBuffer);
+}
+
+/** Per-frame form of {@link evaluateLightEmitters} with elapsedMs in clock[0] (no boxed argument). */
+export function evaluateLightEmittersFrame(
+  lights: readonly LightEmitterSpec[] | undefined,
+  socketPositions: Float32Array,
+  clock: Float64Array,
+  outBuffer: DynamicLightBuffer,
+): number {
+  const elapsedMs = clock[0];
   if (!lights || lights.length === 0) {
     outBuffer.activeCount = 0;
     return 0;
@@ -443,10 +513,18 @@ export function evaluateLightEmitters(
     const localMs = elapsedMs - light.startMs;
     if (localMs < 0 || localMs >= light.durationMs) continue;
     const u = localMs / light.durationMs;
-    const intensity = light.intensity * evalLightDecay(u, light.decay);
-    if (intensity <= 0) continue;
-    const sIdx = socketToIndex(light.socket) * 3;
+    const c = u <= 0 ? 0 : u >= 1 ? 1 : u;
     const base = count * V23_LIGHT_STRIDE_FLOATS;
+    // The decay curve is written straight into the slot (a decay helper call would box its argument and result).
+    switch (light.decay) {
+      case 'linear': data[base + 7] = light.intensity * (1 - c); break;
+      case 'quadratic': data[base + 7] = light.intensity * (1 - c) * (1 - c); break;
+      case 'exponential': data[base + 7] = c < 1 ? light.intensity * Math.exp(-4 * c) : 0; break;
+      case 'pulse': data[base + 7] = light.intensity * Math.sin(c * Math.PI); break;
+      default: data[base + 7] = 0;
+    }
+    if (!(data[base + 7] > 0)) continue;
+    const sIdx = socketToIndex(light.socket) * 3;
     data[base] = socketPositions[sIdx];
     data[base + 1] = socketPositions[sIdx + 1];
     data[base + 2] = socketPositions[sIdx + 2];
@@ -454,7 +532,6 @@ export function evaluateLightEmitters(
     data[base + 4] = light.color[0];
     data[base + 5] = light.color[1];
     data[base + 6] = light.color[2];
-    data[base + 7] = intensity;
     count++;
   }
   outBuffer.activeCount = count;
@@ -485,6 +562,12 @@ export class ProceduralDebrisPool {
   readonly uvTileIndex: Uint16Array;
   readonly uvTileCount: number;
   activeCount = 0;
+  /** dtMs for {@link stepClock}: a typed slot, so the per-frame call passes no boxed double. */
+  readonly clock = new Float64Array(1);
+  private readonly fields: Float32Array[];
+  private burst: Float32Array[] = [];
+  private burstTiles?: Uint16Array;
+  private burstCount = 0;
 
   constructor(spec: ProceduralDebrisSpec, yCompression: number = V23_ISO_GROUND_SQUASH) {
     const cap = spec.maxParticles;
@@ -510,6 +593,32 @@ export class ProceduralDebrisPool {
     this.screenY = new Float32Array(cap);
     this.uvTileIndex = new Uint16Array(cap);
     this.uvTileCount = Math.max(1, spec.uvTiles.length);
+    this.fields = [this.posX, this.posY, this.posZ, this.velX, this.velY, this.velZ, this.rot, this.angVel, this.scale,
+      this.ageMs, this.lifeMs, this.alpha, this.screenX, this.screenY];
+  }
+
+  /** Snapshots the live particles as the burst template {@link restoreBurst} replays (call at load, off the hot path). */
+  captureBurst(): void {
+    this.burst = this.fields.map(f => f.slice());
+    this.burstTiles = this.uvTileIndex.slice();
+    this.burstCount = this.activeCount;
+  }
+
+  /**
+   * Respawns the captured burst with builtin typed-array copies: a deterministic burst spawned per cast would run as
+   * cold code, which boxes every double it moves.
+   */
+  restoreBurst(): number {
+    if (!this.burstTiles) return 0;
+    for (let k = 0; k < this.fields.length; k++) this.fields[k].set(this.burst[k]);
+    this.uvTileIndex.set(this.burstTiles);
+    this.activeCount = this.burstCount;
+    return this.activeCount;
+  }
+
+  /** {@link step} with dtMs read from {@link clock}[0]. */
+  stepClock(): number {
+    return this.step(this.clock[0]);
   }
 
   spawn(x: number, y: number, z: number, vx: number, vy: number, vz: number, rot: number, angVel: number, scale: number, lifeMs: number, uvTileIndex: number): number {
@@ -638,4 +747,130 @@ export function computeSpecTiming(spec: SkillSpecV2): SpecTiming {
     residualStartMs,
     residualDurationMs,
   };
+}
+
+// --- Branching lightning arcs (zero-GC) ---------------------------------------------------------------------------
+// Deterministic jagged bolts with breadth-first branching, written into a preallocated segment buffer that sprite pools
+// read back. No arrays, closures or recursion per call: branches go through a fixed typed-array job queue.
+export const V23_ARC_SEGMENT_FLOATS = 6 as const; // x0, y0, x1, y1, width, alpha
+const ARC_JOB_FLOATS = 11; // x0, y0, x1, y1, slices, amp, width, alpha, depth, seed, freeEnd
+
+export function arcHash(n: number): number {
+  const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453;
+  return s - Math.floor(s);
+}
+
+/** Mutable bolt parameters; allocate once per caller and overwrite fields per call. */
+export class ArcParams {
+  slices = 12;
+  /** Max perpendicular displacement in px for the full-length bolt; branches scale it by their relative length. */
+  amp = 20;
+  width = 6;
+  alpha = 1;
+  seed = 1;
+  /** Probability that a slice of a bolt spawns a branch. */
+  branchChance = 0.35;
+  /** Levels of sub-branching below the primary bolt. */
+  branchDepth = 2;
+  /** Branch length as a fraction of the remaining parent length: min + hash * range. */
+  branchLenMin = 0.3;
+  branchLenRange = 0.45;
+  /** Branch deviation from the parent heading in radians: min + hash * range. */
+  branchAngleMin = 0.3;
+  branchAngleRange = 0.65;
+  /** Width / alpha multipliers per branch level. */
+  branchWidthScale = 0.55;
+  branchAlphaScale = 0.78;
+  /** Width taper from root to tip (0 = constant, 1 = tapers to zero). */
+  taper = 0.45;
+  /** Primary bolt end is free (ground-crawling arcs) instead of pinned to (x1, y1). */
+  freeEnd = false;
+  /** Vertical scale applied to branch headings (isometric ground squash for ground arcs; 1 for sky bolts). */
+  branchSquash = 1;
+  /** Bolt endpoints [x0, y0, x1, y1] for {@link LightningArcBuffer.boltFromParams}. */
+  readonly ends = new Float64Array(4);
+}
+
+export class LightningArcBuffer {
+  readonly data: Float32Array;
+  readonly capacity: number;
+  count = 0;
+  private readonly jobs: Float32Array;
+  private readonly jobCapacity: number;
+
+  constructor(capacity: number, jobCapacity = 96) {
+    this.capacity = capacity;
+    this.data = new Float32Array(capacity * V23_ARC_SEGMENT_FLOATS);
+    this.jobCapacity = jobCapacity;
+    this.jobs = new Float32Array(jobCapacity * ARC_JOB_FLOATS);
+  }
+
+  private jobTail = 0;
+
+  reset() { this.count = 0; }
+
+  private enqueue(ax: number, ay: number, bx: number, by: number, slices: number, amp: number, width: number, alpha: number, depth: number, seed: number, freeEnd: number) {
+    if (this.jobTail >= this.jobCapacity) return;
+    const J = this.jobs;
+    const o = this.jobTail++ * ARC_JOB_FLOATS;
+    J[o] = ax; J[o + 1] = ay; J[o + 2] = bx; J[o + 3] = by; J[o + 4] = slices; J[o + 5] = amp;
+    J[o + 6] = width; J[o + 7] = alpha; J[o + 8] = depth; J[o + 9] = seed; J[o + 10] = freeEnd;
+  }
+
+  push(x0: number, y0: number, x1: number, y1: number, width: number, alpha: number): boolean {
+    if (this.count >= this.capacity) return false;
+    const b = this.count++ * V23_ARC_SEGMENT_FLOATS;
+    const d = this.data;
+    d[b] = x0; d[b + 1] = y0; d[b + 2] = x1; d[b + 3] = y1; d[b + 4] = width; d[b + 5] = alpha;
+    return true;
+  }
+
+  /** Appends a branching bolt from (x0, y0) toward (x1, y1). Returns the number of segments written. */
+  bolt(x0: number, y0: number, x1: number, y1: number, p: ArcParams): number {
+    const e = p.ends;
+    e[0] = x0; e[1] = y0; e[2] = x1; e[3] = y1;
+    return this.boltFromParams(p);
+  }
+
+  /** {@link bolt} with its endpoints read from `p.ends`, so per-frame callers pass no boxed double. */
+  boltFromParams(p: ArcParams): number {
+    const e = p.ends;
+    const x0 = e[0], y0 = e[1], x1 = e[2], y1 = e[3];
+    const before = this.count;
+    const J = this.jobs;
+    let head = 0;
+    this.jobTail = 0;
+    const rootLen = Math.sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)) || 1;
+    this.enqueue(x0, y0, x1, y1, Math.max(1, p.slices | 0), p.amp, p.width, p.alpha, p.branchDepth, p.seed, p.freeEnd ? 1 : 0);
+    while (head < this.jobTail && this.count < this.capacity) {
+      const o = head++ * ARC_JOB_FLOATS;
+      const ax = J[o], ay = J[o + 1], bx = J[o + 2], by = J[o + 3];
+      const slices = J[o + 4], amp = J[o + 5], width = J[o + 6], alpha = J[o + 7], depth = J[o + 8], seed = J[o + 9], free = J[o + 10] === 1;
+      const dx = bx - ax, dy = by - ay;
+      const len = Math.sqrt(dx * dx + dy * dy) || 1;
+      const nx = -dy / len, ny = dx / len;
+      const heading = Math.atan2(dy, dx);
+      let px = ax, py = ay;
+      for (let s = 1; s <= slices; s++) {
+        const f = s / slices;
+        const env = free ? Math.sqrt(f) : s === slices ? 0 : Math.sin(f * Math.PI);
+        const off = (arcHash(seed * 1.31 + s * 7.17) - 0.5) * 2 * amp * env;
+        const qx = ax + dx * f + nx * off;
+        const qy = ay + dy * f + ny * off;
+        const w = width * (1 - p.taper * f);
+        if (!this.push(px, py, qx, qy, w, alpha * (free ? 1 - 0.6 * f : 1))) break;
+        if (depth > 0 && s < slices && arcHash(seed * 2.71 + s * 3.33) < p.branchChance) {
+          const side = arcHash(seed * 5.13 + s * 1.97) < 0.5 ? -1 : 1;
+          const ang = heading + side * (p.branchAngleMin + arcHash(seed * 3.7 + s * 9.1) * p.branchAngleRange);
+          const bl = len * (1 - f) * (p.branchLenMin + arcHash(seed * 4.3 + s * 2.9) * p.branchLenRange);
+          const ex = qx + Math.cos(ang) * bl;
+          const ey = qy + Math.sin(ang) * bl * p.branchSquash;
+          const bs = Math.max(2, Math.round(p.slices * (bl / rootLen) + 1));
+          this.enqueue(qx, qy, ex, ey, bs, p.amp * (bl / rootLen) * 1.4, w * p.branchWidthScale, alpha * p.branchAlphaScale, depth - 1, seed * 1.618 + s * 13.7, 1);
+        }
+        px = qx; py = qy;
+      }
+    }
+    return this.count - before;
+  }
 }

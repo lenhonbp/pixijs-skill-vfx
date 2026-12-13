@@ -163,17 +163,45 @@
       "base": "fx",
       "spec": "loi-than-giang-the/loi-than-giang-the.skill.v2.json",
       "stageRange": 280,
-      "bytes": 12943,
+      "bytes": 600484,
+      "sound": {
+        "file": "loi-than-giang-the/thunder-strike-87bf57f404fa.wav",
+        "metadata": "staging/loi-than-giang-the/thunder-strike.json",
+        "sha256": "87bf57f404faf21cc53e61242bc600bcd67b8d5128d1b823d7bd3ad53db2cf5b",
+        "bytes": 140844,
+        "sampleRate": 32000,
+        "loopGapMs": 600
+      },
       "files": [
         {
           "file": "loi-than-giang-the/loi-than-giang-the.skill.v2.json",
-          "bytes": 5415,
-          "sha256": "2b53f31dc35a1dbea01f46f649ceec7c81cee18c1ec3c2dde1901a99159c713c"
+          "bytes": 8868,
+          "sha256": "f565b147c51add5c319910b4a2d1953baf965817175838adae99da7a405e17ad"
+        },
+        {
+          "file": "loi-than-giang-the/loi-than-debris-micro.atlas.json",
+          "bytes": 5168,
+          "sha256": "24cd161cb2765bda420a83b463098b5b6b34992a870e9b5e7da68890743c109e"
         },
         {
           "file": "loi-than-giang-the/loi-than-debris-micro.webp",
-          "bytes": 7528,
-          "sha256": "8ddcaa23e29be44149584e7e8adde458ea59e81921e8d19d19c6841aa44ce9d8"
+          "bytes": 14626,
+          "sha256": "5e0714a26a9ab2d84468a1e92d9fcdb31c633276558dfab034570f7159403bf9"
+        },
+        {
+          "file": "loi-than-giang-the/loi-than-main-atlas.atlas.json",
+          "bytes": 4404,
+          "sha256": "3e5d6e5b7a62f160d2033828b37dcf1ca84e03ae4315fc095e6ff4b6fc26b3b7"
+        },
+        {
+          "file": "loi-than-giang-the/loi-than-main-atlas.webp",
+          "bytes": 426574,
+          "sha256": "477d27b4ee9dd1a657d4d51cbb3f07e6b1cad87643577fa259373aed3a9b3f04"
+        },
+        {
+          "file": "loi-than-giang-the/thunder-strike-87bf57f404fa.wav",
+          "bytes": 140844,
+          "sha256": "87bf57f404faf21cc53e61242bc600bcd67b8d5128d1b823d7bd3ad53db2cf5b"
         }
       ],
       "source": {
