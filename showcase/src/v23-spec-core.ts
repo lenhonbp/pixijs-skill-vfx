@@ -624,8 +624,8 @@ export function computeSpecTiming(spec: SkillSpecV2): SpecTiming {
   const telegraphEndMs = phases[0] ? phases[0].startMs + phases[0].durationMs : descentStartMs;
   const residualSlot = spec.depthSandwich?.slots.find(s => s.slot === 'BODY_RESIDUAL');
   const residualPhase = resolvedImpactIdx + 1 < phases.length ? phases[resolvedImpactIdx + 1] : undefined;
-  const residualStartMs = impactMs + hitStopMs;
-  const residualDurationMs = residualSlot?.residualDurationMs ?? residualPhase?.durationMs ?? Math.max(0, totalDurationMs - residualStartMs);
+  const residualStartMs = residualPhase ? residualPhase.startMs : impactMs + hitStopMs;
+  const residualDurationMs = residualPhase?.durationMs ?? residualSlot?.residualDurationMs ?? Math.max(0, totalDurationMs - residualStartMs);
 
   return {
     totalDurationMs: Math.max(1, totalDurationMs),
