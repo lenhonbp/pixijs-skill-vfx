@@ -285,6 +285,7 @@ export class V23SpecPreview implements PreviewSkill {
   private audioCtx?: AudioContext;
   private audioData?: AudioBuffer;
   private source?: AudioBufferSourceNode;
+  private tailSource?: AudioBufferSourceNode;
   private audioTriggerMs = 0;
   private outputDelayS = 0;
 
@@ -519,14 +520,33 @@ export class V23SpecPreview implements PreviewSkill {
   }
 
   /** Schedules the impact cue for a cast whose visual clock currently reads cycleMs (negative before it starts). */
-  private scheduleCue(cycleMs: number) {
-    this.stopAudio();
+  private scheduleCue(cycleMs: number, letRing = false) {
+    if (!letRing) {
+      this.stopAudio();
+    } else if (this.source) {
+      this.stopNode(this.tailSource);
+      this.tailSource = this.source;
+      this.source = undefined;
+    }
     const ctx = this.audioCtx, buffer = this.audioData;
     if (!ctx || !buffer || ctx.state !== 'running') return;
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     source.connect(ctx.destination);
     const at = ctx.currentTime + (this.audioTriggerMs - cycleMs) / 1000 - this.outputDelayS;
+    if (this.tailSource) {
+      const tail = this.tailSource;
+      if (at > ctx.currentTime) {
+        try { tail.stop(at); } catch {}
+        tail.onended = () => {
+          tail.disconnect();
+          if (this.tailSource === tail) this.tailSource = undefined;
+        };
+      } else {
+        this.stopNode(tail);
+        this.tailSource = undefined;
+      }
+    }
     try {
       if (at >= ctx.currentTime) source.start(at);
       else if (ctx.currentTime - at < buffer.duration) source.start(ctx.currentTime, ctx.currentTime - at);
@@ -535,12 +555,18 @@ export class V23SpecPreview implements PreviewSkill {
     this.source = source;
   }
 
+  private stopNode(node?: AudioBufferSourceNode) {
+    if (!node) return;
+    node.onended = null;
+    try { node.stop(); } catch {}
+    node.disconnect();
+  }
+
   private stopAudio() {
-    const source = this.source;
-    if (!source) return;
+    this.stopNode(this.tailSource);
+    this.tailSource = undefined;
+    this.stopNode(this.source);
     this.source = undefined;
-    try { source.stop(); } catch {}
-    source.disconnect();
   }
 
   async init(heading: number) {
@@ -625,7 +651,7 @@ export class V23SpecPreview implements PreviewSkill {
           this.debrisSpawned = false;
           this.debrisPool?.reset();
           this.emberPool?.reset();
-          if (this.audioCtx) this.scheduleCue(rawElapsed);
+          if (this.audioCtx) this.scheduleCue(rawElapsed, true);
         } else {
           this.elapsedMs = total;
           this.fs[FS.Ms] = total;
