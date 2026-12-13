@@ -813,7 +813,7 @@ function renderAim() {
 }
 renderAim();
 el('loop').onchange = () => void cast();
-el('sound').onchange = () => { if (isStaged(selected)) { void cast(); return; } if (el<HTMLInputElement>('sound').checked) void enableAudio().catch(() => {}); else stopSwordAudio(); };
+el('sound').onchange = () => { if (isStaged(selected)) { if (selected.sound) void cast(); return; } if (el<HTMLInputElement>('sound').checked) void enableAudio().catch(() => {}); else stopSwordAudio(); };
 el('shake').onchange = () => { vfx.shakeEnabled = el<HTMLInputElement>('shake').checked; if (instancedRun) instancedRun.playback.shake = vfx.shakeEnabled ? 1 : 0; };
 function flash(id: string, text: string) {
   const button = el(id); button.dataset.label ??= button.innerHTML;
