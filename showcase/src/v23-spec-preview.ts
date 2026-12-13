@@ -53,7 +53,7 @@ const AUDIO_LEAD_S = 0.05;
 const AUDIO_DEADLINE_MS = 1500;
 const SKY_HEIGHT_PX = 460;
 const TAU = Math.PI * 2;
-const GROUND_ARC_CAPACITY = 72;
+const GROUND_ARC_CAPACITY = 240;
 const FRONT_ARC_CAPACITY = 220;
 const EMBER_CAPACITY = 48;
 // Per-cast constants of the ground arcs and thunder spears.
