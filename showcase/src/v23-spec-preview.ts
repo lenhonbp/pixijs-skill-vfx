@@ -653,9 +653,11 @@ export class V23SpecPreview implements PreviewSkill {
           this.emberPool?.reset();
           if (this.audioCtx) this.scheduleCue(rawElapsed, true);
         } else {
+          const dt = Math.max(0, rawElapsed - this.lastTickMs);
+          this.lastTickMs = rawElapsed;
           this.elapsedMs = total;
           this.fs[FS.Ms] = total;
-          this.fs[FS.Dt] = 0;
+          this.fs[FS.Dt] = dt;
           this.renderFrame();
           return total | 0;
         }
