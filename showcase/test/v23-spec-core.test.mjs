@@ -151,8 +151,47 @@ test('V23 audio: the SFX transient is measured from PCM and scheduled at impact 
     const trigger = core.computeAudioTriggerMs(spec, timing.impactMs);
     assert.ok(Math.abs(spec.lifecycle.impact.impactMs - timing.impactMs) < 1e-9, 'lifecycle impact agrees with the timeline impact phase');
     assert.ok(Math.abs(trigger - (timing.impactMs - audio.syncAnchorMs + 19.44)) < 1e-9);
-    // Heard transient = trigger + anchor: lands 19.44 ms after the visual impact frame is submitted.
+    // heard transient = trigger + anchor: lands 19.44 ms after the visual impact frame is submitted.
     assert.ok(Math.abs(trigger + audio.syncAnchorMs - timing.impactMs - 19.44) < 1e-9);
     if (pack.sound) assert.equal(pack.sound.file, `${dir}/${audio.cueId}`);
+  }
+});
+
+test('orbital formation, criss-cross barrage, and crystalline shatter buffers are deterministic and reuse typed arrays', () => {
+  const orbit = new core.OrbitalFormationBuffer(12, 12 * 16);
+  const swordRef = orbit.swordData, ribbonRef = orbit.ribbonData;
+  orbit.params.set([100, 200, 0.57735, 290, 580, 175, 175, 95, 4.6, 0.9]);
+  orbit.evaluate(12, 16);
+  assert.equal(orbit.swordCount, 12);
+  assert.equal(orbit.ribbonCount, 12 * 16);
+  assert.equal(orbit.swordData, swordRef);
+  assert.equal(orbit.ribbonData, ribbonRef);
+  // Every sword has finite isometric coordinates and non-zero alpha mid-phase
+  for (let i = 0; i < orbit.swordCount; i++) {
+    const o = i * core.V23_ORBITAL_SWORD_FLOATS;
+    assert.ok(Number.isFinite(orbit.swordData[o + 3]) && Number.isFinite(orbit.swordData[o + 4]));
+    assert.ok(orbit.swordData[o + 7] > 0.5);
+  }
+
+  const barrage = new core.BarrageTrajectoryBuffer(18);
+  const bRef = barrage.swordData, sRef = barrage.slashData;
+  barrage.params.set([100, 142, 0.57735, 180, 440, 260, 22, 135]);
+  barrage.evaluate(18);
+  assert.ok(barrage.swordCount >= 3 && barrage.slashCount >= 3);
+  assert.equal(barrage.swordData, bRef);
+  assert.equal(barrage.slashData, sRef);
+  // Every barrage sword completes its pass by phaseDurMs so none are stranded mid-flight across hit-stop
+  barrage.params[3] = 440;
+  barrage.evaluate(18);
+  assert.equal(barrage.swordCount, 0);
+
+  const shatter = new core.CrystallineShatterBuffer(8);
+  const spRef = shatter.spireData;
+  shatter.params.set([100, 200, 0.57735, 0, 0, 460, 125]);
+  shatter.evaluate(8);
+  assert.equal(shatter.spireCount, 8);
+  assert.equal(shatter.spireData, spRef);
+  for (let i = 0; i < 8; i++) {
+    assert.ok(shatter.spireData[i * core.V23_SHATTER_SPIRE_FLOATS + 5] > 0.9);
   }
 });

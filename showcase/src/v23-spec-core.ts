@@ -91,17 +91,44 @@ export interface ProceduralDebrisSpec {
   uvTiles: UvTile[];
 }
 
+export interface OrbitalArrayChoreography {
+  kind: 'orbital-barrage-shatter';
+  formation: {
+    swordCount: number;
+    radiusX: number;
+    radiusY: number;
+    altitudePx: number;
+    orbitSpeedRadS: number;
+    ribbonSegments: number;
+  };
+  barrage: {
+    projectileCount: number;
+    spanPx: number;
+    staggerMs: number;
+    flightMs: number;
+  };
+  shatter: {
+    spireCount: number;
+    spireRadiusPx: number;
+    frostMoteCount: number;
+    fractureScale: number;
+  };
+}
+
+export type SkillChoreography = { kind: 'single-strike' } | OrbitalArrayChoreography;
+
 export interface SkillSpecV2 {
   id: string;
   name: string;
   version: string;
   category: string;
-  palette: { core: string; main: string; dark: string; scorch: string };
+  palette: { core: string; main: string; dark: string; scorch: string; accent?: string };
   projection: { kind: string; yCompression: number; pitchDeg: number; yawDeg: number };
   timeline: TimelinePhase[];
   hitStop: { weight: string; durationMs: number; accumulator: boolean };
   emitters: EmitterSpec[];
   meshSlices?: MeshSliceSpec[];
+  choreography?: SkillChoreography;
   vram?: { budgetBytes: number; atlases: { id: string; width: number; height: number; format: string; mipmaps: boolean }[] };
   depthSandwich?: {
     isoSort: { tileWidth: number; tileHeight: number; poolCapacity: number };
@@ -227,7 +254,11 @@ export class IsoDepthSandwichPool {
     this.slotRank[idx] = slotRank;
     this.alpha[idx] = 1;
     this.active[idx] = 1;
-    this.sortKey[idx] = isoDepthSortKey(worldX, worldY, slotRank, this.tileWidth, this.tileHeight);
+    const tileY = Math.floor(worldY / this.tileHeight);
+    const tileX = Math.floor(worldX / this.tileWidth);
+    this.sortKey[idx] = slotRank === LayerSlotRank.GROUND_DECAL
+      ? -1e9 + tileY * 1024 + tileX
+      : (tileY * 4096 + tileX) * 8 + slotRank;
     this.sortedIndices[this.activeCount++] = idx;
     return idx;
   }
@@ -241,7 +272,11 @@ export class IsoDepthSandwichPool {
     this.slotRank[idx] = slotRank;
     this.alpha[idx] = 1;
     this.active[idx] = 1;
-    this.sortKey[idx] = isoDepthSortKey(worldX, worldY, slotRank, this.tileWidth, this.tileHeight);
+    const tileY = Math.floor(worldY / this.tileHeight);
+    const tileX = Math.floor(worldX / this.tileWidth);
+    this.sortKey[idx] = slotRank === LayerSlotRank.GROUND_DECAL
+      ? -1e9 + tileY * 1024 + tileX
+      : (tileY * 4096 + tileX) * 8 + slotRank;
     this.sortedIndices[this.activeCount++] = idx;
     return idx;
   }
@@ -872,5 +907,275 @@ export class LightningArcBuffer {
       }
     }
     return this.count - before;
+  }
+}
+
+// --- Orbital formation, criss-cross barrage & crystalline shatter buffers (zero-GC) --------------------------------
+// Pre-allocated Float32Array SoA buffers for multi-phase orbital/barrage/shatter skills.
+// Callers write fractional inputs into each buffer's Float64Array `params` and invoke `evaluate()` with integer counts only.
+
+export const V23_ORBITAL_SWORD_FLOATS = 8 as const; // worldX, worldY, worldZ, screenX, screenY, rotation, scale, alpha
+export const V23_RIBBON_SEGMENT_FLOATS = 6 as const; // x0, y0, x1, y1, width, alpha
+export const V23_BARRAGE_SWORD_FLOATS = 8 as const; // x, y, rotation, scaleX, scaleY, alpha, progress, lane
+export const V23_SHATTER_SPIRE_FLOATS = 6 as const; // x, y, rotation, scaleX, scaleY, alpha
+
+const TWO_PI = Math.PI * 2;
+
+export class OrbitalFormationBuffer {
+  readonly swordCapacity: number;
+  readonly ribbonCapacity: number;
+  readonly swordData: Float32Array;
+  readonly ribbonData: Float32Array;
+  /** [centerX, centerY, squash, elapsedMs, phaseDurationMs, radiusX, radiusY, altitudePx, orbitSpeedRadS, ribbonArcRad] */
+  readonly params = new Float64Array(10);
+  swordCount = 0;
+  ribbonCount = 0;
+
+  constructor(swordCapacity: number, ribbonCapacity: number) {
+    this.swordCapacity = swordCapacity;
+    this.ribbonCapacity = ribbonCapacity;
+    this.swordData = new Float32Array(swordCapacity * V23_ORBITAL_SWORD_FLOATS);
+    this.ribbonData = new Float32Array(ribbonCapacity * V23_RIBBON_SEGMENT_FLOATS);
+  }
+
+  reset(): void {
+    this.swordCount = 0;
+    this.ribbonCount = 0;
+  }
+
+  evaluate(count: number, ribbonSegments: number): void {
+    const P = this.params;
+    const cx = P[0], cy = P[1], squash = P[2];
+    const elapsedMs = P[3], phaseDurMs = P[4] > 1 ? P[4] : 1;
+    const rx = P[5], ry = P[6], alt = P[7], speed = P[8], ribbonArc = P[9];
+    const n = count < this.swordCapacity ? count : this.swordCapacity;
+    const segs = ribbonSegments < 1 ? 1 : ribbonSegments;
+    const sd = this.swordData;
+    const rd = this.ribbonData;
+    this.swordCount = 0;
+    this.ribbonCount = 0;
+    if (elapsedMs < 0 || elapsedMs > phaseDurMs || n <= 0) return;
+
+    const u = elapsedMs / phaseDurMs;
+    const enterRaw = u / 0.22;
+    const enter = enterRaw > 1 ? 1 : enterRaw;
+    const ek = 1 - enter;
+    const enterEase = 1 - ek * ek * ek;
+    // Slight inward contraction at the end of Phase 1 as the array locks on for Phase 2
+    const lockU = u > 0.8 ? (u - 0.8) / 0.2 : 0;
+    const radScale = (0.45 + 0.55 * enterEase) * (1 - 0.14 * lockU * lockU);
+    const spin = (elapsedMs * 0.001) * speed * (0.72 + 0.52 * u);
+    const alphaBase = enterEase * (u > 0.9 ? 1 - (u - 0.9) * 4 : 1);
+    const clampedAlpha = alphaBase < 0 ? 0 : alphaBase > 1 ? 1 : alphaBase;
+    const arcStep = ribbonArc / segs;
+
+    let rCount = 0;
+    const rCap = this.ribbonCapacity;
+    for (let i = 0; i < n; i++) {
+      const angle = (i / n) * TWO_PI + spin;
+      const ca = Math.cos(angle), sa = Math.sin(angle);
+      const wx = ca * rx * radScale;
+      const wy = sa * ry * radScale;
+      const wz = alt * enterEase * (0.78 + 0.22 * Math.sin(angle * 2 + elapsedMs * 0.007));
+      const sx = cx + wx;
+      const sy = cy + wy * squash - wz;
+      // Tangent heading along the isometric orbital ellipse
+      const tx = -sa * rx;
+      const ty = ca * ry * squash;
+      const rot = Math.atan2(ty, tx);
+      // Isometric depth scale: swords on the front rim (sa > 0) read slightly larger
+      const depthScale = (0.78 + 0.22 * (sa * 0.5 + 0.5)) * (0.65 + 0.35 * enterEase);
+      const o = i * V23_ORBITAL_SWORD_FLOATS;
+      sd[o] = wx;
+      sd[o + 1] = wy;
+      sd[o + 2] = wz;
+      sd[o + 3] = sx;
+      sd[o + 4] = sy;
+      sd[o + 5] = rot;
+      sd[o + 6] = depthScale;
+      sd[o + 7] = clampedAlpha;
+
+      // Ground-sweeping orbital ribbon trail directly beneath each sword's isometric path
+      const groundLift = 4;
+      for (let s = 0; s < segs && rCount < rCap; s++) {
+        const a0 = angle - s * arcStep;
+        const a1 = angle - (s + 1) * arcStep;
+        const f0 = 1 - s / segs;
+        const f1 = 1 - (s + 1) / segs;
+        const gRad0 = radScale * (0.94 + 0.06 * f0);
+        const gRad1 = radScale * (0.94 + 0.06 * f1);
+        const ro = rCount++ * V23_RIBBON_SEGMENT_FLOATS;
+        rd[ro] = cx + Math.cos(a0) * rx * gRad0;
+        rd[ro + 1] = cy + Math.sin(a0) * ry * gRad0 * squash - groundLift;
+        rd[ro + 2] = cx + Math.cos(a1) * rx * gRad1;
+        rd[ro + 3] = cy + Math.sin(a1) * ry * gRad1 * squash - groundLift;
+        rd[ro + 4] = (3.5 + 11.5 * f0) * enterEase;
+        rd[ro + 5] = clampedAlpha * f0 * f0 * 0.88;
+      }
+    }
+    this.swordCount = n;
+    this.ribbonCount = rCount;
+  }
+}
+
+export class BarrageTrajectoryBuffer {
+  readonly capacity: number;
+  readonly swordData: Float32Array;
+  readonly slashData: Float32Array;
+  /** [targetX, targetY, squash, elapsedMs, phaseDurationMs, spanPx, staggerMs, flightMs] */
+  readonly params = new Float64Array(8);
+  swordCount = 0;
+  slashCount = 0;
+
+  constructor(capacity: number) {
+    this.capacity = capacity;
+    this.swordData = new Float32Array(capacity * V23_BARRAGE_SWORD_FLOATS);
+    this.slashData = new Float32Array(capacity * V23_RIBBON_SEGMENT_FLOATS);
+  }
+
+  reset(): void {
+    this.swordCount = 0;
+    this.slashCount = 0;
+  }
+
+  evaluate(count: number): void {
+    const P = this.params;
+    const tx = P[0], ty = P[1], squash = P[2];
+    const elapsedMs = P[3], phaseDurMs = P[4] > 1 ? P[4] : 1;
+    const span = P[5], rawStagger = P[6], rawFlight = P[7] > 1 ? P[7] : 1;
+    const n = count < this.capacity ? count : this.capacity;
+    const sd = this.swordData;
+    const rd = this.slashData;
+    this.swordCount = 0;
+    this.slashCount = 0;
+    if (elapsedMs < 0 || elapsedMs > phaseDurMs + 180 || n <= 0) return;
+
+    // Fit every projectile's flight cleanly before phaseDurMs so no sword is stranded mid-flight when hit-stop starts.
+    const flight = rawFlight < phaseDurMs ? rawFlight : phaseDurMs;
+    const maxStagger = n > 1 ? (phaseDurMs - flight) / (n - 1) : 0;
+    const stagger = rawStagger > maxStagger ? (maxStagger > 0 ? maxStagger : 0) : rawStagger;
+
+    const lingerMs = 175;
+    let sw = 0;
+    let sl = 0;
+    for (let i = 0; i < n; i++) {
+      const local = elapsedMs - i * stagger;
+      if (local < 0 || local > flight + lingerMs) continue;
+      // Criss-cross lattice angles: alternating opposing diagonal pairs + steep cross-slashes
+      const pair = i & 3;
+      const jitter = (arcHash(i * 7.31 + 1.9) - 0.5) * 0.24;
+      let ang: number;
+      if (pair === 0) ang = -0.52 + jitter;
+      else if (pair === 1) ang = Math.PI + 0.52 + jitter;
+      else if (pair === 2) ang = 0.58 + jitter;
+      else ang = Math.PI - 0.58 + jitter;
+
+      const lat = (arcHash(i * 11.7 + 3.1) - 0.5) * 96;
+      const dx = Math.cos(ang);
+      const dy = Math.sin(ang) * (0.68 + 0.32 * squash);
+      const dLen = Math.sqrt(dx * dx + dy * dy) || 1;
+      const ux = dx / dLen, uy = dy / dLen;
+      const nx = -uy, ny = ux;
+      const cx = tx + nx * lat;
+      const cy = ty + ny * lat * 0.65;
+      const half = span * (0.46 + 0.14 * arcHash(i * 5.13 + 2.7));
+      const x0 = cx - ux * half;
+      const y0 = cy - uy * half;
+      const x1 = cx + ux * half;
+      const y1 = cy + uy * half;
+
+      const uRaw = local / flight;
+      const u = uRaw > 1 ? 1 : uRaw;
+      const uk = 1 - u;
+      const ease = 1 - uk * uk * uk;
+      const headX = x0 + (x1 - x0) * ease;
+      const headY = y0 + (y1 - y0) * ease;
+      const tailU = ease - 0.42;
+      const tailClamped = tailU < 0 ? 0 : tailU;
+      const tailX = x0 + (x1 - x0) * tailClamped;
+      const tailY = y0 + (y1 - y0) * tailClamped;
+
+      if (uRaw < 1) {
+        const so = sw++ * V23_BARRAGE_SWORD_FLOATS;
+        const aIn = u < 0.15 ? u / 0.15 : 1;
+        const aOut = u > 0.8 ? (1 - u) / 0.2 : 1;
+        const sa = aIn * (aOut < 0 ? 0 : aOut);
+        sd[so] = headX;
+        sd[so + 1] = headY;
+        sd[so + 2] = Math.atan2(uy, ux);
+        sd[so + 3] = 0.95 + 0.35 * (1 - u);
+        sd[so + 4] = 0.85;
+        sd[so + 5] = sa < 0 ? 0 : sa > 1 ? 1 : sa;
+        sd[so + 6] = ease;
+        sd[so + 7] = pair;
+      }
+
+      const slashFade = local <= flight ? Math.min(1, u * 4) : 1 - (local - flight) / lingerMs;
+      if (slashFade > 0.01) {
+        const ro = sl++ * V23_RIBBON_SEGMENT_FLOATS;
+        rd[ro] = local <= flight ? tailX : x0;
+        rd[ro + 1] = local <= flight ? tailY : y0;
+        rd[ro + 2] = headX;
+        rd[ro + 3] = headY;
+        rd[ro + 4] = 5 + 11 * slashFade;
+        rd[ro + 5] = slashFade * slashFade * 0.95;
+      }
+    }
+    this.swordCount = sw;
+    this.slashCount = sl;
+  }
+}
+
+export class CrystallineShatterBuffer {
+  readonly capacity: number;
+  readonly spireData: Float32Array;
+  /** [groundX, groundY, squash, postMs, postRelMs, durationMs, radiusPx] */
+  readonly params = new Float64Array(7);
+  spireCount = 0;
+
+  constructor(capacity: number) {
+    this.capacity = capacity;
+    this.spireData = new Float32Array(capacity * V23_SHATTER_SPIRE_FLOATS);
+  }
+
+  reset(): void {
+    this.spireCount = 0;
+  }
+
+  evaluate(count: number): void {
+    const P = this.params;
+    const gx = P[0], gy = P[1], squash = P[2];
+    const postMs = P[3], postRelMs = P[4], durMs = P[5] > 1 ? P[5] : 1, rad = P[6];
+    const n = count < this.capacity ? count : this.capacity;
+    const sd = this.spireData;
+    this.spireCount = 0;
+    if (postMs < 0 || postRelMs >= durMs || n <= 0) return;
+
+    const growRaw = (postMs + postRelMs) / 95;
+    const growClamped = growRaw > 1 ? 1 : growRaw;
+    const gb = growClamped - 1;
+    const grow = 1 + 2.70158 * gb * gb * gb + 1.70158 * gb * gb;
+    const fadeU = postRelMs / durMs;
+    const fade = fadeU < 0.55 ? 1 : 1 - (fadeU - 0.55) / 0.45;
+    const alpha = fade < 0 ? 0 : fade > 1 ? 1 : fade;
+
+    for (let i = 0; i < n; i++) {
+      const ang = (i / n) * TWO_PI + 0.22 + (arcHash(i * 4.7 + 1.3) - 0.5) * 0.28;
+      const dist = rad * (0.62 + 0.48 * arcHash(i * 6.1 + 2.9));
+      const sx = gx + Math.cos(ang) * dist;
+      const sy = gy + Math.sin(ang) * dist * squash;
+      // Tilt slightly outward from ground zero
+      const tilt = Math.cos(ang) * 0.34;
+      const hScale = (0.52 + 0.48 * arcHash(i * 9.3 + 4.1)) * (0.28 + 0.72 * grow);
+      const wScale = 0.55 + 0.35 * arcHash(i * 3.7 + 7.1);
+      const o = i * V23_SHATTER_SPIRE_FLOATS;
+      sd[o] = sx;
+      sd[o + 1] = sy;
+      sd[o + 2] = tilt;
+      sd[o + 3] = wScale;
+      sd[o + 4] = hScale;
+      sd[o + 5] = alpha;
+    }
+    this.spireCount = n;
   }
 }

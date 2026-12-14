@@ -359,6 +359,454 @@
         });
       }
     },
+
+    // --- Frost / Sword-Array / Crystalline frame kinds (anti-monotony: distinct silhouette, facet & rim language) ---
+
+    // Hexagonal Xianxia frost sword-array seal: cyan/silver rings, cold-gold sword-compass filigree, 6-fold ice star.
+    'frost-array-seal'(ctx, w, h, p, rnd, pal) {
+      const cx = w / 2, cy = h / 2, R = w * 0.47;
+      const gold = pal.accent ?? '#e8d8a8';
+      const silver = pal.scorch ?? '#c9e6f2';
+      const disc = ctx.createRadialGradient(cx, cy, 0, cx, cy, R);
+      disc.addColorStop(0, rgba(pal.core, 0.22));
+      disc.addColorStop(0.45, rgba(pal.main, 0.14));
+      disc.addColorStop(0.78, rgba(pal.main, 0.22));
+      disc.addColorStop(0.93, rgba(gold, 0.12));
+      disc.addColorStop(1, rgba(pal.main, 0));
+      ctx.fillStyle = disc; ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.fill();
+
+      // Concentric beveled rings (ice silver + cold gold accent ring)
+      for (const [f, wd, col] of [
+        [0.98, 2.8, pal.core], [0.92, 1.8, gold], [0.76, 2.2, pal.main],
+        [0.72, 1.2, silver], [0.46, 2.0, pal.core], [0.42, 1.4, gold],
+      ]) ring(ctx, cx, cy, R * f, wd, col, pal.main, 10);
+
+      // Interlocking rotated hexagons (sword-array geometric lattice)
+      const poly = (sides, rad, rot, col, wd, blur) => {
+        glow(ctx, pal.main, blur, () => {
+          ctx.strokeStyle = col; ctx.lineWidth = wd; ctx.beginPath();
+          for (let i = 0; i <= sides; i++) {
+            const a = rot + (i / sides) * TAU;
+            const x = cx + Math.cos(a) * rad, y = cy + Math.sin(a) * rad;
+            i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+          }
+          ctx.stroke();
+        });
+      };
+      poly(6, R * 0.91, 0, rgba(pal.core, 0.9), 2.2, 10);
+      poly(6, R * 0.91, Math.PI / 6, rgba(gold, 0.85), 1.8, 8);
+      poly(12, R * 0.74, 0, rgba(silver, 0.75), 1.4, 6);
+
+      // 12 radial sword-point compass medallions around the outer ring
+      const points = p.points ?? 12;
+      for (let i = 0; i < points; i++) {
+        const a = (i / points) * TAU;
+        const hot = i % 2 === 0;
+        const r0 = R * 0.76, r1 = R * (hot ? 0.97 : 0.91);
+        const rm = (r0 + r1) * 0.5, hw = hot ? 0.045 : 0.028;
+        glow(ctx, hot ? pal.core : gold, hot ? 12 : 7, () => {
+          ctx.fillStyle = hot ? pal.core : gold;
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+          ctx.lineTo(cx + Math.cos(a + hw) * rm, cy + Math.sin(a + hw) * rm);
+          ctx.lineTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
+          ctx.lineTo(cx + Math.cos(a - hw) * rm, cy + Math.sin(a - hw) * rm);
+          ctx.closePath();
+          ctx.fill();
+        });
+      }
+
+      // 6-fold crystalline snowflake star in the center
+      glow(ctx, pal.main, 16, () => {
+        ctx.strokeStyle = pal.core; ctx.lineWidth = 2.8; ctx.lineCap = 'round';
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * TAU - Math.PI / 2;
+          const ex = cx + Math.cos(a) * R * 0.42, ey = cy + Math.sin(a) * R * 0.42;
+          ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(ex, ey); ctx.stroke();
+          for (const frac of [0.22, 0.33]) {
+            const bx = cx + Math.cos(a) * R * frac, by = cy + Math.sin(a) * R * frac;
+            const bLen = R * (frac < 0.28 ? 0.11 : 0.075);
+            for (const side of [-1, 1]) {
+              const ba = a + side * 0.62;
+              ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + Math.cos(ba) * bLen, by + Math.sin(ba) * bLen); ctx.stroke();
+            }
+          }
+        }
+      });
+      // Center cold-gold diamond core
+      glow(ctx, pal.core, 18, () => {
+        ctx.fillStyle = pal.core;
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * TAU;
+          const r = R * (i % 2 ? 0.08 : 0.14);
+          const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
+          i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+        }
+        ctx.closePath(); ctx.fill();
+      });
+    },
+
+    // Translucent hoarfrost & fractured glacier crust (normal blend, distinct from dark scorch crater).
+    'ground-freeze'(ctx, w, h, p, rnd, pal) {
+      const cx = w / 2, cy = h / 2, R = w * 0.47;
+      const silver = pal.scorch ?? '#c9e6f2';
+      // Jagged crystalline frost perimeter
+      const rimPts = [];
+      const sides = 24;
+      for (let i = 0; i < sides; i++) {
+        const a = (i / sides) * TAU;
+        const r = R * (0.76 + (i % 2 ? 0.21 : 0.04) * (0.7 + rnd() * 0.45));
+        rimPts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
+      }
+      const g = ctx.createRadialGradient(cx, cy, R * 0.06, cx, cy, R);
+      g.addColorStop(0, rgba(pal.core, 0.78));
+      g.addColorStop(0.32, rgba(silver, 0.72));
+      g.addColorStop(0.68, rgba(pal.main, 0.48));
+      g.addColorStop(0.92, rgba(pal.dark, 0.34));
+      g.addColorStop(1, rgba(pal.dark, 0));
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      rimPts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+      ctx.closePath(); ctx.fill();
+
+      // Faceted ice plates radiating from center
+      const plates = p.plates ?? 20;
+      for (let i = 0; i < plates; i++) {
+        const a = (i / plates) * TAU + (rnd() - 0.5) * 0.2;
+        const r0 = R * (0.12 + rnd() * 0.25);
+        const r1 = r0 + R * (0.22 + rnd() * 0.32);
+        const da = 0.12 + rnd() * 0.14;
+        const lit = 0.25 + rnd() * 0.65;
+        ctx.fillStyle = rgba(mix(pal.dark, pal.core, lit), 0.42 + lit * 0.32);
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a - da * 0.5) * r0, cy + Math.sin(a - da * 0.5) * r0);
+        ctx.lineTo(cx + Math.cos(a - da) * r1, cy + Math.sin(a - da) * r1);
+        ctx.lineTo(cx + Math.cos(a + da * 0.7) * (r1 * 0.92), cy + Math.sin(a + da * 0.7) * (r1 * 0.92));
+        ctx.lineTo(cx + Math.cos(a + da * 0.4) * r0, cy + Math.sin(a + da * 0.4) * r0);
+        ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = rgba(pal.core, 0.55); ctx.lineWidth = 1.1; ctx.stroke();
+      }
+
+      // Sharp crystalline fracture lines (aligned with ground-freeze-glow via fractureSeed)
+      const tree = crackTree(p.fractureSeed ?? 31, R, p.cracks ?? 16);
+      ctx.lineCap = 'round';
+      for (const c of tree) {
+        ctx.strokeStyle = rgba(pal.dark, 0.78);
+        ctx.lineWidth = 2.8 * c.w;
+        ctx.beginPath();
+        c.pts.forEach(([x, y], k) => k ? ctx.lineTo(cx + x, cy + y) : ctx.moveTo(cx + x, cy + y));
+        ctx.stroke();
+      }
+    },
+
+    // Emissive cyan/white-cyan crystalline fracture veins & cold-gold refraction glints.
+    'ground-freeze-glow'(ctx, w, h, p, rnd, pal) {
+      const cx = w / 2, cy = h / 2, R = w * 0.47;
+      const gold = pal.accent ?? '#e8d8a8';
+      const tree = crackTree(p.fractureSeed ?? 31, R, p.cracks ?? 16);
+      ctx.lineCap = 'round';
+      for (const [col, wd, blur] of [[rgba(pal.main, 0.85), 6.5, 16], [rgba(pal.core, 1), 2.4, 8]]) {
+        glow(ctx, pal.main, blur, () => {
+          ctx.strokeStyle = col;
+          for (const c of tree) {
+            ctx.lineWidth = wd * c.w;
+            ctx.beginPath();
+            c.pts.forEach(([x, y], k) => k ? ctx.lineTo(cx + x, cy + y) : ctx.moveTo(cx + x, cy + y));
+            ctx.stroke();
+          }
+        });
+      }
+      // Cold-gold crystalline refraction glints along inner ring
+      glow(ctx, gold, 12, () => {
+        ctx.fillStyle = gold;
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * TAU + 0.25;
+          const r = R * (0.24 + (i % 2) * 0.18);
+          const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
+          ctx.beginPath(); ctx.arc(x, y, 3.2, 0, TAU); ctx.fill();
+        }
+      });
+    },
+
+    // Xianxia spirit-ice flying sword pointing along +X: faceted cyan/silver blade, cold-gold guard/pommel, luminous core.
+    'frost-sword'(ctx, w, h, p, rnd, pal) {
+      const cy = h / 2;
+      const gold = pal.accent ?? '#e8d8a8';
+      const silver = pal.scorch ?? '#c9e6f2';
+      const tipX = w * 0.96, guardX = w * 0.26, hiltX = w * 0.08;
+      const bladeHalfH = h * 0.21;
+
+      // Outer icy aura along the blade
+      glow(ctx, pal.main, 12, () => {
+        const bg = ctx.createLinearGradient(guardX, cy, tipX, cy);
+        bg.addColorStop(0, rgba(pal.main, 0.92));
+        bg.addColorStop(0.55, rgba(silver, 0.96));
+        bg.addColorStop(1, rgba(pal.core, 1));
+        ctx.fillStyle = bg;
+        ctx.beginPath();
+        ctx.moveTo(guardX, cy - bladeHalfH);
+        ctx.lineTo(w * 0.78, cy - bladeHalfH * 0.72);
+        ctx.lineTo(tipX, cy);
+        ctx.lineTo(w * 0.78, cy + bladeHalfH * 0.72);
+        ctx.lineTo(guardX, cy + bladeHalfH);
+        ctx.closePath(); ctx.fill();
+      });
+
+      // Lower shadow facet for crisp metallic-ice bevel
+      ctx.fillStyle = rgba(pal.dark, 0.42);
+      ctx.beginPath();
+      ctx.moveTo(guardX, cy);
+      ctx.lineTo(tipX, cy);
+      ctx.lineTo(w * 0.78, cy + bladeHalfH * 0.72);
+      ctx.lineTo(guardX, cy + bladeHalfH);
+      ctx.closePath(); ctx.fill();
+
+      // Razor-bright glacial white spine/fuller
+      glow(ctx, pal.core, 6, () => {
+        ctx.strokeStyle = pal.core; ctx.lineWidth = Math.max(2, h * 0.075); ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(guardX + 4, cy); ctx.lineTo(tipX - 3, cy); ctx.stroke();
+      });
+
+      // Ornate cold-gold crossguard + grip + pommel
+      glow(ctx, gold, 6, () => {
+        ctx.fillStyle = gold;
+        ctx.beginPath();
+        ctx.moveTo(guardX + 4, cy);
+        ctx.lineTo(guardX - 4, cy - h * 0.4);
+        ctx.lineTo(guardX - 9, cy - h * 0.3);
+        ctx.lineTo(guardX - 3, cy);
+        ctx.lineTo(guardX - 9, cy + h * 0.3);
+        ctx.lineTo(guardX - 4, cy + h * 0.4);
+        ctx.closePath(); ctx.fill();
+
+        ctx.fillStyle = mix(gold, pal.dark, 0.35);
+        ctx.fillRect(hiltX, cy - h * 0.08, guardX - hiltX - 2, h * 0.16);
+        ctx.fillStyle = gold;
+        ctx.beginPath(); ctx.arc(hiltX, cy, h * 0.13, 0, TAU); ctx.fill();
+      });
+    },
+
+    // Faceted hexagonal glacial crystal spire (anchored at bottom center).
+    'ice-spire'(ctx, w, h, p, rnd, pal) {
+      const cx = w / 2, baseY = h * 0.96, tipY = h * 0.04;
+      const gold = pal.accent ?? '#e8d8a8';
+      const silver = pal.scorch ?? '#c9e6f2';
+      const hw = w * 0.34;
+      const midY = h * 0.34;
+
+      // Left lit facet
+      glow(ctx, pal.main, 14, () => {
+        const lg = ctx.createLinearGradient(cx - hw, midY, cx, tipY);
+        lg.addColorStop(0, rgba(pal.main, 0.88));
+        lg.addColorStop(0.55, rgba(silver, 0.95));
+        lg.addColorStop(1, rgba(pal.core, 1));
+        ctx.fillStyle = lg;
+        ctx.beginPath();
+        ctx.moveTo(cx, tipY);
+        ctx.lineTo(cx - hw * 0.82, midY);
+        ctx.lineTo(cx - hw, baseY);
+        ctx.lineTo(cx, baseY - h * 0.04);
+        ctx.closePath(); ctx.fill();
+      });
+
+      // Right deep arctic facet
+      const rg = ctx.createLinearGradient(cx, tipY, cx + hw, baseY);
+      rg.addColorStop(0, rgba(pal.core, 0.92));
+      rg.addColorStop(0.4, rgba(pal.main, 0.78));
+      rg.addColorStop(1, rgba(pal.dark, 0.88));
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.moveTo(cx, tipY);
+      ctx.lineTo(cx + hw * 0.82, midY);
+      ctx.lineTo(cx + hw, baseY);
+      ctx.lineTo(cx, baseY - h * 0.04);
+      ctx.closePath(); ctx.fill();
+
+      // Secondary side crystal shard
+      ctx.fillStyle = rgba(silver, 0.72);
+      ctx.beginPath();
+      ctx.moveTo(cx + hw * 0.52, h * 0.44);
+      ctx.lineTo(cx + hw * 1.12, h * 0.64);
+      ctx.lineTo(cx + hw * 0.78, baseY);
+      ctx.lineTo(cx + hw * 0.25, baseY);
+      ctx.closePath(); ctx.fill();
+
+      // Specular center ridge + cold-gold refraction streak
+      glow(ctx, pal.core, 10, () => {
+        ctx.strokeStyle = pal.core; ctx.lineWidth = 3.2; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(cx, tipY + 2); ctx.lineTo(cx, baseY - h * 0.08); ctx.stroke();
+      });
+      ctx.strokeStyle = rgba(gold, 0.75); ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(cx - hw * 0.35, midY + 12); ctx.lineTo(cx - hw * 0.1, baseY - 22); ctx.stroke();
+    },
+
+    // Smooth tapered silk-ice orbital ribbon profile (horizontal, zero jagged lightning).
+    'ribbon-trail'(ctx, w, h, p, rnd, pal) {
+      const cy = h / 2;
+      const gx = ctx.createLinearGradient(0, cy, w, cy);
+      gx.addColorStop(0, rgba(pal.main, 0));
+      gx.addColorStop(0.35, rgba(pal.main, 0.55));
+      gx.addColorStop(0.75, rgba(pal.core, 0.92));
+      gx.addColorStop(1, rgba(pal.core, 1));
+      ctx.fillStyle = gx;
+      ctx.beginPath();
+      ctx.moveTo(0, cy);
+      ctx.quadraticCurveTo(w * 0.55, cy - h * 0.46, w, cy - h * 0.14);
+      ctx.lineTo(w, cy + h * 0.14);
+      ctx.quadraticCurveTo(w * 0.55, cy + h * 0.46, 0, cy);
+      ctx.closePath(); ctx.fill();
+      // Bright inner core ribbon
+      ctx.fillStyle = rgba(pal.core, 0.95);
+      ctx.beginPath();
+      ctx.moveTo(w * 0.18, cy);
+      ctx.quadraticCurveTo(w * 0.65, cy - h * 0.16, w, cy - h * 0.04);
+      ctx.lineTo(w, cy + h * 0.04);
+      ctx.quadraticCurveTo(w * 0.65, cy + h * 0.16, w * 0.18, cy);
+      ctx.closePath(); ctx.fill();
+    },
+
+    // Razor-sharp sword-barrage lattice streak (white-cyan core + cyan outer bloom + cold-gold glint).
+    'slash-streak'(ctx, w, h, p, rnd, pal) {
+      const cy = h / 2;
+      const gold = pal.accent ?? '#e8d8a8';
+      const gx = ctx.createLinearGradient(0, cy, w, cy);
+      gx.addColorStop(0, rgba(pal.main, 0));
+      gx.addColorStop(0.25, rgba(pal.main, 0.65));
+      gx.addColorStop(0.55, rgba(pal.core, 1));
+      gx.addColorStop(0.85, rgba(gold, 0.72));
+      gx.addColorStop(1, rgba(pal.core, 0));
+      ctx.fillStyle = gx;
+      ctx.beginPath();
+      ctx.moveTo(0, cy);
+      ctx.quadraticCurveTo(w * 0.5, cy - h * 0.44, w, cy);
+      ctx.quadraticCurveTo(w * 0.5, cy + h * 0.44, 0, cy);
+      ctx.closePath(); ctx.fill();
+
+      ctx.fillStyle = rgba(pal.core, 1);
+      ctx.beginPath();
+      ctx.moveTo(w * 0.06, cy);
+      ctx.quadraticCurveTo(w * 0.52, cy - h * 0.14, w * 0.96, cy);
+      ctx.quadraticCurveTo(w * 0.52, cy + h * 0.14, w * 0.06, cy);
+      ctx.closePath(); ctx.fill();
+    },
+
+    // Faceted 12-sided crystalline shockwave ring with radial ice needles.
+    'frost-ring'(ctx, w, h, p, rnd, pal) {
+      const cx = w / 2, cy = h / 2, R = w * 0.46;
+      const gold = pal.accent ?? '#e8d8a8';
+      const sides = 12;
+      for (const [rad, wd, col, blur] of [
+        [R * 0.92, 6, rgba(pal.main, 0.85), 16],
+        [R * 0.92, 2.6, pal.core, 8],
+        [R * 0.78, 1.8, rgba(gold, 0.8), 6],
+      ]) {
+        glow(ctx, pal.main, blur, () => {
+          ctx.strokeStyle = col; ctx.lineWidth = wd; ctx.beginPath();
+          for (let i = 0; i <= sides; i++) {
+            const a = (i / sides) * TAU;
+            const x = cx + Math.cos(a) * rad, y = cy + Math.sin(a) * rad;
+            i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+          }
+          ctx.stroke();
+        });
+      }
+      // Radial crystal needles on vertices
+      glow(ctx, pal.core, 8, () => {
+        ctx.fillStyle = pal.core;
+        for (let i = 0; i < sides; i++) {
+          const a = (i / sides) * TAU;
+          const r0 = R * 0.82, r1 = R * 1.02;
+          const hw = 0.04;
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+          ctx.lineTo(cx + Math.cos(a + hw) * r0, cy + Math.sin(a + hw) * r0);
+          ctx.lineTo(cx + Math.cos(a - hw) * r0, cy + Math.sin(a - hw) * r0);
+          ctx.closePath(); ctx.fill();
+        }
+      });
+    },
+
+    // High-luma radial crystalline star-burst flash for Phase 3 climax shatter.
+    'crystal-burst'(ctx, w, h, p, rnd, pal) {
+      const cx = w / 2, cy = h / 2, R = w * 0.48;
+      const gold = pal.accent ?? '#e8d8a8';
+      const bg = ctx.createRadialGradient(cx, cy, 0, cx, cy, R);
+      bg.addColorStop(0, rgba(pal.core, 1));
+      bg.addColorStop(0.28, rgba(pal.core, 0.96));
+      bg.addColorStop(0.56, rgba(pal.main, 0.74));
+      bg.addColorStop(0.84, rgba(pal.main, 0.24));
+      bg.addColorStop(1, rgba(pal.main, 0));
+      ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.fill();
+
+      // 12 crystalline starburst rays (alternating pure white-cyan and cold-gold)
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * TAU;
+        const len = R * (i % 2 === 0 ? 1.0 : 0.72);
+        const half = i % 2 === 0 ? 0.14 : 0.09;
+        const col = i % 3 === 0 ? gold : pal.core;
+        const rg = ctx.createRadialGradient(cx, cy, 0, cx, cy, len);
+        rg.addColorStop(0, rgba(pal.core, 1));
+        rg.addColorStop(0.55, rgba(col, 0.65));
+        rg.addColorStop(1, rgba(col, 0));
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a - half) * R * 0.12, cy + Math.sin(a - half) * R * 0.12);
+        ctx.lineTo(cx + Math.cos(a) * len, cy + Math.sin(a) * len);
+        ctx.lineTo(cx + Math.cos(a + half) * R * 0.12, cy + Math.sin(a + half) * R * 0.12);
+        ctx.closePath(); ctx.fill();
+      }
+    },
+
+    // Sharp 6-point ice crystal diamond sparkle mote.
+    'crystal-mote'(ctx, w, h, p, rnd, pal) {
+      const cx = w / 2, cy = h / 2, R = w * 0.46;
+      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 0.55);
+      g.addColorStop(0, rgba(pal.core, 1));
+      g.addColorStop(0.45, rgba(pal.main, 0.65));
+      g.addColorStop(1, rgba(pal.main, 0));
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = pal.core;
+      for (let i = 0; i < 3; i++) {
+        ctx.save(); ctx.translate(cx, cy); ctx.rotate((i * Math.PI) / 3);
+        ctx.beginPath();
+        ctx.moveTo(0, -R); ctx.lineTo(R * 0.13, 0); ctx.lineTo(0, R); ctx.lineTo(-R * 0.13, 0);
+        ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+    },
+
+    // Faceted translucent/emissive glacial ice shard (micro-atlas debris tile).
+    'ice-shard'(ctx, w, h, p, rnd, pal) {
+      const cx = w / 2, cy = h / 2, R = Math.min(w, h) * 0.42;
+      const gold = pal.accent ?? '#e8d8a8';
+      const silver = pal.scorch ?? '#c9e6f2';
+      // Sharp elongated prism silhouette (4-6 vertices)
+      const ang = (rnd() - 0.5) * 0.7;
+      const len = R * (0.82 + rnd() * 0.24);
+      const wid = R * (0.32 + rnd() * 0.26);
+      const pts = [
+        [cx + Math.cos(ang) * len, cy + Math.sin(ang) * len],
+        [cx + Math.cos(ang + 1.35) * wid, cy + Math.sin(ang + 1.35) * wid],
+        [cx - Math.cos(ang) * len * 0.86, cy - Math.sin(ang) * len * 0.86],
+        [cx + Math.cos(ang - 1.35) * wid * 0.92, cy + Math.sin(ang - 1.35) * wid * 0.92],
+      ];
+      const ax = cx - Math.cos(ang) * len * 0.15, ay = cy - Math.sin(ang) * len * 0.15;
+      for (let k = 0; k < pts.length; k++) {
+        const [x0, y0] = pts[k], [x1, y1] = pts[(k + 1) % pts.length];
+        const lit = k === 0 || k === 3 ? 0.85 : 0.35;
+        ctx.fillStyle = mix(pal.dark, k === 0 ? pal.core : silver, lit);
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(x0, y0); ctx.lineTo(x1, y1); ctx.closePath(); ctx.fill();
+      }
+      ctx.strokeStyle = rgba(pal.core, 0.9); ctx.lineWidth = 1.4;
+      ctx.beginPath(); pts.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.stroke();
+      if (p.emissive) {
+        glow(ctx, pal.main, 5, () => {
+          ctx.strokeStyle = p.gold ? gold : pal.core; ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); ctx.lineTo(pts[2][0], pts[2][1]); ctx.stroke();
+        });
+      }
+    },
   };
 
   window.V23_ATLAS_KINDS = { kinds, mulberry };

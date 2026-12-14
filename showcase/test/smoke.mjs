@@ -35,7 +35,13 @@ export async function showcaseSmoke({ page, browser, url, collection }) {
   });
   for (const key of ['aside', 'viewer', 'inspector']) assert.ok(columns.library - columns[key] <= 2, `${key} reaches the bottom of the workspace at 1440×900: ${JSON.stringify(columns)}`);
   assert.ok(columns.viewer - columns.stage < 60, `the stage ground fills the centre column: ${JSON.stringify(columns)}`);
-  assert.deepEqual(await page.locator('.group').evaluateAll(g => g.map(e => e.textContent.split(' · ')[0])), ['Metal', 'Thunder'], 'default view renders only production-standard skill groups');
+  const elementOrder = [['kim', 'Metal'], ['moc', 'Wood'], ['thuy', 'Water'], ['hoa', 'Fire'], ['tho', 'Earth'], ['loi', 'Thunder'], ['phong', 'Wind'], ['am', 'Shadow'], ['quang', 'Light']];
+  const productionElements = new Set([
+    ...JSON.parse(readFileSync(new URL('../src/instanced-catalog.json', import.meta.url), 'utf8')).packs,
+    ...JSON.parse(readFileSync(new URL('../src/staged-catalog.json', import.meta.url), 'utf8')).packs,
+  ].map(p => p.element));
+  const expectedProductionGroups = elementOrder.filter(([code]) => productionElements.has(code)).map(([, label]) => label);
+  assert.deepEqual(await page.locator('.group').evaluateAll(g => g.map(e => e.textContent.split(' · ')[0])), expectedProductionGroups, 'default view renders only production-standard skill groups');
   // The spec list is read from the playback manifest: shown for a baked pack, hidden for an instanced or staged preview.
   const specRows = () => page.locator('#product-spec').evaluate(dl => ({ hidden: dl.hidden, rows: [...dl.children].map(r => [r.children[0].textContent, r.children[1].textContent]) }));
   assert.equal((await specRows()).hidden, true, 'the default effect is an instanced pack: no spec list');
