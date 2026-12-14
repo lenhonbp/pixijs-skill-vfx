@@ -1,0 +1,17 @@
+# Studio VFX Art Direction Standards
+
+These rules apply to authoring and reviewing all skill VFX. The detailed studio standards live in `references/standards.md` and are binding.
+
+## Anti-Formulaic Wind-up / Telegraph Monotony
+- FORBID default concentric rotating magic circles or decals beneath a caster's or target's feet during telegraph/wind-up phases. Never use identical spinning circles as the default across skills.
+- Telegraph design must vary and communicate the skill's direction and threat. Use authored alternatives such as energy compression directly onto weapons; high-frequency weapon vibration/distortion; screen-to-center implosion vectors; localized shadow compression; directional air pressure; or physical ground freezing/scorching along directional vectors.
+- Target lock-on: FORBID generic ground circles beneath enemies. Use directional pinning, such as blade barbs, shadow tendrils, or air compression aligned to the attack.
+
+## Anti-AI-Texture & Crack Geometry
+- FORBID generic organic AI-diffusion cracks with soft airbrushed glow edges.
+- Require material-specific fracture geometry:
+  - Ice/crystalline: hard geometric polygonal shards, sharp 60°/120° faceted fracture lines, razor-sharp alpha clipping (strict threshold), and refraction-highlight rims.
+  - Earth/stone: layered stepped-depth fractures with physical rubble displacement.
+  - Lightning/plasma: jagged scorch tears with micro-fissures and high-contrast carbonized edges.
+- Eliminate blurry gradient glows on environmental decals. Enforce crisp alpha edges and high contrast.
+- Maintain visual diversity between skills; do not make a single cue or texture template universal. Telegraphs and crack forms should express their element, attack direction, material, and gameplay role.
