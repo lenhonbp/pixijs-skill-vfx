@@ -9,7 +9,8 @@ const instancedUrls = instancedCatalog.packs.map(p => `${p.base.replace(/\/+$/, 
 // Staged previews (Vạn Kiếm Trảm Ma) are played from same-origin fx/ assets and have no download.
 const stagedCatalog = JSON.parse(readFileSync(new URL('../src/staged-catalog.json', import.meta.url), 'utf8'));
 const stagedIds = stagedCatalog.packs.map(p => p.id);
-const total = collection => collection.length + instancedIds.length + stagedIds.length;
+const productionIds = [...instancedIds, ...stagedIds];
+const total = collection => collection.length + productionIds.length;
 
 const product = (page, id) => page.locator(`#list [data-product-id="${id}"]`);
 const access = (page, tier) => page.locator(`#catalog-access [data-access="${tier}"]`);
@@ -33,10 +34,11 @@ const playing = (page, id = null) => page.waitForFunction(expected =>
     (window.__showcase.preview()?.id === expected && window.__showcase.preview().active)), id);
 
 function observePublicRequests(page) {
-  const result = { packs: [], unexpected: [], errors: [] };
+  const result = { packs: [], legacyIndex: 0, unexpected: [], errors: [] };
   page.on('pageerror', error => result.errors.push(error.message));
   page.on('request', request => {
     const address = new URL(request.url()), path = address.pathname;
+    if (path.endsWith('/packs/free/index.json')) result.legacyIndex++;
     if (path.endsWith('.vfxb')) {
       result.packs.push(path);
       if (!path.startsWith('/collection/packs/free/') && !instancedUrls.some(prefix => address.href.startsWith(prefix))) result.unexpected.push(address.href);
@@ -46,6 +48,22 @@ function observePublicRequests(page) {
     }
   });
   return result;
+}
+
+async function expectDefaultProductionCatalog(page) {
+  assert.deepEqual(await page.locator('#list .skill').evaluateAll(nodes => nodes.map(node => node.dataset.productId).sort()), [...productionIds].sort(), 'default view renders only production-standard skills');
+  assert.equal(await page.locator('#list .product-entry, #premium-grid > *, #purchase-links a, video').count(), 0);
+  assert.equal(await page.locator('a[href*="itch.io/"], a[href*="gumroad.com/"]').count(), 0);
+  for (const selector of ['#catalog-access', '#collection-filter', 'label[for="collection-filter"]', '#premium-preview', '#premium-actions']) {
+    assert.equal(await page.locator(selector).isVisible(), false, `${selector} is unnecessary for the Free library`);
+  }
+  assert.equal(await page.locator('#legacy-toggle').isVisible(), true);
+  assert.equal(await page.locator('#legacy-toggle').getAttribute('aria-pressed'), 'false');
+  assert.equal(await page.locator('#catalog-count').textContent(), `${productionIds.length} effects · All free`);
+  assert.match(await page.locator('#product-badge').textContent(), /Free/i);
+  assert.match(await page.locator('#product-status').textContent(), /Available/i);
+  assert.match(await page.locator('#product-includes').textContent(), /\.vfxb/);
+  assert.match(await page.locator('#product-compatibility').textContent(), /PixiJS/);
 }
 
 async function expectFreeCatalog(page, collection) {
@@ -95,9 +113,17 @@ export async function catalogSmoke({ browser, url, collection }) {
     assert.equal(await product(page, 'cu-kiem').getAttribute('aria-pressed'), 'true');
     // The catalog name "⭐ Giant Sword [A15 Hardware Telemetry Pending]" shows as the name and a seal badge, word for word.
     assert.deepEqual(await page.evaluate(() => ['selected-name', 'selected-seal', 'selected-vi'].map(id => document.getElementById(id).textContent)), ['Giant Sword', '⭐ A15 Hardware Telemetry Pending', 'Cự Kiếm']);
-    await expectFreeCatalog(page, collection);
+    await expectDefaultProductionCatalog(page);
     assert.deepEqual(await page.locator('#list .skill').evaluateAll(nodes => nodes.slice(0, 2).map(node => node.dataset.productId)), ['cu-kiem', 'van-kiem-tram-ma'], 'Vạn Kiếm Trảm Ma is the second featured effect, under Cự Kiếm');
     assert.deepEqual(await product(page, 'van-kiem-tram-ma').evaluate(node => ['strong', 'small', '.seal'].map(s => node.querySelector(s).textContent)), ['Myriad Swords', 'Vạn Kiếm Trảm Ma', '⭐ A15 Hardware Telemetry Pending']);
+    assert.equal(await product(page, 'kim-sword-rain').count(), 0, 'legacy free effects are excluded from the default visible list');
+    assert.equal(desktop.legacyIndex, 0, 'default view does not fetch the legacy free pack index');
+
+    // Opening the legacy archive loads and displays the 28 archived effects; toggling it off returns to the default view.
+    await page.locator('#legacy-toggle').click();
+    await page.waitForFunction(() => document.getElementById('legacy-toggle')?.getAttribute('aria-pressed') === 'true');
+    assert.equal(desktop.legacyIndex, 1, 'opening the legacy archive lazily fetches the legacy index once');
+    await expectFreeCatalog(page, collection);
     assert.equal(await product(page, 'kim-sword-rain').locator('.seal').count(), 0, 'only a sealed name gets a badge');
 
     const fire = collection.filter(pack => pack.element === 'hoa');
@@ -191,6 +217,8 @@ export async function catalogSmoke({ browser, url, collection }) {
     assert.equal(await page.evaluate(() => window.__showcase.preview()), undefined, 'leaving the staged preview releases it');
     assert.equal(await page.locator('#download-kit').isVisible(), true);
     await page.getByRole('button', { name: 'Cast right', exact: true }).click(); await playing(page, instancedCatalog.packs[0].assetId);
+    await page.locator('#legacy-toggle').click();
+    await expectDefaultProductionCatalog(page);
     if (process.env.VFX_CATALOG_SCREENSHOT) {
       await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
       await page.screenshot({ path: process.env.VFX_CATALOG_SCREENSHOT, fullPage: true });
