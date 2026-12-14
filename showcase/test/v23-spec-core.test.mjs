@@ -213,14 +213,15 @@ test('thermobaric dash-slash implosion, plasma ribbon mesh, and lava fissure sla
   }
   assert.ok(charcoalCount > 0 && charcoalCount < impl.particleCount, 'mixes ember and carbonized charcoal implosion particles');
 
-  const ribbon = new core.PlasmaRibbonBuffer(24, 8);
+  const ribbon = new core.PlasmaRibbonBuffer(28, 10);
   const vRef = ribbon.vertices, uvRef = ribbon.uvs, stRef = ribbon.streakData;
   ribbon.initUvs(0.1, 0.2, 0.6, 0.4);
-  ribbon.params.set([40, 120, 260, 140, 0.57735, 110, 180, 72, 56, 88]);
-  ribbon.evaluate(8);
+  ribbon.params.set([60, -28, 260, 140, 0.57735, 160, 180, 86, 175, 26, 1]);
+  ribbon.evaluate(10);
   assert.ok(ribbon.ribbonAlpha > 0.9);
   assert.ok(ribbon.streakCount >= 4);
   assert.ok(ribbon.bladeState[5] > 0.9);
+  assert.ok(Math.sin(ribbon.bladeState[2]) > 0.5, 'vertical overhead slash drives blade tip steeply downward into ground');
   assert.equal(ribbon.vertices, vRef);
   assert.equal(ribbon.uvs, uvRef);
   assert.equal(ribbon.streakData, stRef);

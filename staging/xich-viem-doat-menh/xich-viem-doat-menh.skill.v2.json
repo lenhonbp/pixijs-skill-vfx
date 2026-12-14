@@ -20,23 +20,26 @@
     "kind": "thermobaric-dash-slash",
     "telegraph": {
       "implosionCount": 42,
-      "implosionRadiusPx": 165,
-      "scorchLengthScale": 1,
-      "bladeVibrationHz": 58,
-      "pinBarbCount": 4
+      "implosionRadiusPx": 150,
+      "scorchLengthScale": 0,
+      "bladeVibrationHz": 64,
+      "pinBarbCount": 4,
+      "overheadRaisePx": 148,
+      "heatDistortionRadiusPx": 68
     },
     "dashSlash": {
-      "ribbonSegments": 24,
-      "ribbonWidthPx": 72,
-      "arcCurvePx": 56,
-      "overshootPx": 88,
-      "streakCount": 8
+      "ribbonSegments": 28,
+      "ribbonWidthPx": 86,
+      "arcCurvePx": 175,
+      "overshootPx": 26,
+      "streakCount": 10,
+      "verticalOverhead": true
     },
     "fissure": {
       "slabCount": 10,
       "fissureLengthPx": 280,
       "fissureScale": 1.08,
-      "eruptionHeightPx": 96
+      "eruptionHeightPx": 104
     }
   },
   "timeline": [
@@ -52,18 +55,18 @@
       "startMs": 420,
       "durationMs": 180,
       "holdMs": 0,
-      "easing": "easeOutCubic"
+      "easing": "easeInQuad"
     },
     {
       "name": "dung-nham-liet-dia",
       "startMs": 600,
       "durationMs": 260,
-      "holdMs": 83.3,
+      "holdMs": 150,
       "easing": "easeOutBack"
     },
     {
       "name": "tan-hoa-chay-xem",
-      "startMs": 943.3,
+      "startMs": 1010,
       "durationMs": 580,
       "holdMs": 0,
       "easing": "easeOut"
@@ -71,7 +74,7 @@
   ],
   "hitStop": {
     "weight": "heavy",
-    "durationMs": 83.3,
+    "durationMs": 150,
     "accumulator": true
   },
   "lifecycle": {
@@ -90,11 +93,11 @@
     "impact": {
       "impactFrame": 36,
       "impactMs": 600,
-      "hitStopMs": 83.3,
-      "targetFlashMs": 83.3,
+      "hitStopMs": 150,
+      "targetFlashMs": 150,
       "cameraShake": {
-        "intensityPx": 11,
-        "durationMs": 260,
+        "intensityPx": 13,
+        "durationMs": 280,
         "ease": "outCubic"
       },
       "groundDecal": {
@@ -110,8 +113,8 @@
       }
     },
     "aftermath": {
-      "aftermathFrame": 57,
-      "aftermathMs": 943.3,
+      "aftermathFrame": 61,
+      "aftermathMs": 1010,
       "dissolveDurationMs": 580,
       "decalCleanupMs": 1100
     }
@@ -256,17 +259,17 @@
         "easing": "easeInCubic"
       },
       {
-        "timeMs": 943.3,
+        "timeMs": 1010,
         "zoomPct": 100,
         "easing": "easeOutCubic"
       }
     ],
     "shake_vector": {
       "pattern": "trajectory",
-      "x": 1,
-      "y": 0.45,
-      "intensityPx": 11,
-      "durationMs": 260,
+      "x": 0.45,
+      "y": 1,
+      "intensityPx": 13,
+      "durationMs": 280,
       "frequencyHz": 46,
       "decay": "exponential"
     },
@@ -274,10 +277,10 @@
       "factor": 0.56,
       "startMs": 0,
       "fadeInMs": 180,
-      "holdMs": 460,
+      "holdMs": 530,
       "fadeOutMs": 280
     },
-    "hit_stop_ms": 83.3
+    "hit_stop_ms": 150
   },
   "lightEmitters": [
     {

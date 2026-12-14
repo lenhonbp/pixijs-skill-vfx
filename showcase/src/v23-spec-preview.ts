@@ -585,7 +585,7 @@ export class V23SpecPreview implements PreviewSkill {
         this.dashStreakSprites.push(st);
       }
 
-      this.bladeDashSprite = new Sprite({ texture: bladeTex, anchor: { x: 0.5, y: 0.5 }, blendMode: 'add' });
+      this.bladeDashSprite = new Sprite({ texture: bladeTex, anchor: { x: ds.verticalOverhead ? 0.88 : 0.5, y: 0.5 }, blendMode: 'add' });
       this.bladeDashSprite.alpha = 0;
       this.over.addChild(this.bladeDashSprite);
 
@@ -739,6 +739,19 @@ export class V23SpecPreview implements PreviewSkill {
     // Light sprites follow the singleton nodes in the node table (slot S.COUNT + light index).
     this.nodes.push(...this.lightSprites);
     this.fx = new Float32Array(this.nodes.length * NODE_FLOATS);
+
+    // Pre-warm camera director evaluator during load so V8 tiers it up before frame 1 (zero runtime GC)
+    if (spec.cameraProfile) {
+      const C = this.camClock;
+      const dur = Math.max(1, this.timing!.totalDurationMs);
+      C[1] = this.timing!.impactMs;
+      C[2] = Math.PI / 4;
+      for (let i = 0; i < 1600; i++) {
+        C[0] = (i * 16.6667) % dur;
+        evaluateCameraDirectorFrame(spec.cameraProfile, C, this.cameraState);
+      }
+      this.cameraState.fill(0);
+    }
   }
 
   private updateSockets() {
@@ -1353,36 +1366,38 @@ export class V23SpecPreview implements PreviewSkill {
 
   // --- Schema-driven thermobaric-dash-slash passes (zero-GC, NO circular foot seals) -------------------------------
 
-  // Phase 1 Telegraph: superheated white-hot blade glow, directional scorch trail toward target,
-  // embers & charcoal pulled backward into blade (implosion vector), directional target pinning barbs.
+  // Phase 1 Telegraph: overhead blade raise with high-energy thermal ignition, compressed air/heat distortion,
+  // embers & charcoal imploding into the raised blade, and directional target pinning barbs (NO floor-crawl telegraph).
   private renderThermobaricTelegraph() {
     const tel = this.thermobaricChoreo!.telegraph;
     const buf = this.implosionBuf!;
     const t = this.timing!;
     const F = this.fs;
+    const T = this.fx;
     const vMs = F[FS.VMs], post = F[FS.Post], squash = F[FS.Squash];
     const cx = F[FS.CasterX], cy = F[FS.CasterY];
     const gx = F[FS.GroundX], gy = F[FS.GroundY];
     const tx = F[FS.TargetX], ty = F[FS.TargetY];
     const handX = this.socketPositions[SocketIndex.socket_cast_hand * 3];
     const handY = this.socketPositions[SocketIndex.socket_cast_hand * 3 + 1];
+    const overheadRaise = tel.overheadRaisePx ?? 0;
 
     // Explicitly hide all circular foot decals and unused single-strike singletons
     this.hide(S.Crater); this.hide(S.CraterGlow);
     this.hide(S.CasterWrap); this.hide(S.TargetWrap);
     this.hide(S.Ring0); this.hide(S.Ring1);
     this.hide(S.StormCloud); this.hide(S.StormGlow);
-    this.hide(S.Aureole); this.hide(S.Column); this.hide(S.SkyOrb);
+    this.hide(S.Aureole); this.hide(S.Column);
 
-    // Directional ground scorch trail from caster toward target along exact isometric ground plane
-    const worldDx = gx - cx;
-    const worldDy = (gy - cy) / squash;
-    const worldLen = Math.sqrt(worldDx * worldDx + worldDy * worldDy) || 1;
-    const worldHeading = Math.atan2(worldDy, worldDx);
+    // Disable passive ground scorch crawl when overhead slash is active (scorchLengthScale <= 0)
     const scorchWrap = this.scorchWrap!;
     const scorchSp = this.scorchSprite!;
     const scorchEnd = t.impactMs + t.hitStopMs + 220;
-    if (vMs >= 0 && vMs <= scorchEnd) {
+    if (tel.scorchLengthScale > 0 && vMs >= 0 && vMs <= scorchEnd) {
+      const worldDx = gx - cx;
+      const worldDy = (gy - cy) / squash;
+      const worldLen = Math.sqrt(worldDx * worldDx + worldDy * worldDy) || 1;
+      const worldHeading = Math.atan2(worldDy, worldDx);
       const growRaw = vMs / Math.max(1, t.descentStartMs * 0.85);
       const growC = growRaw > 1 ? 1 : growRaw;
       const gk = 1 - growC;
@@ -1399,30 +1414,59 @@ export class V23SpecPreview implements PreviewSkill {
       scorchWrap.alpha = 0;
     }
 
-    // Superheated white-hot weapon blade glow vibrating at caster hand during Phase 1
+    // Superheated blade raising overhead with high-energy thermal ignition & compressed air/heat distortion
+    const uRaw = vMs / Math.max(1, t.descentStartMs);
+    const u = uRaw < 0 ? 0 : uRaw > 1 ? 1 : uRaw;
+    const uk = 1 - u;
+    const raiseEase = 1 - uk * uk * uk;
+    const bladeAnchorX = handX + (gx - handX) * (overheadRaise > 0 ? 0.16 * raiseEase : 0);
+    const bladeAnchorY = handY - overheadRaise * raiseEase;
+
     const bladeSp = this.bladeTelegraphSprite!;
     if (vMs >= 0 && vMs <= t.descentStartMs + 20) {
-      const uRaw = vMs / Math.max(1, t.descentStartMs);
-      const u = uRaw > 1 ? 1 : uRaw;
-      const vib = Math.sin(vMs * 0.001 * TAU * tel.bladeVibrationHz) * (1.2 + 3.2 * u);
-      const screenAng = Math.atan2(ty - handY, tx - handX);
-      const nx = -Math.sin(screenAng), ny = Math.cos(screenAng);
-      const bx = handX + nx * vib;
-      const by = handY + ny * vib;
-      const sx = 0.48 + 0.72 * u * u;
-      const sy = 0.52 + 0.55 * u;
+      const vib = Math.sin(vMs * 0.001 * TAU * tel.bladeVibrationHz) * (1.2 + 3.4 * u);
+      let bladeAng: number;
+      if (overheadRaise > 0) {
+        // Cock blade up overhead facing the strike direction so it reads as an imminent downward chop
+        const facingRight = gx >= handX;
+        const startAng = facingRight ? -0.35 : -Math.PI + 0.35;
+        const cockedAng = facingRight ? -Math.PI * 0.64 : -Math.PI * 0.36;
+        bladeAng = startAng + (cockedAng - startAng) * raiseEase;
+      } else {
+        bladeAng = Math.atan2(ty - handY, tx - handX);
+      }
+      const nx = -Math.sin(bladeAng), ny = Math.cos(bladeAng);
+      const bx = bladeAnchorX + nx * vib;
+      const by = bladeAnchorY + ny * vib;
+      const sx = 0.54 + 0.72 * u * u;
+      const sy = 0.56 + 0.52 * u;
       const ba = (u < 0.12 ? u / 0.12 : 1) * (uRaw > 1 ? 1 - (vMs - t.descentStartMs) / 20 : 1);
       bladeSp.position.set(QP[(((bx - QP_MIN) * QP_RES + 0.5) | 0) & QP_MASK], QP[(((by - QP_MIN) * QP_RES + 0.5) | 0) & QP_MASK]);
-      bladeSp.rotation = QR[((screenAng * QR_RES + 0.5) | 0) & QR_MASK];
+      bladeSp.rotation = QR[((bladeAng * QR_RES + 0.5) | 0) & QR_MASK];
       bladeSp.scale.set(QS[((sx * QS_RES + 0.5) | 0) & QS_MASK], QS[((sy * QS_RES + 0.5) | 0) & QS_MASK]);
       bladeSp.alpha = QA[((Math.max(0, ba) * QA_RES + 0.5) | 0) & QA_MASK];
     } else {
       bladeSp.alpha = 0;
     }
 
-    // Implosion particles (embers + charcoal pulled backward into superheated blade) & directional pinning barbs
+    // Compressed air & thermal heat distortion halo pulsing tightly around the raised overhead blade
+    if (overheadRaise > 0 && vMs >= 0 && vMs < t.descentStartMs) {
+      const shimmer = Math.sin(vMs * 0.052);
+      const baseScale = (0.30 + 0.24 * u * u) * ((tel.heatDistortionRadiusPx ?? 68) / 68);
+      const o = S.SkyOrb * NODE_FLOATS;
+      T[o] = bladeAnchorX;
+      T[o + 1] = bladeAnchorY;
+      T[o + 2] = baseScale * (1 + 0.16 * shimmer);
+      T[o + 3] = baseScale * (1 - 0.16 * shimmer);
+      T[o + 4] = vMs * 0.0055;
+      T[o + 5] = (u < 0.15 ? u / 0.15 : 1) * (0.28 + 0.44 * u * u);
+    } else {
+      this.hide(S.SkyOrb);
+    }
+
+    // Implosion particles (embers + charcoal pulled into the raised superheated blade) & directional pinning barbs
     const P = buf.params;
-    P[0] = handX; P[1] = handY; P[2] = tx; P[3] = ty;
+    P[0] = bladeAnchorX; P[1] = bladeAnchorY; P[2] = tx; P[3] = ty;
     P[4] = squash; P[5] = vMs; P[6] = t.descentStartMs; P[7] = tel.implosionRadiusPx;
     buf.evaluate(tel.implosionCount, tel.pinBarbCount);
 
@@ -1469,24 +1513,38 @@ export class V23SpecPreview implements PreviewSkill {
     this.pinBarbShown = bCount;
   }
 
-  // Phase 2 Dash/Slash: ultra-high-speed slash with brilliant plasma mesh ribbon trail (white-yellow core, red-orange edges)
+  // Phase 2 Vertical Downward Swing / Dash-Slash: fierce overhead air-cleaving downward arc with vertical crescent plasma mesh ribbon
   private renderThermobaricDashSlash() {
+    const tel = this.thermobaricChoreo!.telegraph;
     const ds = this.thermobaricChoreo!.dashSlash;
     const buf = this.plasmaRibbonBuf!;
     const t = this.timing!;
     const F = this.fs;
     const handX = this.socketPositions[SocketIndex.socket_cast_hand * 3];
     const handY = this.socketPositions[SocketIndex.socket_cast_hand * 3 + 1];
+    const vertical = Boolean(ds.verticalOverhead);
+    const raisePx = tel.overheadRaisePx ?? 148;
+    const gx = F[FS.GroundX], gy = F[FS.GroundY];
 
     const P = buf.params;
-    P[0] = handX; P[1] = handY;
-    P[2] = F[FS.TargetX]; P[3] = F[FS.TargetY];
+    if (vertical) {
+      P[0] = handX + (gx - handX) * 0.16;
+      P[1] = handY - raisePx;
+      P[2] = gx;
+      P[3] = gy;
+    } else {
+      P[0] = handX;
+      P[1] = handY;
+      P[2] = F[FS.TargetX];
+      P[3] = F[FS.TargetY];
+    }
     P[4] = F[FS.Squash];
     P[5] = F[FS.VMs] - t.descentStartMs;
     P[6] = t.descentDurationMs;
     P[7] = ds.ribbonWidthPx;
     P[8] = ds.arcCurvePx;
     P[9] = ds.overshootPx;
+    P[10] = vertical ? 1 : 0;
     buf.evaluate(ds.streakCount);
 
     const mesh = this.plasmaMesh!;

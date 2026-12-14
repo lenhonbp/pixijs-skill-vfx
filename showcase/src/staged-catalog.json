@@ -280,7 +280,7 @@
       "base": "fx",
       "spec": "xich-viem-doat-menh/xich-viem-doat-menh.skill.v2.json",
       "stageRange": 280,
-      "bytes": 288486,
+      "bytes": 288577,
       "sound": {
         "file": "xich-viem-doat-menh/thermobaric-slash-e2d1817d7c9a.wav",
         "metadata": "staging/xich-viem-doat-menh/thermobaric-slash.json",
@@ -307,8 +307,8 @@
         },
         {
           "file": "xich-viem-doat-menh/xich-viem-doat-menh.skill.v2.json",
-          "bytes": 9627,
-          "sha256": "bc91a3f0bc630e5afb484e663b722d4f589a5cf950f3ba9a8fe82c9dc7c6ed1d"
+          "bytes": 9718,
+          "sha256": "f91a8840c72422c974ac8529f6b1463404b0a44fc493068375c0e958039c34eb"
         },
         {
           "file": "xich-viem-doat-menh/xich-viem-main-atlas.atlas.json",
