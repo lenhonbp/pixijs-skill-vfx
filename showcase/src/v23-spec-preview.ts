@@ -562,8 +562,9 @@ export class V23SpecPreview implements PreviewSkill {
       }
 
       // Phase 2 Dash/Slash: continuous plasma mesh ribbon trail (white-yellow core, red-orange edges) + wake streaks + dashing blade
+      // MeshSimple applies ribbonTex.textureMatrix to remap local [0..1] UVs into the atlas frame automatically.
       const ribbonTex = this.atlasFrame('plasma-ribbon');
-      this.plasmaRibbonBuf.initUvs(ribbonTex.uvs.x0, ribbonTex.uvs.y0, ribbonTex.uvs.x2, ribbonTex.uvs.y2);
+      this.plasmaRibbonBuf.initUvs(0, 0, 1, 1);
       this.plasmaMesh = new MeshSimple({
         texture: ribbonTex,
         vertices: this.plasmaRibbonBuf.vertices,
