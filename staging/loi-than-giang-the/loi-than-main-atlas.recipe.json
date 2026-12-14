@@ -1,0 +1,24 @@
+{
+  "atlas": "loi-than-main-atlas",
+  "spec": "loi-than-giang-the.skill.v2.json",
+  "width": 2048,
+  "height": 1024,
+  "padPx": 2,
+  "alphaClip": 8,
+  "quality": 90,
+  "frames": [
+    { "name": "ground-seal", "kind": "thunder-seal", "w": 500, "h": 500, "seed": 11, "params": { "meanderCells": 20 } },
+    { "name": "crater", "kind": "crater", "w": 500, "h": 500, "seed": 5, "params": { "crackSeed": 7, "cracks": 14, "slabs": 30 } },
+    { "name": "crater-glow", "kind": "crater-glow", "w": 500, "h": 500, "seed": 5, "params": { "crackSeed": 7, "cracks": 14 } },
+    { "name": "aureole", "kind": "drum-aureole", "w": 500, "h": 500, "seed": 13, "params": { "drums": 12 } },
+    { "name": "storm-cloud", "kind": "storm-vortex", "w": 512, "h": 256, "params": { "seed": 3, "puffs": 150 } },
+    { "name": "storm-glow", "kind": "storm-glow", "w": 512, "h": 256, "params": { "seed": 3, "puffs": 150 } },
+    { "name": "plasma-column", "kind": "plasma-column", "w": 128, "h": 512, "seed": 17 },
+    { "name": "plasma-orb", "kind": "plasma-orb", "w": 256, "h": 256, "seed": 19 },
+    { "name": "shock-ring", "kind": "shock-ring", "w": 256, "h": 256, "seed": 23 },
+    { "name": "flare", "kind": "flare-streak", "w": 512, "h": 48 },
+    { "name": "bolt-glow", "kind": "beam-profile", "w": 64, "h": 48, "params": { "stops": [[0, 0], [0.2, 0.08], [0.35, 0.35], [0.5, 1], [0.65, 0.35], [0.8, 0.08], [1, 0]] } },
+    { "name": "bolt-core", "kind": "beam-profile", "w": 64, "h": 16, "params": { "stops": [[0, 0], [0.3, 0.35], [0.45, 1], [0.55, 1], [0.7, 0.35], [1, 0]] } },
+    { "name": "spark", "kind": "star-spark", "w": 64, "h": 64 }
+  ]
+}

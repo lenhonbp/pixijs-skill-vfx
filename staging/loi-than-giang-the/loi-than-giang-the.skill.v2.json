@@ -1,0 +1,431 @@
+{
+  "id": "loi-than-giang-the",
+  "name": "Lôi Thần Giáng Thế",
+  "version": "2.0.0",
+  "category": "loi",
+  "palette": {
+    "core": "#f5fcff",
+    "main": "#5ecbff",
+    "dark": "#162c5c",
+    "scorch": "#241e18"
+  },
+  "projection": {
+    "kind": "isometric",
+    "yCompression": 0.57735,
+    "pitchDeg": 35.264,
+    "yawDeg": 45
+  },
+  "timeline": [
+    {
+      "name": "telegraph-dim",
+      "startMs": 0,
+      "durationMs": 200,
+      "holdMs": 0,
+      "easing": "easeOut"
+    },
+    {
+      "name": "caster-magic-circle",
+      "startMs": 200,
+      "durationMs": 250,
+      "holdMs": 0,
+      "easing": "easeOutCubic"
+    },
+    {
+      "name": "thunder-descent",
+      "startMs": 450,
+      "durationMs": 333,
+      "holdMs": 0,
+      "easing": "easeInCubic"
+    },
+    {
+      "name": "climax-impact",
+      "startMs": 783,
+      "durationMs": 240,
+      "holdMs": 83.3,
+      "easing": "easeOutBack"
+    },
+    {
+      "name": "residual-shock",
+      "startMs": 1106.3,
+      "durationMs": 610,
+      "holdMs": 0,
+      "easing": "easeOut"
+    }
+  ],
+  "hitStop": {
+    "weight": "heavy",
+    "durationMs": 83.3,
+    "accumulator": true
+  },
+  "lifecycle": {
+    "fps": 60,
+    "cast": {
+      "castStart": 0,
+      "castStartMs": 0,
+      "castDurationMs": 450
+    },
+    "approach": {
+      "approachStart": 27,
+      "approachStartMs": 450,
+      "trajectoryDurationMs": 333,
+      "trajectoryKind": "instant-beam"
+    },
+    "impact": {
+      "impactFrame": 47,
+      "impactMs": 783,
+      "hitStopMs": 83.3,
+      "targetFlashMs": 83.3,
+      "cameraShake": {
+        "intensityPx": 8,
+        "durationMs": 240,
+        "ease": "outCubic"
+      },
+      "groundDecal": {
+        "enabled": true,
+        "triggerOffsetMs": 0,
+        "layer": "Ground_Decal",
+        "socket": "feet_ground"
+      },
+      "audio": {
+        "syncAnchorMs": 450.03,
+        "syncOffsetMs": 19.44,
+        "cueId": "thunder-strike-87bf57f404fa.wav"
+      }
+    },
+    "aftermath": {
+      "aftermathFrame": 66,
+      "aftermathMs": 1106.3,
+      "dissolveDurationMs": 610,
+      "decalCleanupMs": 1227
+    }
+  },
+  "emitters": [
+    {
+      "id": "caster-magic-circle",
+      "layer": "Ground_Under",
+      "layerSlot": "GROUND_DECAL",
+      "anchor": "socket_caster_root",
+      "maxParticles": 16
+    },
+    {
+      "id": "ground-zero-scorch",
+      "layer": "Ground_Under",
+      "layerSlot": "GROUND_DECAL",
+      "anchor": "socket_ground_zero",
+      "maxParticles": 24
+    },
+    {
+      "id": "rear-thunder-halos",
+      "layer": "Actor",
+      "layerSlot": "REAR_VFX",
+      "anchor": "socket_target_impact",
+      "maxParticles": 48
+    },
+    {
+      "id": "front-lightning-pillar",
+      "layer": "Actor",
+      "layerSlot": "FRONT_VFX",
+      "anchor": "socket_target_impact",
+      "maxParticles": 128
+    },
+    {
+      "id": "body-lightning-shock",
+      "layer": "Actor",
+      "layerSlot": "BODY_RESIDUAL",
+      "anchor": "socket_target_impact",
+      "maxParticles": 36
+    },
+    {
+      "id": "debris-rock-embers",
+      "layer": "Roof",
+      "layerSlot": "DEBRIS_OVERLAY",
+      "anchor": "socket_ground_zero",
+      "maxParticles": 96
+    }
+  ],
+  "meshSlices": [
+    {
+      "id": "thunder-pillar-mesh",
+      "layer": "Actor",
+      "layerSlot": "FRONT_VFX",
+      "slices": 16
+    }
+  ],
+  "vram": {
+    "budgetBytes": 45000000,
+    "atlases": [
+      {
+        "id": "loi-than-main-atlas",
+        "width": 2048,
+        "height": 1024,
+        "format": "rgba8",
+        "mipmaps": true
+      },
+      {
+        "id": "loi-than-debris-micro",
+        "width": 256,
+        "height": 256,
+        "format": "rgba8",
+        "mipmaps": false
+      }
+    ]
+  },
+  "invariants": {
+    "I1": "zero-gc",
+    "I2": "alpha-gating",
+    "I3": "isometric-0.57735-35.264-45",
+    "I4": "vram-lt-45000000B",
+    "I5": "hitstop-accumulator-F"
+  },
+  "depthSandwich": {
+    "isoSort": {
+      "tileWidth": 64,
+      "tileHeight": 32,
+      "poolCapacity": 256
+    },
+    "slots": [
+      {
+        "id": "slot-caster-circle",
+        "slot": "GROUND_DECAL",
+        "socket": "socket_caster_root"
+      },
+      {
+        "id": "slot-ground-scorch",
+        "slot": "GROUND_DECAL",
+        "socket": "socket_ground_zero"
+      },
+      {
+        "id": "slot-rear-thunder",
+        "slot": "REAR_VFX",
+        "socket": "socket_target_impact"
+      },
+      {
+        "id": "slot-front-pillar",
+        "slot": "FRONT_VFX",
+        "socket": "socket_target_impact"
+      },
+      {
+        "id": "slot-body-shock",
+        "slot": "BODY_RESIDUAL",
+        "socket": "socket_target_impact",
+        "residualDurationMs": 610
+      },
+      {
+        "id": "slot-debris-overlay",
+        "slot": "DEBRIS_OVERLAY",
+        "socket": "socket_ground_zero"
+      }
+    ]
+  },
+  "cameraProfile": {
+    "fov_zoom_timeline": [
+      {
+        "timeMs": 0,
+        "zoomPct": 100,
+        "easing": "linear"
+      },
+      {
+        "timeMs": 200,
+        "zoomPct": 105,
+        "easing": "easeOut"
+      },
+      {
+        "timeMs": 450,
+        "zoomPct": 105,
+        "easing": "linear"
+      },
+      {
+        "timeMs": 783,
+        "zoomPct": 92,
+        "easing": "easeInCubic"
+      },
+      {
+        "timeMs": 1106.3,
+        "zoomPct": 100,
+        "easing": "easeOutCubic"
+      }
+    ],
+    "shake_vector": {
+      "pattern": "vertical",
+      "x": 0,
+      "y": 1,
+      "intensityPx": 8,
+      "durationMs": 240,
+      "frequencyHz": 36,
+      "decay": "quadratic"
+    },
+    "ambient_dim": {
+      "factor": 0.55,
+      "startMs": 0,
+      "fadeInMs": 200,
+      "holdMs": 583,
+      "fadeOutMs": 240
+    },
+    "hit_stop_ms": 83.3
+  },
+  "lightEmitters": [
+    {
+      "id": "caster-circle-light",
+      "socket": "socket_caster_root",
+      "radiusPx": 220,
+      "intensity": 1.8,
+      "color": [
+        0.42,
+        0.8,
+        1
+      ],
+      "startMs": 200,
+      "durationMs": 250,
+      "decay": "pulse",
+      "bufferScale": 0.25
+    },
+    {
+      "id": "impact-pillar-flash",
+      "socket": "socket_ground_zero",
+      "radiusPx": 460,
+      "intensity": 3.5,
+      "color": [
+        0.78,
+        0.94,
+        1
+      ],
+      "startMs": 783,
+      "durationMs": 320,
+      "decay": "exponential",
+      "bufferScale": 0.25
+    },
+    {
+      "id": "target-residual-arc-light",
+      "socket": "socket_target_impact",
+      "radiusPx": 160,
+      "intensity": 1.4,
+      "color": [
+        0.55,
+        0.88,
+        1
+      ],
+      "startMs": 866.3,
+      "durationMs": 610,
+      "decay": "quadratic",
+      "bufferScale": 0.25
+    }
+  ],
+  "sockets": {
+    "socket_cast_hand": "hand_r",
+    "socket_caster_root": "feet_ground",
+    "socket_target_impact": "chest",
+    "socket_ground_zero": "feet_ground"
+  },
+  "proceduralDebris": {
+    "enabled": true,
+    "microAtlasId": "loi-than-debris-micro",
+    "maxParticles": 96,
+    "kind": "rock",
+    "layerSlot": "DEBRIS_OVERLAY",
+    "gravityPxS2": 980,
+    "drag": 0.14,
+    "restitution": 0.35,
+    "lifetimeMs": {
+      "min": 320,
+      "max": 820
+    },
+    "uvTiles": [
+      {
+        "u0": 0.199219,
+        "v0": 0.332031,
+        "u1": 0.375,
+        "v1": 0.457031
+      },
+      {
+        "u0": 0.410156,
+        "v0": 0.164063,
+        "u1": 0.585938,
+        "v1": 0.320313
+      },
+      {
+        "u0": 0.007813,
+        "v0": 0.5,
+        "u1": 0.144531,
+        "v1": 0.648438
+      },
+      {
+        "u0": 0.605469,
+        "v0": 0.007813,
+        "u1": 0.785156,
+        "v1": 0.128906
+      },
+      {
+        "u0": 0.214844,
+        "v0": 0.175781,
+        "u1": 0.390625,
+        "v1": 0.316406
+      },
+      {
+        "u0": 0.007813,
+        "v0": 0.339844,
+        "u1": 0.171875,
+        "v1": 0.484375
+      },
+      {
+        "u0": 0.214844,
+        "v0": 0.007813,
+        "u1": 0.394531,
+        "v1": 0.160156
+      },
+      {
+        "u0": 0.007813,
+        "v0": 0.191406,
+        "u1": 0.183594,
+        "v1": 0.324219
+      },
+      {
+        "u0": 0.1875,
+        "v0": 0.472656,
+        "u1": 0.335938,
+        "v1": 0.621094
+      },
+      {
+        "u0": 0.007813,
+        "v0": 0.007813,
+        "u1": 0.199219,
+        "v1": 0.175781
+      },
+      {
+        "u0": 0.5625,
+        "v0": 0.335938,
+        "u1": 0.695313,
+        "v1": 0.460938
+      },
+      {
+        "u0": 0.78125,
+        "v0": 0.199219,
+        "u1": 0.941406,
+        "v1": 0.34375
+      },
+      {
+        "u0": 0.605469,
+        "v0": 0.144531,
+        "u1": 0.765625,
+        "v1": 0.320313
+      },
+      {
+        "u0": 0.410156,
+        "v0": 0.007813,
+        "u1": 0.589844,
+        "v1": 0.148438
+      },
+      {
+        "u0": 0.800781,
+        "v0": 0.007813,
+        "u1": 0.972656,
+        "v1": 0.183594
+      },
+      {
+        "u0": 0.390625,
+        "v0": 0.335938,
+        "u1": 0.546875,
+        "v1": 0.488281
+      }
+    ]
+  }
+}

@@ -1,0 +1,172 @@
+{
+  "atlas": "loi-than-debris-micro",
+  "spec": "loi-than-giang-the.skill.v2.json",
+  "width": 256,
+  "height": 256,
+  "padPx": 2,
+  "alphaClip": 8,
+  "quality": 92,
+  "specUvTiles": "proceduralDebris",
+  "frames": [
+    {
+      "name": "rock-00",
+      "kind": "rock-chunk",
+      "w": 60,
+      "h": 60,
+      "seed": 101,
+      "params": {
+        "emissive": true
+      }
+    },
+    {
+      "name": "rock-01",
+      "kind": "rock-chunk",
+      "w": 60,
+      "h": 60,
+      "seed": 102,
+      "params": {
+        "emissive": false
+      }
+    },
+    {
+      "name": "rock-02",
+      "kind": "rock-chunk",
+      "w": 60,
+      "h": 60,
+      "seed": 103,
+      "params": {
+        "emissive": false
+      }
+    },
+    {
+      "name": "rock-03",
+      "kind": "rock-chunk",
+      "w": 60,
+      "h": 60,
+      "seed": 104,
+      "params": {
+        "emissive": true
+      }
+    },
+    {
+      "name": "rock-04",
+      "kind": "rock-chunk",
+      "w": 60,
+      "h": 60,
+      "seed": 105,
+      "params": {
+        "emissive": false
+      }
+    },
+    {
+      "name": "rock-05",
+      "kind": "rock-chunk",
+      "w": 60,
+      "h": 60,
+      "seed": 106,
+      "params": {
+        "emissive": false
+      }
+    },
+    {
+      "name": "rock-06",
+      "kind": "rock-chunk",
+      "w": 60,
+      "h": 60,
+      "seed": 107,
+      "params": {
+        "emissive": true
+      }
+    },
+    {
+      "name": "rock-07",
+      "kind": "rock-chunk",
+      "w": 60,
+      "h": 60,
+      "seed": 108,
+      "params": {
+        "emissive": false
+      }
+    },
+    {
+      "name": "rock-08",
+      "kind": "rock-chunk",
+      "w": 60,
+      "h": 60,
+      "seed": 109,
+      "params": {
+        "emissive": false
+      }
+    },
+    {
+      "name": "rock-09",
+      "kind": "rock-chunk",
+      "w": 60,
+      "h": 60,
+      "seed": 110,
+      "params": {
+        "emissive": true
+      }
+    },
+    {
+      "name": "rock-10",
+      "kind": "rock-chunk",
+      "w": 60,
+      "h": 60,
+      "seed": 111,
+      "params": {
+        "emissive": false
+      }
+    },
+    {
+      "name": "rock-11",
+      "kind": "rock-chunk",
+      "w": 60,
+      "h": 60,
+      "seed": 112,
+      "params": {
+        "emissive": false
+      }
+    },
+    {
+      "name": "rock-12",
+      "kind": "rock-chunk",
+      "w": 60,
+      "h": 60,
+      "seed": 113,
+      "params": {
+        "emissive": true
+      }
+    },
+    {
+      "name": "rock-13",
+      "kind": "rock-chunk",
+      "w": 60,
+      "h": 60,
+      "seed": 114,
+      "params": {
+        "emissive": false
+      }
+    },
+    {
+      "name": "rock-14",
+      "kind": "rock-chunk",
+      "w": 60,
+      "h": 60,
+      "seed": 115,
+      "params": {
+        "emissive": false
+      }
+    },
+    {
+      "name": "rock-15",
+      "kind": "rock-chunk",
+      "w": 60,
+      "h": 60,
+      "seed": 116,
+      "params": {
+        "emissive": true
+      }
+    }
+  ]
+}

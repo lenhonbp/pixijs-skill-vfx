@@ -150,6 +150,65 @@
         "qa": "https://qa-vfx.vfx-store.pages.dev/",
         "art": "lenhonbp/pixijs-vfx-factory handoff Van-Kiem-Tram-Ma-Factory 29a9f9d"
       }
+    },
+    {
+      "id": "loi-than-giang-the",
+      "name": {
+        "en": "Thunder God's Descent",
+        "vi": "Lôi Thần Giáng Thế"
+      },
+      "element": "loi",
+      "category": "aoe",
+      "format": "lenhon-vfx-staged-preview",
+      "base": "fx",
+      "spec": "loi-than-giang-the/loi-than-giang-the.skill.v2.json",
+      "stageRange": 280,
+      "bytes": 600484,
+      "sound": {
+        "file": "loi-than-giang-the/thunder-strike-87bf57f404fa.wav",
+        "metadata": "staging/loi-than-giang-the/thunder-strike.json",
+        "sha256": "87bf57f404faf21cc53e61242bc600bcd67b8d5128d1b823d7bd3ad53db2cf5b",
+        "bytes": 140844,
+        "sampleRate": 32000,
+        "loopGapMs": 600
+      },
+      "files": [
+        {
+          "file": "loi-than-giang-the/loi-than-giang-the.skill.v2.json",
+          "bytes": 8868,
+          "sha256": "f565b147c51add5c319910b4a2d1953baf965817175838adae99da7a405e17ad"
+        },
+        {
+          "file": "loi-than-giang-the/loi-than-debris-micro.atlas.json",
+          "bytes": 5168,
+          "sha256": "24cd161cb2765bda420a83b463098b5b6b34992a870e9b5e7da68890743c109e"
+        },
+        {
+          "file": "loi-than-giang-the/loi-than-debris-micro.webp",
+          "bytes": 14626,
+          "sha256": "5e0714a26a9ab2d84468a1e92d9fcdb31c633276558dfab034570f7159403bf9"
+        },
+        {
+          "file": "loi-than-giang-the/loi-than-main-atlas.atlas.json",
+          "bytes": 4404,
+          "sha256": "3e5d6e5b7a62f160d2033828b37dcf1ca84e03ae4315fc095e6ff4b6fc26b3b7"
+        },
+        {
+          "file": "loi-than-giang-the/loi-than-main-atlas.webp",
+          "bytes": 426574,
+          "sha256": "477d27b4ee9dd1a657d4d51cbb3f07e6b1cad87643577fa259373aed3a9b3f04"
+        },
+        {
+          "file": "loi-than-giang-the/thunder-strike-87bf57f404fa.wav",
+          "bytes": 140844,
+          "sha256": "87bf57f404faf21cc53e61242bc600bcd67b8d5128d1b823d7bd3ad53db2cf5b"
+        }
+      ],
+      "source": {
+        "repo": "lenhonbp/pixijs-vfx-factory",
+        "branch": "feat/v23-grand-xianxia-vfx-architecture",
+        "commit": "64774c5893556ad955573ff9d68bdce96b2a0852"
+      }
     }
   ],
   "products": [
@@ -160,6 +219,14 @@
       "tier": "free",
       "status": "available",
       "description": "A sword domain gathers over the caster and a single sovereign blade drives down onto the target. The contact holds for 133 ms, a ground wave cracks outward and strikes the bodies beside the target. Live preview in all eight directions, with one mastered sound stem. This preview is not available as a download."
+    },
+    {
+      "id": "loi-than-giang-the",
+      "packId": "loi-than-giang-the",
+      "collectionId": "free-collection",
+      "tier": "free",
+      "status": "available",
+      "description": "V23 SkillSpec v2 pilot preview: ambient telegraph dim, isometric caster magic circle, 16-slice descending lightning pillar, 83.3 ms heavy hit-stop with vertical camera shake, 610 ms body residual arcs, 1/4-res dynamic light emitters, and 96-particle SoA rock debris."
     }
   ]
 }

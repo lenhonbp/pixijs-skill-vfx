@@ -1,0 +1,1263 @@
+// Copyright (c) 2026 Le Nhon Studio <contact@lenhon.dev> — https://github.com/lenhonbp/pixijs-skill-vfx
+// SPDX-License-Identifier: MIT
+// Generic, schema-driven V23 SkillSpec v2 Showcase Preview Runner.
+// Renders any SkillSpecV2 JSON with its 5-slot 2.5D depth sandwich, camera director (FOV zoom, vertical/directional
+// shake, ambient dim, hit-stop), 1/4-res dynamic light emitters, branching lightning arcs (meshSlices drive the primary
+// bolt), baked sprite-atlas decals and SoA procedural debris. Sprites come from the spec's declared vram.atlases via
+// <atlasId>.atlas.json manifests (bake-v23-atlas.mjs); every per-frame update writes into preallocated sprites and
+// typed arrays, with no Graphics rebuilds, closures or arrays in the frame loop.
+import { Assets, Container, Graphics, Rectangle, Sprite, Texture } from 'pixi.js';
+import type { PointData } from 'pixi.js';
+import type { PreviewSkill } from './preview-skill';
+import {
+  ArcParams,
+  CameraDirectorField,
+  DynamicLightBuffer,
+  IsoDepthSandwichPool,
+  LayerSlotRank,
+  LightningArcBuffer,
+  ProceduralDebrisPool,
+  SocketIndex,
+  V23_ARC_SEGMENT_FLOATS,
+  V23_ISO_GROUND_SQUASH,
+  V23_LIGHT_STRIDE_FLOATS,
+  arcHash,
+  computeAudioTriggerMs,
+  computeSpecTiming,
+  createCameraDirectorState,
+  CAMERA_CLOCK_FLOATS,
+  evaluateCameraDirectorFrame,
+  evaluateLightEmittersFrame,
+  type SkillSpecV2,
+  type SpecTiming,
+} from './v23-spec-core';
+
+type Host = {
+  world: Container;
+  under: Container;
+  over: Container;
+  caster: PointData;
+  impact: PointData;
+  dummy: Container;
+  shake: HTMLInputElement;
+  loop: HTMLInputElement;
+};
+
+type AtlasFrame = { frame: { x: number; y: number; w: number; h: number }; sourceSize: { w: number; h: number }; spriteSourceSize: { x: number; y: number; w: number; h: number } };
+type AtlasManifest = { atlas: string; image: string; mipmaps?: boolean; frames: Record<string, AtlasFrame> };
+
+const root = new URL('../', import.meta.url);
+const fxUrl = (relPath: string) => new URL('fx/' + relPath.replace(/^\/+/, ''), root).href;
+const LOOP_GAP_MS = 600;
+const AUDIO_LEAD_S = 0.05;
+const AUDIO_DEADLINE_MS = 1500;
+const SKY_HEIGHT_PX = 460;
+const TAU = Math.PI * 2;
+const GROUND_ARC_CAPACITY = 240;
+const FRONT_ARC_CAPACITY = 220;
+const EMBER_CAPACITY = 48;
+// Per-cast constants of the ground arcs and thunder spears.
+const GROUND_ARC_ANGLE = Float64Array.from({ length: 10 }, (_, k) => (k / 10) * TAU + arcHash(k * 3.7) * 0.5);
+const GROUND_ARC_LEN = Float64Array.from({ length: 10 }, (_, k) => 130 + arcHash(k * 5.1) * 130);
+const SPEAR_ANGLE = Float64Array.from({ length: 4 }, (_, k) => Math.PI / 4 + (k * Math.PI) / 2 + arcHash(k * 2.9) * 0.4);
+const SPEAR_REACH = Float64Array.from({ length: 4 }, (_, k) => 105 + arcHash(k * 4.1) * 40);
+
+/** Per-frame values shared by the render passes (a typed array: passes read them without boxed arguments). */
+const enum FS {
+  Ms, Dt, VMs, Frozen, Squash, CasterX, CasterY, TargetX, TargetY, GroundX, GroundY, SkyX, SkyY,
+  Post, PostRel, Release, ImpactEnd, ImpactFade, Step33, Step50, EndFade, DescentU, Gather, COUNT,
+}
+/** Singleton display nodes driven through the node table [x, y, scaleX, scaleY, rotation, alpha] by applyNodes. */
+const enum S {
+  DimVeil, Crater, CraterGlow, CasterWrap, CasterSeal, CasterRing, TargetWrap, TargetSeal, Ring0, Ring1,
+  StormCloud, StormGlow, Aureole, Column, SkyOrb, ImpactOrb, Flare, FlashVeil, ChestOrb, COUNT,
+}
+const NODE_FLOATS = 6;
+
+/**
+ * Pre-boxed number tables. A fractional value written through a Pixi setter (alpha, rotation, scale, position) is stored
+ * as a fresh heap number on every frame; a value read from a tagged (PACKED_ELEMENTS) array is already a heap object, so
+ * the setter stores the shared box and the frame allocates nothing. Steps sit below what 8-bit output or a pixel shows.
+ */
+function boxedTable(count: number, value: (i: number) => number): number[] {
+  const table = [{}] as unknown as number[]; // seeded with an object so the elements stay tagged boxes, never raw doubles
+  table.length = 0;
+  for (let i = 0; i < count; i++) table.push(value(i));
+  return table;
+}
+// Power-of-two tables indexed with `(v * RES + 0.5) | 0) & MASK` written inline at each write (a helper call left out of line
+// would box its argument): alpha saturates at 1, scale covers [0, 32), rotation wraps one turn, position covers 8192 px.
+const QA_RES = 1024, QA_MASK = 2047, QA = boxedTable(QA_MASK + 1, i => Math.min(1, i / QA_RES));
+const QS_RES = 256, QS_MASK = 8191, QS = boxedTable(QS_MASK + 1, i => i / QS_RES);
+const QR_RES = 8192 / TAU, QR_MASK = 8191, QR = boxedTable(QR_MASK + 1, i => i / QR_RES);
+const QP_MIN = -2048, QP_RES = 2, QP_MASK = 16383, QP = boxedTable(QP_MASK + 1, i => QP_MIN + i / QP_RES);
+/** One IsoDepthSandwichPool anchor per slot: socket, height, LayerSlotRank. */
+const DEPTH_SOCKET = Uint8Array.of(SocketIndex.socket_caster_root, SocketIndex.socket_ground_zero, SocketIndex.socket_target_impact,
+  SocketIndex.socket_target_impact, SocketIndex.socket_target_impact, SocketIndex.socket_ground_zero);
+const DEPTH_Z = Uint8Array.of(0, 0, 58, 58, 58, 0);
+const DEPTH_RANK = Uint8Array.of(LayerSlotRank.GROUND_DECAL, LayerSlotRank.GROUND_DECAL, LayerSlotRank.REAR_VFX,
+  LayerSlotRank.FRONT_VFX, LayerSlotRank.BODY_RESIDUAL, LayerSlotRank.DEBRIS_OVERLAY);
+
+function parseHex(hex: string, fallback = 0x5ecbff): number {
+  const clean = hex.replace(/^#/, '');
+  const n = Number.parseInt(clean, 16);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  return [c, c.getContext('2d')!];
+}
+
+// Stand-in for any atlas role a spec does not ship (or when the atlas fails to load).
+function createRadialLightTexture(): Texture {
+  const [c, ctx] = makeCanvas(128, 128);
+  const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.3, 'rgba(255,255,255,0.55)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  return Texture.from(c);
+}
+
+function createFallbackDebrisTexture(palette: SkillSpecV2['palette']): Texture {
+  const [c, ctx] = makeCanvas(256, 256);
+  for (let i = 0; i < 4; i++) {
+    const x = i * 64 + 32, y = 32;
+    ctx.fillStyle = palette.scorch || '#2b231a';
+    ctx.beginPath();
+    ctx.moveTo(x - 18, y - 6); ctx.lineTo(x - 4, y - 20); ctx.lineTo(x + 16, y - 10); ctx.lineTo(x + 20, y + 10); ctx.lineTo(x + 2, y + 20); ctx.lineTo(x - 16, y + 12);
+    ctx.closePath();
+    ctx.fill();
+  }
+  return Texture.from(c);
+}
+
+function deterministicRand(seed: number): number {
+  const x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+/**
+ * Pre-allocated glow+core sprite pair per lightning segment; reads a LightningArcBuffer each frame. Segment sprites stay
+ * visible and unused ones drop to alpha 0: toggling `visible` marks the render group's structure dirty (an instruction
+ * rebuild) and emits visibleChanged, which every 33 ms re-seed of the bolts would otherwise trigger.
+ */
+class ArcSpritePool {
+  private readonly glows: Sprite[] = [];
+  private readonly cores: Sprite[] = [];
+  private readonly glowW: number;
+  private readonly glowH: number;
+  private readonly coreW: number;
+  private readonly coreH: number;
+  private shown = 0;
+
+  constructor(parent: Container, readonly capacity: number, glowTex: Texture, coreTex: Texture, glowTint: number, coreTint: number) {
+    for (let i = 0; i < capacity; i++) {
+      const sp = new Sprite({ texture: glowTex, anchor: 0.5, blendMode: 'add' });
+      sp.tint = glowTint;
+      sp.alpha = 0;
+      parent.addChild(sp);
+      this.glows.push(sp);
+    }
+    for (let i = 0; i < capacity; i++) {
+      const sp = new Sprite({ texture: coreTex, anchor: 0.5, blendMode: 'add' });
+      sp.tint = coreTint;
+      sp.alpha = 0;
+      parent.addChild(sp);
+      this.cores.push(sp);
+    }
+    this.glowW = glowTex.orig.width;
+    this.glowH = glowTex.orig.height;
+    this.coreW = coreTex.orig.width;
+    this.coreH = coreTex.orig.height;
+  }
+
+  draw(buf: LightningArcBuffer, glowScale: number) {
+    const d = buf.data;
+    const n = Math.min(buf.count, this.capacity);
+    for (let i = 0; i < n; i++) {
+      const b = i * V23_ARC_SEGMENT_FLOATS;
+      const x0 = d[b], y0 = d[b + 1], x1 = d[b + 2], y1 = d[b + 3], w = d[b + 4], a = d[b + 5];
+      const dx = x1 - x0, dy = y1 - y0;
+      const len = Math.sqrt(dx * dx + dy * dy) + w * 0.6;
+      const mx = (x0 + x1) * 0.5, my = (y0 + y1) * 0.5, rot = Math.atan2(dy, dx);
+      const px = QP[(((mx - QP_MIN) * QP_RES + 0.5) | 0) & QP_MASK], py = QP[(((my - QP_MIN) * QP_RES + 0.5) | 0) & QP_MASK], r = QR[((rot * QR_RES + 0.5) | 0) & QR_MASK], al = QA[((a * QA_RES + 0.5) | 0) & QA_MASK];
+      const g = this.glows[i];
+      g.position.set(px, py);
+      g.rotation = r;
+      g.scale.set(QS[((len / this.glowW * QS_RES + 0.5) | 0) & QS_MASK], QS[(((w * glowScale) / this.glowH * QS_RES + 0.5) | 0) & QS_MASK]);
+      g.alpha = al;
+      const c = this.cores[i];
+      c.position.set(px, py);
+      c.rotation = r;
+      c.scale.set(QS[((len / this.coreW * QS_RES + 0.5) | 0) & QS_MASK], QS[(((Math.max(1.6, w) * 1.5) / this.coreH * QS_RES + 0.5) | 0) & QS_MASK]);
+      c.alpha = al;
+    }
+    for (let i = n; i < this.shown; i++) {
+      this.glows[i].alpha = 0;
+      this.cores[i].alpha = 0;
+    }
+    this.shown = n;
+  }
+}
+
+export class V23SpecPreview implements PreviewSkill {
+  readonly id: string;
+  private readonly specRelPath: string;
+  private readonly under = new Container({ label: 'v23-under' });
+  private readonly over = new Container({ label: 'v23-over' });
+  private readonly abort = new AbortController();
+
+  private spec?: SkillSpecV2;
+  private timing?: SpecTiming;
+  private depthPool?: IsoDepthSandwichPool;
+  private debrisPool?: ProceduralDebrisPool;
+  private emberPool?: ProceduralDebrisPool;
+  private readonly cameraState = createCameraDirectorState();
+  private readonly lightBuffer = new DynamicLightBuffer(32);
+  private readonly socketPositions = new Float32Array(12);
+  private readonly groundArcs = new LightningArcBuffer(GROUND_ARC_CAPACITY);
+  private readonly frontArcs = new LightningArcBuffer(FRONT_ARC_CAPACITY);
+  private readonly arcParams = new ArcParams();
+  private lightTints = new Int32Array(0);
+  private readonly fs = new Float64Array(FS.COUNT);
+  private fx = new Float32Array(S.COUNT * NODE_FLOATS);
+  private nodes: Container[] = [];
+  private readonly camClock = new Float64Array(CAMERA_CLOCK_FLOATS);
+  private readonly lightClock = new Float64Array(1);
+  private columnTexH = 1;
+  /** Camera outputs the host reads every frame, set by frameSetup: a pre-boxed zoom and whole-pixel shake (no getter math). */
+  private zoomBox = 1;
+  private readonly shakePx = new Int32Array(2);
+  private meshSlices = 16;
+
+  private ownedTextures: Texture[] = [];
+  private frameTextures: Texture[] = [];
+  private loadedUrls: string[] = [];
+  private readonly atlasFrames = new Map<string, Texture>();
+  private fallbackTex?: Texture;
+  private debrisTileTextures: Texture[] = [];
+
+  private dimVeil?: Graphics;
+  private flashVeil?: Graphics;
+  // GROUND_DECAL
+  private craterSprite?: Sprite;
+  private craterGlowSprite?: Sprite;
+  private casterSealWrap?: Container;
+  private casterSealSprite?: Sprite;
+  private casterRingSprite?: Sprite;
+  private targetSealWrap?: Container;
+  private targetSealSprite?: Sprite;
+  private shockRings: Sprite[] = [];
+  private groundArcPool?: ArcSpritePool;
+  // REAR_VFX
+  private stormCloudSprite?: Sprite;
+  private stormGlowSprite?: Sprite;
+  private aureoleSprite?: Sprite;
+  // FRONT_VFX + BODY_RESIDUAL
+  private columnSprite?: Sprite;
+  private skyOrbSprite?: Sprite;
+  private frontArcPool?: ArcSpritePool;
+  private impactOrbSprite?: Sprite;
+  private chestOrbSprite?: Sprite;
+  private flareSprite?: Sprite;
+  // DEBRIS_OVERLAY
+  private debrisSprites: Sprite[] = [];
+  private emberSprites: Sprite[] = [];
+  private lightSprites: Sprite[] = [];
+
+  private boot?: Promise<void>;
+  private epoch = 0;
+  private heading = 0;
+  private startAt = -1;
+  private lastTickMs = 0;
+  private elapsedMs = 0;
+  private debrisSpawned = false;
+  private disposed = false;
+  private playing = false;
+  private paletteCore = 0xf5fcff;
+  private paletteMain = 0x5ecbff;
+  private cueBuffer?: Promise<AudioBuffer | undefined>;
+  private audioCtx?: AudioContext;
+  private audioData?: AudioBuffer;
+  private source?: AudioBufferSourceNode;
+  private tailSource?: AudioBufferSourceNode;
+  private audioTriggerMs = 0;
+  private outputDelayS = 0;
+
+  constructor(private readonly host: Host, id: string, specRelPath: string) {
+    this.id = id;
+    this.specRelPath = specRelPath;
+    host.under.addChild(this.under);
+    host.over.addChild(this.over);
+  }
+
+  private specFile(name: string) {
+    const specDir = this.specRelPath.includes('/') ? this.specRelPath.slice(0, this.specRelPath.lastIndexOf('/')) : '';
+    return `${specDir ? specDir + '/' : ''}${name}`;
+  }
+
+  private async loadTexture(relPath: string): Promise<Texture> {
+    const url = fxUrl(relPath);
+    const tex = await Assets.load<Texture>(url);
+    this.loadedUrls.push(url);
+    this.abort.signal.throwIfAborted();
+    return tex;
+  }
+
+  private async loadAtlas(atlasId: string) {
+    const res = await fetch(fxUrl(this.specFile(`${atlasId}.atlas.json`)), { signal: this.abort.signal });
+    if (!res.ok) throw Error(`V23 atlas: HTTP ${res.status} ${atlasId}`);
+    const manifest = (await res.json()) as AtlasManifest;
+    const base = await this.loadTexture(this.specFile(manifest.image));
+    if (manifest.mipmaps) {
+      base.source.autoGenerateMipmaps = true;
+      base.source.updateMipmaps();
+    }
+    for (const name of Object.keys(manifest.frames)) {
+      const f = manifest.frames[name];
+      const tex = new Texture({
+        source: base.source,
+        frame: new Rectangle(f.frame.x, f.frame.y, f.frame.w, f.frame.h),
+        orig: new Rectangle(0, 0, f.sourceSize.w, f.sourceSize.h),
+        trim: new Rectangle(f.spriteSourceSize.x, f.spriteSourceSize.y, f.spriteSourceSize.w, f.spriteSourceSize.h),
+      });
+      this.frameTextures.push(tex);
+      this.atlasFrames.set(name, tex);
+    }
+  }
+
+  private atlasFrame(name: string): Texture {
+    return this.atlasFrames.get(name) ?? this.fallbackTex!;
+  }
+
+  private async load() {
+    const res = await fetch(fxUrl(this.specRelPath), { signal: this.abort.signal });
+    if (!res.ok) throw Error(`V23 spec: HTTP ${res.status} ${this.specRelPath}`);
+    const spec = (await res.json()) as SkillSpecV2;
+    this.abort.signal.throwIfAborted();
+    this.spec = spec;
+    this.timing = computeSpecTiming(spec);
+    this.paletteCore = parseHex(spec.palette.core, 0xf5fcff);
+    this.paletteMain = parseHex(spec.palette.main, 0x5ecbff);
+
+    const iso = spec.depthSandwich?.isoSort;
+    this.depthPool = new IsoDepthSandwichPool(iso?.poolCapacity ?? 256, iso?.tileWidth ?? 64, iso?.tileHeight ?? 32);
+    this.fallbackTex = createRadialLightTexture();
+    this.ownedTextures.push(this.fallbackTex);
+
+    const squash = spec.projection?.yCompression || V23_ISO_GROUND_SQUASH;
+    const microId = spec.proceduralDebris?.enabled ? spec.proceduralDebris.microAtlasId : undefined;
+    for (const atlas of spec.vram?.atlases ?? []) {
+      if (atlas.id === microId) continue;
+      try { await this.loadAtlas(atlas.id); } catch (error) {
+        this.abort.signal.throwIfAborted();
+        console.warn(`V23 atlas ${atlas.id} unavailable, using radial stand-ins:`, error);
+      }
+    }
+    if (spec.proceduralDebris?.enabled) {
+      this.debrisPool = new ProceduralDebrisPool(spec.proceduralDebris, squash);
+      let microTex: Texture;
+      try {
+        microTex = await this.loadTexture(this.specFile(`${spec.proceduralDebris.microAtlasId}.webp`));
+      } catch {
+        this.abort.signal.throwIfAborted();
+        microTex = createFallbackDebrisTexture(spec.palette);
+        this.ownedTextures.push(microTex);
+      }
+      const w = microTex.width;
+      const h = microTex.height;
+      this.debrisTileTextures = spec.proceduralDebris.uvTiles.map(uv => {
+        const tex = new Texture({
+          source: microTex.source,
+          frame: new Rectangle(uv.u0 * w, uv.v0 * h, Math.max(1, (uv.u1 - uv.u0) * w), Math.max(1, (uv.v1 - uv.v0) * h)),
+          defaultAnchor: { x: 0.5, y: 0.5 },
+        });
+        this.frameTextures.push(tex);
+        return tex;
+      });
+    }
+    this.emberPool = new ProceduralDebrisPool({
+      enabled: true, microAtlasId: 'spark', maxParticles: EMBER_CAPACITY, kind: 'ember', layerSlot: 'DEBRIS_OVERLAY',
+      gravityPxS2: 520, drag: 1.4, restitution: 0.25, lifetimeMs: { min: 280, max: 900 }, uvTiles: [{ u0: 0, v0: 0, u1: 1, v1: 1 }],
+    }, squash);
+
+    this.buildSceneGraph(spec);
+    // Spawn the deterministic impact burst once, off the hot path; each cast replays it with typed-array copies.
+    this.spawnDebrisBurst();
+    this.debrisPool?.captureBurst();
+    this.emberPool.captureBurst();
+    this.debrisPool?.reset();
+    this.emberPool.reset();
+  }
+
+  private sprite(parent: Container, name: string, additive: boolean, anchorY = 0.5): Sprite {
+    const sp = new Sprite({ texture: this.atlasFrame(name), anchor: { x: 0.5, y: anchorY }, blendMode: additive ? 'add' : 'normal' });
+    sp.visible = false;
+    parent.addChild(sp);
+    return sp;
+  }
+
+  private buildSceneGraph(spec: SkillSpecV2) {
+    // Ambient dim veil (covers wide camera pullback)
+    this.dimVeil = new Graphics().rect(-1500, -1500, 4000, 3600).fill({ color: 0x060a16, alpha: 1 });
+    this.dimVeil.alpha = 0;
+    this.dimVeil.visible = false;
+    this.under.addChild(this.dimVeil);
+
+    // Slot 0: GROUND_DECAL — crater (normal blend) + emissive fracture glow, caster seal, judgment seal, shock rings,
+    // ground-crawling arcs. Rotating rings live in isometric-squashed wrappers so rotation stays on the ground plane.
+    this.craterSprite = this.sprite(this.under, 'crater', false);
+    this.craterGlowSprite = this.sprite(this.under, 'crater-glow', true);
+
+    this.casterSealWrap = new Container({ label: 'v23-caster-seal-wrap' });
+    this.casterSealWrap.visible = false;
+    this.casterSealSprite = this.sprite(this.casterSealWrap, 'ground-seal', true);
+    this.casterRingSprite = this.sprite(this.casterSealWrap, 'shock-ring', true);
+    this.casterSealSprite.visible = this.casterRingSprite.visible = true;
+    this.under.addChild(this.casterSealWrap);
+
+    this.targetSealWrap = new Container({ label: 'v23-target-seal-wrap' });
+    this.targetSealWrap.visible = false;
+    this.targetSealSprite = this.sprite(this.targetSealWrap, 'ground-seal', true);
+    this.targetSealSprite.visible = true;
+    this.under.addChild(this.targetSealWrap);
+
+    for (let i = 0; i < 2; i++) this.shockRings.push(this.sprite(this.under, 'shock-ring', true));
+    this.groundArcPool = new ArcSpritePool(this.under, GROUND_ARC_CAPACITY, this.atlasFrame('bolt-glow'), this.atlasFrame('bolt-core'), this.paletteMain, this.paletteCore);
+
+    // Slot 1: REAR_VFX — storm vortex overhead and the thunder-drum aureole behind the target.
+    this.stormCloudSprite = this.sprite(this.under, 'storm-cloud', false);
+    this.stormGlowSprite = this.sprite(this.under, 'storm-glow', true);
+    this.aureoleSprite = this.sprite(this.under, 'aureole', true);
+
+    // Slot 2: FRONT_VFX — plasma column, cloud-base orb, branching bolts and thunder spears, impact orb, flare, flash.
+    this.columnSprite = this.sprite(this.over, 'plasma-column', true, 1);
+    this.skyOrbSprite = this.sprite(this.over, 'plasma-orb', true);
+    this.frontArcPool = new ArcSpritePool(this.over, FRONT_ARC_CAPACITY, this.atlasFrame('bolt-glow'), this.atlasFrame('bolt-core'), this.paletteMain, this.paletteCore);
+    this.impactOrbSprite = this.sprite(this.over, 'plasma-orb', true);
+    this.flareSprite = this.sprite(this.over, 'flare', true);
+    this.flareSprite.tint = this.paletteCore;
+    this.flashVeil = new Graphics().rect(-1500, -1500, 4000, 3600).fill({ color: this.paletteMain, alpha: 1 });
+    this.flashVeil.blendMode = 'add';
+    this.flashVeil.alpha = 0;
+    this.flashVeil.visible = false;
+    this.over.addChild(this.flashVeil);
+
+    // Slot 3: BODY_RESIDUAL — chest plasma glow (residual arcs share the front arc pool).
+    this.chestOrbSprite = this.sprite(this.over, 'plasma-orb', true);
+
+    // Slot 4: DEBRIS_OVERLAY — pre-allocated SoA rock sprites + plasma embers (slots fade via alpha, always visible).
+    const debrisCount = this.debrisPool?.capacity ?? 0;
+    const fallbackTex = this.debrisTileTextures[0] ?? this.fallbackTex!;
+    for (let i = 0; i < debrisCount; i++) {
+      const sp = new Sprite({ texture: fallbackTex, anchor: 0.5 });
+      sp.alpha = 0;
+      this.over.addChild(sp);
+      this.debrisSprites.push(sp);
+    }
+    for (let i = 0; i < EMBER_CAPACITY; i++) {
+      const sp = this.sprite(this.over, 'spark', true);
+      sp.tint = i % 3 ? this.paletteMain : this.paletteCore;
+      sp.alpha = 0;
+      sp.visible = true; // particle slots fade via alpha (no per-particle structure rebuilds)
+      this.emberSprites.push(sp);
+    }
+
+    this.nodes = [this.dimVeil, this.craterSprite, this.craterGlowSprite, this.casterSealWrap, this.casterSealSprite, this.casterRingSprite,
+      this.targetSealWrap, this.targetSealSprite, this.shockRings[0], this.shockRings[1], this.stormCloudSprite, this.stormGlowSprite,
+      this.aureoleSprite, this.columnSprite, this.skyOrbSprite, this.impactOrbSprite, this.flareSprite, this.flashVeil, this.chestOrbSprite];
+    this.columnTexH = Math.max(1, this.columnSprite.texture.orig.height);
+    this.meshSlices = spec.meshSlices?.[0]?.slices ?? 16;
+
+    // Dynamic Light Emitter sprites (1/4-res additive glow pass)
+    const lightCap = Math.max(4, spec.lightEmitters?.length ?? 0);
+    this.lightTints = new Int32Array(lightCap).fill(-1);
+    for (let i = 0; i < lightCap; i++) {
+      const sp = new Sprite({ texture: this.fallbackTex!, anchor: 0.5, blendMode: 'add' });
+      sp.visible = false;
+      this.over.addChild(sp);
+      this.lightSprites.push(sp);
+    }
+    // Light sprites follow the singleton nodes in the node table (slot S.COUNT + light index).
+    this.nodes.push(...this.lightSprites);
+    this.fx = new Float32Array(this.nodes.length * NODE_FLOATS);
+  }
+
+  private updateSockets() {
+    const { caster, impact } = this.host;
+    // socket_cast_hand
+    this.socketPositions[SocketIndex.socket_cast_hand * 3] = caster.x + Math.cos((this.heading * Math.PI) / 180) * 18;
+    this.socketPositions[SocketIndex.socket_cast_hand * 3 + 1] = caster.y - 54;
+    this.socketPositions[SocketIndex.socket_cast_hand * 3 + 2] = 54;
+    // socket_caster_root (feet_ground)
+    this.socketPositions[SocketIndex.socket_caster_root * 3] = caster.x;
+    this.socketPositions[SocketIndex.socket_caster_root * 3 + 1] = caster.y;
+    this.socketPositions[SocketIndex.socket_caster_root * 3 + 2] = 0;
+    // socket_target_impact (chest)
+    this.socketPositions[SocketIndex.socket_target_impact * 3] = impact.x;
+    this.socketPositions[SocketIndex.socket_target_impact * 3 + 1] = impact.y - 58;
+    this.socketPositions[SocketIndex.socket_target_impact * 3 + 2] = 58;
+    // socket_ground_zero (feet_ground)
+    this.socketPositions[SocketIndex.socket_ground_zero * 3] = impact.x;
+    this.socketPositions[SocketIndex.socket_ground_zero * 3 + 1] = impact.y;
+    this.socketPositions[SocketIndex.socket_ground_zero * 3 + 2] = 0;
+  }
+
+  private loadCue(context: AudioContext, cueId: string) {
+    return this.cueBuffer ??= fetch(fxUrl(this.specFile(cueId)), { signal: this.abort.signal }).then(res => {
+      if (!res.ok) throw Error(`V23 SFX: HTTP ${res.status} ${cueId}`);
+      return res.arrayBuffer();
+    }).then(bytes => context.decodeAudioData(bytes)).catch(error => {
+      this.cueBuffer = undefined;
+      if (!this.abort.signal.aborted) console.warn('V23 SFX unavailable:', error);
+      return undefined;
+    });
+  }
+
+  /** Schedules the impact cue for a cast whose visual clock currently reads cycleMs (negative before it starts). */
+  private scheduleCue(cycleMs: number, letRing = false) {
+    if (!letRing) {
+      this.stopAudio();
+    } else if (this.source) {
+      this.stopNode(this.tailSource);
+      this.tailSource = this.source;
+      this.source = undefined;
+    }
+    const ctx = this.audioCtx, buffer = this.audioData;
+    if (!ctx || !buffer || ctx.state !== 'running') return;
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(ctx.destination);
+    const at = ctx.currentTime + (this.audioTriggerMs - cycleMs) / 1000 - this.outputDelayS;
+    if (this.tailSource) {
+      const tail = this.tailSource;
+      if (at > ctx.currentTime) {
+        try { tail.stop(at); } catch {}
+        tail.onended = () => {
+          tail.disconnect();
+          if (this.tailSource === tail) this.tailSource = undefined;
+        };
+      } else {
+        this.stopNode(tail);
+        this.tailSource = undefined;
+      }
+    }
+    try {
+      if (at >= ctx.currentTime) source.start(at);
+      else if (ctx.currentTime - at < buffer.duration) source.start(ctx.currentTime, ctx.currentTime - at);
+      else { source.disconnect(); return; }
+    } catch (error) { source.disconnect(); console.warn('V23 SFX start failed:', error); return; }
+    this.source = source;
+  }
+
+  private stopNode(node?: AudioBufferSourceNode) {
+    if (!node) return;
+    node.onended = null;
+    try { node.stop(); } catch {}
+    node.disconnect();
+  }
+
+  private stopAudio() {
+    this.stopNode(this.tailSource);
+    this.tailSource = undefined;
+    this.stopNode(this.source);
+    this.source = undefined;
+  }
+
+  async init(heading: number) {
+    this.heading = heading;
+    await (this.boot ??= this.load());
+  }
+
+  async start(heading: number, context?: AudioContext) {
+    this.stop();
+    const token = this.epoch;
+    await this.init(heading);
+    if (this.disposed || token !== this.epoch || !this.spec || !this.timing) return;
+    const cueId = this.spec.lifecycle?.impact?.audio?.cueId;
+    const trigger = computeAudioTriggerMs(this.spec, this.timing.impactMs);
+    this.audioCtx = undefined;
+    this.audioData = undefined;
+    if (context && cueId && trigger !== undefined) {
+      let timer: number | undefined;
+      try {
+        this.audioData = await Promise.race([this.loadCue(context, cueId), new Promise<undefined>(resolve => { timer = window.setTimeout(resolve, AUDIO_DEADLINE_MS); })]);
+      } finally { window.clearTimeout(timer); }
+      if (this.disposed || token !== this.epoch) return;
+      if (this.audioData && context.state === 'running') {
+        this.audioCtx = context;
+        this.audioTriggerMs = trigger;
+        this.outputDelayS = context.outputLatency || context.baseLatency || 0;
+      }
+    }
+    this.heading = heading;
+    this.updateSockets();
+    this.depthPool?.reset();
+    this.debrisPool?.reset();
+    this.emberPool?.reset();
+    this.debrisSpawned = false;
+    this.startAt = performance.now();
+    if (this.audioCtx) {
+      // Delay the visual clock by the scheduling lead + output latency so the cue is heard on the impact frame.
+      const leadMs = (AUDIO_LEAD_S + this.outputDelayS) * 1000;
+      this.startAt += leadMs;
+      this.scheduleCue(-leadMs);
+    }
+    this.lastTickMs = 0;
+    this.elapsedMs = 0;
+    this.playing = true;
+    this.under.visible = true;
+    this.over.visible = true;
+    this.fs[FS.Ms] = 0;
+    this.fs[FS.Dt] = 0;
+    this.renderFrame();
+  }
+
+  stop() {
+    this.epoch++;
+    this.stopAudio();
+    this.playing = false;
+    this.startAt = -1;
+    this.elapsedMs = 0;
+    this.cameraState[CameraDirectorField.ZoomPct] = 100;
+    this.cameraState[CameraDirectorField.ShakeOffsetX] = 0;
+    this.cameraState[CameraDirectorField.ShakeOffsetY] = 0;
+    this.cameraState[CameraDirectorField.AmbientDimFactor] = 1;
+    this.cameraState[CameraDirectorField.HitStopActive] = 0;
+    this.under.visible = false;
+    this.over.visible = false;
+    this.debrisPool?.reset();
+    this.emberPool?.reset();
+    this.depthPool?.reset();
+  }
+
+  tick(now: number): number {
+    if (!this.playing || !this.spec || !this.timing) return -1;
+    let rawElapsed = now - this.startAt;
+    if (rawElapsed < 0) return 0; // audio scheduling lead
+    const total = this.timing.totalDurationMs;
+    if (rawElapsed >= total) {
+      if (this.host.loop.checked) {
+        const period = total + LOOP_GAP_MS;
+        if (rawElapsed >= period) {
+          this.startAt = now - (rawElapsed % period);
+          rawElapsed = rawElapsed % period;
+          this.lastTickMs = 0;
+          this.debrisSpawned = false;
+          this.debrisPool?.reset();
+          this.emberPool?.reset();
+          if (this.audioCtx) this.scheduleCue(rawElapsed, true);
+        } else {
+          const dt = Math.max(0, rawElapsed - this.lastTickMs);
+          this.lastTickMs = rawElapsed;
+          this.elapsedMs = total;
+          this.fs[FS.Ms] = total;
+          this.fs[FS.Dt] = dt;
+          this.renderFrame();
+          return total | 0;
+        }
+      } else {
+        this.playing = false;
+        this.elapsedMs = total;
+        this.fs[FS.Ms] = total;
+        this.fs[FS.Dt] = 0;
+        this.renderFrame();
+        this.under.visible = false;
+        this.over.visible = false;
+        return -1;
+      }
+    }
+    const dt = Math.max(0, rawElapsed - this.lastTickMs);
+    this.lastTickMs = rawElapsed;
+    this.elapsedMs = rawElapsed;
+    this.fs[FS.Ms] = rawElapsed;
+    this.fs[FS.Dt] = dt;
+    this.renderFrame();
+    return rawElapsed | 0; // whole ms: a fractional return value would be boxed every frame
+  }
+
+  private spawnDebrisBurst() {
+    if (this.debrisPool && this.spec?.proceduralDebris?.enabled) {
+      const dSpec = this.spec.proceduralDebris;
+      const count = Math.min(this.debrisPool.capacity, dSpec.maxParticles);
+      const minLife = dSpec.lifetimeMs.min;
+      const maxLife = dSpec.lifetimeMs.max;
+      for (let i = 0; i < count; i++) {
+        const a = deterministicRand(i * 3.1 + 1) * TAU;
+        const r0 = 14 + deterministicRand(i * 2.3 + 0.5) * 26;
+        const speed = 110 + deterministicRand(i * 5.7 + 2) * 260;
+        const vz = 200 + deterministicRand(i * 7.3 + 3) * 380;
+        const rot = deterministicRand(i * 11.1 + 4) * TAU;
+        const angVel = (deterministicRand(i * 13.7 + 5) - 0.5) * 14;
+        const scale = 0.22 + deterministicRand(i * 17.3 + 6) * 0.3;
+        const life = minLife + deterministicRand(i * 19.9 + 7) * (maxLife - minLife);
+        this.debrisPool.spawn(Math.cos(a) * r0, Math.sin(a) * r0, 6 + deterministicRand(i * 23.1) * 18, Math.cos(a) * speed, Math.sin(a) * speed, vz, rot, angVel, scale, life, i);
+      }
+    }
+    if (this.emberPool) {
+      for (let i = 0; i < EMBER_CAPACITY; i++) {
+        const a = deterministicRand(i * 4.7 + 9) * TAU;
+        const speed = 140 + deterministicRand(i * 6.1 + 3) * 320;
+        const chest = i % 4 === 0;
+        this.emberPool.spawn(Math.cos(a) * 10, Math.sin(a) * 10, chest ? 58 : 4, Math.cos(a) * speed, Math.sin(a) * speed, 240 + deterministicRand(i * 8.3 + 1) * 420,
+          0, 0, 0.16 + deterministicRand(i * 9.7 + 2) * 0.3, 280 + deterministicRand(i * 3.9 + 5) * 620, 0);
+      }
+    }
+  }
+
+  /**
+   * Per-frame entry: inputs come from {@link fs} (written by tick), so no call in the frame passes a boxed double. The render
+   * passes write easing (clamp, cubic, back) and arcHash math out inline: a helper call left out of line boxes its argument
+   * and its result.
+   */
+  private renderFrame() {
+    this.frameSetup();
+    this.renderGround();
+    this.renderGroundArcs();
+    this.groundArcPool?.draw(this.groundArcs, 3.2);
+    this.renderStorm();
+    this.renderAureole();
+    this.renderStrike();
+    this.renderResidual();
+    this.frontArcPool?.draw(this.frontArcs, 4);
+    this.renderDebris();
+    this.renderEmbers();
+    this.renderLights();
+    this.applyNodes();
+  }
+
+  private hide(i: number) {
+    this.fx[i * NODE_FLOATS + 5] = 0;
+  }
+
+  private frameSetup() {
+    const spec = this.spec!;
+    const t = this.timing!;
+    const F = this.fs;
+    const T = this.fx;
+    const ms = F[FS.Ms];
+    this.updateSockets();
+
+    // Camera & Screen Director (FOV zoom, hit-stop, shake, ambient dim)
+    const C = this.camClock;
+    C[0] = ms;
+    C[1] = t.impactMs;
+    C[2] = (this.heading * Math.PI) / 180;
+    evaluateCameraDirectorFrame(spec.cameraProfile, C, this.cameraState);
+    const cam = this.cameraState;
+    this.zoomBox = QS[((cam[CameraDirectorField.ZoomPct] * (QS_RES / 100) + 0.5) | 0) & QS_MASK];
+    this.shakePx[0] = Math.floor(cam[CameraDirectorField.ShakeOffsetX] + 0.5);
+    this.shakePx[1] = Math.floor(cam[CameraDirectorField.ShakeOffsetY] + 0.5);
+    const frozen = cam[CameraDirectorField.HitStopActive] === 1;
+    // Hold the visual clock at impactMs during hit-stop so bolts, shockwaves, halos and lights freeze together.
+    const vMs = frozen ? t.impactMs : ms;
+    F[FS.Frozen] = frozen ? 1 : 0;
+    F[FS.VMs] = vMs;
+    F[FS.Squash] = spec.projection?.yCompression || V23_ISO_GROUND_SQUASH;
+    let o = S.DimVeil * NODE_FLOATS;
+    T[o] = 0; T[o + 1] = 0; T[o + 2] = 1; T[o + 3] = 1; T[o + 4] = 0;
+    T[o + 5] = Math.max(0, Math.min(0.75, 1 - this.cameraState[CameraDirectorField.AmbientDimFactor]));
+
+    const sp = this.socketPositions;
+    F[FS.CasterX] = sp[SocketIndex.socket_caster_root * 3];
+    F[FS.CasterY] = sp[SocketIndex.socket_caster_root * 3 + 1];
+    F[FS.TargetX] = sp[SocketIndex.socket_target_impact * 3];
+    F[FS.TargetY] = sp[SocketIndex.socket_target_impact * 3 + 1];
+    const groundX = sp[SocketIndex.socket_ground_zero * 3];
+    const groundY = sp[SocketIndex.socket_ground_zero * 3 + 1];
+    F[FS.GroundX] = groundX;
+    F[FS.GroundY] = groundY;
+
+    // IsoDepthSandwichPool sort keys, one per slot anchor (zero-GC)
+    const pool = this.depthPool;
+    if (pool) {
+      pool.reset();
+      for (let i = 0; i < DEPTH_SOCKET.length; i++) {
+        const k = DEPTH_SOCKET[i] * 3;
+        pool.acquireAt(sp, k, DEPTH_Z[i], DEPTH_RANK[i]);
+      }
+      pool.sort();
+    }
+
+    const post = vMs - t.impactMs; // held at 0 through hit-stop
+    const release = t.impactMs + t.hitStopMs;
+    const postRel = vMs < release ? 0 : vMs - release;
+    F[FS.Post] = post;
+    F[FS.PostRel] = postRel;
+    F[FS.Release] = release;
+    F[FS.ImpactEnd] = release + t.impactDurationMs;
+    const fadeLeft = 1 - postRel / Math.max(1, t.impactDurationMs);
+    F[FS.ImpactFade] = post < 0 ? 1 : fadeLeft < 0 ? 0 : fadeLeft > 1 ? 1 : fadeLeft;
+    F[FS.SkyX] = groundX;
+    F[FS.SkyY] = groundY - SKY_HEIGHT_PX;
+    F[FS.Step33] = Math.floor(vMs / 33);
+    F[FS.Step50] = Math.floor(vMs / 50);
+    const endLeft = (t.totalDurationMs - vMs) / 400;
+    F[FS.EndFade] = endLeft < 0 ? 0 : endLeft > 1 ? 1 : endLeft;
+    let du = (vMs - t.descentStartMs) / Math.max(1, t.descentDurationMs);
+    du = du < 0 ? 0 : du > 1 ? 1 : du;
+    F[FS.DescentU] = vMs >= t.impactMs ? 1 : du * du * du;
+    let gk = 1 - vMs / Math.max(1, t.descentStartMs);
+    gk = gk < 0 ? 0 : gk > 1 ? 1 : gk;
+    F[FS.Gather] = 1 - gk * gk * gk;
+    this.groundArcs.reset();
+    this.frontArcs.reset();
+    o = 0;
+  }
+
+  // GROUND_DECAL: heavy crater + fracture glow, caster thunder seal, heaven's judgment seal, twin shock rings
+  private renderGround() {
+    const t = this.timing!;
+    const F = this.fs;
+    const T = this.fx;
+    const vMs = F[FS.VMs], post = F[FS.Post], postRel = F[FS.PostRel], squash = F[FS.Squash];
+    const gx = F[FS.GroundX], gy = F[FS.GroundY], impactEnd = F[FS.ImpactEnd], impactFade = F[FS.ImpactFade];
+    let o: number;
+
+    if (post >= 0 && vMs < t.totalDurationMs) {
+      let gb = post / 140 + postRel / 140;
+      gb = (gb < 0 ? 0 : gb > 1 ? 1 : gb) - 1;
+      const grow = 1 + 2.70158 * gb * gb * gb + 1.70158 * gb * gb;
+      const remain = 1 - post / Math.max(1, t.totalDurationMs - t.impactMs);
+      const fade = remain < 0.3 ? remain / 0.3 : 1;
+      const s = 0.4 + grow * 0.42;
+      o = S.Crater * NODE_FLOATS;
+      T[o] = gx; T[o + 1] = gy + 4; T[o + 2] = s; T[o + 3] = s * squash; T[o + 4] = 0; T[o + 5] = 0.96 * fade;
+      const embers = 0.45 + 0.55 * Math.exp(-postRel / 260);
+      o = S.CraterGlow * NODE_FLOATS;
+      T[o] = gx; T[o + 1] = gy + 4; T[o + 2] = s; T[o + 3] = s * squash; T[o + 4] = 0;
+      let h = Math.sin((F[FS.Step33] * 1.7) * 12.9898 + 78.233) * 43758.5453;
+      T[o + 5] = embers * fade * (0.82 + 0.18 * (h - Math.floor(h)));
+    } else {
+      this.hide(S.Crater);
+      this.hide(S.CraterGlow);
+    }
+
+    // Caster seal (leiwen band + trigram ring) with a counter-rotating inner ring
+    const circleStart = t.telegraphEndMs;
+    if (vMs >= circleStart && vMs <= impactEnd) {
+      let ek = 1 - (vMs - circleStart) / Math.max(1, t.descentStartMs - circleStart);
+      ek = ek < 0 ? 0 : ek > 1 ? 1 : ek;
+      const enter = 1 - ek * ek * ek;
+      const s = 0.18 + enter * 0.34;
+      const a = Math.min(1, enter * 1.2) * (post > 0 ? impactFade : 1);
+      o = S.CasterWrap * NODE_FLOATS;
+      T[o] = F[FS.CasterX]; T[o + 1] = F[FS.CasterY]; T[o + 2] = s; T[o + 3] = s * squash; T[o + 4] = 0; T[o + 5] = a > 0.005 ? 1 : 0;
+      o = S.CasterSeal * NODE_FLOATS;
+      T[o] = 0; T[o + 1] = 0; T[o + 2] = 1; T[o + 3] = 1; T[o + 4] = (vMs - circleStart) * 0.0021; T[o + 5] = a;
+      const ring = 0.62 + 0.06 * Math.sin(vMs * 0.02);
+      o = S.CasterRing * NODE_FLOATS;
+      T[o] = 0; T[o + 1] = 0; T[o + 2] = ring; T[o + 3] = ring; T[o + 4] = -(vMs - circleStart) * 0.004; T[o + 5] = a * 0.75;
+    } else {
+      this.hide(S.CasterWrap);
+    }
+
+    // Judgment seal locks onto ground zero during the descent, bursts at impact
+    const sealStart = Math.max(0, t.descentStartMs - 120);
+    if (vMs >= sealStart && vMs <= impactEnd + 260) {
+      let spin = (vMs - sealStart) / Math.max(1, t.impactMs - sealStart);
+      spin = spin < 0 ? 0 : spin > 1 ? 1 : spin;
+      const sk = 1 - spin;
+      const enter = 1 - sk * sk * sk;
+      let s = 0.3 + enter * 0.5;
+      let a = 0.2 + enter * 0.7;
+      if (post >= 0) {
+        let bk = 1 - postRel / 180;
+        bk = bk < 0 ? 0 : bk > 1 ? 1 : bk;
+        s *= 1 + 0.4 * (1 - bk * bk * bk);
+        let u = postRel / (t.impactDurationMs + 260);
+        u = u < 0 ? 0 : u > 1 ? 1 : u;
+        a = (1 - u) * (1 - u);
+      }
+      o = S.TargetWrap * NODE_FLOATS;
+      T[o] = gx; T[o + 1] = gy; T[o + 2] = s; T[o + 3] = s * squash; T[o + 4] = 0; T[o + 5] = a > 0.005 ? 1 : 0;
+      o = S.TargetSeal * NODE_FLOATS;
+      T[o] = 0; T[o + 1] = 0; T[o + 2] = 1; T[o + 3] = 1; T[o + 4] = -(vMs - sealStart) * (0.0012 + spin * 0.0026); T[o + 5] = a;
+    } else {
+      this.hide(S.TargetWrap);
+    }
+
+    // Twin shock rings (the second trails by 110 ms)
+    for (let k = 0; k < 2; k++) {
+      const delay = k * 110;
+      const u = (postRel - delay) / (480 + k * 140);
+      o = (S.Ring0 + k) * NODE_FLOATS;
+      if (post >= 0 && u >= 0 && u <= 1) {
+        const rk = 1 - u;
+        const s = 0.3 + (1 - rk * rk * rk) * (3.1 - k * 0.8);
+        T[o] = gx; T[o + 1] = gy; T[o + 2] = s; T[o + 3] = s * squash; T[o + 4] = 0;
+        T[o + 5] = Math.pow(1 - u, 1.6) * (k ? 0.75 : 1);
+      } else {
+        T[o + 5] = 0;
+      }
+    }
+  }
+
+  // GROUND_DECAL: ground-crawling arcs racing outward across the iso ground plane
+  private renderGroundArcs() {
+    const F = this.fs;
+    const post = F[FS.Post], postRel = F[FS.PostRel];
+    if (post < 0 || postRel >= 380) return;
+    const gx = F[FS.GroundX], gy = F[FS.GroundY], squash = F[FS.Squash], step33 = F[FS.Step33];
+    const reachRaw = (postRel + 60) / 180;
+    const reach = reachRaw > 1 ? 1 : reachRaw;
+    const fade = 1 - postRel / 380;
+    const p = this.arcParams;
+    const e = p.ends;
+    p.slices = 7; p.amp = 18; p.width = 1.2 + 3.4 * fade; p.alpha = fade; p.branchChance = 0.35; p.branchDepth = 1;
+    p.branchLenMin = 0.35; p.branchLenRange = 0.4; p.branchAngleMin = 0.4; p.branchAngleRange = 0.6;
+    p.branchWidthScale = 0.6; p.branchAlphaScale = 0.8; p.taper = 0.7; p.freeEnd = true; p.branchSquash = squash;
+    for (let k = 0; k < 10; k++) {
+      const a = GROUND_ARC_ANGLE[k];
+      const len = GROUND_ARC_LEN[k] * reach;
+      p.seed = k * 17 + step33 * 3.1;
+      e[0] = gx; e[1] = gy; e[2] = gx + Math.cos(a) * len; e[3] = gy + Math.sin(a) * len * squash;
+      this.groundArcs.boltFromParams(p);
+    }
+  }
+
+  // REAR_VFX: storm vortex gathers over ground zero; its underside flickers with inner lightning (sky web)
+  private renderStorm() {
+    const t = this.timing!;
+    const F = this.fs;
+    const T = this.fx;
+    const vMs = F[FS.VMs], post = F[FS.Post], postRel = F[FS.PostRel], gather = F[FS.Gather];
+    const skyX = F[FS.SkyX], skyY = F[FS.SkyY], step50 = F[FS.Step50], endFade = F[FS.EndFade];
+    if (vMs < t.totalDurationMs) {
+      const s = (0.95 + 0.4 * gather + 0.03 * Math.sin(vMs * 0.004)) * 1.2;
+      const cx = skyX + Math.sin(vMs * 0.0012) * 6;
+      let o = S.StormCloud * NODE_FLOATS;
+      T[o] = cx; T[o + 1] = skyY - 6; T[o + 2] = s; T[o + 3] = s; T[o + 4] = 0; T[o + 5] = 0.94 * gather * endFade;
+      let flicker: number;
+      if (vMs < t.descentStartMs) {
+        let h1 = Math.sin((step50 * 1.9) * 12.9898 + 78.233) * 43758.5453;
+        let h2 = Math.sin((step50 * 2.3) * 12.9898 + 78.233) * 43758.5453;
+        h1 -= Math.floor(h1);
+        h2 -= Math.floor(h2);
+        flicker = h1 > 0.55 ? 0.45 + 0.5 * h2 : 0.1;
+      }
+      else if (post < 0) flicker = 0.5 + 0.5 * F[FS.DescentU];
+      else flicker = 0.25 + 0.75 * Math.exp(-postRel / 200);
+      o = S.StormGlow * NODE_FLOATS;
+      T[o] = cx; T[o + 1] = skyY - 6; T[o + 2] = s; T[o + 3] = s; T[o + 4] = 0; T[o + 5] = flicker * gather * endFade;
+    } else {
+      this.hide(S.StormCloud);
+      this.hide(S.StormGlow);
+    }
+    // Sky web: short intra-cloud arcs (front arc pool; the vortex sits above every actor)
+    if (vMs < t.telegraphEndMs || vMs > F[FS.ImpactEnd]) return;
+    const p = this.arcParams;
+    const e = p.ends;
+    p.slices = 6; p.amp = 14; p.width = 2.2; p.alpha = 0.85 * gather * F[FS.ImpactFade]; p.branchChance = 0.4; p.branchDepth = 1;
+    p.branchLenMin = 0.3; p.branchLenRange = 0.45; p.branchAngleMin = 0.3; p.branchAngleRange = 0.65;
+    p.branchWidthScale = 0.55; p.branchAlphaScale = 0.75; p.taper = 0.5; p.freeEnd = false; p.branchSquash = 1;
+    for (let k = 0; k < 4; k++) {
+      let h = Math.sin((step50 * 1.3 + k * 7.1) * 12.9898 + 78.233) * 43758.5453;
+      if (h - Math.floor(h) < 0.4) continue;
+      h = Math.sin((step50 * 2.1 + k * 3.3) * 12.9898 + 78.233) * 43758.5453;
+      const a = (h - Math.floor(h)) * TAU;
+      h = Math.sin((step50 * 3.7 + k * 1.9) * 12.9898 + 78.233) * 43758.5453;
+      const r = 0.25 + (h - Math.floor(h)) * 0.6;
+      const sx = skyX + Math.cos(a) * r * 260;
+      const sy = skyY + Math.sin(a) * r * 70;
+      p.seed = step50 * 5.3 + k * 11;
+      e[0] = sx; e[1] = sy;
+      h = Math.sin((step50 + k * 13.1) * 12.9898 + 78.233) * 43758.5453;
+      e[2] = sx + (h - Math.floor(h) - 0.5) * 300;
+      h = Math.sin((step50 + k * 17.3) * 12.9898 + 78.233) * 43758.5453;
+      e[3] = sy + (h - Math.floor(h) - 0.5) * 70;
+      this.frontArcs.boltFromParams(p);
+    }
+  }
+
+  // REAR_VFX: thunder-drum aureole rises behind the target, flares at impact
+  private renderAureole() {
+    const t = this.timing!;
+    const F = this.fs;
+    const vMs = F[FS.VMs], post = F[FS.Post], postRel = F[FS.PostRel];
+    const start = t.descentStartMs;
+    if (vMs < start || vMs > F[FS.Release] + 560) {
+      this.hide(S.Aureole);
+      return;
+    }
+    let ab = (vMs - start) / Math.max(1, t.impactMs - start);
+    ab = (ab < 0 ? 0 : ab > 1 ? 1 : ab) - 1;
+    const enter = 1 + 2.70158 * ab * ab * ab + 1.70158 * ab * ab;
+    let s = 0.2 + 0.32 * enter;
+    let a = 0.85 * (enter < 0 ? 0 : enter > 1 ? 1 : enter);
+    if (post >= 0) {
+      let ak = 1 - postRel / 200;
+      ak = ak < 0 ? 0 : ak > 1 ? 1 : ak;
+      s *= 1 + 0.28 * (1 - ak * ak * ak);
+      const left = 1 - postRel / 560;
+      a = left < 0 ? 0 : left > 1 ? 1 : left;
+    }
+    const T = this.fx;
+    const o = S.Aureole * NODE_FLOATS;
+    T[o] = F[FS.TargetX]; T[o + 1] = F[FS.TargetY]; T[o + 2] = s; T[o + 3] = s; T[o + 4] = vMs * 0.0009; T[o + 5] = a;
+  }
+
+  // FRONT_VFX: stepped leader -> branching main strike + four thunder spears; plasma column, orbs, flare, flash
+  private renderStrike() {
+    const t = this.timing!;
+    const F = this.fs;
+    const T = this.fx;
+    const vMs = F[FS.VMs], post = F[FS.Post], postRel = F[FS.PostRel], impactFade = F[FS.ImpactFade];
+    if (vMs < t.descentStartMs || vMs > F[FS.ImpactEnd]) {
+      this.hide(S.Column); this.hide(S.SkyOrb); this.hide(S.ImpactOrb); this.hide(S.Flare); this.hide(S.FlashVeil);
+      return;
+    }
+    const gx = F[FS.GroundX], gy = F[FS.GroundY], skyX = F[FS.SkyX], skyY = F[FS.SkyY], squash = F[FS.Squash];
+    const step33 = F[FS.Step33], descentU = F[FS.DescentU];
+    const isDescent = post < 0;
+    const tipY = skyY + (gy - skyY) * descentU;
+    const colW = isDescent ? 0.3 + descentU * 0.45 : 1.05 * (0.35 + 0.65 * impactFade);
+    let o = S.Column * NODE_FLOATS;
+    T[o] = gx; T[o + 1] = tipY; T[o + 2] = colW; T[o + 3] = Math.max(0.05, (tipY - skyY) / this.columnTexH); T[o + 4] = 0;
+    T[o + 5] = (isDescent ? 0.3 + descentU * 0.5 : 1) * impactFade;
+    const ho = Math.sin((step33 * 1.1) * 12.9898 + 78.233) * 43758.5453;
+    const orb = 0.7 + 0.6 * descentU + 0.12 * (ho - Math.floor(ho));
+    o = S.SkyOrb * NODE_FLOATS;
+    T[o] = skyX; T[o + 1] = skyY + 8; T[o + 2] = orb; T[o + 3] = orb; T[o + 4] = 0; T[o + 5] = 0.85 * impactFade;
+
+    const p = this.arcParams;
+    const e = p.ends;
+    const slices = this.meshSlices;
+    p.slices = isDescent ? Math.max(3, Math.round(slices * descentU)) : slices;
+    p.amp = isDescent ? 20 : 34;
+    p.width = isDescent ? 3.4 : 15 * (0.35 + 0.65 * impactFade);
+    p.alpha = impactFade;
+    p.seed = step33 + 1;
+    p.branchChance = isDescent ? 0.45 : 0.55; p.branchDepth = isDescent ? 1 : 2;
+    p.branchLenMin = 0.3; p.branchLenRange = 0.45; p.branchAngleMin = 0.3; p.branchAngleRange = 0.65;
+    p.branchWidthScale = 0.55; p.branchAlphaScale = 0.78; p.taper = 0.35; p.freeEnd = false; p.branchSquash = 1;
+    e[0] = skyX; e[1] = skyY; e[2] = gx; e[3] = tipY;
+    this.frontArcs.boltFromParams(p);
+
+    if (isDescent) {
+      this.hide(S.ImpactOrb); this.hide(S.Flare); this.hide(S.FlashVeil);
+      return;
+    }
+    for (let k = 0; k < 4; k++) {
+      const delay = k * 36;
+      const u = (postRel - delay) / 150;
+      if (u > 1 || (k > 0 && postRel < delay)) continue;
+      const a = SPEAR_ANGLE[k];
+      const r = SPEAR_REACH[k];
+      const live = 1 - Math.max(0, u);
+      p.slices = 12; p.amp = 24; p.width = 7 * live; p.alpha = live;
+      p.seed = step33 * 1.3 + k * 11; p.branchChance = 0.4; p.branchDepth = 1; p.taper = 0.4;
+      e[0] = skyX + Math.cos(a) * r * 0.35; e[1] = skyY + 20; e[2] = gx + Math.cos(a) * r; e[3] = gy + Math.sin(a) * r * squash;
+      this.frontArcs.boltFromParams(p);
+    }
+    const ur = postRel / 300;
+    const u = ur > 1 ? 1 : ur;
+    const io = 2.5 * (1 - 0.45 * u);
+    o = S.ImpactOrb * NODE_FLOATS;
+    T[o] = gx; T[o + 1] = gy - 12; T[o + 2] = io; T[o + 3] = io; T[o + 4] = 0; T[o + 5] = (1 - u) * (1 - u);
+    const fr = postRel / 240;
+    const fu = fr > 1 ? 1 : fr;
+    o = S.Flare * NODE_FLOATS;
+    T[o] = gx; T[o + 1] = gy - 18; T[o + 2] = 3.2 * (1 - 0.3 * fu); T[o + 3] = 1.3; T[o + 4] = 0; T[o + 5] = Math.pow(1 - fu, 1.5);
+    o = S.FlashVeil * NODE_FLOATS;
+    T[o] = 0; T[o + 1] = 0; T[o + 2] = 1; T[o + 3] = 1; T[o + 4] = 0; const vr = postRel / 150;
+    T[o + 5] = vr > 1 ? 0 : 0.16 * (1 - vr);
+  }
+
+  // BODY_RESIDUAL: crackling arcs clinging to the target, grounding arcs to the crater, chest plasma glow
+  private renderResidual() {
+    const t = this.timing!;
+    const F = this.fs;
+    const vMs = F[FS.VMs], post = F[FS.Post], postRel = F[FS.PostRel];
+    const tx = F[FS.TargetX], ty = F[FS.TargetY];
+    const resElapsed = vMs - t.residualStartMs;
+    const flashRaw = postRel / 260;
+    const flashU = post >= 0 ? (flashRaw > 1 ? 1 : flashRaw) : 1;
+    let chestA = post >= 0 ? (1 - flashU) * (1 - flashU) * 0.9 : 0;
+    if (resElapsed >= 0 && resElapsed < t.residualDurationMs) {
+      const resFade = 1 - resElapsed / Math.max(1, t.residualDurationMs);
+      const step = Math.floor(resElapsed / 42);
+      const p = this.arcParams;
+      const e = p.ends;
+      p.slices = 5; p.amp = 9; p.width = 2.6; p.alpha = 0.95 * resFade; p.branchChance = 0.35; p.branchDepth = 1;
+      p.branchLenMin = 0.35; p.branchLenRange = 0.4; p.branchAngleMin = 0.4; p.branchAngleRange = 0.7;
+      p.branchWidthScale = 0.6; p.branchAlphaScale = 0.8; p.taper = 0.6; p.freeEnd = true; p.branchSquash = 1;
+      for (let a = 0; a < 5; a++) {
+        let h = Math.sin((step * 23 + a * 11.3) * 12.9898 + 78.233) * 43758.5453;
+        const ang = (h - Math.floor(h)) * TAU;
+        h = Math.sin((step * 17 + a * 5.7) * 12.9898 + 78.233) * 43758.5453;
+        const r0 = 8 + (h - Math.floor(h)) * 10;
+        h = Math.sin((step * 29 + a * 13) * 12.9898 + 78.233) * 43758.5453;
+        const len = 28 + (h - Math.floor(h)) * 30;
+        const sx = tx + Math.cos(ang) * r0;
+        const sy = ty + Math.sin(ang) * r0 * 1.2;
+        p.seed = step * 7 + a * 3.3;
+        e[0] = sx; e[1] = sy; e[2] = sx + Math.cos(ang) * len; e[3] = sy + Math.sin(ang) * len * 1.25;
+        this.frontArcs.boltFromParams(p);
+      }
+      let h = Math.sin((step * 3.1) * 12.9898 + 78.233) * 43758.5453;
+      if (h - Math.floor(h) > 0.45) {
+        p.slices = 6; p.amp = 10; p.width = 2.2; p.freeEnd = false; p.seed = step * 5.7;
+        e[0] = tx; e[1] = ty;
+        h = Math.sin((step * 9.1) * 12.9898 + 78.233) * 43758.5453;
+        e[2] = F[FS.GroundX] + (h - Math.floor(h) - 0.5) * 60;
+        h = Math.sin((step * 4.3) * 12.9898 + 78.233) * 43758.5453;
+        e[3] = F[FS.GroundY] + (h - Math.floor(h) - 0.5) * 18;
+        this.frontArcs.boltFromParams(p);
+      }
+      h = Math.sin((step * 1.3) * 12.9898 + 78.233) * 43758.5453;
+      chestA = Math.max(chestA, 0.55 * resFade * (0.8 + 0.2 * (h - Math.floor(h))));
+    }
+    const s = post >= 0 && postRel < 260 ? 1.1 + (1 - flashU) * 1.2 : 0.6;
+    const T = this.fx;
+    const o = S.ChestOrb * NODE_FLOATS;
+    T[o] = tx; T[o + 1] = ty; T[o + 2] = s; T[o + 3] = s; T[o + 4] = 0; T[o + 5] = chestA;
+  }
+
+  // DEBRIS_OVERLAY: SoA rock chunks (frozen during hit-stop); the burst is a template replayed by typed-array copies
+  private renderDebris() {
+    const F = this.fs;
+    if (!this.debrisSpawned && F[FS.Ms] >= this.timing!.impactMs) {
+      this.debrisSpawned = true;
+      this.debrisPool?.restoreBurst();
+      this.emberPool?.restoreBurst();
+    }
+    const pool = this.debrisPool;
+    if (!pool) return;
+    if (F[FS.Frozen] === 0 && F[FS.Dt] > 0) {
+      pool.clock[0] = F[FS.Dt];
+      pool.stepClock();
+    }
+    const gx = F[FS.GroundX], gy = F[FS.GroundY];
+    const active = pool.activeCount;
+    const tiles = this.debrisTileTextures;
+    const sprites = this.debrisSprites;
+    for (let i = 0; i < sprites.length; i++) {
+      const sp = sprites[i];
+      const a = pool.alpha[i];
+      if (i < active && a > 0.005) {
+        const tile = tiles[pool.uvTileIndex[i]];
+        if (tile && sp.texture !== tile) sp.texture = tile;
+        sp.position.set(QP[(((gx + pool.screenX[i] - QP_MIN) * QP_RES + 0.5) | 0) & QP_MASK], QP[(((gy + pool.screenY[i] - QP_MIN) * QP_RES + 0.5) | 0) & QP_MASK]);
+        sp.rotation = QR[((pool.rot[i] * QR_RES + 0.5) | 0) & QR_MASK];
+        sp.scale.set(QS[((pool.scale[i] * QS_RES + 0.5) | 0) & QS_MASK]);
+        sp.alpha = QA[((a * QA_RES + 0.5) | 0) & QA_MASK];
+      } else {
+        sp.alpha = 0; // Smi write; Pixi's setter early-outs when already 0 (reading the alpha getter would box)
+      }
+    }
+  }
+
+  // DEBRIS_OVERLAY: plasma embers
+  private renderEmbers() {
+    const pool = this.emberPool;
+    if (!pool) return;
+    const F = this.fs;
+    if (F[FS.Frozen] === 0 && F[FS.Dt] > 0) {
+      pool.clock[0] = F[FS.Dt];
+      pool.stepClock();
+    }
+    const gx = F[FS.GroundX], gy = F[FS.GroundY];
+    const active = pool.activeCount;
+    const sprites = this.emberSprites;
+    for (let i = 0; i < sprites.length; i++) {
+      const sp = sprites[i];
+      const a = pool.alpha[i];
+      if (i < active && a > 0.005) {
+        sp.position.set(QP[(((gx + pool.screenX[i] - QP_MIN) * QP_RES + 0.5) | 0) & QP_MASK], QP[(((gy + pool.screenY[i] - QP_MIN) * QP_RES + 0.5) | 0) & QP_MASK]);
+        sp.scale.set(QS[((pool.scale[i] * QS_RES + 0.5) | 0) & QS_MASK]);
+        sp.alpha = QA[((a * QA_RES + 0.5) | 0) & QA_MASK];
+      } else {
+        sp.alpha = 0; // Smi write; Pixi's setter early-outs when already 0 (reading the alpha getter would box)
+      }
+    }
+  }
+
+  // Dynamic Light Emitters (1/4-res ambient light buffer pass)
+  private renderLights() {
+    const F = this.fs;
+    const T = this.fx;
+    this.lightClock[0] = F[FS.VMs];
+    const activeLights = evaluateLightEmittersFrame(this.spec!.lightEmitters, this.socketPositions, this.lightClock, this.lightBuffer);
+    const data = this.lightBuffer.data;
+    const groundY = F[FS.GroundY], casterY = F[FS.CasterY], squash = F[FS.Squash];
+    for (let i = 0; i < this.lightSprites.length; i++) {
+      const o = (S.COUNT + i) * NODE_FLOATS;
+      if (i >= activeLights) {
+        T[o + 5] = 0;
+        continue;
+      }
+      const base = i * V23_LIGHT_STRIDE_FLOATS;
+      const ly = data[base + 1];
+      const d = (data[base + 3] * 2) / 128;
+      const tint = (Math.min(255, (data[base + 4] * 255 + 0.5) | 0) << 16)
+        | (Math.min(255, (data[base + 5] * 255 + 0.5) | 0) << 8)
+        | Math.min(255, (data[base + 6] * 255 + 0.5) | 0);
+      if (this.lightTints[i] !== tint) {
+        this.lightTints[i] = tint;
+        this.lightSprites[i].tint = tint;
+      }
+      T[o] = data[base];
+      T[o + 1] = ly;
+      T[o + 2] = d;
+      T[o + 3] = d; // ground-plane lights are squashed below (a branch write, not a merged value)
+      if (ly === groundY || ly === casterY) T[o + 3] = d * squash;
+      T[o + 4] = 0;
+      T[o + 5] = Math.min(0.68, data[base + 7] * 0.2);
+    }
+  }
+
+  /** Applies the node table in one loop, the hot loop the optimizing compiler picks up, so no Pixi setter argument is boxed. */
+  private applyNodes() {
+    const T = this.fx;
+    const nodes = this.nodes;
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i];
+      const o = i * NODE_FLOATS;
+      const a = T[o + 5];
+      const vis = a > 0.005;
+      if (n.visible !== vis) n.visible = vis;
+      if (!vis) continue;
+      n.position.set(QP[(((T[o] - QP_MIN) * QP_RES + 0.5) | 0) & QP_MASK], QP[(((T[o + 1] - QP_MIN) * QP_RES + 0.5) | 0) & QP_MASK]);
+      n.scale.set(QS[((T[o + 2] * QS_RES + 0.5) | 0) & QS_MASK], QS[((T[o + 3] * QS_RES + 0.5) | 0) & QS_MASK]);
+      n.rotation = QR[((T[o + 4] * QR_RES + 0.5) | 0) & QR_MASK];
+      n.alpha = QA[((a * QA_RES + 0.5) | 0) & QA_MASK];
+    }
+  }
+
+  get active() { return this.playing; }
+  get frozen() { return this.playing && this.cameraState[CameraDirectorField.HitStopActive] === 1; }
+  get directionDeg() { return this.heading; }
+  get frame() { return Math.floor((this.elapsedMs * 60) / 1000); }
+  get soundPlaying() { return !!this.source; }
+  get cameraZoom() { return this.zoomBox; }
+  get cameraShakeX() { return this.host.shake.checked ? this.shakePx[0] : 0; }
+  get cameraShakeY() { return this.host.shake.checked ? this.shakePx[1] : 0; }
+  get impactMs() { return this.timing?.impactMs; }
+  get releaseMs() { return this.timing ? this.timing.impactMs + this.timing.hitStopMs : undefined; }
+  get descentStartMs() { return this.timing?.descentStartMs ?? 450; }
+
+  async destroy() {
+    this.disposed = true;
+    this.stop();
+    this.abort.abort();
+    this.under.removeFromParent();
+    this.over.removeFromParent();
+    this.under.destroy({ children: true });
+    this.over.destroy({ children: true });
+    for (const tex of this.frameTextures) tex.destroy(false);
+    for (const tex of this.ownedTextures) tex.destroy(true);
+    this.frameTextures = [];
+    this.ownedTextures = [];
+    this.debrisTileTextures = [];
+    this.atlasFrames.clear();
+    const urls = this.loadedUrls;
+    this.loadedUrls = [];
+    await Promise.all(urls.map(url => Assets.unload(url).catch(() => {})));
+  }
+}

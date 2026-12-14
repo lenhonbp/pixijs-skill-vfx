@@ -384,7 +384,7 @@ h1 { margin-bottom: 10px; font-size: clamp(34px, 2.9vw, 44px); line-height: 1.1;
 @media (pointer: coarse) { .tip-mouse { display: none; } .tip-touch { display: inline; } }
 @media (max-width: 720px) {
   .viewer { display: contents; }
-  .dock { background: var(--surface); }
+  .dock { min-width: 0; width: 100%; background: var(--surface); }
   /* Keep the selected effect visible even on short portrait screens. */
   .dock .arena-header .eyebrow { display: none; }
   .dock .arena-header { align-items: center; padding: 4px 10px; }

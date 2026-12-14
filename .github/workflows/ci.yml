@@ -20,6 +20,7 @@ jobs:
       - run: npm run check:docs
       - run: npm run check:catalog
       - run: npm run check:prerender
+      - run: npm run check:v23
       - run: npm run check:instanced
       - run: npm run check:climax
       - run: npm run check:van-kiem
