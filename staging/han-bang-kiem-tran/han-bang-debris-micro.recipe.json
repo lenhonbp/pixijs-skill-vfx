@@ -1,0 +1,28 @@
+{
+  "atlas": "han-bang-debris-micro",
+  "spec": "han-bang-kiem-tran.skill.v2.json",
+  "width": 256,
+  "height": 256,
+  "padPx": 2,
+  "alphaClip": 8,
+  "quality": 92,
+  "specUvTiles": "proceduralDebris",
+  "frames": [
+    { "name": "shard-00", "kind": "ice-shard", "w": 58, "h": 58, "seed": 201, "params": { "emissive": true, "gold": false } },
+    { "name": "shard-01", "kind": "ice-shard", "w": 58, "h": 58, "seed": 202, "params": { "emissive": false, "gold": false } },
+    { "name": "shard-02", "kind": "ice-shard", "w": 58, "h": 58, "seed": 203, "params": { "emissive": true, "gold": true } },
+    { "name": "shard-03", "kind": "ice-shard", "w": 58, "h": 58, "seed": 204, "params": { "emissive": false, "gold": false } },
+    { "name": "shard-04", "kind": "ice-shard", "w": 58, "h": 58, "seed": 205, "params": { "emissive": true, "gold": false } },
+    { "name": "shard-05", "kind": "ice-shard", "w": 58, "h": 58, "seed": 206, "params": { "emissive": false, "gold": false } },
+    { "name": "shard-06", "kind": "ice-shard", "w": 58, "h": 58, "seed": 207, "params": { "emissive": true, "gold": true } },
+    { "name": "shard-07", "kind": "ice-shard", "w": 58, "h": 58, "seed": 208, "params": { "emissive": false, "gold": false } },
+    { "name": "shard-08", "kind": "ice-shard", "w": 58, "h": 58, "seed": 209, "params": { "emissive": true, "gold": false } },
+    { "name": "shard-09", "kind": "ice-shard", "w": 58, "h": 58, "seed": 210, "params": { "emissive": false, "gold": false } },
+    { "name": "shard-10", "kind": "ice-shard", "w": 58, "h": 58, "seed": 211, "params": { "emissive": true, "gold": true } },
+    { "name": "shard-11", "kind": "ice-shard", "w": 58, "h": 58, "seed": 212, "params": { "emissive": false, "gold": false } },
+    { "name": "shard-12", "kind": "ice-shard", "w": 58, "h": 58, "seed": 213, "params": { "emissive": true, "gold": false } },
+    { "name": "shard-13", "kind": "ice-shard", "w": 58, "h": 58, "seed": 214, "params": { "emissive": false, "gold": false } },
+    { "name": "shard-14", "kind": "ice-shard", "w": 58, "h": 58, "seed": 215, "params": { "emissive": true, "gold": true } },
+    { "name": "shard-15", "kind": "ice-shard", "w": 58, "h": 58, "seed": 216, "params": { "emissive": false, "gold": false } }
+  ]
+}

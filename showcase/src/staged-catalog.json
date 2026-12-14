@@ -209,6 +209,64 @@
         "branch": "feat/v23-grand-xianxia-vfx-architecture",
         "commit": "64774c5893556ad955573ff9d68bdce96b2a0852"
       }
+    },
+    {
+      "id": "han-bang-kiem-tran",
+      "name": {
+        "en": "Frost Sword Array",
+        "vi": "Hàn Băng Kiếm Trận"
+      },
+      "element": "thuy",
+      "category": "aoe",
+      "format": "lenhon-vfx-staged-preview",
+      "base": "fx",
+      "spec": "han-bang-kiem-tran/han-bang-kiem-tran.skill.v2.json",
+      "stageRange": 280,
+      "bytes": 482106,
+      "sound": {
+        "file": "han-bang-kiem-tran/frost-shatter-700e72a5f5a1.wav",
+        "metadata": "staging/han-bang-kiem-tran/frost-shatter.json",
+        "sha256": "700e72a5f5a1bf37099bd7b2ddfe105d3bf27543af80bed81e9c72e7e0540fe1",
+        "bytes": 134444,
+        "sampleRate": 32000,
+        "loopGapMs": 600
+      },
+      "files": [
+        {
+          "file": "han-bang-kiem-tran/frost-shatter-700e72a5f5a1.wav",
+          "bytes": 134444,
+          "sha256": "700e72a5f5a1bf37099bd7b2ddfe105d3bf27543af80bed81e9c72e7e0540fe1"
+        },
+        {
+          "file": "han-bang-kiem-tran/han-bang-debris-micro.atlas.json",
+          "bytes": 5182,
+          "sha256": "7941149951e763be6baf6d4dac2538fa518b467b5244737684bcb111b42beae9"
+        },
+        {
+          "file": "han-bang-kiem-tran/han-bang-debris-micro.webp",
+          "bytes": 12896,
+          "sha256": "09e7bf398444546e45e02ed32cc2e60f99e0adcae965b86a047cc19501a0800a"
+        },
+        {
+          "file": "han-bang-kiem-tran/han-bang-kiem-tran.skill.v2.json",
+          "bytes": 9596,
+          "sha256": "2f83001fcf1971ff42debf30f865895d87bce882023bad7e3595581b2bc0a8a3"
+        },
+        {
+          "file": "han-bang-kiem-tran/han-bang-main-atlas.atlas.json",
+          "bytes": 3840,
+          "sha256": "04c5d3ce8a902f238b28781a5aef0034134b909eb46136319177d04726f3c203"
+        },
+        {
+          "file": "han-bang-kiem-tran/han-bang-main-atlas.webp",
+          "bytes": 316148,
+          "sha256": "6cbccbb6ef760467d4acf1a0d6103777e40881fed48d656408c6ed68fdd6b11d"
+        }
+      ],
+      "source": {
+        "repo": "lenhonbp/pixijs-skill-vfx",
+        "branch": "main"
+      }
     }
   ],
   "products": [
@@ -227,6 +285,14 @@
       "tier": "free",
       "status": "available",
       "description": "V23 SkillSpec v2 pilot preview: ambient telegraph dim, isometric caster magic circle, 16-slice descending lightning pillar, 83.3 ms heavy hit-stop with vertical camera shake, 610 ms body residual arcs, 1/4-res dynamic light emitters, and 96-particle SoA rock debris."
+    },
+    {
+      "id": "han-bang-kiem-tran",
+      "packId": "han-bang-kiem-tran",
+      "collectionId": "free-collection",
+      "tier": "free",
+      "status": "available",
+      "description": "V23 SkillSpec v2 three-phase frost sword array: isometric elliptical orbital formation with ground-sweeping ribbons (Trận Đồ Xoay), 18-pass criss-cross sword barrage (Kiếm Vũ Đan Lưới), and crystalline impact shatter with ground freeze, 8 erupting ice spires, 83.3 ms hit-stop, and 96-particle SoA ice-shard debris (Băng Tinh Trảm Kích)."
     }
   ]
 }

@@ -1,0 +1,22 @@
+{
+  "atlas": "han-bang-main-atlas",
+  "spec": "han-bang-kiem-tran.skill.v2.json",
+  "width": 2048,
+  "height": 1024,
+  "padPx": 2,
+  "alphaClip": 8,
+  "quality": 90,
+  "frames": [
+    { "name": "ground-seal", "kind": "frost-array-seal", "w": 500, "h": 500, "seed": 21, "params": { "points": 12 } },
+    { "name": "ground-freeze", "kind": "ground-freeze", "w": 500, "h": 500, "seed": 29, "params": { "fractureSeed": 31, "cracks": 16, "plates": 22 } },
+    { "name": "ground-freeze-glow", "kind": "ground-freeze-glow", "w": 500, "h": 500, "seed": 29, "params": { "fractureSeed": 31, "cracks": 16 } },
+    { "name": "frost-sword", "kind": "frost-sword", "w": 160, "h": 48, "seed": 37 },
+    { "name": "ice-spire", "kind": "ice-spire", "w": 140, "h": 280, "seed": 41 },
+    { "name": "ribbon-trail", "kind": "ribbon-trail", "w": 256, "h": 48, "seed": 43 },
+    { "name": "slash-streak", "kind": "slash-streak", "w": 512, "h": 56, "seed": 47 },
+    { "name": "shock-ring", "kind": "frost-ring", "w": 256, "h": 256, "seed": 53 },
+    { "name": "crystal-burst", "kind": "crystal-burst", "w": 256, "h": 256, "seed": 59 },
+    { "name": "flare", "kind": "flare-streak", "w": 512, "h": 48 },
+    { "name": "spark", "kind": "crystal-mote", "w": 64, "h": 64, "seed": 61 }
+  ]
+}

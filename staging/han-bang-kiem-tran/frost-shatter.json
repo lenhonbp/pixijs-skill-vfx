@@ -1,0 +1,18 @@
+{
+  "recipe": "synth-v23-frost",
+  "file": "frost-shatter-700e72a5f5a1.wav",
+  "bytes": 134444,
+  "anchorMs": 520,
+  "peak": 29204,
+  "sampleRate": 32000,
+  "samples": 67200,
+  "syncOffsetMs": 19.44,
+  "triggerMs": 519.44,
+  "sha256": "700e72a5f5a1bf37099bd7b2ddfe105d3bf27543af80bed81e9c72e7e0540fe1",
+  "layout": "mono",
+  "encoding": "pcm_s16le",
+  "prerollMs": 520,
+  "lengthMs": 2100,
+  "anchorRule": "first sample reaching 50% of the absolute peak",
+  "trigger": "visual_event_time_ms - sync_anchor_ms + syncOffsetMs"
+}

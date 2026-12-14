@@ -11,16 +11,23 @@ import type { PointData } from 'pixi.js';
 import type { PreviewSkill } from './preview-skill';
 import {
   ArcParams,
+  BarrageTrajectoryBuffer,
   CameraDirectorField,
+  CrystallineShatterBuffer,
   DynamicLightBuffer,
   IsoDepthSandwichPool,
   LayerSlotRank,
   LightningArcBuffer,
+  OrbitalFormationBuffer,
   ProceduralDebrisPool,
   SocketIndex,
   V23_ARC_SEGMENT_FLOATS,
+  V23_BARRAGE_SWORD_FLOATS,
   V23_ISO_GROUND_SQUASH,
   V23_LIGHT_STRIDE_FLOATS,
+  V23_ORBITAL_SWORD_FLOATS,
+  V23_RIBBON_SEGMENT_FLOATS,
+  V23_SHATTER_SPIRE_FLOATS,
   arcHash,
   computeAudioTriggerMs,
   computeSpecTiming,
@@ -28,6 +35,7 @@ import {
   CAMERA_CLOCK_FLOATS,
   evaluateCameraDirectorFrame,
   evaluateLightEmittersFrame,
+  type OrbitalArrayChoreography,
   type SkillSpecV2,
   type SpecTiming,
 } from './v23-spec-core';
@@ -269,6 +277,26 @@ export class V23SpecPreview implements PreviewSkill {
   private debrisSprites: Sprite[] = [];
   private emberSprites: Sprite[] = [];
   private lightSprites: Sprite[] = [];
+  // Schema-driven orbital-barrage-shatter buffers & sprite pools (allocated only when spec.choreography.kind === 'orbital-barrage-shatter')
+  private orbitalChoreo?: OrbitalArrayChoreography;
+  private orbitalBuf?: OrbitalFormationBuffer;
+  private barrageBuf?: BarrageTrajectoryBuffer;
+  private shatterBuf?: CrystallineShatterBuffer;
+  private ribbonSprites: Sprite[] = [];
+  private ribbonShown = 0;
+  private orbitalRearSprites: Sprite[] = [];
+  private orbitalFrontSprites: Sprite[] = [];
+  private orbitalShown = 0;
+  private barrageSlashSprites: Sprite[] = [];
+  private barrageSlashShown = 0;
+  private barrageSwordSprites: Sprite[] = [];
+  private barrageSwordShown = 0;
+  private spireSprites: Sprite[] = [];
+  private spireShown = 0;
+  private ribbonTexW = 1;
+  private ribbonTexH = 1;
+  private slashTexW = 1;
+  private slashTexH = 1;
 
   private boot?: Promise<void>;
   private epoch = 0;
@@ -403,16 +431,19 @@ export class V23SpecPreview implements PreviewSkill {
   }
 
   private buildSceneGraph(spec: SkillSpecV2) {
+    const orbital = spec.choreography?.kind === 'orbital-barrage-shatter' ? spec.choreography : undefined;
+    this.orbitalChoreo = orbital;
+
     // Ambient dim veil (covers wide camera pullback)
     this.dimVeil = new Graphics().rect(-1500, -1500, 4000, 3600).fill({ color: 0x060a16, alpha: 1 });
     this.dimVeil.alpha = 0;
     this.dimVeil.visible = false;
     this.under.addChild(this.dimVeil);
 
-    // Slot 0: GROUND_DECAL — crater (normal blend) + emissive fracture glow, caster seal, judgment seal, shock rings,
-    // ground-crawling arcs. Rotating rings live in isometric-squashed wrappers so rotation stays on the ground plane.
-    this.craterSprite = this.sprite(this.under, 'crater', false);
-    this.craterGlowSprite = this.sprite(this.under, 'crater-glow', true);
+    // Slot 0: GROUND_DECAL — ground impact decal (crater or ground-freeze) + emissive fracture glow, caster seal,
+    // target seal, shock rings, and either ground-crawling arcs or orbital ground-sweeping ribbons.
+    this.craterSprite = this.sprite(this.under, orbital ? 'ground-freeze' : 'crater', false);
+    this.craterGlowSprite = this.sprite(this.under, orbital ? 'ground-freeze-glow' : 'crater-glow', true);
 
     this.casterSealWrap = new Container({ label: 'v23-caster-seal-wrap' });
     this.casterSealWrap.visible = false;
@@ -428,28 +459,104 @@ export class V23SpecPreview implements PreviewSkill {
     this.under.addChild(this.targetSealWrap);
 
     for (let i = 0; i < 2; i++) this.shockRings.push(this.sprite(this.under, 'shock-ring', true));
-    this.groundArcPool = new ArcSpritePool(this.under, GROUND_ARC_CAPACITY, this.atlasFrame('bolt-glow'), this.atlasFrame('bolt-core'), this.paletteMain, this.paletteCore);
 
-    // Slot 1: REAR_VFX — storm vortex overhead and the thunder-drum aureole behind the target.
-    this.stormCloudSprite = this.sprite(this.under, 'storm-cloud', false);
-    this.stormGlowSprite = this.sprite(this.under, 'storm-glow', true);
-    this.aureoleSprite = this.sprite(this.under, 'aureole', true);
+    if (orbital) {
+      const f = orbital.formation;
+      const b = orbital.barrage;
+      const sh = orbital.shatter;
+      const ribbonCap = f.swordCount * f.ribbonSegments;
+      this.orbitalBuf = new OrbitalFormationBuffer(f.swordCount, ribbonCap);
+      this.barrageBuf = new BarrageTrajectoryBuffer(b.projectileCount);
+      this.shatterBuf = new CrystallineShatterBuffer(sh.spireCount);
 
-    // Slot 2: FRONT_VFX — plasma column, cloud-base orb, branching bolts and thunder spears, impact orb, flare, flash.
-    this.columnSprite = this.sprite(this.over, 'plasma-column', true, 1);
-    this.skyOrbSprite = this.sprite(this.over, 'plasma-orb', true);
-    this.frontArcPool = new ArcSpritePool(this.over, FRONT_ARC_CAPACITY, this.atlasFrame('bolt-glow'), this.atlasFrame('bolt-core'), this.paletteMain, this.paletteCore);
-    this.impactOrbSprite = this.sprite(this.over, 'plasma-orb', true);
-    this.flareSprite = this.sprite(this.over, 'flare', true);
-    this.flareSprite.tint = this.paletteCore;
-    this.flashVeil = new Graphics().rect(-1500, -1500, 4000, 3600).fill({ color: this.paletteMain, alpha: 1 });
-    this.flashVeil.blendMode = 'add';
-    this.flashVeil.alpha = 0;
-    this.flashVeil.visible = false;
-    this.over.addChild(this.flashVeil);
+      const ribbonTex = this.atlasFrame('ribbon-trail');
+      this.ribbonTexW = Math.max(1, ribbonTex.orig.width);
+      this.ribbonTexH = Math.max(1, ribbonTex.orig.height);
+      for (let i = 0; i < ribbonCap; i++) {
+        const sp = new Sprite({ texture: ribbonTex, anchor: 0.5, blendMode: 'add' });
+        sp.alpha = 0;
+        this.under.addChild(sp);
+        this.ribbonSprites.push(sp);
+      }
 
-    // Slot 3: BODY_RESIDUAL — chest plasma glow (residual arcs share the front arc pool).
-    this.chestOrbSprite = this.sprite(this.over, 'plasma-orb', true);
+      const swordTex = this.atlasFrame('frost-sword');
+      for (let i = 0; i < f.swordCount; i++) {
+        const rear = new Sprite({ texture: swordTex, anchor: 0.5 });
+        rear.alpha = 0;
+        this.under.addChild(rear);
+        this.orbitalRearSprites.push(rear);
+      }
+
+      // Unused single-strike singletons remain hidden placeholders so the shared node table stays fixed-layout.
+      this.stormCloudSprite = this.sprite(this.under, 'ground-seal', false);
+      this.stormGlowSprite = this.sprite(this.under, 'ground-seal', true);
+      this.aureoleSprite = this.sprite(this.under, 'ground-seal', true);
+      this.columnSprite = this.sprite(this.over, 'flare', true, 1);
+      this.skyOrbSprite = this.sprite(this.over, 'crystal-burst', true);
+
+      // Slot 2: FRONT_VFX — near-rim orbital swords, criss-cross barrage slashes & blades, crystalline spires, impact burst.
+      for (let i = 0; i < f.swordCount; i++) {
+        const front = new Sprite({ texture: swordTex, anchor: 0.5 });
+        front.alpha = 0;
+        this.over.addChild(front);
+        this.orbitalFrontSprites.push(front);
+      }
+      const slashTex = this.atlasFrame('slash-streak');
+      this.slashTexW = Math.max(1, slashTex.orig.width);
+      this.slashTexH = Math.max(1, slashTex.orig.height);
+      for (let i = 0; i < b.projectileCount; i++) {
+        const sl = new Sprite({ texture: slashTex, anchor: 0.5, blendMode: 'add' });
+        sl.alpha = 0;
+        this.over.addChild(sl);
+        this.barrageSlashSprites.push(sl);
+      }
+      for (let i = 0; i < b.projectileCount; i++) {
+        const sw = new Sprite({ texture: swordTex, anchor: 0.5 });
+        sw.alpha = 0;
+        this.over.addChild(sw);
+        this.barrageSwordSprites.push(sw);
+      }
+      const spireTex = this.atlasFrame('ice-spire');
+      for (let i = 0; i < sh.spireCount; i++) {
+        const sp = new Sprite({ texture: spireTex, anchor: { x: 0.5, y: 0.94 } });
+        sp.alpha = 0;
+        this.over.addChild(sp);
+        this.spireSprites.push(sp);
+      }
+
+      this.impactOrbSprite = this.sprite(this.over, 'crystal-burst', true);
+      this.flareSprite = this.sprite(this.over, 'flare', true);
+      this.flareSprite.tint = this.paletteCore;
+      this.flashVeil = new Graphics().rect(-1500, -1500, 4000, 3600).fill({ color: this.paletteCore, alpha: 1 });
+      this.flashVeil.blendMode = 'add';
+      this.flashVeil.alpha = 0;
+      this.flashVeil.visible = false;
+      this.over.addChild(this.flashVeil);
+      this.chestOrbSprite = this.sprite(this.over, 'crystal-burst', true);
+    } else {
+      this.groundArcPool = new ArcSpritePool(this.under, GROUND_ARC_CAPACITY, this.atlasFrame('bolt-glow'), this.atlasFrame('bolt-core'), this.paletteMain, this.paletteCore);
+
+      // Slot 1: REAR_VFX — storm vortex overhead and the thunder-drum aureole behind the target.
+      this.stormCloudSprite = this.sprite(this.under, 'storm-cloud', false);
+      this.stormGlowSprite = this.sprite(this.under, 'storm-glow', true);
+      this.aureoleSprite = this.sprite(this.under, 'aureole', true);
+
+      // Slot 2: FRONT_VFX — plasma column, cloud-base orb, branching bolts and thunder spears, impact orb, flare, flash.
+      this.columnSprite = this.sprite(this.over, 'plasma-column', true, 1);
+      this.skyOrbSprite = this.sprite(this.over, 'plasma-orb', true);
+      this.frontArcPool = new ArcSpritePool(this.over, FRONT_ARC_CAPACITY, this.atlasFrame('bolt-glow'), this.atlasFrame('bolt-core'), this.paletteMain, this.paletteCore);
+      this.impactOrbSprite = this.sprite(this.over, 'plasma-orb', true);
+      this.flareSprite = this.sprite(this.over, 'flare', true);
+      this.flareSprite.tint = this.paletteCore;
+      this.flashVeil = new Graphics().rect(-1500, -1500, 4000, 3600).fill({ color: this.paletteMain, alpha: 1 });
+      this.flashVeil.blendMode = 'add';
+      this.flashVeil.alpha = 0;
+      this.flashVeil.visible = false;
+      this.over.addChild(this.flashVeil);
+
+      // Slot 3: BODY_RESIDUAL — chest plasma glow (residual arcs share the front arc pool).
+      this.chestOrbSprite = this.sprite(this.over, 'plasma-orb', true);
+    }
 
     // Slot 4: DEBRIS_OVERLAY — pre-allocated SoA rock sprites + plasma embers (slots fade via alpha, always visible).
     const debrisCount = this.debrisPool?.capacity ?? 0;
@@ -717,14 +824,21 @@ export class V23SpecPreview implements PreviewSkill {
    */
   private renderFrame() {
     this.frameSetup();
-    this.renderGround();
-    this.renderGroundArcs();
-    this.groundArcPool?.draw(this.groundArcs, 3.2);
-    this.renderStorm();
-    this.renderAureole();
-    this.renderStrike();
-    this.renderResidual();
-    this.frontArcPool?.draw(this.frontArcs, 4);
+    if (this.orbitalChoreo) {
+      this.renderOrbitalGround();
+      this.renderOrbitalFormation();
+      this.renderBarrage();
+      this.renderCrystallineShatter();
+    } else {
+      this.renderGround();
+      this.renderGroundArcs();
+      this.groundArcPool?.draw(this.groundArcs, 3.2);
+      this.renderStorm();
+      this.renderAureole();
+      this.renderStrike();
+      this.renderResidual();
+      this.frontArcPool?.draw(this.frontArcs, 4);
+    }
     this.renderDebris();
     this.renderEmbers();
     this.renderLights();
@@ -808,6 +922,283 @@ export class V23SpecPreview implements PreviewSkill {
     this.groundArcs.reset();
     this.frontArcs.reset();
     o = 0;
+  }
+
+  // --- Schema-driven orbital-barrage-shatter passes (zero-GC) ------------------------------------------------------
+
+  private renderOrbitalGround() {
+    const t = this.timing!;
+    const sh = this.orbitalChoreo!.shatter;
+    const F = this.fs;
+    const T = this.fx;
+    const vMs = F[FS.VMs], post = F[FS.Post], postRel = F[FS.PostRel], squash = F[FS.Squash];
+    const gx = F[FS.GroundX], gy = F[FS.GroundY], impactEnd = F[FS.ImpactEnd], impactFade = F[FS.ImpactFade];
+    let o: number;
+
+    // Hide unused single-strike singletons
+    this.hide(S.StormCloud); this.hide(S.StormGlow); this.hide(S.Aureole); this.hide(S.Column); this.hide(S.SkyOrb);
+
+    // Phase 3: Crystalline ground freeze & glowing fracture veins
+    if (post >= 0 && vMs < t.totalDurationMs) {
+      let gb = post / 110 + postRel / 110;
+      gb = (gb < 0 ? 0 : gb > 1 ? 1 : gb) - 1;
+      const grow = 1 + 2.70158 * gb * gb * gb + 1.70158 * gb * gb;
+      const remain = 1 - post / Math.max(1, t.totalDurationMs - t.impactMs);
+      const fade = remain < 0.28 ? remain / 0.28 : 1;
+      const s = (0.48 + grow * 0.44) * sh.fractureScale;
+      o = S.Crater * NODE_FLOATS;
+      T[o] = gx; T[o + 1] = gy + 4; T[o + 2] = s; T[o + 3] = s * squash; T[o + 4] = 0; T[o + 5] = 0.96 * fade;
+      const glint = 0.58 + 0.42 * Math.exp(-postRel / 240);
+      o = S.CraterGlow * NODE_FLOATS;
+      T[o] = gx; T[o + 1] = gy + 4; T[o + 2] = s; T[o + 3] = s * squash; T[o + 4] = 0;
+      T[o + 5] = glint * fade * (0.9 + 0.1 * Math.sin(vMs * 0.025));
+    } else {
+      this.hide(S.Crater);
+      this.hide(S.CraterGlow);
+    }
+
+    // Caster frost array seal active during Phase 1 & Phase 2
+    if (vMs >= 0 && vMs <= impactEnd) {
+      let ek = 1 - vMs / 240;
+      ek = ek < 0 ? 0 : ek > 1 ? 1 : ek;
+      const enter = 1 - ek * ek * ek;
+      const s = 0.22 + enter * 0.34;
+      const a = enter * (post > 0 ? impactFade : 0.9);
+      o = S.CasterWrap * NODE_FLOATS;
+      T[o] = F[FS.CasterX]; T[o + 1] = F[FS.CasterY]; T[o + 2] = s; T[o + 3] = s * squash; T[o + 4] = 0; T[o + 5] = a > 0.005 ? 1 : 0;
+      o = S.CasterSeal * NODE_FLOATS;
+      T[o] = 0; T[o + 1] = 0; T[o + 2] = 1; T[o + 3] = 1; T[o + 4] = vMs * 0.0022; T[o + 5] = a;
+      const ring = 0.68 + 0.05 * Math.sin(vMs * 0.018);
+      o = S.CasterRing * NODE_FLOATS;
+      T[o] = 0; T[o + 1] = 0; T[o + 2] = ring; T[o + 3] = ring; T[o + 4] = -vMs * 0.0036; T[o + 5] = a * 0.78;
+    } else {
+      this.hide(S.CasterWrap);
+    }
+
+    // Target isometric elliptical frost array seal spins through Phase 1 + Phase 2 and bursts at Phase 3
+    if (vMs >= 0 && vMs <= impactEnd + 240) {
+      let ek = 1 - vMs / 260;
+      ek = ek < 0 ? 0 : ek > 1 ? 1 : ek;
+      const enter = 1 - ek * ek * ek;
+      let s = 0.42 + enter * 0.46;
+      let a = 0.3 + enter * 0.68;
+      if (post >= 0) {
+        let bk = 1 - postRel / 160;
+        bk = bk < 0 ? 0 : bk > 1 ? 1 : bk;
+        s *= 1 + 0.36 * (1 - bk * bk * bk);
+        let u = postRel / (t.impactDurationMs + 240);
+        u = u < 0 ? 0 : u > 1 ? 1 : u;
+        a = (1 - u) * (1 - u);
+      }
+      o = S.TargetWrap * NODE_FLOATS;
+      T[o] = gx; T[o + 1] = gy; T[o + 2] = s; T[o + 3] = s * squash; T[o + 4] = 0; T[o + 5] = a > 0.005 ? 1 : 0;
+      o = S.TargetSeal * NODE_FLOATS;
+      T[o] = 0; T[o + 1] = 0; T[o + 2] = 1; T[o + 3] = 1; T[o + 4] = -vMs * 0.0028; T[o + 5] = a;
+    } else {
+      this.hide(S.TargetWrap);
+    }
+
+    // Twin faceted frost shockwave rings expanding on Phase 3 shatter
+    for (let k = 0; k < 2; k++) {
+      const delay = k * 95;
+      const u = (postRel - delay) / (440 + k * 140);
+      o = (S.Ring0 + k) * NODE_FLOATS;
+      if (post >= 0 && u >= 0 && u <= 1) {
+        const rk = 1 - u;
+        const s = 0.42 + (1 - rk * rk * rk) * (3.1 - k * 0.75);
+        T[o] = gx; T[o + 1] = gy; T[o + 2] = s; T[o + 3] = s * squash; T[o + 4] = (k ? -1 : 1) * u * 0.5;
+        T[o + 5] = Math.pow(1 - u, 1.4) * (k ? 0.85 : 1);
+      } else {
+        T[o + 5] = 0;
+      }
+    }
+  }
+
+  // Phase 1: Isometric elliptical sword formation + ground-sweeping orbital ribbon trails
+  private renderOrbitalFormation() {
+    const f = this.orbitalChoreo!.formation;
+    const buf = this.orbitalBuf!;
+    const F = this.fs;
+    const t = this.timing!;
+    const P = buf.params;
+    P[0] = F[FS.GroundX];
+    P[1] = F[FS.GroundY];
+    P[2] = F[FS.Squash];
+    P[3] = F[FS.VMs];
+    P[4] = t.descentStartMs + 90; // brief overlap into Phase 2 handoff
+    P[5] = f.radiusX;
+    P[6] = f.radiusY;
+    P[7] = f.altitudePx;
+    P[8] = f.orbitSpeedRadS;
+    P[9] = 0.92;
+    buf.evaluate(f.swordCount, f.ribbonSegments);
+
+    const rd = buf.ribbonData;
+    const rSprites = this.ribbonSprites;
+    const rCount = Math.min(buf.ribbonCount, rSprites.length);
+    const rw = this.ribbonTexW, rh = this.ribbonTexH;
+    for (let i = 0; i < rCount; i++) {
+      const sp = rSprites[i];
+      const b = i * V23_RIBBON_SEGMENT_FLOATS;
+      const x0 = rd[b], y0 = rd[b + 1], x1 = rd[b + 2], y1 = rd[b + 3], w = rd[b + 4], a = rd[b + 5];
+      const dx = x1 - x0, dy = y1 - y0;
+      const len = Math.sqrt(dx * dx + dy * dy) + 6;
+      const mx = (x0 + x1) * 0.5, my = (y0 + y1) * 0.5, rot = Math.atan2(dy, dx);
+      sp.position.set(QP[(((mx - QP_MIN) * QP_RES + 0.5) | 0) & QP_MASK], QP[(((my - QP_MIN) * QP_RES + 0.5) | 0) & QP_MASK]);
+      sp.rotation = QR[((rot * QR_RES + 0.5) | 0) & QR_MASK];
+      sp.scale.set(QS[((len / rw * QS_RES + 0.5) | 0) & QS_MASK], QS[((w / rh * QS_RES + 0.5) | 0) & QS_MASK]);
+      sp.alpha = QA[((a * QA_RES + 0.5) | 0) & QA_MASK];
+    }
+    for (let i = rCount; i < this.ribbonShown; i++) rSprites[i].alpha = 0;
+    this.ribbonShown = rCount;
+
+    const sd = buf.swordData;
+    const rear = this.orbitalRearSprites;
+    const front = this.orbitalFrontSprites;
+    const sCount = Math.min(buf.swordCount, rear.length);
+    for (let i = 0; i < sCount; i++) {
+      const rs = rear[i], fs = front[i];
+      const b = i * V23_ORBITAL_SWORD_FLOATS;
+      const wy = sd[b + 1], sx = sd[b + 3], sy = sd[b + 4], rot = sd[b + 5], sc = sd[b + 6], a = sd[b + 7];
+      const px = QP[(((sx - QP_MIN) * QP_RES + 0.5) | 0) & QP_MASK];
+      const py = QP[(((sy - QP_MIN) * QP_RES + 0.5) | 0) & QP_MASK];
+      const rr = QR[((rot * QR_RES + 0.5) | 0) & QR_MASK];
+      const ss = QS[((sc * QS_RES + 0.5) | 0) & QS_MASK];
+      const al = QA[((a * QA_RES + 0.5) | 0) & QA_MASK];
+      if (wy < 0) {
+        rs.position.set(px, py); rs.rotation = rr; rs.scale.set(ss); rs.alpha = al;
+        fs.alpha = 0;
+      } else {
+        fs.position.set(px, py); fs.rotation = rr; fs.scale.set(ss); fs.alpha = al;
+        rs.alpha = 0;
+      }
+    }
+    for (let i = sCount; i < this.orbitalShown; i++) {
+      rear[i].alpha = 0;
+      front[i].alpha = 0;
+    }
+    this.orbitalShown = sCount;
+  }
+
+  // Phase 2: High-speed criss-cross projectile barrage lattice
+  private renderBarrage() {
+    const b = this.orbitalChoreo!.barrage;
+    const buf = this.barrageBuf!;
+    const F = this.fs;
+    const t = this.timing!;
+    const P = buf.params;
+    P[0] = F[FS.TargetX];
+    P[1] = F[FS.TargetY];
+    P[2] = F[FS.Squash];
+    P[3] = F[FS.VMs] - t.descentStartMs;
+    P[4] = t.descentDurationMs;
+    P[5] = b.spanPx;
+    P[6] = b.staggerMs;
+    P[7] = b.flightMs;
+    buf.evaluate(b.projectileCount);
+
+    const rd = buf.slashData;
+    const slSprites = this.barrageSlashSprites;
+    const slCount = Math.min(buf.slashCount, slSprites.length);
+    const sw = this.slashTexW, sh = this.slashTexH;
+    for (let i = 0; i < slCount; i++) {
+      const sp = slSprites[i];
+      const o = i * V23_RIBBON_SEGMENT_FLOATS;
+      const x0 = rd[o], y0 = rd[o + 1], x1 = rd[o + 2], y1 = rd[o + 3], w = rd[o + 4], a = rd[o + 5];
+      const dx = x1 - x0, dy = y1 - y0;
+      const len = Math.sqrt(dx * dx + dy * dy) + 12;
+      const mx = (x0 + x1) * 0.5, my = (y0 + y1) * 0.5, rot = Math.atan2(dy, dx);
+      sp.position.set(QP[(((mx - QP_MIN) * QP_RES + 0.5) | 0) & QP_MASK], QP[(((my - QP_MIN) * QP_RES + 0.5) | 0) & QP_MASK]);
+      sp.rotation = QR[((rot * QR_RES + 0.5) | 0) & QR_MASK];
+      sp.scale.set(QS[((len / sw * QS_RES + 0.5) | 0) & QS_MASK], QS[((w / sh * QS_RES + 0.5) | 0) & QS_MASK]);
+      sp.alpha = QA[((a * QA_RES + 0.5) | 0) & QA_MASK];
+    }
+    for (let i = slCount; i < this.barrageSlashShown; i++) slSprites[i].alpha = 0;
+    this.barrageSlashShown = slCount;
+
+    const sd = buf.swordData;
+    const swSprites = this.barrageSwordSprites;
+    const swCount = Math.min(buf.swordCount, swSprites.length);
+    for (let i = 0; i < swCount; i++) {
+      const sp = swSprites[i];
+      const o = i * V23_BARRAGE_SWORD_FLOATS;
+      sp.position.set(QP[(((sd[o] - QP_MIN) * QP_RES + 0.5) | 0) & QP_MASK], QP[(((sd[o + 1] - QP_MIN) * QP_RES + 0.5) | 0) & QP_MASK]);
+      sp.rotation = QR[((sd[o + 2] * QR_RES + 0.5) | 0) & QR_MASK];
+      sp.scale.set(QS[((sd[o + 3] * QS_RES + 0.5) | 0) & QS_MASK], QS[((sd[o + 4] * QS_RES + 0.5) | 0) & QS_MASK]);
+      sp.alpha = QA[((sd[o + 5] * QA_RES + 0.5) | 0) & QA_MASK];
+    }
+    for (let i = swCount; i < this.barrageSwordShown; i++) swSprites[i].alpha = 0;
+    this.barrageSwordShown = swCount;
+  }
+
+  // Phase 3: Crystalline impact shatter — erupting hexagonal ice spires, high-luma crystal burst, flare, flash, residual frost aura
+  private renderCrystallineShatter() {
+    const sh = this.orbitalChoreo!.shatter;
+    const buf = this.shatterBuf!;
+    const t = this.timing!;
+    const F = this.fs;
+    const T = this.fx;
+    const vMs = F[FS.VMs], post = F[FS.Post], postRel = F[FS.PostRel];
+    const gx = F[FS.GroundX], gy = F[FS.GroundY], tx = F[FS.TargetX], ty = F[FS.TargetY];
+
+    const P = buf.params;
+    P[0] = gx;
+    P[1] = gy;
+    P[2] = F[FS.Squash];
+    P[3] = post;
+    P[4] = postRel;
+    P[5] = t.impactDurationMs + 280;
+    P[6] = sh.spireRadiusPx;
+    buf.evaluate(sh.spireCount);
+
+    const sd = buf.spireData;
+    const sprites = this.spireSprites;
+    const spCount = Math.min(buf.spireCount, sprites.length);
+    for (let i = 0; i < spCount; i++) {
+      const sp = sprites[i];
+      const o = i * V23_SHATTER_SPIRE_FLOATS;
+      sp.position.set(QP[(((sd[o] - QP_MIN) * QP_RES + 0.5) | 0) & QP_MASK], QP[(((sd[o + 1] - QP_MIN) * QP_RES + 0.5) | 0) & QP_MASK]);
+      sp.rotation = QR[((sd[o + 2] * QR_RES + 0.5) | 0) & QR_MASK];
+      sp.scale.set(QS[((sd[o + 3] * QS_RES + 0.5) | 0) & QS_MASK], QS[((sd[o + 4] * QS_RES + 0.5) | 0) & QS_MASK]);
+      sp.alpha = QA[((sd[o + 5] * QA_RES + 0.5) | 0) & QA_MASK];
+    }
+    for (let i = spCount; i < this.spireShown; i++) sprites[i].alpha = 0;
+    this.spireShown = spCount;
+
+    if (post < 0) {
+      this.hide(S.ImpactOrb); this.hide(S.Flare); this.hide(S.FlashVeil); this.hide(S.ChestOrb);
+      return;
+    }
+
+    // High-contrast crystalline climax burst (peak luma > 100, highlight area > 18%) while keeping spires readable
+    const ur = postRel / 290;
+    const u = ur > 1 ? 1 : ur;
+    const io = 1.85 * (1 - 0.35 * u);
+    let o = S.ImpactOrb * NODE_FLOATS;
+    T[o] = gx; T[o + 1] = gy - 26; T[o + 2] = io; T[o + 3] = io; T[o + 4] = postRel * 0.0012; T[o + 5] = (1 - u) * (1 - u) * 0.88;
+
+    const fr = postRel / 240;
+    const fu = fr > 1 ? 1 : fr;
+    o = S.Flare * NODE_FLOATS;
+    T[o] = gx; T[o + 1] = gy - 32; T[o + 2] = 2.75 * (1 - 0.25 * fu); T[o + 3] = 1.25; T[o + 4] = 0; T[o + 5] = Math.pow(1 - fu, 1.4) * 0.92;
+
+    o = S.FlashVeil * NODE_FLOATS;
+    T[o] = 0; T[o + 1] = 0; T[o + 2] = 1; T[o + 3] = 1; T[o + 4] = 0;
+    const vr = postRel / 150;
+    T[o + 5] = vr > 1 ? 0 : 0.14 * (1 - vr);
+
+    // BODY_RESIDUAL: crystalline frost prism aura clinging to target chest
+    const resElapsed = vMs - t.residualStartMs;
+    const flashRaw = postRel / 280;
+    const flashU = flashRaw > 1 ? 1 : flashRaw;
+    let chestA = (1 - flashU) * (1 - flashU) * 0.96;
+    if (resElapsed >= 0 && resElapsed < t.residualDurationMs) {
+      const resFade = 1 - resElapsed / Math.max(1, t.residualDurationMs);
+      chestA = Math.max(chestA, 0.58 * resFade * (0.85 + 0.15 * Math.sin(vMs * 0.02)));
+    }
+    const cs = postRel < 280 ? 1.35 + (1 - flashU) * 1.1 : 0.72;
+    o = S.ChestOrb * NODE_FLOATS;
+    T[o] = tx; T[o + 1] = ty; T[o + 2] = cs; T[o + 3] = cs; T[o + 4] = -vMs * 0.0014; T[o + 5] = chestA;
   }
 
   // GROUND_DECAL: heavy crater + fracture glow, caster thunder seal, heaven's judgment seal, twin shock rings
