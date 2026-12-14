@@ -224,18 +224,18 @@
       "stageRange": 280,
       "bytes": 482106,
       "sound": {
-        "file": "han-bang-kiem-tran/frost-shatter-700e72a5f5a1.wav",
+        "file": "han-bang-kiem-tran/frost-shatter-95cf245f0ab3.wav",
         "metadata": "staging/han-bang-kiem-tran/frost-shatter.json",
-        "sha256": "700e72a5f5a1bf37099bd7b2ddfe105d3bf27543af80bed81e9c72e7e0540fe1",
+        "sha256": "95cf245f0ab32272d2015d1dff44d6f636db442042833b1d95d355e24babc3b9",
         "bytes": 134444,
         "sampleRate": 32000,
         "loopGapMs": 600
       },
       "files": [
         {
-          "file": "han-bang-kiem-tran/frost-shatter-700e72a5f5a1.wav",
+          "file": "han-bang-kiem-tran/frost-shatter-95cf245f0ab3.wav",
           "bytes": 134444,
-          "sha256": "700e72a5f5a1bf37099bd7b2ddfe105d3bf27543af80bed81e9c72e7e0540fe1"
+          "sha256": "95cf245f0ab32272d2015d1dff44d6f636db442042833b1d95d355e24babc3b9"
         },
         {
           "file": "han-bang-kiem-tran/han-bang-debris-micro.atlas.json",
@@ -250,7 +250,7 @@
         {
           "file": "han-bang-kiem-tran/han-bang-kiem-tran.skill.v2.json",
           "bytes": 9596,
-          "sha256": "601c1f3399b7317c3a19c70f5e201599391ac76e1782d969b53d2aa1034dafaa"
+          "sha256": "015011b3febbdbead56d7884b59d141e2115f0945b421989daf0493bd49addbe"
         },
         {
           "file": "han-bang-kiem-tran/han-bang-main-atlas.atlas.json",

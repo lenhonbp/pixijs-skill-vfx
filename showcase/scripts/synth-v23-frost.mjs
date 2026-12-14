@@ -69,9 +69,12 @@ function render() {
       for (const wp of whistles) {
         const dt = u - wp;
         if (dt >= 0 && dt < 0.09) {
+          const lt = dt * (T / rate);
+          const dur = 0.09 * (T / rate);
           const e = Math.sin((dt / 0.09) * Math.PI) * Math.exp(-dt / 0.04);
-          const f = 1900 + 2600 * (dt / 0.09);
-          s += Math.sin(2 * Math.PI * f * tSec) * 0.14 * e;
+          // True linear chirp phase: instantaneous frequency sweeps 1900 Hz -> 4500 Hz (well below 16 kHz Nyquist).
+          const phase = 2 * Math.PI * (1900 * lt + 1300 * ((lt * lt) / dur));
+          s += Math.sin(phase) * 0.14 * e;
         }
       }
     }

@@ -1,6 +1,6 @@
 {
   "recipe": "synth-v23-frost",
-  "file": "frost-shatter-700e72a5f5a1.wav",
+  "file": "frost-shatter-95cf245f0ab3.wav",
   "bytes": 134444,
   "anchorMs": 520,
   "peak": 29204,
@@ -8,7 +8,7 @@
   "samples": 67200,
   "syncOffsetMs": 19.44,
   "triggerMs": 519.44,
-  "sha256": "700e72a5f5a1bf37099bd7b2ddfe105d3bf27543af80bed81e9c72e7e0540fe1",
+  "sha256": "95cf245f0ab32272d2015d1dff44d6f636db442042833b1d95d355e24babc3b9",
   "layout": "mono",
   "encoding": "pcm_s16le",
   "prerollMs": 520,
