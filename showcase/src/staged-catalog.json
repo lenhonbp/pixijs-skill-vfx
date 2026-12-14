@@ -12,7 +12,7 @@
       "format": "lenhon-vfx-staged-preview",
       "base": "fx",
       "stageRange": 260,
-      "bytes": 3683663,
+      "bytes": 4452318,
       "sound": {
         "file": "van-kiem-tram-ma/tram-ma-vang-nhe-d437d084deda.wav",
         "metadata": "staging/van-kiem-tram-ma/tram-ma-vang-nhe.json",
@@ -124,8 +124,8 @@
         },
         {
           "file": "van-kiem-tram-ma/atlas.json",
-          "bytes": 13269,
-          "sha256": "c8a9245bb3f6c773c065f98eaf6bcadc3448749ec75767d83107b3f3ed281dda"
+          "bytes": 13264,
+          "sha256": "09661b557db443c9162988029f0bd15e4ad3a6423376849d6727f55aaf825521"
         },
         {
           "file": "van-kiem-tram-ma/tram-ma-vang-nhe-d437d084deda.wav",
@@ -139,8 +139,8 @@
         },
         {
           "file": "van-kiem-tram-ma/van-kiem-metal-lightning-0.webp",
-          "bytes": 459914,
-          "sha256": "021294dad19b6efd2e77521e9658d66308242a295be9b0a4e55f3d23e21ed7ef"
+          "bytes": 1228574,
+          "sha256": "a698fc4f496846cd43807bf2c9774328aa5bb010a3d0fb8524c085124d986031"
         }
       ],
       "source": {
