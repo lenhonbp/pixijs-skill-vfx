@@ -1042,13 +1042,18 @@ export class BarrageTrajectoryBuffer {
     const P = this.params;
     const tx = P[0], ty = P[1], squash = P[2];
     const elapsedMs = P[3], phaseDurMs = P[4] > 1 ? P[4] : 1;
-    const span = P[5], stagger = P[6], flight = P[7] > 1 ? P[7] : 1;
+    const span = P[5], rawStagger = P[6], rawFlight = P[7] > 1 ? P[7] : 1;
     const n = count < this.capacity ? count : this.capacity;
     const sd = this.swordData;
     const rd = this.slashData;
     this.swordCount = 0;
     this.slashCount = 0;
     if (elapsedMs < 0 || elapsedMs > phaseDurMs + 180 || n <= 0) return;
+
+    // Fit every projectile's flight cleanly before phaseDurMs so no sword is stranded mid-flight when hit-stop starts.
+    const flight = rawFlight < phaseDurMs ? rawFlight : phaseDurMs;
+    const maxStagger = n > 1 ? (phaseDurMs - flight) / (n - 1) : 0;
+    const stagger = rawStagger > maxStagger ? (maxStagger > 0 ? maxStagger : 0) : rawStagger;
 
     const lingerMs = 175;
     let sw = 0;
@@ -1090,7 +1095,7 @@ export class BarrageTrajectoryBuffer {
       const tailX = x0 + (x1 - x0) * tailClamped;
       const tailY = y0 + (y1 - y0) * tailClamped;
 
-      if (uRaw <= 1.05) {
+      if (uRaw < 1) {
         const so = sw++ * V23_BARRAGE_SWORD_FLOATS;
         const aIn = u < 0.15 ? u / 0.15 : 1;
         const aOut = u > 0.8 ? (1 - u) / 0.2 : 1;

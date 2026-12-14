@@ -180,6 +180,10 @@ test('orbital formation, criss-cross barrage, and crystalline shatter buffers ar
   assert.ok(barrage.swordCount >= 3 && barrage.slashCount >= 3);
   assert.equal(barrage.swordData, bRef);
   assert.equal(barrage.slashData, sRef);
+  // Every barrage sword completes its pass by phaseDurMs so none are stranded mid-flight across hit-stop
+  barrage.params[3] = 440;
+  barrage.evaluate(18);
+  assert.equal(barrage.swordCount, 0);
 
   const shatter = new core.CrystallineShatterBuffer(8);
   const spRef = shatter.spireData;

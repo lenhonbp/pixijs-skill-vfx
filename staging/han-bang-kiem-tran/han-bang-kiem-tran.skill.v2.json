@@ -29,8 +29,8 @@
     "barrage": {
       "projectileCount": 18,
       "spanPx": 280,
-      "staggerMs": 22,
-      "flightMs": 135
+      "staggerMs": 18,
+      "flightMs": 130
     },
     "shatter": {
       "spireCount": 8,
