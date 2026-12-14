@@ -253,13 +253,12 @@ export class VanKiemTramMa {
   /** Ground-plane direction and roughness per pocket. */
   private readonly wavePocketPose = new Float32Array(VK_WAVE_POCKETS * 4);
   private readonly groundY: number;
-  private readonly coilBack: PIXI.Sprite;
-  private readonly coilFront: PIXI.Sprite;
+  /** Pre-allocated 4 rear + 4 front coil poses so update() never mutates Sprite.texture. */
   private readonly coils: PIXI.Sprite[] = [];
-  private readonly coilPoseIdx = new Int32Array(2);
-  private readonly coilT = new Float64Array(4);
+  /** Coil scratch: x, y, back alpha, front alpha. */
+  private readonly coilData = new Float64Array(4);
+  private coilFrame = 0;
   private readonly sheet: Texture[];
-  private readonly sheetAnchor = new Float32Array(15 * 2);
   /** Per smoke cloud: delay, invLife, dirX, dirY, rSpan, alphaMul. */
   private readonly smokeData = new Float32Array(VK_SMOKE * 6);
   private readonly heading: ClimaxPlayOptions['heading'];
@@ -291,11 +290,8 @@ export class VanKiemTramMa {
   constructor(options: VanKiemOptions) {
     const k = this.k = options.scale ?? 1, g = this.groundY = options.groundY ?? VK_GROUND_Y;
     for (const cell of Object.values(VK_CELLS)) if (!options.art[cell]) throw Error(`Missing Vạn Kiếm texture ${cell}`);
-    this.sheet = SHEET_FOUR.map((cell, i) => {
-      const texture = options.art[cell]; if (!texture) throw Error('Missing Sheet 4 texture ' + cell);
-      this.sheetAnchor[i * 2] = texture.defaultAnchor?.x ?? 0.5;
-      this.sheetAnchor[i * 2 + 1] = texture.defaultAnchor?.y ?? 0.5;
-      return texture;
+    this.sheet = SHEET_FOUR.map(cell => {
+      const texture = options.art[cell]; if (!texture) throw Error('Missing Sheet 4 texture ' + cell); return texture;
     });
     this.heading = options.heading;
     this.ix = options.impact.x; this.iy = options.impact.y;
@@ -327,11 +323,13 @@ export class VanKiemTramMa {
     options.under.addChild(above);
     options.over.addChild(air);
     this.roots.push(below, above, rear, air);
-    this.coilBack = sprite(rear, this.sheet[0], false);
-    this.coilFront = sprite(air, this.sheet[4], false);
-    this.coilBack.scale.set(0.39 * k, 0.39 * k);
-    this.coilFront.scale.set(0.39 * k, 0.39 * k);
-    this.coils.push(this.coilBack, this.coilFront);
+    for (let i = 0; i < 8; i++) {
+      const tex = this.sheet[i];
+      const s = sprite(i < 4 ? rear : air, tex, false, tex.defaultAnchor?.x ?? 0.5, tex.defaultAnchor?.y ?? 0.5);
+      s.scale.set(0.39 * k, 0.39 * k);
+      s.label = i < 4 ? 'tram-ma-coil-rear' : 'tram-ma-coil-front';
+      this.coils.push(s);
+    }
     this.mistVeil = polish ? sprite(rear, stormVeilTexture(), false) : null;
     if (this.mistVeil) this.mistVeil.label = 'tram-ma-storm-veil';
     if (polish) {
@@ -354,7 +352,6 @@ export class VanKiemTramMa {
       this.tipContact.position.set(this.ix + 3.5 * k, this.iy + 6.2 * k);
       this.tipContact.scale.set(1.0 * k, .76 * k);
     }
-    this.coilBack.label = 'tram-ma-coil-rear'; this.coilFront.label = 'tram-ma-coil-front';
     const art = options.art, casterPlane = plane(below, this.cx, this.cy, k, g), markPlane = plane(below, this.ix, this.iy, k, g);
     this.sigil = sprite(casterPlane, art[VK_CELLS.sigil], false);
     this.aura = sprite(casterPlane, art[VK_CELLS.sigil], true);
@@ -513,7 +510,7 @@ export class VanKiemTramMa {
     for (let i = 0; i < this.wavePockets.length; i++) this.wavePockets[i].alpha = 0;
     for (let i = 0; i < 2; i++) if (this.pulses[i]) this.pulses[i].alpha = 0;
     for (let i = 0; i < 3; i++) this.mergeLights[i].alpha = 0;
-    this.coilBack.alpha = this.coilFront.alpha = 0;
+    for (let i = 0; i < 8; i++) this.coils[i].alpha = 0;
     for (let i = 0; i < this.apexMist.length; i++) this.apexMist[i].alpha = 0;
     if (this.mistVeil) this.mistVeil.alpha = 0;
     if (this.tipContact) this.tipContact.alpha = 0;
@@ -540,7 +537,7 @@ export class VanKiemTramMa {
     }
     const alive = this.climax.advance();
     if (this.dead) return false; // an event handler destroyed the cast
-    this.drawSigils(); this.drawImpact(); this.drawMotes(); this.drawSwords(); this.drawSheetFour(); this.drawEmbers(); this.flush();
+    this.drawSigils(); this.drawImpact(); this.flush(); this.drawMotes(); this.drawSwords(); this.drawCoils(); this.drawSmoke(); this.drawEmbers();
     return alive;
   }
   private emitBeat(): void {
@@ -569,7 +566,7 @@ export class VanKiemTramMa {
       this.put(COLUMN, 1.1 * this.k * (1 + 0.08 * Math.sin(p * 0.02)), 2.6 * this.k * (rise * (2 - rise)), 0, 0.9 * rise * colFade);
     }
   }
-  /** Applies the solo and coil tables in one hot loop so TurboFan compiles it and no Pixi setter argument is boxed. */
+  /** Applies the solo table in one loop: the hot loop the optimizing compiler picks up, so no Pixi setter argument is boxed. */
   private flush(): void {
     const v = this.soloT;
     for (let i = 0; i < SOLO; i++) {
@@ -577,18 +574,6 @@ export class VanKiemTramMa {
       if (!s) continue;
       if (alpha <= 0.004) { s.alpha = 0; continue; }
       s.alpha = alpha; s.scale.set(v[o], v[o + 1]); s.rotation = v[o + 2];
-    }
-    const ct = this.coilT, cp = this.coilPoseIdx;
-    for (let i = 0; i < 2; i++) {
-      const s = this.coils[i], pose = cp[i], alpha = ct[2 + i];
-      if (pose < 0 || alpha <= 0.004) { s.alpha = 0; continue; }
-      const tex = this.sheet[pose];
-      if (s.texture !== tex) {
-        s.texture = tex;
-        s.anchor.set(this.sheetAnchor[pose * 2], this.sheetAnchor[pose * 2 + 1]);
-      }
-      s.position.set(ct[0], ct[1]);
-      s.alpha = alpha;
     }
   }
   /** One low sweep at the rim, then eight short curved paths to the orbit.
@@ -782,51 +767,53 @@ export class VanKiemTramMa {
     }
   }
 
-  /** Sheet 4: use the exact authored blade row for the 3D front/rear coil.
-   * Smoke centres travel on the projected ground plane; their billboards stay under the actors.
-   */
-  private drawSheetFour(): void {
-    this.drawCoils();
-    this.drawSmoke();
-  }
-
+  /** Sheet 4: use the exact authored blade row for the 3D front/rear coil. */
   private drawCoils(): void {
-    const h = this.heading, frame = this.climax.frame, t = this.t[0], k = this.k;
-    this.coilPoseIdx[0] = -1;
-    this.coilPoseIdx[1] = -1;
+    const h = this.heading, frame = this.climax.frame, cd = this.coilData;
+    cd[2] = 0; cd[3] = 0;
+    for (let i = 0; i < 8; i++) this.coils[i].alpha = 0;
     if (this.stormArcs.length) this.drawStormArcs();
     this.t[2] = 0;
-    if (frame >= this.firstWeaponFrame && frame <= h.impactFrame) {
-      for (let r = h.offsets[frame - 1], end = h.offsets[frame]; r < end; r++) {
-        if (h.layer[r] !== 0) continue;
-        const since = Math.max(0, t - (this.firstWeaponFrame - 1) * h.frameMs);
-        const pose = Math.floor(since / 50) & 3;
-        const a = Math.min(1, since / 140) * (0.67 + 0.22 * Math.sin(since * 0.031));
-        const x = this.ix + h.x[r] * k, y = this.iy + h.y[r] * k;
-        const body = this.climax.airborneWeaponAlpha;
-        const charge = this.stormArcs.length ? smoothUnit((body - .39) / .31) : .46 + .54 * body;
-        let travel = (y - this.apex[1]) / k;
-        if (this.mistVeil && frame >= h.descentFrame && frame < h.impactFrame) {
-          // The artwork is sampled at 30 Hz, but the opening matte is continuous
-          // across frames. Interpolate the authored displacement only for the cloud.
-          const f = t / h.frameMs - (frame - 1);
-          for (let next = h.offsets[frame], nextEnd = h.offsets[frame + 1]; next < nextEnd; next++) {
-            if (h.layer[next] !== 0) continue;
-            travel += (h.y[next] - h.y[r]) * Math.min(1, Math.max(0, f));
-            break;
-          }
-        }
-        this.t[2] = travel;
-        this.coilT[0] = x; this.coilT[1] = y;
-        this.coilT[2] = 0.72 * a * charge; this.coilT[3] = a * charge;
-        this.coilPoseIdx[0] = pose;
-        this.coilPoseIdx[1] = pose + 4;
-        break;
-      }
+    if (frame >= this.firstWeaponFrame && frame <= h.impactFrame) this.drawWeaponCoils();
+    const pose = this.coilFrame;
+    for (let i = 0; i < 2; i++) {
+      const alpha = cd[2 + i];
+      if (alpha <= 0.004) continue;
+      const s = this.coils[pose + (i << 2)];
+      s.position.set(cd[0], cd[1]);
+      s.alpha = alpha;
     }
     if (this.apexMist.length) this.drawApexMistForTravel();
   }
 
+  private drawWeaponCoils(): void {
+    const h = this.heading, frame = this.climax.frame, t = this.t[0], k = this.k, cd = this.coilData;
+    for (let r = h.offsets[frame - 1], end = h.offsets[frame]; r < end; r++) {
+      if (h.layer[r] !== 0) continue;
+      const since = Math.max(0, t - (this.firstWeaponFrame - 1) * h.frameMs);
+      this.coilFrame = Math.floor(since / 50) & 3;
+      const a = Math.min(1, since / 140) * (0.67 + 0.22 * Math.sin(since * 0.031));
+      const x = this.ix + h.x[r] * k, y = this.iy + h.y[r] * k;
+      const body = this.climax.airborneWeaponAlpha;
+      const charge = this.stormArcs.length ? smoothUnit((body - .39) / .31) : .46 + .54 * body;
+      let travel = (y - this.apex[1]) / k;
+      if (this.mistVeil && frame >= h.descentFrame && frame < h.impactFrame) {
+        // The artwork is sampled at 30 Hz, but the opening matte is continuous
+        // across frames. Interpolate the authored displacement only for the cloud.
+        const f = t / h.frameMs - (frame - 1);
+        for (let next = h.offsets[frame], nextEnd = h.offsets[frame + 1]; next < nextEnd; next++) {
+          if (h.layer[next] !== 0) continue;
+          travel += (h.y[next] - h.y[r]) * Math.min(1, Math.max(0, f));
+          break;
+        }
+      }
+      this.t[2] = travel;
+      cd[0] = x; cd[1] = y; cd[2] = 0.72 * a * charge; cd[3] = a * charge;
+      break;
+    }
+  }
+
+  /** Sheet 4 smoke: centres travel on the projected ground plane; billboards stay under the actors. */
   private drawSmoke(): void {
     const q = this.t[1], k = this.k, sd = this.smokeData;
     for (let i = 0; i < VK_SMOKE; i++) {

@@ -3,6 +3,7 @@ import { Assets, ColorMatrixFilter, Container, Graphics, Rectangle, Texture } fr
 import type { PointData } from 'pixi.js';
 import { VanKiemTramMa, tramMaWaveArrival, VK_GROUND_Y } from '../../runtime/src/van-kiem';
 import { climaxHeadingFile, decodeClimaxHeading, type ClimaxHeading } from '../../runtime/src/climax';
+import { isWebKitAudioClock, triggerAudioTimestampMs } from '../../runtime/src/sfx-pool';
 import type { PreviewSkill } from './preview-skill';
 import { createStick, type StickRig } from './stick';
 import { N, NX } from './stick-core';
@@ -205,11 +206,12 @@ export class TramMaPreview implements PreviewSkill {
         source.buffer = buffer;
         source.loop = this.host.loop.checked;
         source.loopEnd = period;
-        const start = context.currentTime + AUDIO_LEAD;
+        const submitOffsetS = (isWebKitAudioClock() ? triggerAudioTimestampMs(APPROVED_CONTACT_MS, APPROVED_CONTACT_MS) : 0) / 1000;
+        const start = context.currentTime + AUDIO_LEAD + submitOffsetS;
         source.connect(context.destination);
         try { source.start(start); } catch (error) { source.disconnect(); throw error; }
         this.audioClock = context;
-        this.audioAt = start;
+        this.audioAt = start - submitOffsetS;
         this.lastAudioTime = context.currentTime;
         this.lastAudioAdvance = performance.now();
         this.outputDelay = context.outputLatency || context.baseLatency || 0;
