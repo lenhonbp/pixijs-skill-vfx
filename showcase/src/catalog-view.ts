@@ -77,14 +77,24 @@ export function createCatalogView(products: CatalogProduct[], theme: Theme, sele
   }));
 
   const pool = () => showLegacy ? allProducts : allProducts.filter(p => !p.legacy);
+  let filterKeys = '';
   function renderFilters() {
     const present = new Set(pool().map(p => p.element));
     if (element !== 'all' && !present.has(element)) element = 'all';
-    el('filters').replaceChildren(...Object.entries(theme.labels).filter(([key]) => key === 'all' || present.has(key)).map(([key, label]) => {
-      const button = text('button', label); button.type = 'button'; button.dataset.element = key;
-      button.classList.toggle('active', key === element); button.setAttribute('aria-pressed', String(key === element));
-      button.onclick = () => { element = key; renderList(active); }; return button;
-    }));
+    const entries = Object.entries(theme.labels).filter(([key]) => key === 'all' || present.has(key));
+    const signature = entries.map(([key]) => key).join(',');
+    if (signature !== filterKeys) {
+      filterKeys = signature;
+      el('filters').replaceChildren(...entries.map(([key, label]) => {
+        const button = text('button', label); button.type = 'button'; button.dataset.element = key;
+        button.onclick = () => { element = key; renderList(active); }; return button;
+      }));
+    }
+    el('filters').querySelectorAll<HTMLButtonElement>('button').forEach(b => {
+      const activeElement = b.dataset.element === element;
+      b.classList.toggle('active', activeElement);
+      b.setAttribute('aria-pressed', String(activeElement));
+    });
   }
 
   const legacyToggle = document.getElementById('legacy-toggle') as HTMLButtonElement | null;
