@@ -135,8 +135,13 @@ const packsBase = new URL(((import.meta.env.VITE_PACKS_URL as string | undefined
 function arrowIcon(degrees: number, size = 16) {
   return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14m-6-6 6 6-6 6" transform="rotate(${degrees} 12 12)"/></svg>`;
 }
-// The headline number is the catalog's own count, never a typed-in figure.
-const freeCount = productDefinitions.filter(product => product.tier === 'free').length + instancedCatalog.products.length + stagedCatalog.products.length;
+// The headline number is the default visible production-standard catalog count, never a typed-in figure.
+const productionDefinitions: ProductDefinition[] = [
+  ...instancedCatalog.products as ProductDefinition[],
+  ...stagedCatalog.products as ProductDefinition[],
+];
+const legacyCount = productDefinitions.filter(product => product.tier === 'free').length;
+const freeCount = productionDefinitions.filter(product => product.tier === 'free').length;
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
 <a class="skip-link" href="#library">Skip to the effect library</a>
 <header class="site-header">
@@ -163,6 +168,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
       <div class="search-field"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><label class="sr-only" for="search">Search effects and collections</label><input id="search" placeholder="Find an effect…" type="search" autocomplete="off"></div>
       <div id="filters" role="group" aria-label="Element filters"></div>
       <div id="list" class="skill-list" aria-label="Effects"></div>
+      <button id="legacy-toggle" class="legacy-toggle" type="button" aria-pressed="false" hidden>Legacy archive</button>
       <p class="catalog-footnote">Every effect in this collection is free.</p>
     </aside>
     <div class="viewer">
@@ -217,26 +223,36 @@ const loadStudio = () => import('./studio')
   .catch(error => console.warn('The wide inspector could not load.', error));
 if (studioQuery.matches) void loadStudio(); else studioQuery.addEventListener('change', () => void loadStudio(), { once: true });
 mountSheet(document.getElementById('library')!, document.querySelector<HTMLElement>('.stage-bar')!); // phones: details live in a bottom sheet (see sheet.ts)
-// Start the network work that does not need the renderer now, so it overlaps with renderer start-up
-// instead of queueing behind it: the collection index, the caster sheet and the first pack.
-const indexRequest = fetch(`${packsBase}index.json`).then(response => {
-  if (!response.ok) throw Error('Collection index unavailable');
-  return response.json() as Promise<Entry[]>;
-});
-indexRequest.catch(() => {}); // the failure is raised where the index is awaited below
-void indexRequest.then(list => {
-  const named = [location.hash.slice(1).split('/')[0], pathEffectId()]; // a legacy "#id" link, or the effect's own path
-  if (location.hash.startsWith('#product/') || named.some(id => [...instancedPacks, ...stagedPacks].some(p => p.id === id))) return;
-  const explicit = named.map(id => list.find(p => p.id === id)).find(Boolean);
-  const entry = explicit ?? (instancedPacks.some(p => p.id === 'cu-kiem') ? undefined : list.find(p => p.id === 'hoa-fireball'));
-  if (!entry) return;
-  // Same file the first cast loads (direction 0, desktop or mobile tier); the browser reuses the preloaded response.
-  const mobile = matchMedia('(max-width:720px)').matches || (devicePixelRatio > 1.5 && innerWidth < 900);
-  const link = document.createElement('link');
-  link.rel = 'preload'; link.as = 'fetch'; link.crossOrigin = 'anonymous';
-  link.href = new URL(`${packsBase}${entry.id}${mobile ? '.m' : ''}.vfxb`, location.href).href;
-  document.head.append(link);
-}).catch(() => {});
+// Production-standard skills (instanced + staged) are bundled in the app and render without fetching the legacy index.
+// The legacy 28-pack index is fetched lazily only when a legacy URL is opened or the user opens the legacy archive.
+const legacyProductIds = new Set(productDefinitions.filter(p => p.tier === 'free').map(p => p.packId));
+const requestedLegacyId = () => {
+  const [head] = location.hash.slice(1).split('/');
+  if (head === 'product') return undefined;
+  return [head, pathEffectId()].find(id => id && legacyProductIds.has(id));
+};
+const initialLegacyId = requestedLegacyId();
+let legacyIndexPromise: Promise<Entry[]> | undefined;
+function fetchLegacyIndex(): Promise<Entry[]> {
+  legacyIndexPromise ??= fetch(`${packsBase}index.json`).then(response => {
+    if (!response.ok) throw Error('Collection index unavailable');
+    return response.json() as Promise<Entry[]>;
+  });
+  legacyIndexPromise.catch(() => { legacyIndexPromise = undefined; });
+  return legacyIndexPromise;
+}
+if (initialLegacyId) {
+  void fetchLegacyIndex().then(list => {
+    const entry = list.find(p => p.id === initialLegacyId);
+    if (!entry) return;
+    // Same file the first cast loads (direction 0, desktop or mobile tier); the browser reuses the preloaded response.
+    const mobile = matchMedia('(max-width:720px)').matches || (devicePixelRatio > 1.5 && innerWidth < 900);
+    const link = document.createElement('link');
+    link.rel = 'preload'; link.as = 'fetch'; link.crossOrigin = 'anonymous';
+    link.href = new URL(`${packsBase}${entry.id}${mobile ? '.m' : ''}.vfxb`, location.href).href;
+    document.head.append(link);
+  }).catch(() => {});
+}
 function focusCatalog(event?: Event) {
   event?.preventDefault();
   const heading = el('catalog-heading');
@@ -324,19 +340,36 @@ const vfx = await VfxPlayer.create(app, {
   shake: { target: world }, hitstop: true, maxResidentDirections: 1,
   groundDissolve: GroundDissolveFilter.supported(app) ? { filter: GroundDissolveFilter } : undefined
 });
-const packs = [...await indexRequest.catch(error => {
-  resize.disconnect();
-  app.destroy(true, { children: true });
-  throw error;
-}), ...instancedPacks, ...stagedPacks];
+const packs: Entry[] = [...instancedPacks, ...stagedPacks];
 const FEATURED_PRODUCT_IDS = ['cu-kiem', 'van-kiem-tram-ma'] as const;
 const featuredRank = (id: string) => {
   const index = FEATURED_PRODUCT_IDS.indexOf(id as (typeof FEATURED_PRODUCT_IDS)[number]);
   return index === -1 ? FEATURED_PRODUCT_IDS.length : index;
 };
-const products = resolveCatalog(packs, [...productDefinitions, ...instancedCatalog.products as ProductDefinition[], ...stagedCatalog.products as ProductDefinition[]])
+const products: CatalogProduct[] = resolveCatalog(packs, productionDefinitions)
   .sort((a, b) => featuredRank(a.id) - featuredRank(b.id));
-let selected = packs.find(p => p.id === 'cu-kiem') ?? packs.find(p => p.id === 'hoa-fireball')!, current: Playback | undefined, request = 0;
+let legacyLoaded = false;
+let legacyLoadTask: Promise<CatalogProduct[]> | undefined;
+async function ensureLegacyLoaded(): Promise<CatalogProduct[]> {
+  if (legacyLoaded) return products.filter(p => p.legacy);
+  legacyLoadTask ??= fetchLegacyIndex().then(legacyEntries => {
+    const legacyProducts = resolveCatalog(legacyEntries, productDefinitions).map(p => ({ ...p, legacy: true }));
+    packs.push(...legacyEntries);
+    products.push(...legacyProducts);
+    legacyLoaded = true;
+    return legacyProducts;
+  });
+  try { return await legacyLoadTask; }
+  catch (error) { legacyLoadTask = undefined; throw error; }
+}
+if (initialLegacyId) {
+  await ensureLegacyLoaded().catch(error => {
+    resize.disconnect();
+    app.destroy(true, { children: true });
+    throw error;
+  });
+}
+let selected = packs[0]!, current: Playback | undefined, request = 0;
 let activeProduct = products.find(p => p.tier === 'free' && p.packId === selected.id)!;
 const defaultProduct = activeProduct;
 const freeProduct = (id: string) => products.find(p => p.tier === 'free' && p.packId === id);
@@ -425,7 +458,11 @@ const packUrl = (id: string, direction = 0) => `${packsBase}${fileOf(id, directi
 const labels: Record<string, string> = { all: 'All', kim: 'Metal', moc: 'Wood', thuy: 'Water', hoa: 'Fire', tho: 'Earth', phong: 'Wind', loi: 'Thunder', neutral: 'Utility' };
 const native: Record<string, string> = { kim: 'Kim', moc: 'Mộc', thuy: 'Thủy', hoa: 'Hỏa', tho: 'Thổ', phong: 'Phong', loi: 'Lôi', neutral: 'Tiện ích' };
 const icons: Record<string, string> = { kim: '✧', moc: '❋', thuy: '❄', hoa: '♨', tho: '◈', phong: '≋', loi: 'ϟ', neutral: '⌘' };
-const catalogView = createCatalogView(products, { colors, labels, native, icons }, product => showProduct(product));
+const catalogView = createCatalogView(products, { colors, labels, native, icons }, product => showProduct(product), {
+  count: legacyCount,
+  initialOpen: Boolean(initialLegacyId),
+  load: ensureLegacyLoaded,
+});
 function showProduct(product: CatalogProduct, play = true) {
   ++request;
   current?.stop(); current = undefined; stopInstanced(); stopSwordAudio(); scene.reset(); loading(false);
@@ -784,7 +821,19 @@ app.ticker.add((ticker: any) => {
   scene.animate(ticker.deltaMS, current?.pose('caster'), current?.pose('target'), current?.elapsedMs ?? authored, current?.anchor('hand_r', 'caster', handAnchor), run?.rig ? swordPose : undefined);
 });
 // Back/Forward and in-page "#…" links: show whatever the URL names now (the default effect at the app root).
-const followUrl = () => { const next = locate() ?? defaultProduct; if (next !== activeProduct) showProduct(next); };
+const followUrl = () => {
+  const next = locate();
+  if (!next && requestedLegacyId()) {
+    void ensureLegacyLoaded().then(legacy => {
+      catalogView.addLegacyProducts(legacy, true);
+      const resolved = locate() ?? defaultProduct;
+      if (resolved !== activeProduct) showProduct(resolved);
+    }).catch(error => console.warn(error));
+    return;
+  }
+  const target = next ?? defaultProduct;
+  if (target !== activeProduct) showProduct(target);
+};
 window.addEventListener('popstate', followUrl);
 window.addEventListener('hashchange', followUrl);
 el('replay').onclick = () => void cast();
@@ -977,7 +1026,11 @@ if (activeProduct.tier === 'free' && isStaged(selected)) {
     if (initialToken === request) { loading(false); el('status').textContent = 'Pack download failed. Tap Replay to retry.'; }
   }
 } else app.stop();
-(window as any).__showcase = { vfx, app, packs: packs.filter(p => !isInstanced(p) && !isStaged(p)), instancedPacks, stagedPacks, products, from, to, world, scene, animate: scene.animate, cast, setBackground, get current() { return current; }, instanced: () => instancedRun && { id: instancedRun.playback.pack.manifest.id, direction: instancedRun.playback.pack.manifest.direction, frame: instancedRun.playback.frame, ms: instancedRun.ms, sprites: [...fxUnder.children, ...fxOver.children].filter(c => c.visible).length, audio: !!instancedRun.source }, audioState: () => audio?.state, preview: () => (v23Spec && isV23Spec(selected))
+(window as any).__showcase = { vfx, app, get packs() { return packs.filter(p => !isInstanced(p) && !isStaged(p)); }, instancedPacks, stagedPacks, products, loadLegacy: async (reveal = true) => {
+  const legacy = await ensureLegacyLoaded();
+  catalogView.addLegacyProducts(legacy, reveal);
+  return legacy;
+}, from, to, world, scene, animate: scene.animate, cast, setBackground, get current() { return current; }, instanced: () => instancedRun && { id: instancedRun.playback.pack.manifest.id, direction: instancedRun.playback.pack.manifest.direction, frame: instancedRun.playback.frame, ms: instancedRun.ms, sprites: [...fxUnder.children, ...fxOver.children].filter(c => c.visible).length, audio: !!instancedRun.source }, audioState: () => audio?.state, preview: () => (v23Spec && isV23Spec(selected))
   ? { id: v23Spec.id, heading: v23Spec.directionDeg, frame: v23Spec.frame, active: v23Spec.active, frozen: v23Spec.frozen, sound: v23Spec.soundPlaying }
   : tramMa && { id: tramMaId, heading: tramMa.directionDeg, frame: tramMa.frame, active: tramMa.active, frozen: tramMa.frozen, sound: tramMa.soundPlaying }, select(id: string) {
   const product = products.find(p => p.id === id);

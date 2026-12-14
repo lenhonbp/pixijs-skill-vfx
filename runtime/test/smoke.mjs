@@ -934,8 +934,11 @@ try {
   assert.ok(desktopFirst.shell <= SHELL_DESKTOP, `Desktop shell budget exceeded: ${desktopFirst.shell} B`);
   assert.ok(desktopFirst.packBytes <= PACK_DESKTOP, `Desktop first-pack budget exceeded: ${desktopFirst.packBytes} B`);
   const result = await page.evaluate(async expectedPacks => {
-    const { vfx, app, packs, from, to } = window.__showcase; app.stop();
+    const { vfx, app, from, to } = window.__showcase; app.stop();
     const check = (condition, message) => { if (!condition) throw Error(message); };
+    check(window.__showcase.packs.length === 0, 'Legacy packs should not load on default view');
+    await window.__showcase.loadLegacy(true);
+    const packs = window.__showcase.packs;
     check(packs.length === expectedPacks, 'Unexpected pack count');
     check(packs.every(p => p.desktopBytes <= 4000000), 'Desktop pack budget exceeded');
     let cues = 0; const listener = () => cues++; vfx.on('cue', listener); vfx.hitstopEnabled = false;
@@ -1013,6 +1016,7 @@ try {
   await page.getByRole('button', { name: 'All', exact: true }).click();
   await page.locator('#search').fill('fireball'); assert.equal(await page.locator('.skill').count(), 1);
   await page.locator('#search').fill('');
+  await page.locator('#legacy-toggle').click();
   await page.locator('#loop').check(); await page.locator('#sound').check();
   await page.waitForFunction(() => window.__showcase.audioState() === 'running');
   console.log('Showcase sound toggle: PASS (AudioContext starts while an existing loop is active)');
@@ -1133,7 +1137,7 @@ try {
       bytes: window.__showcase.packs.map(p => [p.id, p.mobileBytes, p.desktopBytes]),
     };
   });
-  assert.deepEqual(requests.filter(p => p.includes('/packs/')).sort(), ['/collection/packs/free/index.json']);
+  assert.deepEqual(requests.filter(p => p.includes('/packs/')).sort(), []);
   assert.deepEqual(requests.filter(p => p.endsWith('.vfxb')).map(p => p.split('/').pop()), ['cu-kiem.vfxb']);
   assert.equal(first.packs, 0); assert.equal(first.overflow, false); assert.ok(first.backingWidth <= first.displayWidth * 2 + 1);
   assert.equal(await mobile.locator('.integration pre').evaluate(pre => getComputedStyle(pre).whiteSpace === 'pre-wrap' && pre.scrollWidth <= pre.clientWidth), true);
@@ -1142,7 +1146,11 @@ try {
   console.log(`Mobile first load split: shell ${first.transfer - first.packBytes} B + pack ${first.packBytes} B`);
   assert.ok(first.transfer - first.packBytes <= SHELL_MOBILE, `Mobile shell budget exceeded: ${first.transfer - first.packBytes} B`);
   assert.ok(first.packBytes <= PACK_MOBILE, `Mobile first-pack budget exceeded: ${first.packBytes} B`);
-  for (const [id, mobileBytes] of first.bytes) assert.ok(mobileBytes <= 1500000, `${id} exceeds mobile pack budget`);
+  await mobile.locator('#legacy-toggle').tap();
+  await mobile.waitForFunction(() => window.__showcase.packs.length > 0);
+  assert.deepEqual(requests.filter(p => p.includes('/packs/')).sort(), ['/collection/packs/free/index.json']);
+  const legacyBytes = await mobile.evaluate(() => window.__showcase.packs.map(p => [p.id, p.mobileBytes, p.desktopBytes]));
+  for (const [id, mobileBytes] of legacyBytes) assert.ok(mobileBytes <= 1500000, `${id} exceeds mobile pack budget`);
   await mobile.locator('.skill').filter({ hasText: 'Dragon Cyclone' }).tap();
   await mobile.waitForFunction(() => window.__showcase.vfx.stats().active === 1);
   assert.equal(await mobile.evaluate(() => window.__showcase.vfx.stats().packs), 1);

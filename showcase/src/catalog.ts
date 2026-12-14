@@ -44,6 +44,7 @@ interface ProductContent {
   category: string;
   includes: string[];
   compatibility: string[];
+  legacy?: boolean;
 }
 export type CatalogProduct = ProductDefinition & ProductContent;
 export type ProductAction =
@@ -223,11 +224,12 @@ export function splitSeal(full: string): { name: string; seal: string } {
 }
 
 export function filterProducts(products: CatalogProduct[], options: {
-  tier?: 'all' | 'free' | 'premium'; query?: string; element?: string; collectionId?: string;
+  tier?: 'all' | 'free' | 'premium'; query?: string; element?: string; collectionId?: string; includeLegacy?: boolean;
 } = {}): CatalogProduct[] {
   const normalize = (text: string) => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
   const query = normalize(options.query?.trim() ?? '');
-  return products.filter(p => (!options.tier || options.tier === 'all' || p.tier === options.tier) &&
+  return products.filter(p => (options.includeLegacy !== false || !p.legacy) &&
+    (!options.tier || options.tier === 'all' || p.tier === options.tier) &&
     (!options.element || options.element === 'all' || p.element === options.element) &&
     (!options.collectionId || options.collectionId === 'all' || p.collectionId === options.collectionId) &&
     normalize(`${p.name.en} ${p.name.vi} ${p.id} ${p.collection.name} ${p.tier === 'premium' ? p.includes.join(' ') : ''}`).includes(query));

@@ -214,3 +214,15 @@ test('a bracketed seal is shown apart from the name, with the star, and plain na
   for (const file of ['instanced-catalog.json', 'staged-catalog.json']) for (const pack of JSON.parse(readFileSync(`showcase/src/${file}`, 'utf8')).packs)
     for (const name of [pack.name.en, pack.name.vi]) assert.ok(splitSeal(name).name.length > 0, name);
 });
+
+test('filterProducts excludes legacy products when includeLegacy is false and keeps production catalogs', () => {
+  const instanced = JSON.parse(readFileSync('showcase/src/instanced-catalog.json', 'utf8'));
+  const staged = JSON.parse(readFileSync('showcase/src/staged-catalog.json', 'utf8'));
+  const production = resolveCatalog([...instanced.packs, ...staged.packs], [...instanced.products, ...staged.products]);
+  const legacy = resolveCatalog(packs).map(p => ({ ...p, legacy: true }));
+  const combined = [...production, ...legacy];
+  assert.equal(filterProducts(combined, { includeLegacy: false }).length, production.length);
+  assert.deepEqual(filterProducts(combined, { includeLegacy: false }).map(p => p.id), production.map(p => p.id));
+  assert.equal(filterProducts(combined, { includeLegacy: true }).length, combined.length);
+  assert.equal(filterProducts(combined).length, combined.length);
+});

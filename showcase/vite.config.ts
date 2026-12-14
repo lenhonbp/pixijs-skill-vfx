@@ -60,7 +60,7 @@ function effectCount(): Plugin {
   return {
     name: 'vfx-store-effect-count',
     transformIndexHtml(html) {
-      const free = [...read('./src/catalog-data.json').products, ...read('./src/instanced-catalog.json').products, ...read('./src/staged-catalog.json').products].filter((p: { tier: string }) => p.tier === 'free').length;
+      const free = [...read('./src/instanced-catalog.json').products, ...read('./src/staged-catalog.json').products].filter((p: { tier: string }) => p.tier === 'free').length;
       return html.replaceAll('%FREE_COUNT%', String(free));
     },
   };
