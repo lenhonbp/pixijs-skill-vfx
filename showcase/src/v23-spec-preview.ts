@@ -1419,8 +1419,9 @@ export class V23SpecPreview implements PreviewSkill {
     const u = uRaw < 0 ? 0 : uRaw > 1 ? 1 : uRaw;
     const uk = 1 - u;
     const raiseEase = 1 - uk * uk * uk;
+    const raisedY = handY - overheadRaise < 48 ? (handY < 48 ? handY : 48) : handY - overheadRaise;
     const bladeAnchorX = handX + (gx - handX) * (overheadRaise > 0 ? 0.16 * raiseEase : 0);
-    const bladeAnchorY = handY - overheadRaise * raiseEase;
+    const bladeAnchorY = handY + (raisedY - handY) * raiseEase;
 
     const bladeSp = this.bladeTelegraphSprite!;
     if (vMs >= 0 && vMs <= t.descentStartMs + 20) {
@@ -1529,7 +1530,7 @@ export class V23SpecPreview implements PreviewSkill {
     const P = buf.params;
     if (vertical) {
       P[0] = handX + (gx - handX) * 0.16;
-      P[1] = handY - raisePx;
+      P[1] = handY - raisePx < 48 ? (handY < 48 ? handY : 48) : handY - raisePx;
       P[2] = gx;
       P[3] = gy;
     } else {
