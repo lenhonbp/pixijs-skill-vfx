@@ -6,7 +6,7 @@
 // bolt), baked sprite-atlas decals and SoA procedural debris. Sprites come from the spec's declared vram.atlases via
 // <atlasId>.atlas.json manifests (bake-v23-atlas.mjs); every per-frame update writes into preallocated sprites and
 // typed arrays, with no Graphics rebuilds, closures or arrays in the frame loop.
-import { Assets, Container, Graphics, Rectangle, Sprite, Texture } from 'pixi.js';
+import { Assets, Container, Graphics, MeshSimple, Rectangle, Sprite, Texture } from 'pixi.js';
 import type { PointData } from 'pixi.js';
 import type { PreviewSkill } from './preview-skill';
 import {
@@ -15,17 +15,23 @@ import {
   CameraDirectorField,
   CrystallineShatterBuffer,
   DynamicLightBuffer,
+  ImplosionParticleBuffer,
   IsoDepthSandwichPool,
+  LavaFissureSlabsBuffer,
   LayerSlotRank,
   LightningArcBuffer,
   OrbitalFormationBuffer,
+  PlasmaRibbonBuffer,
   ProceduralDebrisPool,
   SocketIndex,
   V23_ARC_SEGMENT_FLOATS,
   V23_BARRAGE_SWORD_FLOATS,
+  V23_FISSURE_SLAB_FLOATS,
+  V23_IMPLOSION_PARTICLE_FLOATS,
   V23_ISO_GROUND_SQUASH,
   V23_LIGHT_STRIDE_FLOATS,
   V23_ORBITAL_SWORD_FLOATS,
+  V23_PIN_BARB_FLOATS,
   V23_RIBBON_SEGMENT_FLOATS,
   V23_SHATTER_SPIRE_FLOATS,
   arcHash,
@@ -38,6 +44,7 @@ import {
   type OrbitalArrayChoreography,
   type SkillSpecV2,
   type SpecTiming,
+  type ThermobaricDashSlashChoreography,
 } from './v23-spec-core';
 
 type Host = {
@@ -297,6 +304,32 @@ export class V23SpecPreview implements PreviewSkill {
   private ribbonTexH = 1;
   private slashTexW = 1;
   private slashTexH = 1;
+  // Schema-driven thermobaric-dash-slash buffers & display pools (allocated only when spec.choreography.kind === 'thermobaric-dash-slash')
+  private thermobaricChoreo?: ThermobaricDashSlashChoreography;
+  private implosionBuf?: ImplosionParticleBuffer;
+  private plasmaRibbonBuf?: PlasmaRibbonBuffer;
+  private fissureSlabsBuf?: LavaFissureSlabsBuffer;
+  private scorchWrap?: Container;
+  private scorchSprite?: Sprite;
+  private fissureWrap?: Container;
+  private fissureSprite?: Sprite;
+  private fissureGlowSprite?: Sprite;
+  private bladeTelegraphSprite?: Sprite;
+  private bladeDashSprite?: Sprite;
+  private plasmaMesh?: MeshSimple;
+  private implosionEmberSprites: Sprite[] = [];
+  private implosionCharcoalSprites: Sprite[] = [];
+  private implosionShown = 0;
+  private pinBarbSprites: Sprite[] = [];
+  private pinBarbShown = 0;
+  private dashStreakSprites: Sprite[] = [];
+  private dashStreakShown = 0;
+  private fissureRearSlabSprites: Sprite[] = [];
+  private fissureFrontSlabSprites: Sprite[] = [];
+  private fissureSlabShown = 0;
+  private scorchTexW = 1;
+  private dashStreakTexW = 1;
+  private dashStreakTexH = 1;
 
   private boot?: Promise<void>;
   private epoch = 0;
@@ -432,7 +465,9 @@ export class V23SpecPreview implements PreviewSkill {
 
   private buildSceneGraph(spec: SkillSpecV2) {
     const orbital = spec.choreography?.kind === 'orbital-barrage-shatter' ? spec.choreography : undefined;
+    const thermobaric = spec.choreography?.kind === 'thermobaric-dash-slash' ? spec.choreography : undefined;
     this.orbitalChoreo = orbital;
+    this.thermobaricChoreo = thermobaric;
 
     // Ambient dim veil (covers wide camera pullback)
     this.dimVeil = new Graphics().rect(-1500, -1500, 4000, 3600).fill({ color: 0x060a16, alpha: 1 });
@@ -440,27 +475,137 @@ export class V23SpecPreview implements PreviewSkill {
     this.dimVeil.visible = false;
     this.under.addChild(this.dimVeil);
 
-    // Slot 0: GROUND_DECAL — ground impact decal (crater or ground-freeze) + emissive fracture glow, caster seal,
-    // target seal, shock rings, and either ground-crawling arcs or orbital ground-sweeping ribbons.
-    this.craterSprite = this.sprite(this.under, orbital ? 'ground-freeze' : 'crater', false);
-    this.craterGlowSprite = this.sprite(this.under, orbital ? 'ground-freeze-glow' : 'crater-glow', true);
+    // Slot 0: GROUND_DECAL — ground impact decal + emissive fracture glow, seals (unused in thermobaric), shock rings.
+    this.craterSprite = this.sprite(this.under, orbital ? 'ground-freeze' : thermobaric ? 'lava-fissure' : 'crater', false);
+    this.craterGlowSprite = this.sprite(this.under, orbital ? 'ground-freeze-glow' : thermobaric ? 'lava-fissure-glow' : 'crater-glow', true);
 
     this.casterSealWrap = new Container({ label: 'v23-caster-seal-wrap' });
     this.casterSealWrap.visible = false;
-    this.casterSealSprite = this.sprite(this.casterSealWrap, 'ground-seal', true);
-    this.casterRingSprite = this.sprite(this.casterSealWrap, 'shock-ring', true);
+    this.casterSealSprite = this.sprite(this.casterSealWrap, thermobaric ? 'scorch-trail' : 'ground-seal', true);
+    this.casterRingSprite = this.sprite(this.casterSealWrap, thermobaric ? 'pin-barb' : 'shock-ring', true);
     this.casterSealSprite.visible = this.casterRingSprite.visible = true;
     this.under.addChild(this.casterSealWrap);
 
     this.targetSealWrap = new Container({ label: 'v23-target-seal-wrap' });
     this.targetSealWrap.visible = false;
-    this.targetSealSprite = this.sprite(this.targetSealWrap, 'ground-seal', true);
+    this.targetSealSprite = this.sprite(this.targetSealWrap, thermobaric ? 'pin-barb' : 'ground-seal', true);
     this.targetSealSprite.visible = true;
     this.under.addChild(this.targetSealWrap);
 
-    for (let i = 0; i < 2; i++) this.shockRings.push(this.sprite(this.under, 'shock-ring', true));
+    for (let i = 0; i < 2; i++) this.shockRings.push(this.sprite(this.under, thermobaric ? 'pin-barb' : 'shock-ring', true));
 
-    if (orbital) {
+    if (thermobaric) {
+      const tel = thermobaric.telegraph;
+      const ds = thermobaric.dashSlash;
+      const fis = thermobaric.fissure;
+      this.implosionBuf = new ImplosionParticleBuffer(tel.implosionCount, tel.pinBarbCount);
+      this.plasmaRibbonBuf = new PlasmaRibbonBuffer(ds.ribbonSegments, ds.streakCount);
+      this.fissureSlabsBuf = new LavaFissureSlabsBuffer(fis.slabCount);
+
+      // GROUND_DECAL: isometric-squashed directional scorch trail & directional lava fissure (NO circular seals)
+      this.scorchWrap = new Container({ label: 'v23-scorch-wrap' });
+      this.scorchWrap.alpha = 0;
+      const scorchTex = this.atlasFrame('scorch-trail');
+      this.scorchTexW = Math.max(1, scorchTex.orig.width);
+      this.scorchSprite = new Sprite({ texture: scorchTex, anchor: { x: 0.04, y: 0.5 } });
+      this.scorchWrap.addChild(this.scorchSprite);
+      this.under.addChild(this.scorchWrap);
+
+      this.fissureWrap = new Container({ label: 'v23-fissure-wrap' });
+      this.fissureWrap.alpha = 0;
+      this.fissureSprite = new Sprite({ texture: this.atlasFrame('lava-fissure'), anchor: 0.5 });
+      this.fissureGlowSprite = new Sprite({ texture: this.atlasFrame('lava-fissure-glow'), anchor: 0.5, blendMode: 'add' });
+      this.fissureWrap.addChild(this.fissureSprite, this.fissureGlowSprite);
+      this.under.addChild(this.fissureWrap);
+
+      // REAR_VFX: back-layer ejected volcanic rock slabs (behind target actor)
+      const slabTex = this.atlasFrame('rock-slab');
+      for (let i = 0; i < fis.slabCount; i++) {
+        const rear = new Sprite({ texture: slabTex, anchor: { x: 0.5, y: 0.94 } });
+        rear.alpha = 0;
+        this.under.addChild(rear);
+        this.fissureRearSlabSprites.push(rear);
+      }
+
+      // Unused single-strike placeholders so the shared node table stays fixed-layout
+      this.stormCloudSprite = this.sprite(this.under, 'scorch-trail', false);
+      this.stormGlowSprite = this.sprite(this.under, 'scorch-trail', true);
+      this.aureoleSprite = this.sprite(this.under, 'scorch-trail', true);
+      this.columnSprite = this.sprite(this.over, 'flare', true, 1);
+      this.skyOrbSprite = this.sprite(this.over, 'thermobaric-burst', true);
+
+      // FRONT_VFX: Phase 1 superheated blade + implosion charcoal/embers + directional pinning barbs
+      const bladeTex = this.atlasFrame('superheated-blade');
+      this.bladeTelegraphSprite = new Sprite({ texture: bladeTex, anchor: { x: 0.14, y: 0.5 }, blendMode: 'add' });
+      this.bladeTelegraphSprite.alpha = 0;
+      this.over.addChild(this.bladeTelegraphSprite);
+
+      const emberTex = this.atlasFrame('spark');
+      const charcoalTex = this.atlasFrame('charcoal-flake');
+      for (let i = 0; i < tel.implosionCount; i++) {
+        const em = new Sprite({ texture: emberTex, anchor: 0.5, blendMode: 'add' });
+        em.alpha = 0;
+        this.over.addChild(em);
+        this.implosionEmberSprites.push(em);
+        const ch = new Sprite({ texture: charcoalTex, anchor: 0.5 });
+        ch.alpha = 0;
+        this.over.addChild(ch);
+        this.implosionCharcoalSprites.push(ch);
+      }
+
+      const barbTex = this.atlasFrame('pin-barb');
+      for (let i = 0; i < tel.pinBarbCount; i++) {
+        const bp = new Sprite({ texture: barbTex, anchor: 0.5, blendMode: 'add' });
+        bp.alpha = 0;
+        this.over.addChild(bp);
+        this.pinBarbSprites.push(bp);
+      }
+
+      // Phase 2 Dash/Slash: continuous plasma mesh ribbon trail (white-yellow core, red-orange edges) + wake streaks + dashing blade
+      const ribbonTex = this.atlasFrame('plasma-ribbon');
+      this.plasmaRibbonBuf.initUvs(ribbonTex.uvs.x0, ribbonTex.uvs.y0, ribbonTex.uvs.x2, ribbonTex.uvs.y2);
+      this.plasmaMesh = new MeshSimple({
+        texture: ribbonTex,
+        vertices: this.plasmaRibbonBuf.vertices,
+        uvs: this.plasmaRibbonBuf.uvs,
+        indices: this.plasmaRibbonBuf.indices,
+      });
+      this.plasmaMesh.blendMode = 'add';
+      this.plasmaMesh.alpha = 0;
+      this.over.addChild(this.plasmaMesh);
+
+      const streakTex = this.atlasFrame('dash-streak');
+      this.dashStreakTexW = Math.max(1, streakTex.orig.width);
+      this.dashStreakTexH = Math.max(1, streakTex.orig.height);
+      for (let i = 0; i < ds.streakCount; i++) {
+        const st = new Sprite({ texture: streakTex, anchor: 0.5, blendMode: 'add' });
+        st.alpha = 0;
+        this.over.addChild(st);
+        this.dashStreakSprites.push(st);
+      }
+
+      this.bladeDashSprite = new Sprite({ texture: bladeTex, anchor: { x: 0.5, y: 0.5 }, blendMode: 'add' });
+      this.bladeDashSprite.alpha = 0;
+      this.over.addChild(this.bladeDashSprite);
+
+      // Phase 3 Climax: front-layer ejected volcanic rock slabs + high-luma thermobaric burst, flare, flash, burn residual
+      for (let i = 0; i < fis.slabCount; i++) {
+        const front = new Sprite({ texture: slabTex, anchor: { x: 0.5, y: 0.94 } });
+        front.alpha = 0;
+        this.over.addChild(front);
+        this.fissureFrontSlabSprites.push(front);
+      }
+
+      this.impactOrbSprite = this.sprite(this.over, 'thermobaric-burst', true);
+      this.flareSprite = this.sprite(this.over, 'flare', true);
+      this.flareSprite.tint = this.paletteCore;
+      this.flashVeil = new Graphics().rect(-1500, -1500, 4000, 3600).fill({ color: this.paletteCore, alpha: 1 });
+      this.flashVeil.blendMode = 'add';
+      this.flashVeil.alpha = 0;
+      this.flashVeil.visible = false;
+      this.over.addChild(this.flashVeil);
+      this.chestOrbSprite = this.sprite(this.over, 'thermobaric-burst', true);
+    } else if (orbital) {
       const f = orbital.formation;
       const b = orbital.barrage;
       const sh = orbital.shatter;
@@ -824,7 +969,11 @@ export class V23SpecPreview implements PreviewSkill {
    */
   private renderFrame() {
     this.frameSetup();
-    if (this.orbitalChoreo) {
+    if (this.thermobaricChoreo) {
+      this.renderThermobaricTelegraph();
+      this.renderThermobaricDashSlash();
+      this.renderThermobaricFissure();
+    } else if (this.orbitalChoreo) {
       this.renderOrbitalGround();
       this.renderOrbitalFormation();
       this.renderBarrage();
@@ -1199,6 +1348,292 @@ export class V23SpecPreview implements PreviewSkill {
     const cs = postRel < 280 ? 1.35 + (1 - flashU) * 1.1 : 0.72;
     o = S.ChestOrb * NODE_FLOATS;
     T[o] = tx; T[o + 1] = ty; T[o + 2] = cs; T[o + 3] = cs; T[o + 4] = -vMs * 0.0014; T[o + 5] = chestA;
+  }
+
+  // --- Schema-driven thermobaric-dash-slash passes (zero-GC, NO circular foot seals) -------------------------------
+
+  // Phase 1 Telegraph: superheated white-hot blade glow, directional scorch trail toward target,
+  // embers & charcoal pulled backward into blade (implosion vector), directional target pinning barbs.
+  private renderThermobaricTelegraph() {
+    const tel = this.thermobaricChoreo!.telegraph;
+    const buf = this.implosionBuf!;
+    const t = this.timing!;
+    const F = this.fs;
+    const vMs = F[FS.VMs], post = F[FS.Post], squash = F[FS.Squash];
+    const cx = F[FS.CasterX], cy = F[FS.CasterY];
+    const gx = F[FS.GroundX], gy = F[FS.GroundY];
+    const tx = F[FS.TargetX], ty = F[FS.TargetY];
+    const handX = this.socketPositions[SocketIndex.socket_cast_hand * 3];
+    const handY = this.socketPositions[SocketIndex.socket_cast_hand * 3 + 1];
+
+    // Explicitly hide all circular foot decals and unused single-strike singletons
+    this.hide(S.Crater); this.hide(S.CraterGlow);
+    this.hide(S.CasterWrap); this.hide(S.TargetWrap);
+    this.hide(S.Ring0); this.hide(S.Ring1);
+    this.hide(S.StormCloud); this.hide(S.StormGlow);
+    this.hide(S.Aureole); this.hide(S.Column); this.hide(S.SkyOrb);
+
+    // Directional ground scorch trail from caster toward target along exact isometric ground plane
+    const worldDx = gx - cx;
+    const worldDy = (gy - cy) / squash;
+    const worldLen = Math.sqrt(worldDx * worldDx + worldDy * worldDy) || 1;
+    const worldHeading = Math.atan2(worldDy, worldDx);
+    const scorchWrap = this.scorchWrap!;
+    const scorchSp = this.scorchSprite!;
+    const scorchEnd = t.impactMs + t.hitStopMs + 220;
+    if (vMs >= 0 && vMs <= scorchEnd) {
+      const growRaw = vMs / Math.max(1, t.descentStartMs * 0.85);
+      const growC = growRaw > 1 ? 1 : growRaw;
+      const gk = 1 - growC;
+      const growEase = 1 - gk * gk * gk;
+      const fadeOut = post >= 0 ? Math.max(0, 1 - F[FS.PostRel] / 220) : 1;
+      const sLen = ((worldLen * tel.scorchLengthScale) / this.scorchTexW) * (0.25 + 0.78 * growEase);
+      const sWid = 0.42 + 0.36 * growEase;
+      scorchWrap.position.set(QP[(((cx - QP_MIN) * QP_RES + 0.5) | 0) & QP_MASK], QP[(((cy - QP_MIN) * QP_RES + 0.5) | 0) & QP_MASK]);
+      scorchWrap.scale.set(QS[((1 * QS_RES + 0.5) | 0) & QS_MASK], QS[((squash * QS_RES + 0.5) | 0) & QS_MASK]);
+      scorchWrap.alpha = QA[((fadeOut * 0.94 * QA_RES + 0.5) | 0) & QA_MASK];
+      scorchSp.rotation = QR[((worldHeading * QR_RES + 0.5) | 0) & QR_MASK];
+      scorchSp.scale.set(QS[((sLen * QS_RES + 0.5) | 0) & QS_MASK], QS[((sWid * QS_RES + 0.5) | 0) & QS_MASK]);
+    } else {
+      scorchWrap.alpha = 0;
+    }
+
+    // Superheated white-hot weapon blade glow vibrating at caster hand during Phase 1
+    const bladeSp = this.bladeTelegraphSprite!;
+    if (vMs >= 0 && vMs <= t.descentStartMs + 20) {
+      const uRaw = vMs / Math.max(1, t.descentStartMs);
+      const u = uRaw > 1 ? 1 : uRaw;
+      const vib = Math.sin(vMs * 0.001 * TAU * tel.bladeVibrationHz) * (1.2 + 3.2 * u);
+      const screenAng = Math.atan2(ty - handY, tx - handX);
+      const nx = -Math.sin(screenAng), ny = Math.cos(screenAng);
+      const bx = handX + nx * vib;
+      const by = handY + ny * vib;
+      const sx = 0.48 + 0.72 * u * u;
+      const sy = 0.52 + 0.55 * u;
+      const ba = (u < 0.12 ? u / 0.12 : 1) * (uRaw > 1 ? 1 - (vMs - t.descentStartMs) / 20 : 1);
+      bladeSp.position.set(QP[(((bx - QP_MIN) * QP_RES + 0.5) | 0) & QP_MASK], QP[(((by - QP_MIN) * QP_RES + 0.5) | 0) & QP_MASK]);
+      bladeSp.rotation = QR[((screenAng * QR_RES + 0.5) | 0) & QR_MASK];
+      bladeSp.scale.set(QS[((sx * QS_RES + 0.5) | 0) & QS_MASK], QS[((sy * QS_RES + 0.5) | 0) & QS_MASK]);
+      bladeSp.alpha = QA[((Math.max(0, ba) * QA_RES + 0.5) | 0) & QA_MASK];
+    } else {
+      bladeSp.alpha = 0;
+    }
+
+    // Implosion particles (embers + charcoal pulled backward into superheated blade) & directional pinning barbs
+    const P = buf.params;
+    P[0] = handX; P[1] = handY; P[2] = tx; P[3] = ty;
+    P[4] = squash; P[5] = vMs; P[6] = t.descentStartMs; P[7] = tel.implosionRadiusPx;
+    buf.evaluate(tel.implosionCount, tel.pinBarbCount);
+
+    const pd = buf.particleData;
+    const emSprites = this.implosionEmberSprites;
+    const chSprites = this.implosionCharcoalSprites;
+    const pCount = Math.min(buf.particleCount, emSprites.length);
+    for (let i = 0; i < pCount; i++) {
+      const o = i * V23_IMPLOSION_PARTICLE_FLOATS;
+      const px = QP[(((pd[o] - QP_MIN) * QP_RES + 0.5) | 0) & QP_MASK];
+      const py = QP[(((pd[o + 1] - QP_MIN) * QP_RES + 0.5) | 0) & QP_MASK];
+      const rr = QR[((pd[o + 2] * QR_RES + 0.5) | 0) & QR_MASK];
+      const sx = QS[((pd[o + 3] * QS_RES + 0.5) | 0) & QS_MASK];
+      const sy = QS[((pd[o + 4] * QS_RES + 0.5) | 0) & QS_MASK];
+      const al = QA[((pd[o + 5] * QA_RES + 0.5) | 0) & QA_MASK];
+      if (pd[o + 6] === 0) {
+        const es = emSprites[i];
+        es.position.set(px, py); es.rotation = rr; es.scale.set(sx, sy); es.alpha = al;
+        chSprites[i].alpha = 0;
+      } else {
+        const cs = chSprites[i];
+        cs.position.set(px, py); cs.rotation = rr; cs.scale.set(sx, sy); cs.alpha = al;
+        emSprites[i].alpha = 0;
+      }
+    }
+    for (let i = pCount; i < this.implosionShown; i++) {
+      emSprites[i].alpha = 0;
+      chSprites[i].alpha = 0;
+    }
+    this.implosionShown = pCount;
+
+    const bd = buf.barbData;
+    const barbs = this.pinBarbSprites;
+    const bCount = Math.min(buf.barbCount, barbs.length);
+    for (let i = 0; i < bCount; i++) {
+      const sp = barbs[i];
+      const o = i * V23_PIN_BARB_FLOATS;
+      sp.position.set(QP[(((bd[o] - QP_MIN) * QP_RES + 0.5) | 0) & QP_MASK], QP[(((bd[o + 1] - QP_MIN) * QP_RES + 0.5) | 0) & QP_MASK]);
+      sp.rotation = QR[((bd[o + 2] * QR_RES + 0.5) | 0) & QR_MASK];
+      sp.scale.set(QS[((bd[o + 3] * QS_RES + 0.5) | 0) & QS_MASK], QS[((bd[o + 4] * QS_RES + 0.5) | 0) & QS_MASK]);
+      sp.alpha = QA[((bd[o + 5] * QA_RES + 0.5) | 0) & QA_MASK];
+    }
+    for (let i = bCount; i < this.pinBarbShown; i++) barbs[i].alpha = 0;
+    this.pinBarbShown = bCount;
+  }
+
+  // Phase 2 Dash/Slash: ultra-high-speed slash with brilliant plasma mesh ribbon trail (white-yellow core, red-orange edges)
+  private renderThermobaricDashSlash() {
+    const ds = this.thermobaricChoreo!.dashSlash;
+    const buf = this.plasmaRibbonBuf!;
+    const t = this.timing!;
+    const F = this.fs;
+    const handX = this.socketPositions[SocketIndex.socket_cast_hand * 3];
+    const handY = this.socketPositions[SocketIndex.socket_cast_hand * 3 + 1];
+
+    const P = buf.params;
+    P[0] = handX; P[1] = handY;
+    P[2] = F[FS.TargetX]; P[3] = F[FS.TargetY];
+    P[4] = F[FS.Squash];
+    P[5] = F[FS.VMs] - t.descentStartMs;
+    P[6] = t.descentDurationMs;
+    P[7] = ds.ribbonWidthPx;
+    P[8] = ds.arcCurvePx;
+    P[9] = ds.overshootPx;
+    buf.evaluate(ds.streakCount);
+
+    const mesh = this.plasmaMesh!;
+    if (buf.ribbonAlpha > 0.005) {
+      mesh.geometry.getBuffer('aPosition').update();
+      mesh.alpha = QA[((buf.ribbonAlpha * QA_RES + 0.5) | 0) & QA_MASK];
+    } else {
+      mesh.alpha = 0;
+    }
+
+    const bs = buf.bladeState;
+    const bSp = this.bladeDashSprite!;
+    if (bs[5] > 0.005) {
+      bSp.position.set(QP[(((bs[0] - QP_MIN) * QP_RES + 0.5) | 0) & QP_MASK], QP[(((bs[1] - QP_MIN) * QP_RES + 0.5) | 0) & QP_MASK]);
+      bSp.rotation = QR[((bs[2] * QR_RES + 0.5) | 0) & QR_MASK];
+      bSp.scale.set(QS[((bs[3] * QS_RES + 0.5) | 0) & QS_MASK], QS[((bs[4] * QS_RES + 0.5) | 0) & QS_MASK]);
+      bSp.alpha = QA[((bs[5] * QA_RES + 0.5) | 0) & QA_MASK];
+    } else {
+      bSp.alpha = 0;
+    }
+
+    const sd = buf.streakData;
+    const sprites = this.dashStreakSprites;
+    const sc = Math.min(buf.streakCount, sprites.length);
+    const sw = this.dashStreakTexW, sh = this.dashStreakTexH;
+    for (let i = 0; i < sc; i++) {
+      const sp = sprites[i];
+      const o = i * V23_RIBBON_SEGMENT_FLOATS;
+      const x0 = sd[o], y0 = sd[o + 1], x1 = sd[o + 2], y1 = sd[o + 3], w = sd[o + 4], a = sd[o + 5];
+      const dx = x1 - x0, dy = y1 - y0;
+      const len = Math.sqrt(dx * dx + dy * dy) + 10;
+      const mx = (x0 + x1) * 0.5, my = (y0 + y1) * 0.5, rot = Math.atan2(dy, dx);
+      sp.position.set(QP[(((mx - QP_MIN) * QP_RES + 0.5) | 0) & QP_MASK], QP[(((my - QP_MIN) * QP_RES + 0.5) | 0) & QP_MASK]);
+      sp.rotation = QR[((rot * QR_RES + 0.5) | 0) & QR_MASK];
+      sp.scale.set(QS[((len / sw * QS_RES + 0.5) | 0) & QS_MASK], QS[((w / sh * QS_RES + 0.5) | 0) & QS_MASK]);
+      sp.alpha = QA[((a * QA_RES + 0.5) | 0) & QA_MASK];
+    }
+    for (let i = sc; i < this.dashStreakShown; i++) sprites[i].alpha = 0;
+    this.dashStreakShown = sc;
+  }
+
+  // Phase 3 Climax Impact: directional lava fissure with crisp carbonized edges, depth-layered volcanic slabs,
+  // high-contrast thermobaric detonation (peak luma > 100, highlight area > 18%), and residual burn aura.
+  private renderThermobaricFissure() {
+    const fis = this.thermobaricChoreo!.fissure;
+    const buf = this.fissureSlabsBuf!;
+    const t = this.timing!;
+    const F = this.fs;
+    const T = this.fx;
+    const vMs = F[FS.VMs], post = F[FS.Post], postRel = F[FS.PostRel], squash = F[FS.Squash];
+    const cx = F[FS.CasterX], cy = F[FS.CasterY];
+    const gx = F[FS.GroundX], gy = F[FS.GroundY], tx = F[FS.TargetX], ty = F[FS.TargetY];
+    const worldHeading = Math.atan2((gy - cy) / squash, gx - cx);
+
+    // Directional lava fissure aligned to the dash-slash heading on the isometric ground plane
+    const fWrap = this.fissureWrap!;
+    const fSp = this.fissureSprite!;
+    const fGlow = this.fissureGlowSprite!;
+    if (post >= 0 && vMs < t.totalDurationMs) {
+      let gb = post / 100 + postRel / 100;
+      gb = (gb < 0 ? 0 : gb > 1 ? 1 : gb) - 1;
+      const grow = 1 + 2.70158 * gb * gb * gb + 1.70158 * gb * gb;
+      const remain = 1 - post / Math.max(1, t.totalDurationMs - t.impactMs);
+      const fade = remain < 0.28 ? remain / 0.28 : 1;
+      const s = (0.48 + grow * 0.44) * fis.fissureScale;
+      fWrap.position.set(QP[(((gx - QP_MIN) * QP_RES + 0.5) | 0) & QP_MASK], QP[(((gy + 4 - QP_MIN) * QP_RES + 0.5) | 0) & QP_MASK]);
+      fWrap.scale.set(QS[((s * QS_RES + 0.5) | 0) & QS_MASK], QS[((s * squash * QS_RES + 0.5) | 0) & QS_MASK]);
+      fWrap.alpha = QA[((fade * QA_RES + 0.5) | 0) & QA_MASK];
+      const rotBox = QR[((worldHeading * QR_RES + 0.5) | 0) & QR_MASK];
+      fSp.rotation = rotBox;
+      fSp.alpha = QA[((0.98 * QA_RES + 0.5) | 0) & QA_MASK];
+      const magmaPulse = (0.62 + 0.38 * Math.exp(-postRel / 260)) * (0.9 + 0.1 * Math.sin(vMs * 0.028));
+      fGlow.rotation = rotBox;
+      fGlow.alpha = QA[((magmaPulse * QA_RES + 0.5) | 0) & QA_MASK];
+    } else {
+      fWrap.alpha = 0;
+    }
+
+    // Depth-layered ejected volcanic rock slabs (rear slabs in `under`, front slabs in `over`)
+    const P = buf.params;
+    P[0] = gx; P[1] = gy; P[2] = worldHeading; P[3] = squash;
+    P[4] = post; P[5] = postRel; P[6] = t.impactDurationMs + 340;
+    P[7] = fis.fissureLengthPx; P[8] = fis.eruptionHeightPx;
+    buf.evaluate(fis.slabCount);
+
+    const sd = buf.slabData;
+    const rear = this.fissureRearSlabSprites;
+    const front = this.fissureFrontSlabSprites;
+    const sc = Math.min(buf.slabCount, rear.length);
+    for (let i = 0; i < sc; i++) {
+      const o = i * V23_FISSURE_SLAB_FLOATS;
+      const px = QP[(((sd[o] - QP_MIN) * QP_RES + 0.5) | 0) & QP_MASK];
+      const py = QP[(((sd[o + 1] - QP_MIN) * QP_RES + 0.5) | 0) & QP_MASK];
+      const rr = QR[((sd[o + 2] * QR_RES + 0.5) | 0) & QR_MASK];
+      const sx = QS[((sd[o + 3] * QS_RES + 0.5) | 0) & QS_MASK];
+      const sy = QS[((sd[o + 4] * QS_RES + 0.5) | 0) & QS_MASK];
+      const al = QA[((sd[o + 5] * QA_RES + 0.5) | 0) & QA_MASK];
+      if (sd[o + 6] === 0) {
+        const rs = rear[i];
+        rs.position.set(px, py); rs.rotation = rr; rs.scale.set(sx, sy); rs.alpha = al;
+        front[i].alpha = 0;
+      } else {
+        const fs = front[i];
+        fs.position.set(px, py); fs.rotation = rr; fs.scale.set(sx, sy); fs.alpha = al;
+        rear[i].alpha = 0;
+      }
+    }
+    for (let i = sc; i < this.fissureSlabShown; i++) {
+      rear[i].alpha = 0;
+      front[i].alpha = 0;
+    }
+    this.fissureSlabShown = sc;
+
+    if (post < 0) {
+      this.hide(S.ImpactOrb); this.hide(S.Flare); this.hide(S.FlashVeil); this.hide(S.ChestOrb);
+      return;
+    }
+
+    // High-contrast thermobaric climax burst (peak luma > 100, highlight area > 18%)
+    const ur = postRel / 280;
+    const u = ur > 1 ? 1 : ur;
+    const io = 2.05 * (1 - 0.34 * u);
+    let o = S.ImpactOrb * NODE_FLOATS;
+    T[o] = gx; T[o + 1] = gy - 32; T[o + 2] = io; T[o + 3] = io; T[o + 4] = postRel * 0.0011; T[o + 5] = (1 - u) * (1 - u) * 0.96;
+
+    const fr = postRel / 230;
+    const fu = fr > 1 ? 1 : fr;
+    const screenHeading = Math.atan2(gy - cy, gx - cx);
+    o = S.Flare * NODE_FLOATS;
+    T[o] = gx; T[o + 1] = gy - 36; T[o + 2] = 3.1 * (1 - 0.24 * fu); T[o + 3] = 1.45; T[o + 4] = screenHeading; T[o + 5] = Math.pow(1 - fu, 1.35) * 0.96;
+
+    o = S.FlashVeil * NODE_FLOATS;
+    T[o] = 0; T[o + 1] = 0; T[o + 2] = 1; T[o + 3] = 1; T[o + 4] = 0;
+    const vr = postRel / 150;
+    T[o + 5] = vr > 1 ? 0 : 0.22 * (1 - vr);
+
+    // BODY_RESIDUAL: incandescent thermobaric burn clinging to target chest
+    const resElapsed = vMs - t.residualStartMs;
+    const flashRaw = postRel / 260;
+    const flashU = flashRaw > 1 ? 1 : flashRaw;
+    let chestA = (1 - flashU) * (1 - flashU) * 0.96;
+    if (resElapsed >= 0 && resElapsed < t.residualDurationMs) {
+      const resFade = 1 - resElapsed / Math.max(1, t.residualDurationMs);
+      chestA = Math.max(chestA, 0.56 * resFade * (0.85 + 0.15 * Math.sin(vMs * 0.024)));
+    }
+    const cs = postRel < 260 ? 1.42 + (1 - flashU) * 1.15 : 0.72;
+    o = S.ChestOrb * NODE_FLOATS;
+    T[o] = tx; T[o + 1] = ty; T[o + 2] = cs; T[o + 3] = cs; T[o + 4] = vMs * 0.0012; T[o + 5] = chestA;
   }
 
   // GROUND_DECAL: heavy crater + fracture glow, caster thunder seal, heaven's judgment seal, twin shock rings

@@ -1,0 +1,28 @@
+{
+  "atlas": "xich-viem-debris-micro",
+  "spec": "xich-viem-doat-menh.skill.v2.json",
+  "width": 256,
+  "height": 256,
+  "padPx": 2,
+  "alphaClip": 12,
+  "quality": 92,
+  "specUvTiles": "proceduralDebris",
+  "frames": [
+    { "name": "chunk-00", "kind": "volcanic-chunk", "w": 58, "h": 58, "seed": 301, "params": { "molten": true } },
+    { "name": "chunk-01", "kind": "volcanic-chunk", "w": 58, "h": 58, "seed": 302, "params": { "molten": false } },
+    { "name": "chunk-02", "kind": "volcanic-chunk", "w": 58, "h": 58, "seed": 303, "params": { "molten": true } },
+    { "name": "chunk-03", "kind": "volcanic-chunk", "w": 58, "h": 58, "seed": 304, "params": { "molten": false } },
+    { "name": "chunk-04", "kind": "volcanic-chunk", "w": 58, "h": 58, "seed": 305, "params": { "molten": true } },
+    { "name": "chunk-05", "kind": "volcanic-chunk", "w": 58, "h": 58, "seed": 306, "params": { "molten": false } },
+    { "name": "chunk-06", "kind": "volcanic-chunk", "w": 58, "h": 58, "seed": 307, "params": { "molten": true } },
+    { "name": "chunk-07", "kind": "volcanic-chunk", "w": 58, "h": 58, "seed": 308, "params": { "molten": false } },
+    { "name": "chunk-08", "kind": "volcanic-chunk", "w": 58, "h": 58, "seed": 309, "params": { "molten": true } },
+    { "name": "chunk-09", "kind": "volcanic-chunk", "w": 58, "h": 58, "seed": 310, "params": { "molten": false } },
+    { "name": "chunk-10", "kind": "volcanic-chunk", "w": 58, "h": 58, "seed": 311, "params": { "molten": true } },
+    { "name": "chunk-11", "kind": "volcanic-chunk", "w": 58, "h": 58, "seed": 312, "params": { "molten": false } },
+    { "name": "chunk-12", "kind": "volcanic-chunk", "w": 58, "h": 58, "seed": 313, "params": { "molten": true } },
+    { "name": "chunk-13", "kind": "volcanic-chunk", "w": 58, "h": 58, "seed": 314, "params": { "molten": false } },
+    { "name": "chunk-14", "kind": "volcanic-chunk", "w": 58, "h": 58, "seed": 315, "params": { "molten": true } },
+    { "name": "chunk-15", "kind": "volcanic-chunk", "w": 58, "h": 58, "seed": 316, "params": { "molten": false } }
+  ]
+}

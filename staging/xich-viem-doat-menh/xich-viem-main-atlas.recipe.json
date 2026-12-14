@@ -1,0 +1,23 @@
+{
+  "atlas": "xich-viem-main-atlas",
+  "spec": "xich-viem-doat-menh.skill.v2.json",
+  "width": 2048,
+  "height": 1024,
+  "padPx": 2,
+  "alphaClip": 12,
+  "quality": 90,
+  "frames": [
+    { "name": "lava-fissure", "kind": "directional-lava-fissure", "w": 640, "h": 360, "seed": 71, "params": { "cracks": 14, "plates": 24 } },
+    { "name": "lava-fissure-glow", "kind": "directional-lava-fissure-glow", "w": 640, "h": 360, "seed": 71, "params": { "cracks": 14 } },
+    { "name": "scorch-trail", "kind": "directional-scorch-trail", "w": 512, "h": 180, "seed": 79 },
+    { "name": "superheated-blade", "kind": "superheated-blade", "w": 260, "h": 84, "seed": 83 },
+    { "name": "pin-barb", "kind": "directional-pin-barb", "w": 128, "h": 48, "seed": 89 },
+    { "name": "plasma-ribbon", "kind": "plasma-ribbon", "w": 512, "h": 128, "seed": 97 },
+    { "name": "dash-streak", "kind": "fire-dash-streak", "w": 512, "h": 64, "seed": 101 },
+    { "name": "rock-slab", "kind": "volcanic-rock-slab", "w": 128, "h": 160, "seed": 103 },
+    { "name": "thermobaric-burst", "kind": "thermobaric-burst", "w": 320, "h": 320, "seed": 107 },
+    { "name": "flare", "kind": "flare-streak", "w": 512, "h": 56 },
+    { "name": "spark", "kind": "ember-flake", "w": 64, "h": 64, "seed": 109 },
+    { "name": "charcoal-flake", "kind": "charcoal-flake", "w": 48, "h": 48, "seed": 113 }
+  ]
+}

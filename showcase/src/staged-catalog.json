@@ -267,6 +267,64 @@
         "repo": "lenhonbp/pixijs-skill-vfx",
         "branch": "main"
       }
+    },
+    {
+      "id": "xich-viem-doat-menh",
+      "name": {
+        "en": "Thermobaric Dash-Slash",
+        "vi": "Xích Viêm Đoạt Mệnh"
+      },
+      "element": "hoa",
+      "category": "dash",
+      "format": "lenhon-vfx-staged-preview",
+      "base": "fx",
+      "spec": "xich-viem-doat-menh/xich-viem-doat-menh.skill.v2.json",
+      "stageRange": 280,
+      "bytes": 253126,
+      "sound": {
+        "file": "xich-viem-doat-menh/thermobaric-slash-e2d1817d7c9a.wav",
+        "metadata": "staging/xich-viem-doat-menh/thermobaric-slash.json",
+        "sha256": "e2d1817d7c9aff97778171aaabd2fef31c74b755438428cb08e1d975064491ac",
+        "bytes": 124844,
+        "sampleRate": 32000,
+        "loopGapMs": 600
+      },
+      "files": [
+        {
+          "file": "xich-viem-doat-menh/thermobaric-slash-e2d1817d7c9a.wav",
+          "bytes": 124844,
+          "sha256": "e2d1817d7c9aff97778171aaabd2fef31c74b755438428cb08e1d975064491ac"
+        },
+        {
+          "file": "xich-viem-doat-menh/xich-viem-debris-micro.atlas.json",
+          "bytes": 5188,
+          "sha256": "a004ad413c7c5b0f0cd17097b07f916fbd571346be93cf120b1bdfb4e1e0ca2d"
+        },
+        {
+          "file": "xich-viem-doat-menh/xich-viem-debris-micro.webp",
+          "bytes": 9890,
+          "sha256": "f49a79729f55fd82130645d2807138f24eeb08bc491d676240f3fbd979289fc3"
+        },
+        {
+          "file": "xich-viem-doat-menh/xich-viem-doat-menh.skill.v2.json",
+          "bytes": 9637,
+          "sha256": "c4346cba75f2b292629df395550f45238898fdb85b6e4bf1bac10d7fa9f15dd9"
+        },
+        {
+          "file": "xich-viem-doat-menh/xich-viem-main-atlas.atlas.json",
+          "bytes": 4143,
+          "sha256": "f3cce78133d69cc927cf00ca9c0ee238f694ea7acc39f36a7e5c6e47edb0f2f3"
+        },
+        {
+          "file": "xich-viem-doat-menh/xich-viem-main-atlas.webp",
+          "bytes": 99424,
+          "sha256": "7d2bf7804eae4841ea06e1d179f0fa758b0ec31d8105f2939a09553967008212"
+        }
+      ],
+      "source": {
+        "repo": "lenhonbp/pixijs-skill-vfx",
+        "branch": "main"
+      }
     }
   ],
   "products": [
@@ -293,6 +351,14 @@
       "tier": "free",
       "status": "available",
       "description": "V23 SkillSpec v2 three-phase frost sword array: isometric elliptical orbital formation with ground-sweeping ribbons (Trận Đồ Xoay), 18-pass criss-cross sword barrage (Kiếm Vũ Đan Lưới), and crystalline impact shatter with ground freeze, 8 erupting ice spires, 83.3 ms hit-stop, and 96-particle SoA ice-shard debris (Băng Tinh Trảm Kích)."
+    },
+    {
+      "id": "xich-viem-doat-menh",
+      "packId": "xich-viem-doat-menh",
+      "collectionId": "free-collection",
+      "tier": "free",
+      "status": "available",
+      "description": "V23 SkillSpec v2 thermobaric dash-slash: superheated white-hot blade compression with backward ember/charcoal implosion and directional ground scorch trail (no circular foot seals), ultra-high-speed plasma mesh ribbon slash (white-yellow core, red-orange edges), and directional lava fissure climax with crisp carbonized edges, depth-layered volcanic slabs, 83.3 ms hit-stop, and 96-particle SoA basalt debris."
     }
   ]
 }

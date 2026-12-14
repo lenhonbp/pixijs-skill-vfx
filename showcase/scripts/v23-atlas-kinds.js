@@ -807,7 +807,605 @@
         });
       }
     },
+
+    // --- Thermobaric Fire / Dash-Slash kinds (crisp carbonized edges, stepped rock depth, zero blurry AI-gradient halos) ---
+
+    // Directional lava fissure (normal blend): hard-edged carbonized basalt plates, stepped-depth trench, molten core.
+    'directional-lava-fissure'(ctx, w, h, p, rnd, pal) {
+      const cy = h / 2;
+      const gold = pal.accent ?? '#ffd447';
+      const carbon = pal.scorch ?? '#140c0a';
+      const basalt = mix(pal.dark, '#4a3028', 0.42);
+      const ashRim = mix(pal.dark, '#785040', 0.55);
+      const tree = directionalFissureTree(p.seed ?? 71, w, h, p.cracks ?? 14);
+
+      // 1. Crisp jagged carbonized outer rim polygon (NO soft radial gradient blur!)
+      ctx.fillStyle = carbon;
+      ctx.beginPath();
+      tree.outerHull.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+      ctx.closePath();
+      ctx.fill();
+
+      // 2. Stepped-depth broken basalt slabs along both flanks of the fissure
+      const plateCount = p.plates ?? 24;
+      for (let i = 0; i < plateCount; i++) {
+        const u = 0.1 + (i / (plateCount - 1)) * 0.8;
+        const side = i % 2 === 0 ? -1 : 1;
+        const spineIdx = Math.min(tree.spine.length - 1, Math.floor(u * (tree.spine.length - 1)));
+        const [sx, sy] = tree.spine[spineIdx];
+        const env = Math.sin(u * Math.PI);
+        const offset = (14 + rnd() * 34) * (0.45 + 0.55 * env);
+        const px = sx + (rnd() - 0.5) * 18;
+        const py = sy + side * offset;
+        const rx = 18 + rnd() * 28;
+        const ry = (10 + rnd() * 18) * (0.5 + 0.5 * env);
+        const verts = 5 + Math.floor(rnd() * 3);
+        const poly = [];
+        for (let v = 0; v < verts; v++) {
+          const a = (v / verts) * TAU + (rnd() - 0.5) * 0.45;
+          const r = 0.72 + rnd() * 0.35;
+          poly.push([px + Math.cos(a) * rx * r, py + Math.sin(a) * ry * r]);
+        }
+        // Lower stepped shadow bevel
+        ctx.fillStyle = '#090404';
+        ctx.beginPath();
+        poly.forEach(([x, y], k) => k ? ctx.lineTo(x + 2, y + 3) : ctx.moveTo(x + 2, y + 3));
+        ctx.closePath(); ctx.fill();
+        // Top carbonized basalt face
+        ctx.fillStyle = i % 3 === 0 ? basalt : mix(carbon, basalt, 0.65);
+        ctx.beginPath();
+        poly.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+        ctx.closePath(); ctx.fill();
+        // Crisp contrasting fracture lip highlight facing the molten trench
+        ctx.strokeStyle = i % 2 === 0 ? ashRim : rgba(pal.main, 0.72);
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(poly[0][0], poly[0][1]);
+        ctx.lineTo(poly[1][0], poly[1][1]);
+        ctx.lineTo(poly[2][0], poly[2][1]);
+        ctx.stroke();
+      }
+
+      // 3. Recessed dark trench lip (stepped depth)
+      ctx.fillStyle = '#0a0403';
+      ctx.beginPath();
+      tree.trenchUpper.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+      for (let i = tree.trenchLower.length - 1; i >= 0; i--) ctx.lineTo(tree.trenchLower[i][0], tree.trenchLower[i][1]);
+      ctx.closePath();
+      ctx.fill();
+
+      // 4. Molten crimson -> orange -> incandescent yellow-white fissure fill inside the trench
+      ctx.save();
+      ctx.clip();
+      const lg = ctx.createLinearGradient(0, cy - 28, 0, cy + 28);
+      lg.addColorStop(0, '#8a1204');
+      lg.addColorStop(0.28, pal.main);
+      lg.addColorStop(0.5, gold);
+      lg.addColorStop(0.72, pal.main);
+      lg.addColorStop(1, '#8a1204');
+      ctx.fillStyle = lg;
+      ctx.fillRect(0, 0, w, h);
+      ctx.restore();
+
+      // 5. Sharp carbonized secondary crack trenches & molten micro-fissures
+      ctx.lineCap = 'butt';
+      ctx.lineJoin = 'miter';
+      for (const b of tree.branches) {
+        ctx.strokeStyle = '#0a0403';
+        ctx.lineWidth = 5.5 * b.w;
+        ctx.beginPath();
+        b.pts.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+        ctx.stroke();
+        ctx.strokeStyle = pal.main;
+        ctx.lineWidth = 2.4 * b.w;
+        ctx.stroke();
+        ctx.strokeStyle = gold;
+        ctx.lineWidth = 1.1 * b.w;
+        ctx.stroke();
+      }
+
+      // 6. Crisp white-hot core split along the main spine
+      ctx.strokeStyle = pal.core;
+      ctx.lineWidth = 4.2;
+      ctx.beginPath();
+      tree.spine.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+      ctx.stroke();
+    },
+
+    // Aligned emissive magma veins for directional-lava-fissure (additive, crisp contrast, zero blurry halo).
+    'directional-lava-fissure-glow'(ctx, w, h, p, rnd, pal) {
+      const gold = pal.accent ?? '#ffd447';
+      const tree = directionalFissureTree(p.seed ?? 71, w, h, p.cracks ?? 14);
+      ctx.lineCap = 'butt';
+      ctx.lineJoin = 'miter';
+      // Crisp molten core ribbon along main fissure spine
+      ctx.strokeStyle = pal.main;
+      ctx.lineWidth = 14;
+      ctx.beginPath();
+      tree.spine.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+      ctx.stroke();
+
+      ctx.strokeStyle = gold;
+      ctx.lineWidth = 7.5;
+      ctx.stroke();
+
+      ctx.strokeStyle = pal.core;
+      ctx.lineWidth = 3.2;
+      ctx.stroke();
+
+      // Crisp emissive secondary fracture veins
+      for (const b of tree.branches) {
+        ctx.strokeStyle = pal.main;
+        ctx.lineWidth = 4.2 * b.w;
+        ctx.beginPath();
+        b.pts.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+        ctx.stroke();
+
+        ctx.strokeStyle = pal.core;
+        ctx.lineWidth = 1.6 * b.w;
+        ctx.stroke();
+      }
+    },
+
+    // Phase 1 Telegraph: Directional ground scorch trail pointing along +X toward the target (NO circular seal!).
+    'directional-scorch-trail'(ctx, w, h, p, rnd, pal) {
+      const cy = h / 2;
+      const gold = pal.accent ?? '#ffd447';
+      const carbon = pal.scorch ?? '#140c0a';
+      ctx.lineCap = 'butt';
+      ctx.lineJoin = 'miter';
+
+      // Hard-edged directional carbonized scorch lane (tapered arrow-wake silhouette)
+      const topPts = [], botPts = [];
+      const steps = 16;
+      for (let i = 0; i <= steps; i++) {
+        const u = i / steps;
+        const x = w * (0.04 + u * 0.92);
+        const spread = h * (0.08 + 0.32 * Math.sin(u * Math.PI * 0.85)) * (1 - 0.35 * u);
+        topPts.push([x, cy - spread + (rnd() - 0.5) * 14]);
+        botPts.push([x, cy + spread + (rnd() - 0.5) * 14]);
+      }
+      ctx.fillStyle = carbon;
+      ctx.beginPath();
+      topPts.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+      for (let i = botPts.length - 1; i >= 0; i--) ctx.lineTo(botPts[i][0], botPts[i][1]);
+      ctx.closePath();
+      ctx.fill();
+
+      // Sharp directional scorch chevron ribs & thermal skid marks pointing toward +X
+      for (let i = 0; i < 9; i++) {
+        const u = 0.08 + (i / 8) * 0.82;
+        const cx = w * u;
+        const span = h * (0.14 + 0.24 * Math.sin(u * Math.PI));
+        ctx.strokeStyle = i % 2 === 0 ? pal.main : gold;
+        ctx.lineWidth = 2.6 + (1 - u) * 1.4;
+        ctx.beginPath();
+        ctx.moveTo(cx - 24, cy - span);
+        ctx.lineTo(cx + 18, cy);
+        ctx.lineTo(cx - 24, cy + span);
+        ctx.stroke();
+      }
+
+      // Crisp incandescent center scorch crack running down the lane
+      ctx.strokeStyle = pal.main;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      for (let i = 0; i <= 14; i++) {
+        const u = i / 14;
+        const x = w * (0.06 + u * 0.88);
+        const y = cy + (i === 0 || i === 14 ? 0 : (rnd() - 0.5) * 14);
+        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.strokeStyle = pal.core;
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+    },
+
+    // Phase 1 & 2: Superheated white-hot weapon blade glow with sharp edge plasma & backward barbs.
+    'superheated-blade'(ctx, w, h, p, rnd, pal) {
+      const cy = h / 2;
+      const gold = pal.accent ?? '#ffd447';
+      // Outer red-orange plasma sheath (crisp blade silhouette)
+      ctx.fillStyle = pal.main;
+      ctx.beginPath();
+      ctx.moveTo(w * 0.96, cy);
+      ctx.lineTo(w * 0.72, cy - h * 0.34);
+      ctx.lineTo(w * 0.16, cy - h * 0.22);
+      ctx.lineTo(w * 0.04, cy - h * 0.38);
+      ctx.lineTo(w * 0.12, cy);
+      ctx.lineTo(w * 0.04, cy + h * 0.38);
+      ctx.lineTo(w * 0.16, cy + h * 0.22);
+      ctx.lineTo(w * 0.72, cy + h * 0.34);
+      ctx.closePath();
+      ctx.fill();
+
+      // Yellow-gold superheated bevel
+      ctx.fillStyle = gold;
+      ctx.beginPath();
+      ctx.moveTo(w * 0.94, cy);
+      ctx.lineTo(w * 0.74, cy - h * 0.21);
+      ctx.lineTo(w * 0.14, cy - h * 0.13);
+      ctx.lineTo(w * 0.08, cy);
+      ctx.lineTo(w * 0.14, cy + h * 0.13);
+      ctx.lineTo(w * 0.74, cy + h * 0.21);
+      ctx.closePath();
+      ctx.fill();
+
+      // White-hot incandescent blade core
+      ctx.fillStyle = pal.core;
+      ctx.beginPath();
+      ctx.moveTo(w * 0.92, cy);
+      ctx.lineTo(w * 0.76, cy - h * 0.10);
+      ctx.lineTo(w * 0.16, cy - h * 0.06);
+      ctx.lineTo(w * 0.10, cy);
+      ctx.lineTo(w * 0.16, cy + h * 0.06);
+      ctx.lineTo(w * 0.76, cy + h * 0.10);
+      ctx.closePath();
+      ctx.fill();
+    },
+
+    // Phase 1 Target Lock-On: Directional thermal pinning barb aligned to the attack vector (replaces ground circle).
+    'directional-pin-barb'(ctx, w, h, p, rnd, pal) {
+      const cy = h / 2;
+      const gold = pal.accent ?? '#ffd447';
+      ctx.fillStyle = pal.main;
+      ctx.beginPath();
+      ctx.moveTo(w * 0.95, cy);
+      ctx.lineTo(w * 0.18, cy - h * 0.42);
+      ctx.lineTo(w * 0.38, cy);
+      ctx.lineTo(w * 0.18, cy + h * 0.42);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = gold;
+      ctx.beginPath();
+      ctx.moveTo(w * 0.92, cy);
+      ctx.lineTo(w * 0.30, cy - h * 0.24);
+      ctx.lineTo(w * 0.46, cy);
+      ctx.lineTo(w * 0.30, cy + h * 0.24);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = pal.core;
+      ctx.beginPath();
+      ctx.moveTo(w * 0.88, cy);
+      ctx.lineTo(w * 0.42, cy - h * 0.09);
+      ctx.lineTo(w * 0.54, cy);
+      ctx.lineTo(w * 0.42, cy + h * 0.09);
+      ctx.closePath();
+      ctx.fill();
+    },
+
+    // Phase 2 Dash/Slash: Brilliant plasma mesh ribbon texture (white-yellow core, fiery red-orange edges).
+    'plasma-ribbon'(ctx, w, h, p, rnd, pal) {
+      const gold = pal.accent ?? '#ffd447';
+      const crimson = '#c91b06';
+      // Horizontal envelope mask via offscreen-style vertical bands + longitudinal plasma striations
+      const vg = ctx.createLinearGradient(0, 0, 0, h);
+      vg.addColorStop(0.0, rgba(crimson, 0));
+      vg.addColorStop(0.10, rgba(crimson, 0.92));
+      vg.addColorStop(0.24, rgba(pal.main, 1));
+      vg.addColorStop(0.38, rgba(gold, 1));
+      vg.addColorStop(0.50, rgba(pal.core, 1));
+      vg.addColorStop(0.62, rgba(gold, 1));
+      vg.addColorStop(0.76, rgba(pal.main, 1));
+      vg.addColorStop(0.90, rgba(crimson, 0.92));
+      vg.addColorStop(1.0, rgba(crimson, 0));
+      ctx.fillStyle = vg;
+      ctx.fillRect(0, 0, w, h);
+
+      // Sharp longitudinal plasma shear streaks for ultra-high-speed motion read
+      for (let i = 0; i < 18; i++) {
+        const y = h * (0.14 + rnd() * 0.72);
+        const x0 = rnd() * w * 0.35;
+        const len = w * (0.28 + rnd() * 0.58);
+        const hot = Math.abs(y - h * 0.5) < h * 0.22;
+        ctx.strokeStyle = hot ? pal.core : gold;
+        ctx.lineWidth = hot ? 2.4 : 1.5;
+        ctx.beginPath();
+        ctx.moveTo(x0, y);
+        ctx.lineTo(Math.min(w, x0 + len), y + (rnd() - 0.5) * 4);
+        ctx.stroke();
+      }
+
+      // Taper tail (left x->0) and razor tip (right x->w) cleanly
+      ctx.globalCompositeOperation = 'destination-in';
+      const hg = ctx.createLinearGradient(0, 0, w, 0);
+      hg.addColorStop(0.0, 'rgba(255,255,255,0)');
+      hg.addColorStop(0.12, 'rgba(255,255,255,0.65)');
+      hg.addColorStop(0.32, 'rgba(255,255,255,1)');
+      hg.addColorStop(0.88, 'rgba(255,255,255,1)');
+      hg.addColorStop(1.0, 'rgba(255,255,255,0)');
+      ctx.fillStyle = hg;
+      ctx.fillRect(0, 0, w, h);
+      ctx.globalCompositeOperation = 'source-over';
+    },
+
+    // Phase 2 Dash/Slash: Razor-sharp fire slash wake streak.
+    'fire-dash-streak'(ctx, w, h, p, rnd, pal) {
+      const cy = h / 2;
+      const gold = pal.accent ?? '#ffd447';
+      ctx.fillStyle = pal.main;
+      ctx.beginPath();
+      ctx.moveTo(w * 0.02, cy);
+      ctx.lineTo(w * 0.76, cy - h * 0.38);
+      ctx.lineTo(w * 0.98, cy);
+      ctx.lineTo(w * 0.76, cy + h * 0.38);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = gold;
+      ctx.beginPath();
+      ctx.moveTo(w * 0.08, cy);
+      ctx.lineTo(w * 0.78, cy - h * 0.22);
+      ctx.lineTo(w * 0.95, cy);
+      ctx.lineTo(w * 0.78, cy + h * 0.22);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = pal.core;
+      ctx.beginPath();
+      ctx.moveTo(w * 0.16, cy);
+      ctx.lineTo(w * 0.80, cy - h * 0.10);
+      ctx.lineTo(w * 0.93, cy);
+      ctx.lineTo(w * 0.80, cy + h * 0.10);
+      ctx.closePath();
+      ctx.fill();
+    },
+
+    // Phase 3 Climax: Depth-layered erupting volcanic basalt rock slab with molten underside cracks.
+    'volcanic-rock-slab'(ctx, w, h, p, rnd, pal) {
+      const cx = w / 2;
+      const gold = pal.accent ?? '#ffd447';
+      const carbon = pal.scorch ?? '#140c0a';
+      const basalt = mix(pal.dark, '#4a3129', 0.45);
+      const rim = mix(pal.dark, '#7a5446', 0.58);
+
+      const pts = [
+        [cx - w * 0.06, h * 0.05],
+        [cx + w * 0.28, h * 0.24],
+        [cx + w * 0.42, h * 0.62],
+        [cx + w * 0.32, h * 0.94],
+        [cx - w * 0.34, h * 0.94],
+        [cx - w * 0.40, h * 0.56],
+        [cx - w * 0.24, h * 0.22],
+      ];
+      // Stepped-depth dark shadow back facet
+      ctx.fillStyle = carbon;
+      ctx.beginPath();
+      pts.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+      ctx.closePath();
+      ctx.fill();
+
+      // Left lit volcanic basalt facet
+      ctx.fillStyle = basalt;
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      ctx.lineTo(cx + w * 0.02, h * 0.54);
+      ctx.lineTo(pts[4][0], pts[4][1]);
+      ctx.lineTo(pts[5][0], pts[5][1]);
+      ctx.lineTo(pts[6][0], pts[6][1]);
+      ctx.closePath();
+      ctx.fill();
+
+      // Stepped mid-shelf facet
+      ctx.fillStyle = mix(carbon, basalt, 0.5);
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      ctx.lineTo(pts[1][0], pts[1][1]);
+      ctx.lineTo(pts[2][0], pts[2][1]);
+      ctx.lineTo(cx + w * 0.02, h * 0.54);
+      ctx.closePath();
+      ctx.fill();
+
+      // Crisp ash-rim highlight on upper fracture edge
+      ctx.strokeStyle = rim;
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(pts[6][0], pts[6][1]);
+      ctx.lineTo(pts[0][0], pts[0][1]);
+      ctx.lineTo(pts[1][0], pts[1][1]);
+      ctx.stroke();
+
+      // Incandescent molten lava seams glowing up from the base fracture
+      ctx.lineJoin = 'miter';
+      ctx.strokeStyle = pal.main;
+      ctx.lineWidth = 5.5;
+      ctx.beginPath();
+      ctx.moveTo(cx - w * 0.14, h * 0.93);
+      ctx.lineTo(cx + w * 0.02, h * 0.54);
+      ctx.lineTo(cx + w * 0.18, h * 0.38);
+      ctx.stroke();
+      ctx.strokeStyle = gold;
+      ctx.lineWidth = 2.8;
+      ctx.stroke();
+      ctx.strokeStyle = pal.core;
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+    },
+
+    // Phase 3 Climax: High-luma thermobaric detonation burst (peak luma > 100, highlight area > 18%).
+    'thermobaric-burst'(ctx, w, h, p, rnd, pal) {
+      const cx = w / 2, cy = h / 2, R = w * 0.48;
+      const gold = pal.accent ?? '#ffd447';
+      const bg = ctx.createRadialGradient(cx, cy, 0, cx, cy, R);
+      bg.addColorStop(0.0, rgba(pal.core, 1));
+      bg.addColorStop(0.32, rgba(pal.core, 0.98));
+      bg.addColorStop(0.56, rgba(gold, 0.88));
+      bg.addColorStop(0.78, rgba(pal.main, 0.56));
+      bg.addColorStop(1.0, rgba(pal.main, 0));
+      ctx.fillStyle = bg;
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.fill();
+
+      // 14 crisp directional plasma spikes
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * TAU + (rnd() - 0.5) * 0.14;
+        const len = R * (i % 2 === 0 ? 1.0 : 0.76);
+        const half = i % 2 === 0 ? 0.11 : 0.07;
+        ctx.fillStyle = i % 3 === 0 ? pal.core : gold;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a - half) * R * 0.16, cy + Math.sin(a - half) * R * 0.16);
+        ctx.lineTo(cx + Math.cos(a) * len, cy + Math.sin(a) * len);
+        ctx.lineTo(cx + Math.cos(a + half) * R * 0.16, cy + Math.sin(a + half) * R * 0.16);
+        ctx.closePath();
+        ctx.fill();
+      }
+    },
+
+    // Crisp faceted ember spark (white-yellow core, orange edge).
+    'ember-flake'(ctx, w, h, p, rnd, pal) {
+      const cx = w / 2, cy = h / 2, R = w * 0.44;
+      const gold = pal.accent ?? '#ffd447';
+      ctx.fillStyle = pal.main;
+      ctx.beginPath();
+      ctx.moveTo(cx + R, cy);
+      ctx.lineTo(cx, cy - R * 0.42);
+      ctx.lineTo(cx - R * 0.88, cy);
+      ctx.lineTo(cx, cy + R * 0.42);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = gold;
+      ctx.beginPath();
+      ctx.moveTo(cx + R * 0.72, cy);
+      ctx.lineTo(cx, cy - R * 0.26);
+      ctx.lineTo(cx - R * 0.62, cy);
+      ctx.lineTo(cx, cy + R * 0.26);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = pal.core;
+      ctx.beginPath();
+      ctx.moveTo(cx + R * 0.44, cy);
+      ctx.lineTo(cx, cy - R * 0.14);
+      ctx.lineTo(cx - R * 0.36, cy);
+      ctx.lineTo(cx, cy + R * 0.14);
+      ctx.closePath();
+      ctx.fill();
+    },
+
+    // Phase 1 Implosion: Dark carbonized charcoal flake with a hot orange rim.
+    'charcoal-flake'(ctx, w, h, p, rnd, pal) {
+      const cx = w / 2, cy = h / 2, R = w * 0.40;
+      const carbon = pal.scorch ?? '#140c0a';
+      const pts = [];
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * TAU + (rnd() - 0.5) * 0.4;
+        const r = R * (0.65 + rnd() * 0.35);
+        pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
+      }
+      ctx.fillStyle = carbon;
+      ctx.beginPath();
+      pts.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = pal.main;
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      ctx.lineTo(pts[1][0], pts[1][1]);
+      ctx.lineTo(pts[2][0], pts[2][1]);
+      ctx.stroke();
+    },
+
+    // Micro-atlas debris: angular carbonized volcanic basalt chunk with optional molten fissure seam.
+    'volcanic-chunk'(ctx, w, h, p, rnd, pal) {
+      const cx = w / 2, cy = h / 2, R = Math.min(w, h) * 0.42;
+      const gold = pal.accent ?? '#ffd447';
+      const carbon = pal.scorch ?? '#140c0a';
+      const basalt = mix(pal.dark, '#54382f', 0.46);
+      const ash = mix(pal.dark, '#855f50', 0.55);
+      const n = 5 + Math.floor(rnd() * 2);
+      const pts = [];
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * TAU + (rnd() - 0.5) * 0.42;
+        const r = R * (0.66 + rnd() * 0.36);
+        pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
+      }
+      ctx.fillStyle = carbon;
+      ctx.beginPath();
+      pts.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+      ctx.closePath();
+      ctx.fill();
+      // Lit stepped facet
+      ctx.fillStyle = basalt;
+      ctx.beginPath();
+      ctx.moveTo(cx - R * 0.1, cy - R * 0.1);
+      ctx.lineTo(pts[0][0], pts[0][1]);
+      ctx.lineTo(pts[1][0], pts[1][1]);
+      ctx.lineTo(pts[2][0], pts[2][1]);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = ash;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      ctx.lineTo(pts[1][0], pts[1][1]);
+      ctx.stroke();
+      if (p.molten) {
+        ctx.strokeStyle = pal.main;
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(pts[1][0], pts[1][1]);
+        ctx.lineTo(cx, cy);
+        ctx.lineTo(pts[3][0], pts[3][1]);
+        ctx.stroke();
+        ctx.strokeStyle = gold;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.strokeStyle = pal.core;
+        ctx.lineWidth = 0.8;
+        ctx.stroke();
+      }
+    },
   };
+
+  // Deterministic directional lava fissure geometry shared between normal-blend rock trench and additive molten veins.
+  function directionalFissureTree(seed, w, h, branchCount) {
+    const rnd = mulberry(seed);
+    const cy = h / 2;
+    const spine = [];
+    const trenchUpper = [];
+    const trenchLower = [];
+    const outerUpper = [];
+    const outerLower = [];
+    const steps = 18;
+    for (let i = 0; i <= steps; i++) {
+      const u = i / steps;
+      const x = w * (0.06 + u * 0.88);
+      const env = Math.sin(u * Math.PI);
+      const kink = i === 0 || i === steps ? 0 : (rnd() - 0.5) * h * 0.11 * (0.4 + 0.6 * env);
+      const sy = cy + kink;
+      const halfTrench = (3 + 16 * env) * (0.75 + rnd() * 0.45);
+      const halfOuter = (14 + h * 0.34 * env) * (0.72 + rnd() * 0.42);
+      spine.push([x, sy]);
+      trenchUpper.push([x, sy - halfTrench]);
+      trenchLower.push([x, sy + halfTrench]);
+      outerUpper.push([x, sy - halfOuter]);
+      outerLower.push([x, sy + halfOuter]);
+    }
+    const outerHull = [...outerUpper, ...outerLower.reverse()];
+    const branches = [];
+    for (let i = 0; i < branchCount; i++) {
+      const idx = 2 + Math.floor(rnd() * (steps - 4));
+      const [sx, sy] = spine[idx];
+      const side = i % 2 === 0 ? -1 : 1;
+      let a = side * (0.48 + rnd() * 0.85) + (rnd() - 0.5) * 0.35;
+      let px = sx, py = sy;
+      const pts = [[px, py]];
+      const segs = 3 + Math.floor(rnd() * 3);
+      for (let s = 0; s < segs; s++) {
+        const len = 14 + rnd() * 24;
+        a += (rnd() - 0.5) * 0.42;
+        px += Math.cos(a) * len;
+        py += Math.sin(a) * len;
+        pts.push([px, py]);
+      }
+      branches.push({ pts, w: 0.6 + rnd() * 0.55 });
+    }
+    return { spine, trenchUpper, trenchLower, outerHull, branches };
+  }
 
   window.V23_ATLAS_KINDS = { kinds, mulberry };
 })();
