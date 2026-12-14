@@ -1558,7 +1558,7 @@ export class V23SpecPreview implements PreviewSkill {
       const rotBox = QR[((worldHeading * QR_RES + 0.5) | 0) & QR_MASK];
       fSp.rotation = rotBox;
       fSp.alpha = QA[((0.98 * QA_RES + 0.5) | 0) & QA_MASK];
-      const magmaPulse = (0.62 + 0.38 * Math.exp(-postRel / 260)) * (0.9 + 0.1 * Math.sin(vMs * 0.028));
+      const magmaPulse = (0.42 + 0.30 * Math.exp(-postRel / 240)) * (0.9 + 0.1 * Math.sin(vMs * 0.028));
       fGlow.rotation = rotBox;
       fGlow.alpha = QA[((magmaPulse * QA_RES + 0.5) | 0) & QA_MASK];
     } else {
@@ -1605,34 +1605,35 @@ export class V23SpecPreview implements PreviewSkill {
       return;
     }
 
-    // High-contrast thermobaric climax burst (peak luma > 100, highlight area > 18%)
-    const ur = postRel / 280;
+    // Focal high-contrast thermobaric detonation (~20-25% hit-stop highlight area, peak luma > 100, dark stage depth preserved)
+    const ur = postRel / 240;
     const u = ur > 1 ? 1 : ur;
-    const io = 2.05 * (1 - 0.34 * u);
+    const io = 1.08 * (1 - 0.30 * u);
     let o = S.ImpactOrb * NODE_FLOATS;
-    T[o] = gx; T[o + 1] = gy - 32; T[o + 2] = io; T[o + 3] = io; T[o + 4] = postRel * 0.0011; T[o + 5] = (1 - u) * (1 - u) * 0.96;
+    T[o] = gx; T[o + 1] = gy - 30; T[o + 2] = io; T[o + 3] = io; T[o + 4] = postRel * 0.0011; T[o + 5] = (1 - u) * (1 - u) * 0.88;
 
-    const fr = postRel / 230;
+    const fr = postRel / 155;
     const fu = fr > 1 ? 1 : fr;
     const screenHeading = Math.atan2(gy - cy, gx - cx);
     o = S.Flare * NODE_FLOATS;
-    T[o] = gx; T[o + 1] = gy - 36; T[o + 2] = 3.1 * (1 - 0.24 * fu); T[o + 3] = 1.45; T[o + 4] = screenHeading; T[o + 5] = Math.pow(1 - fu, 1.35) * 0.96;
+    T[o] = gx; T[o + 1] = gy - 34; T[o + 2] = 1.80 * (1 - 0.25 * fu); T[o + 3] = 0.72; T[o + 4] = screenHeading; T[o + 5] = Math.pow(1 - fu, 1.45) * 0.76;
 
+    // Restrained micro-pop flash veil so dark stage contrast and depth stay readable during hit-stop
     o = S.FlashVeil * NODE_FLOATS;
     T[o] = 0; T[o + 1] = 0; T[o + 2] = 1; T[o + 3] = 1; T[o + 4] = 0;
-    const vr = postRel / 150;
-    T[o + 5] = vr > 1 ? 0 : 0.22 * (1 - vr);
+    const vr = postRel / 60;
+    T[o + 5] = vr > 1 ? 0 : 0.04 * (1 - vr);
 
-    // BODY_RESIDUAL: incandescent thermobaric burn clinging to target chest
+    // BODY_RESIDUAL: localized incandescent ember burn clinging to target chest
     const resElapsed = vMs - t.residualStartMs;
-    const flashRaw = postRel / 260;
+    const flashRaw = postRel / 210;
     const flashU = flashRaw > 1 ? 1 : flashRaw;
-    let chestA = (1 - flashU) * (1 - flashU) * 0.96;
+    let chestA = (1 - flashU) * (1 - flashU) * 0.72;
     if (resElapsed >= 0 && resElapsed < t.residualDurationMs) {
       const resFade = 1 - resElapsed / Math.max(1, t.residualDurationMs);
-      chestA = Math.max(chestA, 0.56 * resFade * (0.85 + 0.15 * Math.sin(vMs * 0.024)));
+      chestA = Math.max(chestA, 0.48 * resFade * (0.85 + 0.15 * Math.sin(vMs * 0.024)));
     }
-    const cs = postRel < 260 ? 1.42 + (1 - flashU) * 1.15 : 0.72;
+    const cs = postRel < 210 ? 0.68 + (1 - flashU) * 0.36 : 0.56;
     o = S.ChestOrb * NODE_FLOATS;
     T[o] = tx; T[o + 1] = ty; T[o + 2] = cs; T[o + 3] = cs; T[o + 4] = vMs * 0.0012; T[o + 5] = chestA;
   }

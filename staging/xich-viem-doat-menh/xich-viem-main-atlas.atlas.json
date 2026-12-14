@@ -1,8 +1,8 @@
 {
   "atlas": "xich-viem-main-atlas",
   "image": "xich-viem-main-atlas.webp",
-  "bytes": 99424,
-  "sha256": "7d2bf7804eae4841ea06e1d179f0fa758b0ec31d8105f2939a09553967008212",
+  "bytes": 135752,
+  "sha256": "b211f982c530c2d6c32cbc51ebef1fd137d4e86349715a303923fcc9a188286b",
   "width": 2048,
   "height": 1024,
   "format": "rgba8",
@@ -15,89 +15,89 @@
   "gates": {
     "alphaClipViolations": 0,
     "alphaRoundTripMismatches": 0,
-    "transparentTexelsInFrames": 267756,
+    "transparentTexelsInFrames": 212005,
     "undilatedTransparentTexels": 0,
-    "nearBlackFrames": 0,
-    "occupancy": 0.2908
+    "nearBlackFrames": 1,
+    "occupancy": 0.2458
   },
   "frames": {
     "lava-fissure": {
       "frame": {
         "x": 2,
         "y": 2,
-        "w": 570,
-        "h": 265
+        "w": 588,
+        "h": 311
       },
       "sourceSize": {
         "w": 640,
         "h": 360
       },
       "spriteSourceSize": {
-        "x": 32,
-        "y": 49,
-        "w": 570,
-        "h": 265
+        "x": 26,
+        "y": 23,
+        "w": 588,
+        "h": 311
       }
     },
     "lava-fissure-glow": {
       "frame": {
         "x": 2,
-        "y": 271,
-        "w": 564,
-        "h": 231
+        "y": 317,
+        "w": 574,
+        "h": 96
       },
       "sourceSize": {
         "w": 640,
         "h": 360
       },
       "spriteSourceSize": {
-        "x": 38,
-        "y": 49,
-        "w": 564,
-        "h": 231
+        "x": 33,
+        "y": 133,
+        "w": 574,
+        "h": 96
       }
     },
     "scorch-trail": {
       "frame": {
         "x": 2,
-        "y": 690,
-        "w": 477,
-        "h": 140
+        "y": 575,
+        "w": 481,
+        "h": 116
       },
       "sourceSize": {
         "w": 512,
         "h": 180
       },
       "spriteSourceSize": {
-        "x": 15,
-        "y": 20,
-        "w": 477,
-        "h": 140
+        "x": 16,
+        "y": 31,
+        "w": 481,
+        "h": 116
       }
     },
     "superheated-blade": {
       "frame": {
-        "x": 2,
-        "y": 888,
-        "w": 240,
-        "h": 64
+        "x": 259,
+        "y": 749,
+        "w": 247,
+        "h": 72
       },
       "sourceSize": {
         "w": 260,
         "h": 84
       },
       "spriteSourceSize": {
-        "x": 10,
-        "y": 10,
-        "w": 240,
-        "h": 64
+        "x": 8,
+        "y": 5,
+        "w": 247,
+        "h": 72
       }
     },
     "pin-barb": {
       "frame": {
-        "x": 2,
-        "y": 956,
-        "w": 98,
+        "x": 496,
+        "y": 525,
+        "w": 106,
         "h": 42
       },
       "sourceSize": {
@@ -105,36 +105,36 @@
         "h": 48
       },
       "spriteSourceSize": {
-        "x": 23,
+        "x": 18,
         "y": 3,
-        "w": 98,
+        "w": 106,
         "h": 42
       }
     },
     "plasma-ribbon": {
       "frame": {
         "x": 2,
-        "y": 506,
-        "w": 505,
-        "h": 126
+        "y": 417,
+        "w": 500,
+        "h": 104
       },
       "sourceSize": {
         "w": 512,
         "h": 128
       },
       "spriteSourceSize": {
-        "x": 4,
-        "y": 1,
-        "w": 505,
-        "h": 126
+        "x": 10,
+        "y": 10,
+        "w": 500,
+        "h": 104
       }
     },
     "dash-streak": {
       "frame": {
         "x": 2,
-        "y": 636,
-        "w": 491,
-        "h": 50
+        "y": 525,
+        "w": 490,
+        "h": 46
       },
       "sourceSize": {
         "w": 512,
@@ -142,51 +142,51 @@
       },
       "spriteSourceSize": {
         "x": 11,
-        "y": 7,
-        "w": 491,
-        "h": 50
+        "y": 9,
+        "w": 490,
+        "h": 46
       }
     },
     "rock-slab": {
       "frame": {
-        "x": 511,
-        "y": 506,
-        "w": 106,
-        "h": 145
+        "x": 487,
+        "y": 575,
+        "w": 107,
+        "h": 143
       },
       "sourceSize": {
         "w": 128,
         "h": 160
       },
       "spriteSourceSize": {
-        "x": 12,
-        "y": 6,
-        "w": 106,
-        "h": 145
+        "x": 11,
+        "y": 8,
+        "w": 107,
+        "h": 143
       }
     },
     "thermobaric-burst": {
       "frame": {
-        "x": 483,
-        "y": 690,
-        "w": 303,
-        "h": 302
+        "x": 2,
+        "y": 749,
+        "w": 253,
+        "h": 249
       },
       "sourceSize": {
         "w": 320,
         "h": 320
       },
       "spriteSourceSize": {
-        "x": 9,
-        "y": 9,
-        "w": 303,
-        "h": 302
+        "x": 41,
+        "y": 26,
+        "w": 253,
+        "h": 249
       }
     },
     "flare": {
       "frame": {
         "x": 2,
-        "y": 834,
+        "y": 695,
         "w": 466,
         "h": 50
       },
@@ -203,8 +203,8 @@
     },
     "spark": {
       "frame": {
-        "x": 104,
-        "y": 996,
+        "x": 506,
+        "y": 417,
         "w": 53,
         "h": 24
       },
@@ -221,20 +221,20 @@
     },
     "charcoal-flake": {
       "frame": {
-        "x": 104,
-        "y": 956,
-        "w": 32,
-        "h": 32
+        "x": 506,
+        "y": 445,
+        "w": 36,
+        "h": 29
       },
       "sourceSize": {
         "w": 48,
         "h": 48
       },
       "spriteSourceSize": {
-        "x": 10,
+        "x": 6,
         "y": 8,
-        "w": 32,
-        "h": 32
+        "w": 36,
+        "h": 29
       }
     }
   }

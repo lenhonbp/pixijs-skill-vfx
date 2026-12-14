@@ -808,528 +808,818 @@
       }
     },
 
-    // --- Thermobaric Fire / Dash-Slash kinds (crisp carbonized edges, stepped rock depth, zero blurry AI-gradient halos) ---
+    // --- Thermobaric Fire / Dash-Slash kinds (organic fBM flame turbulence, dark carbon/soot framing, heavy physical stone with recessed internal magma glow) ---
 
-    // Directional lava fissure (normal blend): hard-edged carbonized basalt plates, stepped-depth trench, molten core.
+    // Directional lava fissure (normal blend): heavy chiseled basalt plates, dark soot crust, recessed internal magma cavity (not neon lines).
     'directional-lava-fissure'(ctx, w, h, p, rnd, pal) {
       const cy = h / 2;
-      const gold = pal.accent ?? '#ffd447';
-      const carbon = pal.scorch ?? '#140c0a';
-      const basalt = mix(pal.dark, '#4a3028', 0.42);
-      const ashRim = mix(pal.dark, '#785040', 0.55);
-      const tree = directionalFissureTree(p.seed ?? 71, w, h, p.cracks ?? 14);
+      const seed = p.seed ?? 71;
+      const soot = '#110907';
+      const coreMark = '#2b231a';
+      const basaltDark = '#1c1512';
+      const basaltMid = '#302620';
+      const basaltLit = '#4a3c34';
+      const ashEdge = '#66544a';
+      const emberRim = '#7a2410';
+      const deepMagma = '#8c1705';
+      const burntOrange = '#d9450c';
+      const hotPocket = '#ffba3b';
+      const tree = directionalFissureTree(seed, w, h, p.cracks ?? 14);
 
-      // 1. Crisp jagged carbonized outer rim polygon (NO soft radial gradient blur!)
-      ctx.fillStyle = carbon;
-      ctx.beginPath();
-      tree.outerHull.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
-      ctx.closePath();
-      ctx.fill();
-
-      // 2. Stepped-depth broken basalt slabs along both flanks of the fissure
-      const plateCount = p.plates ?? 24;
-      for (let i = 0; i < plateCount; i++) {
-        const u = 0.1 + (i / (plateCount - 1)) * 0.8;
-        const side = i % 2 === 0 ? -1 : 1;
-        const spineIdx = Math.min(tree.spine.length - 1, Math.floor(u * (tree.spine.length - 1)));
-        const [sx, sy] = tree.spine[spineIdx];
-        const env = Math.sin(u * Math.PI);
-        const offset = (14 + rnd() * 34) * (0.45 + 0.55 * env);
-        const px = sx + (rnd() - 0.5) * 18;
-        const py = sy + side * offset;
-        const rx = 18 + rnd() * 28;
-        const ry = (10 + rnd() * 18) * (0.5 + 0.5 * env);
-        const verts = 5 + Math.floor(rnd() * 3);
-        const poly = [];
-        for (let v = 0; v < verts; v++) {
-          const a = (v / verts) * TAU + (rnd() - 0.5) * 0.45;
-          const r = 0.72 + rnd() * 0.35;
-          poly.push([px + Math.cos(a) * rx * r, py + Math.sin(a) * ry * r]);
+      // 1. Irregular charred soot & ash bed (GROUND_MARK_CORE #2b231a + dark soot #110907, ragged fBM edge)
+      const img = ctx.createImageData(w, h);
+      const d = img.data;
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const u = x / w;
+          const dx = (u - 0.5) * 2.16;
+          const env = Math.max(0, 1 - dx * dx);
+          if (env <= 0.001) continue;
+          const n = fbm2(x * 0.038, y * 0.055, seed + 3);
+          const halfH = h * (0.42 * Math.pow(env, 0.58)) * (0.72 + 0.58 * n);
+          const dy = Math.abs(y - cy + (n - 0.5) * 16 * env);
+          if (dy < halfH) {
+            const edge = (1 - dy / halfH) * Math.min(1, env * 4.5);
+            const grain = fbm2(x * 0.14, y * 0.14, seed + 19);
+            const alpha = Math.min(1, Math.max(0, (edge * 2.6 - 0.12) * (0.75 + 0.4 * grain)));
+            if (alpha > 0.06) {
+              const i = (y * w + x) * 4;
+              const t = Math.min(1, edge * 1.4);
+              // Soot outer rim -> #2b231a neutral dark ground mark core
+              d[i] = Math.round(17 + t * 26 + (grain - 0.5) * 10);
+              d[i + 1] = Math.round(9 + t * 24 + (grain - 0.5) * 8);
+              d[i + 2] = Math.round(7 + t * 18 + (grain - 0.5) * 6);
+              d[i + 3] = Math.round(alpha * 242);
+            }
+          }
         }
-        // Lower stepped shadow bevel
-        ctx.fillStyle = '#090404';
-        ctx.beginPath();
-        poly.forEach(([x, y], k) => k ? ctx.lineTo(x + 2, y + 3) : ctx.moveTo(x + 2, y + 3));
-        ctx.closePath(); ctx.fill();
-        // Top carbonized basalt face
-        ctx.fillStyle = i % 3 === 0 ? basalt : mix(carbon, basalt, 0.65);
-        ctx.beginPath();
-        poly.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
-        ctx.closePath(); ctx.fill();
-        // Crisp contrasting fracture lip highlight facing the molten trench
-        ctx.strokeStyle = i % 2 === 0 ? ashRim : rgba(pal.main, 0.72);
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.moveTo(poly[0][0], poly[0][1]);
-        ctx.lineTo(poly[1][0], poly[1][1]);
-        ctx.lineTo(poly[2][0], poly[2][1]);
-        ctx.stroke();
       }
+      ctx.putImageData(img, 0, 0);
 
-      // 3. Recessed dark trench lip (stepped depth)
-      ctx.fillStyle = '#0a0403';
+      // 2. Deeply recessed internal magma chasm (drawn BEFORE overhanging stone slabs so rock physically frames it)
+      ctx.save();
       ctx.beginPath();
       tree.trenchUpper.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
       for (let i = tree.trenchLower.length - 1; i >= 0; i--) ctx.lineTo(tree.trenchLower[i][0], tree.trenchLower[i][1]);
       ctx.closePath();
+      ctx.fillStyle = '#0c0504';
       ctx.fill();
-
-      // 4. Molten crimson -> orange -> incandescent yellow-white fissure fill inside the trench
-      ctx.save();
       ctx.clip();
-      const lg = ctx.createLinearGradient(0, cy - 28, 0, cy + 28);
-      lg.addColorStop(0, '#8a1204');
-      lg.addColorStop(0.28, pal.main);
-      lg.addColorStop(0.5, gold);
-      lg.addColorStop(0.72, pal.main);
-      lg.addColorStop(1, '#8a1204');
+
+      // Recessed molten magma gradient inside the cavity (deep crimson walls -> burnt orange -> broken incandescent pockets)
+      const lg = ctx.createLinearGradient(0, cy - 26, 0, cy + 26);
+      lg.addColorStop(0.0, '#2a0703');
+      lg.addColorStop(0.18, deepMagma);
+      lg.addColorStop(0.42, burntOrange);
+      lg.addColorStop(0.50, '#ff8e24');
+      lg.addColorStop(0.58, burntOrange);
+      lg.addColorStop(0.82, deepMagma);
+      lg.addColorStop(1.0, '#2a0703');
       ctx.fillStyle = lg;
       ctx.fillRect(0, 0, w, h);
+
+      // Cooling dark crust bridges floating over the magma channel so it never reads as a uniform neon stripe
+      for (let i = 0; i < 16; i++) {
+        const u = 0.1 + (i / 15) * 0.8;
+        const si = Math.min(tree.spine.length - 1, Math.floor(u * (tree.spine.length - 1)));
+        const [sx, sy] = tree.spine[si];
+        const bx = sx + (rnd() - 0.5) * 20;
+        const by = sy + (rnd() - 0.5) * 10;
+        const rx = 8 + rnd() * 14;
+        const ry = 3 + rnd() * 6;
+        ctx.fillStyle = i % 2 === 0 ? basaltDark : '#290d06';
+        ctx.beginPath();
+        for (let v = 0; v < 5; v++) {
+          const a = (v / 5) * TAU + (rnd() - 0.5) * 0.5;
+          const vx = bx + Math.cos(a) * rx * (0.7 + rnd() * 0.4);
+          const vy = by + Math.sin(a) * ry * (0.7 + rnd() * 0.4);
+          v === 0 ? ctx.moveTo(vx, vy) : ctx.lineTo(vx, vy);
+        }
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Tiny localized focal magma pockets along the deepest spine (NOT a solid white neon line)
+      for (let i = 1; i < tree.spine.length - 1; i += 2) {
+        const [sx, sy] = tree.spine[i];
+        const [nx, ny] = tree.spine[Math.min(tree.spine.length - 1, i + 1)];
+        const mx = (sx + nx) * 0.5;
+        const my = (sy + ny) * 0.5;
+        ctx.strokeStyle = hotPocket;
+        ctx.lineWidth = 2.6 + rnd() * 1.4;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(mx, my);
+        ctx.stroke();
+        if (i % 4 === 1) {
+          ctx.strokeStyle = '#fff5d1';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(sx + (mx - sx) * 0.2, sy + (my - sy) * 0.2);
+          ctx.lineTo(sx + (mx - sx) * 0.8, sy + (my - sy) * 0.8);
+          ctx.stroke();
+        }
+      }
       ctx.restore();
 
-      // 5. Sharp carbonized secondary crack trenches & molten micro-fissures
+      // 3. Heavy multi-bevel physical basalt plates heaved up along both flanks (overlapping trench rim for real stone depth)
+      const plateCount = p.plates ?? 28;
+      for (let i = 0; i < plateCount; i++) {
+        const u = 0.08 + (i / (plateCount - 1)) * 0.84;
+        const side = i % 2 === 0 ? -1 : 1;
+        const si = Math.min(tree.spine.length - 1, Math.floor(u * (tree.spine.length - 1)));
+        const [sx, sy] = tree.spine[si];
+        const env = Math.sin(u * Math.PI);
+        const offset = (13 + rnd() * 34) * (0.42 + 0.58 * env);
+        const px = sx + (rnd() - 0.5) * 18;
+        const py = sy + side * offset;
+        const rx = 16 + rnd() * 26;
+        const ry = (9 + rnd() * 16) * (0.48 + 0.52 * env);
+        const verts = 5 + Math.floor(rnd() * 3);
+        const poly = [];
+        for (let v = 0; v < verts; v++) {
+          const a = (v / verts) * TAU + (rnd() - 0.5) * 0.42;
+          const r = 0.68 + rnd() * 0.36;
+          poly.push([px + Math.cos(a) * rx * r, py + Math.sin(a) * ry * r]);
+        }
+        // Ambient occlusion drop shadow under heaved stone plate
+        ctx.fillStyle = '#070303';
+        ctx.beginPath();
+        poly.forEach(([x, y], k) => k ? ctx.lineTo(x + 3, y + 4) : ctx.moveTo(x + 3, y + 4));
+        ctx.closePath();
+        ctx.fill();
+
+        // Dark vertical stone wall thickness
+        ctx.fillStyle = basaltDark;
+        ctx.beginPath();
+        poly.forEach(([x, y], k) => k ? ctx.lineTo(x + 1, y + 2) : ctx.moveTo(x + 1, y + 2));
+        ctx.closePath();
+        ctx.fill();
+
+        // Chiseled top basalt face
+        ctx.fillStyle = i % 3 === 0 ? basaltMid : mix(coreMark, basaltDark, 0.55);
+        ctx.beginPath();
+        poly.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+        ctx.closePath();
+        ctx.fill();
+
+        // Secondary lit facet plane (chiseled rock bevel)
+        ctx.fillStyle = i % 2 === 0 ? basaltLit : basaltMid;
+        ctx.beginPath();
+        ctx.moveTo(px - rx * 0.12, py - ry * 0.15);
+        ctx.lineTo(poly[0][0], poly[0][1]);
+        ctx.lineTo(poly[1][0], poly[1][1]);
+        ctx.lineTo(poly[2][0], poly[2][1]);
+        ctx.closePath();
+        ctx.fill();
+
+        // Subtle heat-reflected underside edge facing the magma trench + dry stone top bevel
+        ctx.strokeStyle = offset < 22 ? rgba(emberRim, 0.85) : ashEdge;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(poly[0][0], poly[0][1]);
+        ctx.lineTo(poly[1][0], poly[1][1]);
+        ctx.stroke();
+      }
+
+      // 4. Secondary recessed stress fractures in the surrounding rock (deep dark crack first, faint internal magma ember inside)
       ctx.lineCap = 'butt';
       ctx.lineJoin = 'miter';
       for (const b of tree.branches) {
-        ctx.strokeStyle = '#0a0403';
-        ctx.lineWidth = 5.5 * b.w;
+        ctx.strokeStyle = soot;
+        ctx.lineWidth = 5.2 * b.w;
         ctx.beginPath();
         b.pts.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
         ctx.stroke();
-        ctx.strokeStyle = pal.main;
+
+        // Internal magma only in the inner 65% closest to the main trench (tapers to cold dark stone fracture at tips)
+        const hotLen = Math.max(2, Math.floor(b.pts.length * 0.65));
+        ctx.strokeStyle = deepMagma;
         ctx.lineWidth = 2.4 * b.w;
-        ctx.stroke();
-        ctx.strokeStyle = gold;
-        ctx.lineWidth = 1.1 * b.w;
-        ctx.stroke();
-      }
-
-      // 6. Crisp white-hot core split along the main spine
-      ctx.strokeStyle = pal.core;
-      ctx.lineWidth = 4.2;
-      ctx.beginPath();
-      tree.spine.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
-      ctx.stroke();
-    },
-
-    // Aligned emissive magma veins for directional-lava-fissure (additive, crisp contrast, zero blurry halo).
-    'directional-lava-fissure-glow'(ctx, w, h, p, rnd, pal) {
-      const gold = pal.accent ?? '#ffd447';
-      const tree = directionalFissureTree(p.seed ?? 71, w, h, p.cracks ?? 14);
-      ctx.lineCap = 'butt';
-      ctx.lineJoin = 'miter';
-      // Crisp molten core ribbon along main fissure spine
-      ctx.strokeStyle = pal.main;
-      ctx.lineWidth = 14;
-      ctx.beginPath();
-      tree.spine.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
-      ctx.stroke();
-
-      ctx.strokeStyle = gold;
-      ctx.lineWidth = 7.5;
-      ctx.stroke();
-
-      ctx.strokeStyle = pal.core;
-      ctx.lineWidth = 3.2;
-      ctx.stroke();
-
-      // Crisp emissive secondary fracture veins
-      for (const b of tree.branches) {
-        ctx.strokeStyle = pal.main;
-        ctx.lineWidth = 4.2 * b.w;
         ctx.beginPath();
-        b.pts.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+        for (let k = 0; k < hotLen; k++) {
+          const [x, y] = b.pts[k];
+          k === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+        }
         ctx.stroke();
 
-        ctx.strokeStyle = pal.core;
-        ctx.lineWidth = 1.6 * b.w;
+        ctx.strokeStyle = burntOrange;
+        ctx.lineWidth = 1.1 * b.w;
+        ctx.beginPath();
+        for (let k = 0; k < Math.max(2, hotLen - 1); k++) {
+          const [x, y] = b.pts[k];
+          k === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+        }
         ctx.stroke();
       }
     },
 
-    // Phase 1 Telegraph: Directional ground scorch trail pointing along +X toward the target (NO circular seal!).
+    // Aligned recessed magma glow for directional-lava-fissure (subtle deep crimson/orange internal glow, tiny focal pockets).
+    'directional-lava-fissure-glow'(ctx, w, h, p, rnd, pal) {
+      const tree = directionalFissureTree(p.seed ?? 71, w, h, p.cracks ?? 14);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'miter';
+      // Deep internal ember red radiation inside the trench cavity (restrained alpha, no neon stripe)
+      ctx.strokeStyle = rgba('#9e1b06', 0.72);
+      ctx.lineWidth = 11;
+      ctx.beginPath();
+      tree.spine.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+      ctx.stroke();
+
+      ctx.strokeStyle = rgba('#e04b0e', 0.85);
+      ctx.lineWidth = 4.6;
+      ctx.stroke();
+
+      // Intermittent hot molten pockets along the deepest fissure seams
+      for (let i = 1; i < tree.spine.length - 1; i += 2) {
+        const [x0, y0] = tree.spine[i];
+        const [x1, y1] = tree.spine[i + 1];
+        ctx.strokeStyle = rgba('#ffb838', 0.9);
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x0 + (x1 - x0) * 0.55, y0 + (y1 - y0) * 0.55);
+        ctx.stroke();
+      }
+
+      // Faint smoldering roots of secondary cracks (fade out into dark stone)
+      for (const b of tree.branches) {
+        const hotLen = Math.max(2, Math.floor(b.pts.length * 0.55));
+        ctx.strokeStyle = rgba('#b82808', 0.65);
+        ctx.lineWidth = 2.6 * b.w;
+        ctx.beginPath();
+        for (let k = 0; k < hotLen; k++) {
+          const [x, y] = b.pts[k];
+          k === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+    },
+
+    // Phase 1 Telegraph: Directional charred soot/ash scorch scar pointing along +X (GROUND_MARK_CORE #2b231a + recessed burnt-ember cracks, NO circular seal, NO neon chevrons).
     'directional-scorch-trail'(ctx, w, h, p, rnd, pal) {
       const cy = h / 2;
-      const gold = pal.accent ?? '#ffd447';
-      const carbon = pal.scorch ?? '#140c0a';
+      const seed = p.seed ?? 37;
+      // 1. Ragged fBM-sculpted charred soot & scorched-earth directional wake
+      const img = ctx.createImageData(w, h);
+      const d = img.data;
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const u = x / w;
+          if (u < 0.03 || u > 0.97) continue;
+          const env = Math.sin(((u - 0.03) / 0.94) * Math.PI * 0.92) * (1 - 0.28 * u);
+          const n = fbm2(x * 0.045, y * 0.075, seed);
+          const fine = fbm2(x * 0.16, y * 0.16, seed + 13);
+          const halfH = h * (0.06 + 0.30 * env) * (0.62 + 0.68 * n);
+          const dy = Math.abs(y - cy + (n - 0.5) * 14);
+          if (dy < halfH) {
+            const edge = 1 - dy / halfH;
+            const alpha = Math.min(1, Math.max(0, (edge * 2.4 - 0.15) * (0.68 + 0.45 * fine)));
+            if (alpha > 0.06) {
+              const i = (y * w + x) * 4;
+              // Neutral dark #2b231a core -> deep charred soot #120907 edges
+              const coreMix = Math.min(1, edge * 1.5);
+              d[i] = Math.round(18 + coreMix * 25 + (fine - 0.5) * 10);
+              d[i + 1] = Math.round(9 + coreMix * 26 + (fine - 0.5) * 8);
+              d[i + 2] = Math.round(7 + coreMix * 19 + (fine - 0.5) * 6);
+              d[i + 3] = Math.round(alpha * 228);
+            }
+          }
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+
+      // 2. Chipped charred stone gravel & soot streaks dragged along +X
+      for (let i = 0; i < 22; i++) {
+        const u = 0.08 + rnd() * 0.82;
+        const x = w * u;
+        const y = cy + (rnd() - 0.5) * h * 0.38 * Math.sin(u * Math.PI);
+        const rx = 3 + rnd() * 7;
+        const ry = 2 + rnd() * 4;
+        ctx.fillStyle = i % 2 === 0 ? '#120a08' : '#332822';
+        ctx.beginPath();
+        ctx.moveTo(x - rx, y);
+        ctx.lineTo(x, y - ry);
+        ctx.lineTo(x + rx, y + (rnd() - 0.5) * 2);
+        ctx.lineTo(x, y + ry);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // 3. Recessed smoldering ember cracks (GROUND_RESIDUE_RIM #7a2410 -> deep burnt orange, tiny focal glints)
       ctx.lineCap = 'butt';
       ctx.lineJoin = 'miter';
-
-      // Hard-edged directional carbonized scorch lane (tapered arrow-wake silhouette)
-      const topPts = [], botPts = [];
-      const steps = 16;
-      for (let i = 0; i <= steps; i++) {
-        const u = i / steps;
-        const x = w * (0.04 + u * 0.92);
-        const spread = h * (0.08 + 0.32 * Math.sin(u * Math.PI * 0.85)) * (1 - 0.35 * u);
-        topPts.push([x, cy - spread + (rnd() - 0.5) * 14]);
-        botPts.push([x, cy + spread + (rnd() - 0.5) * 14]);
+      const spine = [];
+      for (let i = 0; i <= 16; i++) {
+        const u = i / 16;
+        const x = w * (0.06 + u * 0.88);
+        const y = cy + (i === 0 || i === 16 ? 0 : (rnd() - 0.5) * 14);
+        spine.push([x, y]);
       }
-      ctx.fillStyle = carbon;
+      // Dark crack trench
+      ctx.strokeStyle = '#0c0605';
+      ctx.lineWidth = 5.4;
       ctx.beginPath();
-      topPts.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
-      for (let i = botPts.length - 1; i >= 0; i--) ctx.lineTo(botPts[i][0], botPts[i][1]);
-      ctx.closePath();
-      ctx.fill();
+      spine.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+      ctx.stroke();
 
-      // Sharp directional scorch chevron ribs & thermal skid marks pointing toward +X
-      for (let i = 0; i < 9; i++) {
-        const u = 0.08 + (i / 8) * 0.82;
-        const cx = w * u;
-        const span = h * (0.14 + 0.24 * Math.sin(u * Math.PI));
-        ctx.strokeStyle = i % 2 === 0 ? pal.main : gold;
-        ctx.lineWidth = 2.6 + (1 - u) * 1.4;
+      // Deep ember residue inside crack
+      ctx.strokeStyle = '#7a2410';
+      ctx.lineWidth = 2.8;
+      ctx.stroke();
+
+      // Broken smoldering burnt-orange pockets
+      for (let i = 1; i < spine.length - 2; i += 2) {
+        ctx.strokeStyle = '#d9450c';
+        ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.moveTo(cx - 24, cy - span);
-        ctx.lineTo(cx + 18, cy);
-        ctx.lineTo(cx - 24, cy + span);
+        ctx.moveTo(spine[i][0], spine[i][1]);
+        ctx.lineTo(spine[i + 1][0], spine[i + 1][1]);
+        ctx.stroke();
+        if (i % 4 === 1) {
+          ctx.strokeStyle = '#ffb838';
+          ctx.lineWidth = 0.9;
+          ctx.stroke();
+        }
+      }
+
+      // Short jagged lateral scorch cracks (dark stone + faint ember root)
+      for (let i = 2; i < spine.length - 2; i += 2) {
+        const side = i % 4 === 0 ? -1 : 1;
+        const [sx, sy] = spine[i];
+        const ex = sx - 12 - rnd() * 14;
+        const ey = sy + side * (12 + rnd() * 20);
+        ctx.strokeStyle = '#120806';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo((sx + ex) * 0.5 + (rnd() - 0.5) * 5, (sy + ey) * 0.5);
+        ctx.lineTo(ex, ey);
+        ctx.stroke();
+        ctx.strokeStyle = rgba('#9e2408', 0.78);
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo((sx + ex) * 0.5, (sy + ey) * 0.5);
         ctx.stroke();
       }
-
-      // Crisp incandescent center scorch crack running down the lane
-      ctx.strokeStyle = pal.main;
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      for (let i = 0; i <= 14; i++) {
-        const u = i / 14;
-        const x = w * (0.06 + u * 0.88);
-        const y = cy + (i === 0 || i === 14 ? 0 : (rnd() - 0.5) * 14);
-        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
-      }
-      ctx.stroke();
-      ctx.strokeStyle = pal.core;
-      ctx.lineWidth = 2.2;
-      ctx.stroke();
     },
 
-    // Phase 1 & 2: Superheated white-hot weapon blade glow with sharp edge plasma & backward barbs.
+    // Phase 1 & 2: Superheated blade with dark carbon-soot framing, jagged turbulent flame tongues, deep ember-red/burnt-orange sheath, and razor-thin white-yellow core.
     'superheated-blade'(ctx, w, h, p, rnd, pal) {
       const cy = h / 2;
-      const gold = pal.accent ?? '#ffd447';
-      // Outer red-orange plasma sheath (crisp blade silhouette)
-      ctx.fillStyle = pal.main;
-      ctx.beginPath();
-      ctx.moveTo(w * 0.96, cy);
-      ctx.lineTo(w * 0.72, cy - h * 0.34);
-      ctx.lineTo(w * 0.16, cy - h * 0.22);
-      ctx.lineTo(w * 0.04, cy - h * 0.38);
-      ctx.lineTo(w * 0.12, cy);
-      ctx.lineTo(w * 0.04, cy + h * 0.38);
-      ctx.lineTo(w * 0.16, cy + h * 0.22);
-      ctx.lineTo(w * 0.72, cy + h * 0.34);
-      ctx.closePath();
-      ctx.fill();
+      const seed = p.seed ?? 53;
+      const img = ctx.createImageData(w, h);
+      const d = img.data;
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const u = x / w;
+          if (u < 0.03 || u > 0.98) continue;
+          // Forged blade profile: widens from hilt (u=0.08), swells at mid-blade, tapers sharply to tip (u=0.96)
+          const tipTaper = u > 0.72 ? Math.max(0, (0.97 - u) / 0.25) : Math.min(1, (u - 0.04) / 0.14);
+          // Turbulent jagged flame tongues streaming backward (-X) off the blade edges
+          const turb = fbm2(x * 0.045 + u * 2.4, y * 0.09, seed);
+          const licks = fbm2(x * 0.11, y * 0.15, seed + 29);
+          const dy = Math.abs(y - cy + (turb - 0.5) * h * 0.10 * (1 - u * 0.5));
+          const maxHalf = h * (0.10 + 0.30 * tipTaper) * (0.62 + 0.74 * turb);
+          if (dy > maxHalf) continue;
+          const norm = dy / Math.max(1, maxHalf);
+          // Heat field: 1.0 at razor center spine, 0.0 at torn outer flame tongue
+          const heat = Math.max(0, (1 - norm) * (0.82 + 0.36 * licks) * (0.65 + 0.35 * tipTaper));
+          if (heat < 0.06) continue;
 
-      // Yellow-gold superheated bevel
-      ctx.fillStyle = gold;
-      ctx.beginPath();
-      ctx.moveTo(w * 0.94, cy);
-      ctx.lineTo(w * 0.74, cy - h * 0.21);
-      ctx.lineTo(w * 0.14, cy - h * 0.13);
-      ctx.lineTo(w * 0.08, cy);
-      ctx.lineTo(w * 0.14, cy + h * 0.13);
-      ctx.lineTo(w * 0.74, cy + h * 0.21);
-      ctx.closePath();
-      ctx.fill();
+          let r, g, b, a;
+          if (heat > 0.78) {
+            // Tiny incandescent white-yellow focal core spine
+            const t = (heat - 0.78) / 0.22;
+            r = 255; g = Math.round(228 + t * 27); b = Math.round(145 + t * 105); a = 255;
+          } else if (heat > 0.52) {
+            // Burnt orange -> golden ember bevel
+            const t = (heat - 0.52) / 0.26;
+            r = Math.round(224 + t * 31); g = Math.round(78 + t * 142); b = Math.round(14 + t * 110); a = 248;
+          } else if (heat > 0.24) {
+            // Deep ember red turbulent flame tongues
+            const t = (heat - 0.24) / 0.28;
+            r = Math.round(115 + t * 109); g = Math.round(18 + t * 60); b = Math.round(6 + t * 8); a = Math.round(185 + t * 60);
+          } else {
+            // Dark carbonized soot framing around outer flame tongues
+            const t = (heat - 0.06) / 0.18;
+            r = Math.round(22 + t * 72); g = Math.round(9 + t * 10); b = Math.round(7 + t * 3); a = Math.round(t * 175);
+          }
+          const idx = (y * w + x) * 4;
+          d[idx] = r; d[idx + 1] = g; d[idx + 2] = b; d[idx + 3] = a;
+        }
+      }
+      ctx.putImageData(img, 0, 0);
 
-      // White-hot incandescent blade core
-      ctx.fillStyle = pal.core;
-      ctx.beginPath();
-      ctx.moveTo(w * 0.92, cy);
-      ctx.lineTo(w * 0.76, cy - h * 0.10);
-      ctx.lineTo(w * 0.16, cy - h * 0.06);
-      ctx.lineTo(w * 0.10, cy);
-      ctx.lineTo(w * 0.16, cy + h * 0.06);
-      ctx.lineTo(w * 0.76, cy + h * 0.10);
-      ctx.closePath();
-      ctx.fill();
+      // High-contrast crisp forge sparks detached around the blade edges
+      for (let i = 0; i < 14; i++) {
+        const sx = w * (0.12 + rnd() * 0.76);
+        const sy = cy + (rnd() - 0.5) * h * 0.76;
+        const sr = 1.2 + rnd() * 2.2;
+        ctx.fillStyle = i % 3 === 0 ? '#fff6d1' : '#ff731c';
+        ctx.beginPath();
+        ctx.moveTo(sx + sr * 2.2, sy);
+        ctx.lineTo(sx, sy - sr * 0.7);
+        ctx.lineTo(sx - sr * 1.4, sy);
+        ctx.lineTo(sx, sy + sr * 0.7);
+        ctx.closePath();
+        ctx.fill();
+      }
     },
 
-    // Phase 1 Target Lock-On: Directional thermal pinning barb aligned to the attack vector (replaces ground circle).
+    // Phase 1 Target Lock-On: Directional thermal pinning barb with dark soot rim, deep ember-red body, tiny hot tip.
     'directional-pin-barb'(ctx, w, h, p, rnd, pal) {
       const cy = h / 2;
-      const gold = pal.accent ?? '#ffd447';
-      ctx.fillStyle = pal.main;
+      // Dark carbonized soot outer framing
+      ctx.fillStyle = '#1a0a07';
       ctx.beginPath();
-      ctx.moveTo(w * 0.95, cy);
-      ctx.lineTo(w * 0.18, cy - h * 0.42);
-      ctx.lineTo(w * 0.38, cy);
-      ctx.lineTo(w * 0.18, cy + h * 0.42);
+      ctx.moveTo(w * 0.97, cy);
+      ctx.lineTo(w * 0.14, cy - h * 0.44);
+      ctx.lineTo(w * 0.34, cy);
+      ctx.lineTo(w * 0.14, cy + h * 0.44);
       ctx.closePath();
       ctx.fill();
 
-      ctx.fillStyle = gold;
+      // Deep ember-red jagged barb
+      ctx.fillStyle = '#a81e07';
       ctx.beginPath();
-      ctx.moveTo(w * 0.92, cy);
-      ctx.lineTo(w * 0.30, cy - h * 0.24);
-      ctx.lineTo(w * 0.46, cy);
-      ctx.lineTo(w * 0.30, cy + h * 0.24);
+      ctx.moveTo(w * 0.94, cy);
+      ctx.lineTo(w * 0.22, cy - h * 0.36);
+      ctx.lineTo(w * 0.40, cy);
+      ctx.lineTo(w * 0.22, cy + h * 0.36);
       ctx.closePath();
       ctx.fill();
 
-      ctx.fillStyle = pal.core;
+      // Burnt orange inner bevel
+      ctx.fillStyle = '#eb5814';
       ctx.beginPath();
-      ctx.moveTo(w * 0.88, cy);
-      ctx.lineTo(w * 0.42, cy - h * 0.09);
-      ctx.lineTo(w * 0.54, cy);
-      ctx.lineTo(w * 0.42, cy + h * 0.09);
+      ctx.moveTo(w * 0.90, cy);
+      ctx.lineTo(w * 0.36, cy - h * 0.20);
+      ctx.lineTo(w * 0.50, cy);
+      ctx.lineTo(w * 0.36, cy + h * 0.20);
+      ctx.closePath();
+      ctx.fill();
+
+      // Tiny white-yellow focal core tip
+      ctx.fillStyle = '#fff3c4';
+      ctx.beginPath();
+      ctx.moveTo(w * 0.87, cy);
+      ctx.lineTo(w * 0.56, cy - h * 0.07);
+      ctx.lineTo(w * 0.64, cy);
+      ctx.lineTo(w * 0.56, cy + h * 0.07);
       ctx.closePath();
       ctx.fill();
     },
 
-    // Phase 2 Dash/Slash: Brilliant plasma mesh ribbon texture (white-yellow core, fiery red-orange edges).
+    // Phase 2 Dash/Slash: Organic turbulent plasma mesh ribbon (jagged flame tongues, dark carbon-crimson outer edge, deep burnt-orange body, thin white-yellow focal filament).
     'plasma-ribbon'(ctx, w, h, p, rnd, pal) {
-      const gold = pal.accent ?? '#ffd447';
-      const crimson = '#c91b06';
-      // Horizontal envelope mask via offscreen-style vertical bands + longitudinal plasma striations
-      const vg = ctx.createLinearGradient(0, 0, 0, h);
-      vg.addColorStop(0.0, rgba(crimson, 0));
-      vg.addColorStop(0.10, rgba(crimson, 0.92));
-      vg.addColorStop(0.24, rgba(pal.main, 1));
-      vg.addColorStop(0.38, rgba(gold, 1));
-      vg.addColorStop(0.50, rgba(pal.core, 1));
-      vg.addColorStop(0.62, rgba(gold, 1));
-      vg.addColorStop(0.76, rgba(pal.main, 1));
-      vg.addColorStop(0.90, rgba(crimson, 0.92));
-      vg.addColorStop(1.0, rgba(crimson, 0));
-      ctx.fillStyle = vg;
-      ctx.fillRect(0, 0, w, h);
+      const seed = p.seed ?? 89;
+      const cy = h / 2;
+      const img = ctx.createImageData(w, h);
+      const d = img.data;
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const u = x / w;
+          // Longitudinal taper: ragged flame tail on left (u->0), razor tip on right (u->1)
+          const tailEnv = Math.min(1, Math.pow(u / 0.28, 0.85));
+          const tipEnv = Math.min(1, Math.pow((1 - u) / 0.14, 0.7));
+          const lenEnv = Math.min(tailEnv, tipEnv);
+          if (lenEnv < 0.02) continue;
 
-      // Sharp longitudinal plasma shear streaks for ultra-high-speed motion read
-      for (let i = 0; i < 18; i++) {
-        const y = h * (0.14 + rnd() * 0.72);
-        const x0 = rnd() * w * 0.35;
-        const len = w * (0.28 + rnd() * 0.58);
-        const hot = Math.abs(y - h * 0.5) < h * 0.22;
-        ctx.strokeStyle = hot ? pal.core : gold;
-        ctx.lineWidth = hot ? 2.4 : 1.5;
+          // Multi-octave turbulent shear along flow direction (+X)
+          const n1 = fbm2(x * 0.024, y * 0.075, seed);
+          const n2 = fbm2(x * 0.068, y * 0.14, seed + 31);
+          const warpY = (n1 - 0.5) * h * 0.22;
+          const dy = Math.abs((y - cy) + warpY);
+          const halfH = h * (0.24 + 0.26 * n1) * (0.45 + 0.55 * lenEnv);
+          if (dy >= halfH) continue;
+
+          const radial = 1 - dy / halfH;
+          // Carve jagged flame tongues into outer rim with high-frequency turbulence
+          const energy = radial * (0.68 + 0.58 * n2) * lenEnv;
+          if (energy < 0.08) continue;
+
+          let r, g, b, a;
+          if (energy > 0.76) {
+            // Narrow incandescent white-yellow core filament (~14% thickness)
+            const t = Math.min(1, (energy - 0.76) / 0.24);
+            r = 255; g = Math.round(218 + t * 37); b = Math.round(118 + t * 128); a = 255;
+          } else if (energy > 0.46) {
+            // Burnt orange turbulent plasma body
+            const t = (energy - 0.46) / 0.30;
+            r = Math.round(212 + t * 43); g = Math.round(64 + t * 145); b = Math.round(10 + t * 96); a = 244;
+          } else if (energy > 0.20) {
+            // Deep ember-red jagged flame tongues
+            const t = (energy - 0.20) / 0.26;
+            r = Math.round(108 + t * 104); g = Math.round(16 + t * 48); b = Math.round(5 + t * 5); a = Math.round(165 + t * 76);
+          } else {
+            // Dark carbonized soot/crimson singed outer fringe
+            const t = (energy - 0.08) / 0.12;
+            r = Math.round(38 + t * 64); g = Math.round(8 + t * 8); b = Math.round(5 + t * 2); a = Math.round(t * 155);
+          }
+          const idx = (y * w + x) * 4;
+          d[idx] = r; d[idx + 1] = g; d[idx + 2] = b; d[idx + 3] = a;
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+
+      // Detached high-contrast ember sparks shearing off the turbulent edges
+      for (let i = 0; i < 20; i++) {
+        const sx = w * (0.12 + rnd() * 0.78);
+        const sy = h * (0.12 + rnd() * 0.76);
+        const len = 5 + rnd() * 14;
+        ctx.strokeStyle = i % 3 === 0 ? '#fff2be' : '#ff6b1a';
+        ctx.lineWidth = i % 3 === 0 ? 1.6 : 1.1;
         ctx.beginPath();
-        ctx.moveTo(x0, y);
-        ctx.lineTo(Math.min(w, x0 + len), y + (rnd() - 0.5) * 4);
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(Math.min(w - 2, sx + len), sy + (rnd() - 0.5) * 3);
         ctx.stroke();
       }
-
-      // Taper tail (left x->0) and razor tip (right x->w) cleanly
-      ctx.globalCompositeOperation = 'destination-in';
-      const hg = ctx.createLinearGradient(0, 0, w, 0);
-      hg.addColorStop(0.0, 'rgba(255,255,255,0)');
-      hg.addColorStop(0.12, 'rgba(255,255,255,0.65)');
-      hg.addColorStop(0.32, 'rgba(255,255,255,1)');
-      hg.addColorStop(0.88, 'rgba(255,255,255,1)');
-      hg.addColorStop(1.0, 'rgba(255,255,255,0)');
-      ctx.fillStyle = hg;
-      ctx.fillRect(0, 0, w, h);
-      ctx.globalCompositeOperation = 'source-over';
     },
 
-    // Phase 2 Dash/Slash: Razor-sharp fire slash wake streak.
+    // Phase 2 Dash/Slash: Razor-sharp fire slash wake streak with deep ember-red edges and tiny hot core.
     'fire-dash-streak'(ctx, w, h, p, rnd, pal) {
       const cy = h / 2;
-      const gold = pal.accent ?? '#ffd447';
-      ctx.fillStyle = pal.main;
+      ctx.fillStyle = '#991a06';
       ctx.beginPath();
       ctx.moveTo(w * 0.02, cy);
-      ctx.lineTo(w * 0.76, cy - h * 0.38);
+      ctx.lineTo(w * 0.72, cy - h * 0.36);
       ctx.lineTo(w * 0.98, cy);
-      ctx.lineTo(w * 0.76, cy + h * 0.38);
+      ctx.lineTo(w * 0.72, cy + h * 0.36);
       ctx.closePath();
       ctx.fill();
 
-      ctx.fillStyle = gold;
+      ctx.fillStyle = '#e85312';
       ctx.beginPath();
-      ctx.moveTo(w * 0.08, cy);
-      ctx.lineTo(w * 0.78, cy - h * 0.22);
-      ctx.lineTo(w * 0.95, cy);
-      ctx.lineTo(w * 0.78, cy + h * 0.22);
+      ctx.moveTo(w * 0.14, cy);
+      ctx.lineTo(w * 0.76, cy - h * 0.20);
+      ctx.lineTo(w * 0.94, cy);
+      ctx.lineTo(w * 0.76, cy + h * 0.20);
       ctx.closePath();
       ctx.fill();
 
-      ctx.fillStyle = pal.core;
+      ctx.fillStyle = '#fff2be';
       ctx.beginPath();
-      ctx.moveTo(w * 0.16, cy);
-      ctx.lineTo(w * 0.80, cy - h * 0.10);
-      ctx.lineTo(w * 0.93, cy);
-      ctx.lineTo(w * 0.80, cy + h * 0.10);
+      ctx.moveTo(w * 0.34, cy);
+      ctx.lineTo(w * 0.80, cy - h * 0.07);
+      ctx.lineTo(w * 0.91, cy);
+      ctx.lineTo(w * 0.80, cy + h * 0.07);
       ctx.closePath();
       ctx.fill();
     },
 
-    // Phase 3 Climax: Depth-layered erupting volcanic basalt rock slab with molten underside cracks.
+    // Phase 3 Climax: Heavy physical chiseled volcanic basalt monolith with rough stone grain and recessed internal magma glow (NOT neon lines).
     'volcanic-rock-slab'(ctx, w, h, p, rnd, pal) {
       const cx = w / 2;
-      const gold = pal.accent ?? '#ffd447';
-      const carbon = pal.scorch ?? '#140c0a';
-      const basalt = mix(pal.dark, '#4a3129', 0.45);
-      const rim = mix(pal.dark, '#7a5446', 0.58);
+      const seed = p.seed ?? 61;
+      const soot = '#0f0908';
+      const basaltDark = '#1c1512';
+      const basaltMid = '#2f2520';
+      const basaltLit = '#473a33';
+      const stoneRim = '#68564c';
 
       const pts = [
-        [cx - w * 0.06, h * 0.05],
-        [cx + w * 0.28, h * 0.24],
-        [cx + w * 0.42, h * 0.62],
-        [cx + w * 0.32, h * 0.94],
-        [cx - w * 0.34, h * 0.94],
-        [cx - w * 0.40, h * 0.56],
-        [cx - w * 0.24, h * 0.22],
+        [cx - w * 0.08, h * 0.05],
+        [cx + w * 0.26, h * 0.20],
+        [cx + w * 0.42, h * 0.58],
+        [cx + w * 0.33, h * 0.94],
+        [cx - w * 0.35, h * 0.94],
+        [cx - w * 0.41, h * 0.54],
+        [cx - w * 0.25, h * 0.19],
       ];
-      // Stepped-depth dark shadow back facet
-      ctx.fillStyle = carbon;
+
+      ctx.save();
       ctx.beginPath();
       pts.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
       ctx.closePath();
+      ctx.fillStyle = soot;
       ctx.fill();
+      ctx.clip();
 
-      // Left lit volcanic basalt facet
-      ctx.fillStyle = basalt;
+      // 4-plane chiseled physical rock shading
+      // Right shadowed cliff face
+      ctx.fillStyle = basaltDark;
       ctx.beginPath();
       ctx.moveTo(pts[0][0], pts[0][1]);
-      ctx.lineTo(cx + w * 0.02, h * 0.54);
+      ctx.lineTo(pts[1][0], pts[1][1]);
+      ctx.lineTo(pts[2][0], pts[2][1]);
+      ctx.lineTo(pts[3][0], pts[3][1]);
+      ctx.lineTo(cx + w * 0.03, h * 0.56);
+      ctx.closePath();
+      ctx.fill();
+
+      // Left mid-lit basalt slab face
+      ctx.fillStyle = basaltMid;
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      ctx.lineTo(cx + w * 0.03, h * 0.56);
       ctx.lineTo(pts[4][0], pts[4][1]);
       ctx.lineTo(pts[5][0], pts[5][1]);
       ctx.lineTo(pts[6][0], pts[6][1]);
       ctx.closePath();
       ctx.fill();
 
-      // Stepped mid-shelf facet
-      ctx.fillStyle = mix(carbon, basalt, 0.5);
+      // Upper-left chiseled bevel catching light
+      ctx.fillStyle = basaltLit;
       ctx.beginPath();
       ctx.moveTo(pts[0][0], pts[0][1]);
-      ctx.lineTo(pts[1][0], pts[1][1]);
-      ctx.lineTo(pts[2][0], pts[2][1]);
-      ctx.lineTo(cx + w * 0.02, h * 0.54);
+      ctx.lineTo(cx - w * 0.02, h * 0.34);
+      ctx.lineTo(pts[5][0], pts[5][1]);
+      ctx.lineTo(pts[6][0], pts[6][1]);
       ctx.closePath();
       ctx.fill();
 
-      // Crisp ash-rim highlight on upper fracture edge
-      ctx.strokeStyle = rim;
-      ctx.lineWidth = 2.0;
+      // Rough chipped stone surface grain speckles
+      for (let i = 0; i < 65; i++) {
+        const gx = rnd() * w;
+        const gy = rnd() * h;
+        const n = fbm2(gx * 0.15, gy * 0.15, seed);
+        ctx.fillStyle = n > 0.55 ? rgba(stoneRim, 0.28) : rgba('#080403', 0.35);
+        ctx.fillRect(gx, gy, 2 + rnd() * 4, 2 + rnd() * 3);
+      }
+
+      // Recessed internal magma glow rising from the fractured underside cavity (deep crimson -> burnt orange -> tiny focal root glint)
+      const rootGlow = ctx.createRadialGradient(cx - w * 0.05, h * 0.94, 2, cx - w * 0.05, h * 0.88, w * 0.42);
+      rootGlow.addColorStop(0.0, rgba('#d9450c', 0.85));
+      rootGlow.addColorStop(0.45, rgba('#7a1606', 0.58));
+      rootGlow.addColorStop(1.0, rgba('#7a1606', 0));
+      ctx.fillStyle = rootGlow;
+      ctx.fillRect(0, h * 0.45, w, h * 0.55);
+
+      // Deep dark stone fracture crevice with internal magma peeking inside
+      ctx.lineJoin = 'miter';
+      ctx.strokeStyle = '#090403';
+      ctx.lineWidth = 6.2;
+      ctx.beginPath();
+      ctx.moveTo(cx - w * 0.14, h * 0.94);
+      ctx.lineTo(cx + w * 0.03, h * 0.56);
+      ctx.lineTo(cx + w * 0.16, h * 0.40);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#9e1c07';
+      ctx.lineWidth = 3.0;
+      ctx.beginPath();
+      ctx.moveTo(cx - w * 0.14, h * 0.94);
+      ctx.lineTo(cx + w * 0.03, h * 0.56);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#ea5c14';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(cx - w * 0.14, h * 0.94);
+      ctx.lineTo(cx - w * 0.05, h * 0.74);
+      ctx.stroke();
+
+      // Dry stone chiseled ridge highlight
+      ctx.strokeStyle = stoneRim;
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
       ctx.moveTo(pts[6][0], pts[6][1]);
       ctx.lineTo(pts[0][0], pts[0][1]);
       ctx.lineTo(pts[1][0], pts[1][1]);
       ctx.stroke();
-
-      // Incandescent molten lava seams glowing up from the base fracture
-      ctx.lineJoin = 'miter';
-      ctx.strokeStyle = pal.main;
-      ctx.lineWidth = 5.5;
-      ctx.beginPath();
-      ctx.moveTo(cx - w * 0.14, h * 0.93);
-      ctx.lineTo(cx + w * 0.02, h * 0.54);
-      ctx.lineTo(cx + w * 0.18, h * 0.38);
-      ctx.stroke();
-      ctx.strokeStyle = gold;
-      ctx.lineWidth = 2.8;
-      ctx.stroke();
-      ctx.strokeStyle = pal.core;
-      ctx.lineWidth = 1.3;
-      ctx.stroke();
+      ctx.restore();
     },
 
-    // Phase 3 Climax: High-luma thermobaric detonation burst (peak luma > 100, highlight area > 18%).
+    // Phase 3 Climax: Turbulent organic thermobaric detonation with dark carbon/soot outer framing, jagged flame tongues, deep ember-red -> burnt-orange body, and tight white-yellow focal core.
     'thermobaric-burst'(ctx, w, h, p, rnd, pal) {
       const cx = w / 2, cy = h / 2, R = w * 0.48;
-      const gold = pal.accent ?? '#ffd447';
-      const bg = ctx.createRadialGradient(cx, cy, 0, cx, cy, R);
-      bg.addColorStop(0.0, rgba(pal.core, 1));
-      bg.addColorStop(0.32, rgba(pal.core, 0.98));
-      bg.addColorStop(0.56, rgba(gold, 0.88));
-      bg.addColorStop(0.78, rgba(pal.main, 0.56));
-      bg.addColorStop(1.0, rgba(pal.main, 0));
-      ctx.fillStyle = bg;
-      ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.fill();
+      const seed = p.seed ?? 107;
+      const img = ctx.createImageData(w, h);
+      const d = img.data;
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const dx = x - cx, dy = y - cy;
+          const dist = Math.hypot(dx, dy);
+          if (dist >= R) continue;
+          const ang = Math.atan2(dy, dx);
+          // Multi-frequency jagged angular flame tongues + 2D fBM turbulence (NO smooth circular radial blob!)
+          const tongue = 0.5 + 0.28 * Math.sin(ang * 7 + 0.6) + 0.18 * Math.cos(ang * 13 - 1.1) + 0.12 * Math.sin(ang * 21 + 2.3);
+          const n1 = fbm2(x * 0.022, y * 0.022, seed);
+          const n2 = fbm2(x * 0.062, y * 0.062, seed + 41);
+          const maxR = R * (0.42 + 0.34 * tongue + 0.34 * n1);
+          if (dist >= maxR) continue;
+          const radial = 1 - dist / maxR;
+          const heat = radial * (0.72 + 0.52 * n2);
+          if (heat < 0.06) continue;
 
-      // 14 crisp directional plasma spikes
-      for (let i = 0; i < 14; i++) {
-        const a = (i / 14) * TAU + (rnd() - 0.5) * 0.14;
-        const len = R * (i % 2 === 0 ? 1.0 : 0.76);
-        const half = i % 2 === 0 ? 0.11 : 0.07;
-        ctx.fillStyle = i % 3 === 0 ? pal.core : gold;
+          let r, g, b, a;
+          if (heat > 0.78) {
+            // Tight incandescent white-yellow focal core (~18% radius)
+            const t = Math.min(1, (heat - 0.78) / 0.22);
+            r = 255; g = Math.round(224 + t * 31); b = Math.round(135 + t * 115); a = 255;
+          } else if (heat > 0.48) {
+            // Burnt orange turbulent inner blast
+            const t = (heat - 0.48) / 0.30;
+            r = Math.round(218 + t * 37); g = Math.round(68 + t * 146); b = Math.round(12 + t * 105); a = 242;
+          } else if (heat > 0.22) {
+            // Deep ember-red jagged flame tongues
+            const t = (heat - 0.22) / 0.26;
+            r = Math.round(108 + t * 110); g = Math.round(16 + t * 52); b = Math.round(5 + t * 7); a = Math.round(168 + t * 70);
+          } else {
+            // Dark carbonized soot/smoke outer framing wisps
+            const t = (heat - 0.06) / 0.16;
+            r = Math.round(24 + t * 62); g = Math.round(9 + t * 8); b = Math.round(7 + t * 2); a = Math.round(t * 165);
+          }
+          const idx = (y * w + x) * 4;
+          d[idx] = r; d[idx + 1] = g; d[idx + 2] = b; d[idx + 3] = a;
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+
+      // High-contrast crisp ember streaks & sparks bursting outward through the soot frame
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * TAU + (rnd() - 0.5) * 0.22;
+        const r0 = R * (0.28 + rnd() * 0.26);
+        const r1 = r0 + R * (0.14 + rnd() * 0.26);
+        ctx.strokeStyle = i % 3 === 0 ? '#fff3c4' : '#ff6a18';
+        ctx.lineWidth = i % 3 === 0 ? 2.2 : 1.3;
         ctx.beginPath();
-        ctx.moveTo(cx + Math.cos(a - half) * R * 0.16, cy + Math.sin(a - half) * R * 0.16);
-        ctx.lineTo(cx + Math.cos(a) * len, cy + Math.sin(a) * len);
-        ctx.lineTo(cx + Math.cos(a + half) * R * 0.16, cy + Math.sin(a + half) * R * 0.16);
-        ctx.closePath();
-        ctx.fill();
+        ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
+        ctx.lineTo(cx + Math.cos(a) * Math.min(R * 0.96, r1), cy + Math.sin(a) * Math.min(R * 0.96, r1));
+        ctx.stroke();
       }
     },
 
-    // Crisp faceted ember spark (white-yellow core, orange edge).
+    // Crisp faceted high-contrast ember spark (deep ember-red outer, burnt-orange body, tiny white-yellow core).
     'ember-flake'(ctx, w, h, p, rnd, pal) {
       const cx = w / 2, cy = h / 2, R = w * 0.44;
-      const gold = pal.accent ?? '#ffd447';
-      ctx.fillStyle = pal.main;
+      ctx.fillStyle = '#9e1c07';
       ctx.beginPath();
       ctx.moveTo(cx + R, cy);
-      ctx.lineTo(cx, cy - R * 0.42);
+      ctx.lineTo(cx, cy - R * 0.40);
       ctx.lineTo(cx - R * 0.88, cy);
-      ctx.lineTo(cx, cy + R * 0.42);
+      ctx.lineTo(cx, cy + R * 0.40);
       ctx.closePath();
       ctx.fill();
 
-      ctx.fillStyle = gold;
+      ctx.fillStyle = '#eb5814';
       ctx.beginPath();
       ctx.moveTo(cx + R * 0.72, cy);
-      ctx.lineTo(cx, cy - R * 0.26);
-      ctx.lineTo(cx - R * 0.62, cy);
-      ctx.lineTo(cx, cy + R * 0.26);
+      ctx.lineTo(cx, cy - R * 0.24);
+      ctx.lineTo(cx - R * 0.60, cy);
+      ctx.lineTo(cx, cy + R * 0.24);
       ctx.closePath();
       ctx.fill();
 
-      ctx.fillStyle = pal.core;
+      ctx.fillStyle = '#fff5d1';
       ctx.beginPath();
-      ctx.moveTo(cx + R * 0.44, cy);
-      ctx.lineTo(cx, cy - R * 0.14);
-      ctx.lineTo(cx - R * 0.36, cy);
-      ctx.lineTo(cx, cy + R * 0.14);
+      ctx.moveTo(cx + R * 0.36, cy);
+      ctx.lineTo(cx, cy - R * 0.11);
+      ctx.lineTo(cx - R * 0.28, cy);
+      ctx.lineTo(cx, cy + R * 0.11);
       ctx.closePath();
       ctx.fill();
     },
 
-    // Phase 1 Implosion: Dark carbonized charcoal flake with a hot orange rim.
+    // Phase 1 Implosion: Dark carbonized charcoal/soot flake with deep smoldering ember rim.
     'charcoal-flake'(ctx, w, h, p, rnd, pal) {
       const cx = w / 2, cy = h / 2, R = w * 0.40;
-      const carbon = pal.scorch ?? '#140c0a';
       const pts = [];
-      for (let i = 0; i < 5; i++) {
-        const a = (i / 5) * TAU + (rnd() - 0.5) * 0.4;
-        const r = R * (0.65 + rnd() * 0.35);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * TAU + (rnd() - 0.5) * 0.42;
+        const r = R * (0.62 + rnd() * 0.38);
         pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
       }
-      ctx.fillStyle = carbon;
+      ctx.fillStyle = '#120a08';
       ctx.beginPath();
       pts.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = pal.main;
-      ctx.lineWidth = 2.0;
+      ctx.fillStyle = '#291f1a';
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(pts[0][0], pts[0][1]);
+      ctx.lineTo(pts[1][0], pts[1][1]);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#b82808';
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.moveTo(pts[0][0], pts[0][1]);
       ctx.lineTo(pts[1][0], pts[1][1]);
-      ctx.lineTo(pts[2][0], pts[2][1]);
       ctx.stroke();
     },
 
-    // Micro-atlas debris: angular carbonized volcanic basalt chunk with optional molten fissure seam.
+    // Micro-atlas debris: heavy chiseled volcanic basalt chunk with optional recessed internal magma crack (not neon).
     'volcanic-chunk'(ctx, w, h, p, rnd, pal) {
       const cx = w / 2, cy = h / 2, R = Math.min(w, h) * 0.42;
-      const gold = pal.accent ?? '#ffd447';
-      const carbon = pal.scorch ?? '#140c0a';
-      const basalt = mix(pal.dark, '#54382f', 0.46);
-      const ash = mix(pal.dark, '#855f50', 0.55);
       const n = 5 + Math.floor(rnd() * 2);
       const pts = [];
       for (let i = 0; i < n; i++) {
         const a = (i / n) * TAU + (rnd() - 0.5) * 0.42;
-        const r = R * (0.66 + rnd() * 0.36);
+        const r = R * (0.66 + rnd() * 0.34);
         pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
       }
-      ctx.fillStyle = carbon;
+      // Dark soot base stone
+      ctx.fillStyle = '#140e0c';
       ctx.beginPath();
       pts.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
       ctx.closePath();
       ctx.fill();
-      // Lit stepped facet
-      ctx.fillStyle = basalt;
+      // Mid basalt facet
+      ctx.fillStyle = '#2d231e';
       ctx.beginPath();
       ctx.moveTo(cx - R * 0.1, cy - R * 0.1);
       ctx.lineTo(pts[0][0], pts[0][1]);
@@ -1337,29 +1627,65 @@
       ctx.lineTo(pts[2][0], pts[2][1]);
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = ash;
-      ctx.lineWidth = 1.4;
+      // Lit top rock bevel
+      ctx.fillStyle = '#473a32';
+      ctx.beginPath();
+      ctx.moveTo(cx - R * 0.1, cy - R * 0.1);
+      ctx.lineTo(pts[0][0], pts[0][1]);
+      ctx.lineTo(pts[1][0], pts[1][1]);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#635248';
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
       ctx.moveTo(pts[0][0], pts[0][1]);
       ctx.lineTo(pts[1][0], pts[1][1]);
       ctx.stroke();
       if (p.molten) {
-        ctx.strokeStyle = pal.main;
+        // Recessed dark fracture with deep crimson/orange internal magma glow
+        ctx.strokeStyle = '#090403';
         ctx.lineWidth = 3.2;
         ctx.beginPath();
         ctx.moveTo(pts[1][0], pts[1][1]);
         ctx.lineTo(cx, cy);
         ctx.lineTo(pts[3][0], pts[3][1]);
         ctx.stroke();
-        ctx.strokeStyle = gold;
-        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = '#a81e07';
+        ctx.lineWidth = 1.8;
         ctx.stroke();
-        ctx.strokeStyle = pal.core;
-        ctx.lineWidth = 0.8;
+        ctx.strokeStyle = '#eb5814';
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.moveTo(cx - (cx - pts[1][0]) * 0.45, cy - (cy - pts[1][1]) * 0.45);
+        ctx.lineTo(cx, cy);
         ctx.stroke();
       }
     },
   };
+
+  // Deterministic 2D value noise + 3-octave fBM for organic flame tongues, soot wisps, and volcanic rock grain.
+  function hash2(ix, iy, seed) {
+    let h = Math.imul(ix, 374761393) ^ Math.imul(iy, 668265263) ^ Math.imul(seed, 1442695041);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+  }
+  function vnoise2(x, y, seed) {
+    const ix = Math.floor(x), iy = Math.floor(y);
+    const fx = x - ix, fy = y - iy;
+    const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+    const a = hash2(ix, iy, seed);
+    const b = hash2(ix + 1, iy, seed);
+    const c = hash2(ix, iy + 1, seed);
+    const d = hash2(ix + 1, iy + 1, seed);
+    return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+  }
+  function fbm2(x, y, seed) {
+    return (
+      0.55 * vnoise2(x, y, seed) +
+      0.30 * vnoise2(x * 2.03, y * 2.03, seed + 17) +
+      0.15 * vnoise2(x * 4.07, y * 4.07, seed + 37)
+    );
+  }
 
   // Deterministic directional lava fissure geometry shared between normal-blend rock trench and additive molten veins.
   function directionalFissureTree(seed, w, h, branchCount) {
