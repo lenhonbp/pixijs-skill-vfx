@@ -1011,8 +1011,13 @@ try {
     await vfx.load('./packs/free/hoa-fireball.vfxb');
   });
   console.log('Layer scale + stage: PASS (v8 mixed scales, legacy fallback validation, invalid scales, windup/release/hit/settle)');
+  const stagedCatalog = JSON.parse(await readFile(resolve(root, 'showcase/src/staged-catalog.json'), 'utf8'));
+  const publishedCatalog = JSON.parse(await readFile(resolve(root, 'showcase/src/catalog-data.json'), 'utf8'));
+  const legacyPackIds = new Set(publishedCatalog.products.filter(p => p.legacy).map(p => p.packId));
+  const expectedWater = collection.filter(p => p.element === 'thuy' && !legacyPackIds.has(p.id)).length
+    + stagedCatalog.packs.filter(p => p.element === 'thuy').length;
   await page.getByRole('button', { name: 'Water', exact: true }).click();
-  assert.equal(await page.locator('.skill').count(), 2);
+  assert.equal(await page.locator('.skill').count(), expectedWater);
   await page.getByRole('button', { name: 'All', exact: true }).click();
   await page.locator('#search').fill('fireball'); assert.equal(await page.locator('.skill').count(), 1);
   await page.locator('#search').fill('');
