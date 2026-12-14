@@ -222,6 +222,12 @@ test('thermobaric dash-slash implosion, plasma ribbon mesh, and lava fissure sla
   assert.ok(ribbon.streakCount >= 4);
   assert.ok(ribbon.bladeState[5] > 0.9);
   assert.ok(Math.sin(ribbon.bladeState[2]) > 0.5, 'vertical overhead slash drives blade tip steeply downward into ground');
+  // Straight-down cast (x0 === tx) must bow laterally so the ribbon never folds over itself
+  ribbon.params.set([200, 48, 200, 260, 0.57735, 160, 180, 86, 175, 26, 1]);
+  ribbon.evaluate(10);
+  const midVo = Math.floor(28 / 2) * 4;
+  const midCenterX = (ribbon.vertices[midVo] + ribbon.vertices[midVo + 2]) * 0.5;
+  assert.ok(Math.abs(midCenterX - 200) > 20, 'straight-down vertical cast bows laterally instead of folding along x0');
   assert.equal(ribbon.vertices, vRef);
   assert.equal(ribbon.uvs, uvRef);
   assert.equal(ribbon.streakData, stRef);

@@ -1394,10 +1394,15 @@ export class PlasmaRibbonBuffer {
     const nx = -uy, ny = ux;
     let ex: number, ey: number, cx: number, cy: number;
     if (verticalMode) {
-      // Active overhead vertical downward crescent arc: sweeps high over apex then slams straight into ground strike point
+      // Active overhead vertical downward crescent arc: sweeps high over apex then slams straight into ground strike point.
+      // Guarantee a lateral bow on straight-up/straight-down casts (tx ≈ x0) so the Bezier never folds back on itself.
       ex = tx + ux * overshoot * 0.25;
       ey = ty + overshoot * 0.18;
-      cx = x0 + (tx - x0) * 0.76;
+      const rawDx = tx - x0;
+      const absDx = rawDx < 0 ? -rawDx : rawDx;
+      const minBow = curvePx * 0.42;
+      const bowX = absDx < minBow ? (rawDx < 0 ? -minBow : minBow) : 0;
+      cx = x0 + rawDx * 0.76 + bowX;
       cy = (y0 < ty ? y0 : ty) - curvePx * 0.48;
     } else {
       ex = tx + ux * overshoot;
