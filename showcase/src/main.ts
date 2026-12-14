@@ -226,11 +226,12 @@ mountSheet(document.getElementById('library')!, document.querySelector<HTMLEleme
 // Production-standard skills (instanced + staged) are bundled in the app and render without fetching the legacy index.
 // The legacy 28-pack index is fetched lazily only when a legacy URL is opened or the user opens the legacy archive.
 const legacyProductIds = new Set(productDefinitions.filter(p => p.tier === 'free').map(p => p.packId));
-const requestedEffectId = () => {
-  const hashId = location.hash.slice(1).split('/')[0];
-  return hashId && hashId !== 'product' ? hashId : pathEffectId();
+const requestedLegacyId = () => {
+  const [head] = location.hash.slice(1).split('/');
+  if (head === 'product') return undefined;
+  return [head, pathEffectId()].find(id => id && legacyProductIds.has(id));
 };
-const initialLegacyRequested = legacyProductIds.has(requestedEffectId());
+const initialLegacyId = requestedLegacyId();
 let legacyIndexPromise: Promise<Entry[]> | undefined;
 function fetchLegacyIndex(): Promise<Entry[]> {
   legacyIndexPromise ??= fetch(`${packsBase}index.json`).then(response => {
@@ -240,9 +241,9 @@ function fetchLegacyIndex(): Promise<Entry[]> {
   legacyIndexPromise.catch(() => { legacyIndexPromise = undefined; });
   return legacyIndexPromise;
 }
-if (initialLegacyRequested) {
+if (initialLegacyId) {
   void fetchLegacyIndex().then(list => {
-    const entry = list.find(p => p.id === requestedEffectId());
+    const entry = list.find(p => p.id === initialLegacyId);
     if (!entry) return;
     // Same file the first cast loads (direction 0, desktop or mobile tier); the browser reuses the preloaded response.
     const mobile = matchMedia('(max-width:720px)').matches || (devicePixelRatio > 1.5 && innerWidth < 900);
@@ -361,7 +362,7 @@ async function ensureLegacyLoaded(): Promise<CatalogProduct[]> {
   try { return await legacyLoadTask; }
   catch (error) { legacyLoadTask = undefined; throw error; }
 }
-if (initialLegacyRequested) {
+if (initialLegacyId) {
   await ensureLegacyLoaded().catch(error => {
     resize.disconnect();
     app.destroy(true, { children: true });
@@ -459,7 +460,7 @@ const native: Record<string, string> = { kim: 'Kim', moc: 'Mộc', thuy: 'Thủy
 const icons: Record<string, string> = { kim: '✧', moc: '❋', thuy: '❄', hoa: '♨', tho: '◈', phong: '≋', loi: 'ϟ', neutral: '⌘' };
 const catalogView = createCatalogView(products, { colors, labels, native, icons }, product => showProduct(product), {
   count: legacyCount,
-  initialOpen: initialLegacyRequested,
+  initialOpen: Boolean(initialLegacyId),
   load: ensureLegacyLoaded,
 });
 function showProduct(product: CatalogProduct, play = true) {
@@ -822,7 +823,7 @@ app.ticker.add((ticker: any) => {
 // Back/Forward and in-page "#…" links: show whatever the URL names now (the default effect at the app root).
 const followUrl = () => {
   const next = locate();
-  if (!next && legacyProductIds.has(requestedEffectId())) {
+  if (!next && requestedLegacyId()) {
     void ensureLegacyLoaded().then(legacy => {
       catalogView.addLegacyProducts(legacy, true);
       const resolved = locate() ?? defaultProduct;
