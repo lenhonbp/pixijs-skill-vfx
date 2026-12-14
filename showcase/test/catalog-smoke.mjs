@@ -126,7 +126,7 @@ export async function catalogSmoke({ browser, url, collection }) {
     await expectFreeCatalog(page, collection);
     assert.equal(await product(page, 'kim-sword-rain').locator('.seal').count(), 0, 'only a sealed name gets a badge');
 
-    const fire = collection.filter(pack => pack.element === 'hoa');
+    const fire = [...collection, ...instancedCatalog.packs, ...stagedCatalog.packs].filter(pack => pack.element === 'hoa');
     await page.locator('#filters [data-element="hoa"]').click();
     assert.deepEqual(await page.locator('#list .skill').evaluateAll(nodes => nodes.map(node => node.dataset.productId).sort()), fire.map(pack => pack.id).sort());
     assert.equal(await page.locator('#catalog-count').textContent(), `${fire.length} of ${total(collection)} effects`);
