@@ -3,9 +3,12 @@
 [![Live demo](https://img.shields.io/badge/Live_demo-Cast_a_spell-d6b477?style=flat-square)](https://vfx.lenhon.dev/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-83bfd6?style=flat-square)](LICENSE)
 
+**High-performance, zero-GC skill VFX runtime for PixiJS v7 and v8 (WebGL backend),
+engineered for high-cadence mobile H5 gaming and resource-constrained environments.**
+
 **Free runtime. Instant magic.** 28 ready-to-play skills.
-A lightweight, zero-runtime-dependency atlas player for **PixiJS v7 and v8**,
-with a responsive, interactive showcase. Commercial use welcome.
+A lightweight, zero-runtime-dependency atlas player with a responsive,
+interactive showcase. Commercial use welcome.
 
 [Try the live collection →](https://vfx.lenhon.dev/) · [Lenhon.dev hub](https://lenhon.dev) · [Runtime docs](runtime/README.md) · [Pack format](docs/pack-format.md) · [Isometric map contract](docs/iso-map-contract.md)
 
@@ -47,6 +50,18 @@ node skills/lenhon-vfx/scripts/fetch-packs.mjs hoa-fireball --out public/vfx
 
 ## Built for your game
 
+- **v3.0.0 zero-GC architecture** — event pooling (`reuseEvents: true`) and handle
+  recycling (`recycleHandles: true`) are on by default, so steady-state playback hands
+  out one shared event object per type and reuses pooled handles instead of allocating.
+  Measured baked playback in the main render loop stays at 0.000–0.293 B/frame of runtime
+  allocation across 30 runs, under the studio's < 0.5 B/frame gate
+  ([benchmarks/zero-gc.md](benchmarks/zero-gc.md)). Passing `false` for either option
+  restores the 2.x behaviour and gives up that guarantee.
+- **PixiJS v7 and v8** — the same browser smoke tests run against Pixi 7.4.3 and
+  Pixi 8.23.0 in CI. GPU shader extras (colour ramps, `FlowTrail`,
+  `GroundDissolveFilter`) need Pixi 8 on WebGL; elsewhere ramps fall back to tinted
+  sprites, the dissolve to the baked fade, and `FlowTrail.supported(app)` reports
+  false. WebGPU is on the roadmap (experimental, not covered by tests yet).
 - **28 free skills** — fire, ice, lightning, wind, metal, wood, earth and
   utility, each with a desktop and a mobile pack.
 - **Actor tracks** — `handle.pose('caster')` / `handle.pose('target')` provide
