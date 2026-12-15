@@ -399,16 +399,21 @@ a shared atlas per pack would make that two.
 
 Steady-state playback allocates nothing in the runtime itself: sprites and root containers come from pools (`Pool<T>`:
 `acquire()` / `release()`, exported), the per-frame transforms write into preallocated typed arrays, ramp and trail vertices are
-written into fixed buffers, and no closures, iterators or spreads run in `update()`. Two options go further for thermal-sensitive
-games: `reuseEvents: true` hands listeners one shared event object per type (valid only inside the callback), and
-`handle.pose(name, out)` fills an object you own. `Playback.finished` is created on first read.
+written into fixed buffers, and no closures, iterators or spreads run in `update()`. Listeners get one shared event object per type
+(`reuseEvents`, on by default), valid only inside the callback, so copy what you need; `handle.pose(name, out)` fills an object you
+own. `Playback.finished` is created on first read.
 
 `play()` reuses its playback record (its arrays, matrix, tier plans and quad refs) from a pool and caches the per-family direction lists,
 and `update()` rewrites a play's transforms and sprite frames only when they change (at 120 FPS a 30 FPS pack holds each frame for four
-updates). By default each `play()` still returns one small handle object; it stays inert after its play ends, so holding it is always
-safe. Pass `recycleHandles: true` to hand out the pooled handle instead (no allocation at all in `play()`); then do not call a handle
-after its play has finished, because a later `play()` may be using the same object. The first seconds after load allocate more until
-V8 has optimised the hot paths.
+updates). By default `play()` hands out the pooled handle (`recycleHandles`, on by default), so it allocates nothing; do not call a
+handle after its play has finished, because a later `play()` may be using the same object.
+
+> **Zero-GC warning.** `reuseEvents` and `recycleHandles` both default to `true`, and the zero-GC budget
+> (< 0.5 B/frame, `benchmarks/zero-gc.md`) is only measured with both on. Passing `reuseEvents: false` allocates one event object
+> per cue and tier while listeners are attached, and `recycleHandles: false` allocates one handle per `play()` (that handle stays
+> safely inert after its play ends). Either one breaks the zero-GC guarantee. Releases up to 2.4.0 defaulted both to `false`.
+
+The first seconds after load allocate more until V8 has optimised the hot paths.
 
 ### Benchmark
 
