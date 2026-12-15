@@ -115,7 +115,34 @@ export interface OrbitalArrayChoreography {
   };
 }
 
-export type SkillChoreography = { kind: 'single-strike' } | OrbitalArrayChoreography;
+export interface ThermobaricDashSlashChoreography {
+  kind: 'thermobaric-dash-slash';
+  telegraph: {
+    implosionCount: number;
+    implosionRadiusPx: number;
+    scorchLengthScale: number;
+    bladeVibrationHz: number;
+    pinBarbCount: number;
+    overheadRaisePx?: number;
+    heatDistortionRadiusPx?: number;
+  };
+  dashSlash: {
+    ribbonSegments: number;
+    ribbonWidthPx: number;
+    arcCurvePx: number;
+    overshootPx: number;
+    streakCount: number;
+    verticalOverhead?: boolean;
+  };
+  fissure: {
+    slabCount: number;
+    fissureLengthPx: number;
+    fissureScale: number;
+    eruptionHeightPx: number;
+  };
+}
+
+export type SkillChoreography = { kind: 'single-strike' } | OrbitalArrayChoreography | ThermobaricDashSlashChoreography;
 
 export interface SkillSpecV2 {
   id: string;
@@ -423,20 +450,21 @@ export function evaluateCameraDirectorFrame(profile: CameraProfile | undefined, 
         const a = timeline[i], b = timeline[i + 1];
         if (zoomMs >= a.timeMs && zoomMs <= b.timeMs) {
           const span = b.timeMs - a.timeMs;
-          let t = 1;
           if (span > 0) {
             cameraEaseScratch[0] = (zoomMs - a.timeMs) / span;
             applyEasingIo(cameraEaseScratch, b.easing);
-            t = cameraEaseScratch[0];
+            out[CameraDirectorField.ZoomPct] = a.zoomPct + (b.zoomPct - a.zoomPct) * cameraEaseScratch[0];
+          } else {
+            out[CameraDirectorField.ZoomPct] = b.zoomPct;
           }
-          out[CameraDirectorField.ZoomPct] = a.zoomPct + (b.zoomPct - a.zoomPct) * t;
           break;
         }
       }
     }
   }
 
-  let shakeX = 0, shakeY = 0;
+  out[CameraDirectorField.ShakeOffsetX] = 0;
+  out[CameraDirectorField.ShakeOffsetY] = 0;
   const sv = profile.shake_vector;
   if (sv && sv.intensityPx > 0 && sv.durationMs > 0) {
     const shakeElapsed = elapsedMs - (impactMs + hitStopMs);
@@ -448,26 +476,23 @@ export function evaluateCameraDirectorFrame(profile: CameraProfile | undefined, 
       const freq = sv.frequencyHz ?? 32;
       const phase = (shakeElapsed * 0.001) * freq * Math.PI * 2;
       if (sv.pattern === 'vertical') {
-        shakeX = 0;
-        shakeY = Math.sin(phase) * env * (sv.y >= 0 ? 1 : -1);
+        out[CameraDirectorField.ShakeOffsetY] = Math.sin(phase) * env * (sv.y >= 0 ? 1 : -1);
       } else if (sv.pattern === 'trajectory') {
         const cosA = Math.cos(trajectoryAngleRad), sinA = Math.sin(trajectoryAngleRad);
         const osc = Math.sin(phase) * env;
         const mag = Math.sqrt(sv.x * sv.x + sv.y * sv.y) || 1;
         const lx = (sv.x / mag) * osc, ly = (sv.y / mag) * osc;
-        shakeX = lx * cosA - ly * sinA;
-        shakeY = lx * sinA + ly * cosA;
+        out[CameraDirectorField.ShakeOffsetX] = lx * cosA - ly * sinA;
+        out[CameraDirectorField.ShakeOffsetY] = lx * sinA + ly * cosA;
       } else {
         const mag = Math.sqrt(sv.x * sv.x + sv.y * sv.y) || 1;
-        shakeX = Math.sin(phase) * (sv.x / mag) * env;
-        shakeY = Math.cos(phase * 1.37) * (sv.y / mag) * env;
+        out[CameraDirectorField.ShakeOffsetX] = Math.sin(phase) * (sv.x / mag) * env;
+        out[CameraDirectorField.ShakeOffsetY] = Math.cos(phase * 1.37) * (sv.y / mag) * env;
       }
     }
   }
-  out[CameraDirectorField.ShakeOffsetX] = shakeX;
-  out[CameraDirectorField.ShakeOffsetY] = shakeY;
 
-  let dimFactor = 1;
+  out[CameraDirectorField.AmbientDimFactor] = 1;
   const dim = profile.ambient_dim;
   if (dim) {
     const t = elapsedMs - (dim.startMs ?? 0);
@@ -475,12 +500,11 @@ export function evaluateCameraDirectorFrame(profile: CameraProfile | undefined, 
       const endFadeIn = dim.fadeInMs;
       const endHold = endFadeIn + dim.holdMs;
       const endFadeOut = endHold + dim.fadeOutMs;
-      if (t < endFadeIn && dim.fadeInMs > 0) dimFactor = 1 + (dim.factor - 1) * (t / dim.fadeInMs);
-      else if (t <= endHold) dimFactor = dim.factor;
-      else if (t < endFadeOut && dim.fadeOutMs > 0) dimFactor = dim.factor + (1 - dim.factor) * ((t - endHold) / dim.fadeOutMs);
+      if (t < endFadeIn && dim.fadeInMs > 0) out[CameraDirectorField.AmbientDimFactor] = 1 + (dim.factor - 1) * (t / dim.fadeInMs);
+      else if (t <= endHold) out[CameraDirectorField.AmbientDimFactor] = dim.factor;
+      else if (t < endFadeOut && dim.fadeOutMs > 0) out[CameraDirectorField.AmbientDimFactor] = dim.factor + (1 - dim.factor) * ((t - endHold) / dim.fadeOutMs);
     }
   }
-  out[CameraDirectorField.AmbientDimFactor] = dimFactor;
   return out;
 }
 
@@ -1177,5 +1201,373 @@ export class CrystallineShatterBuffer {
       sd[o + 5] = alpha;
     }
     this.spireCount = n;
+  }
+}
+
+// --- Thermobaric dash-slash typed buffers (zero-GC) --------------------------------------------------------------
+// Pre-allocated Float32Array SoA / mesh-vertex buffers for directional telegraph implosion, plasma mesh ribbon
+// dash-slash, and depth-layered lava fissure rock slabs. All fractional inputs pass through Float64Array `params`.
+
+export const V23_IMPLOSION_PARTICLE_FLOATS = 7 as const; // x, y, rotation, scaleX, scaleY, alpha, kind (0=ember, 1=charcoal)
+export const V23_PIN_BARB_FLOATS = 6 as const; // x, y, rotation, scaleX, scaleY, alpha
+export const V23_FISSURE_SLAB_FLOATS = 7 as const; // x, y, rotation, scaleX, scaleY, alpha, depthLayer (0=rear, 1=front)
+
+export class ImplosionParticleBuffer {
+  readonly particleCapacity: number;
+  readonly barbCapacity: number;
+  readonly particleData: Float32Array;
+  readonly barbData: Float32Array;
+  /** [bladeX, bladeY, targetX, targetY, squash, elapsedMs, phaseDurationMs, radiusPx] */
+  readonly params = new Float64Array(8);
+  particleCount = 0;
+  barbCount = 0;
+
+  constructor(particleCapacity: number, barbCapacity = 8) {
+    this.particleCapacity = particleCapacity;
+    this.barbCapacity = barbCapacity;
+    this.particleData = new Float32Array(particleCapacity * V23_IMPLOSION_PARTICLE_FLOATS);
+    this.barbData = new Float32Array(barbCapacity * V23_PIN_BARB_FLOATS);
+  }
+
+  reset(): void {
+    this.particleCount = 0;
+    this.barbCount = 0;
+  }
+
+  evaluate(particleCount: number, barbCount: number): void {
+    const P = this.params;
+    const bx = P[0], by = P[1], tx = P[2], ty = P[3], squash = P[4];
+    const elapsedMs = P[5], durMs = P[6] > 1 ? P[6] : 1, rad = P[7];
+    const n = particleCount < this.particleCapacity ? particleCount : this.particleCapacity;
+    const nb = barbCount < this.barbCapacity ? barbCount : this.barbCapacity;
+    const pd = this.particleData;
+    const bd = this.barbData;
+    this.particleCount = 0;
+    this.barbCount = 0;
+    if (elapsedMs < 0 || elapsedMs > durMs + 35 || n <= 0) return;
+
+    const uRaw = elapsedMs / durMs;
+    const u = uRaw > 1 ? 1 : uRaw;
+    const dirX = tx - bx, dirY = ty - by;
+    const dirLen = Math.sqrt(dirX * dirX + dirY * dirY) || 1;
+    const ux = dirX / dirLen, uy = dirY / dirLen;
+    const baseAng = Math.atan2(uy, ux);
+    const tailFade = uRaw > 1 ? 1 - (elapsedMs - durMs) / 35 : 1;
+
+    // Embers and carbonized charcoal pulled backward along implosion vectors into the superheated blade
+    let pc = 0;
+    for (let i = 0; i < n; i++) {
+      const cycleOffset = arcHash(i * 5.17 + 1.3);
+      const speedMul = 0.85 + 0.55 * arcHash(i * 9.41 + 2.7);
+      const local = (u * 1.65 * speedMul + cycleOffset) % 1;
+      const pull = local * local * local; // accelerating suction into blade
+      const remain = 1 - pull;
+      // Bias starting positions forward/around the blade so particles visibly pull BACKWARD into the weapon
+      const spread = (arcHash(i * 7.83 + 0.9) - 0.5) * Math.PI * 1.45;
+      const startAng = baseAng + spread;
+      const startDist = rad * (0.42 + 0.72 * arcHash(i * 3.91 + 4.1));
+      const sx = bx + Math.cos(startAng) * startDist;
+      const sy = by + Math.sin(startAng) * startDist * (0.55 + 0.45 * squash);
+      // Slight lateral swirl that tightens to zero at the blade
+      const swirl = Math.sin(local * Math.PI) * (i % 2 === 0 ? 16 : -16) * remain;
+      const px = sx + (bx - sx) * pull - Math.sin(startAng) * swirl;
+      const py = sy + (by - sy) * pull + Math.cos(startAng) * swirl * squash;
+      const vx = bx - px, vy = by - py;
+      const rot = Math.atan2(vy, vx);
+      const isCharcoal = (i % 3 === 0) ? 1 : 0;
+      const aIn = local < 0.16 ? local / 0.16 : 1;
+      const aOut = local > 0.86 ? (1 - local) / 0.14 : 1;
+      const alpha = aIn * (aOut < 0 ? 0 : aOut) * (0.35 + 0.65 * u) * tailFade;
+      const stretch = isCharcoal ? (0.45 + 0.35 * remain) : (0.55 + 1.25 * pull);
+      const thick = isCharcoal ? (0.42 + 0.28 * remain) : (0.34 + 0.25 * (1 - pull * 0.4));
+      const o = pc++ * V23_IMPLOSION_PARTICLE_FLOATS;
+      pd[o] = px;
+      pd[o + 1] = py;
+      pd[o + 2] = rot;
+      pd[o + 3] = stretch;
+      pd[o + 4] = thick;
+      pd[o + 5] = alpha < 0 ? 0 : alpha > 1 ? 1 : alpha;
+      pd[o + 6] = isCharcoal;
+    }
+    this.particleCount = pc;
+
+    // Directional thermal pinning barbs converging on target aligned with the attack vector (never a ground circle)
+    let bc = 0;
+    const pinU = u < 0.25 ? 0 : (u - 0.25) / 0.75;
+    if (pinU > 0 && nb > 0) {
+      const pk = 1 - pinU;
+      const pinEase = 1 - pk * pk * pk;
+      const nx = -uy, ny = ux;
+      for (let i = 0; i < nb; i++) {
+        const side = (i & 1) === 0 ? -1 : 1;
+        const tier = i >> 1;
+        const along = (tier === 0 ? -54 : 54) * (1 - 0.58 * pinEase);
+        const lateral = side * (34 + tier * 18) * (1 - 0.52 * pinEase);
+        const px = tx + ux * along + nx * lateral;
+        const py = ty + uy * along + ny * lateral * 0.7;
+        const rot = Math.atan2(ty - py, tx - px);
+        const sc = 0.52 + 0.42 * pinEase;
+        const o = bc++ * V23_PIN_BARB_FLOATS;
+        bd[o] = px;
+        bd[o + 1] = py;
+        bd[o + 2] = rot;
+        bd[o + 3] = sc * 1.15;
+        bd[o + 4] = sc * 0.72;
+        bd[o + 5] = pinEase * 0.92 * tailFade;
+      }
+    }
+    this.barbCount = bc;
+  }
+}
+
+export class PlasmaRibbonBuffer {
+  readonly segments: number;
+  readonly streakCapacity: number;
+  readonly vertices: Float32Array;
+  readonly uvs: Float32Array;
+  readonly indices: Uint32Array;
+  readonly streakData: Float32Array;
+  /** [x, y, rotation, scaleX, scaleY, alpha] for the dashing/cleaving superheated blade tip */
+  readonly bladeState = new Float32Array(6);
+  /** [startX, startY, targetX, targetY, squash, elapsedMs, phaseDurationMs, ribbonWidthPx, arcCurvePx, overshootPx, verticalMode] */
+  readonly params = new Float64Array(11);
+  ribbonAlpha = 0;
+  streakCount = 0;
+
+  constructor(segments: number, streakCapacity: number) {
+    this.segments = segments < 4 ? 4 : segments;
+    this.streakCapacity = streakCapacity;
+    const verts = (this.segments + 1) * 2;
+    this.vertices = new Float32Array(verts * 2);
+    this.uvs = new Float32Array(verts * 2);
+    this.indices = new Uint32Array(this.segments * 6);
+    this.streakData = new Float32Array(streakCapacity * V23_RIBBON_SEGMENT_FLOATS);
+    for (let i = 0; i < this.segments; i++) {
+      const b = i * 6;
+      const v = i * 2;
+      this.indices[b] = v;
+      this.indices[b + 1] = v + 1;
+      this.indices[b + 2] = v + 2;
+      this.indices[b + 3] = v + 1;
+      this.indices[b + 4] = v + 3;
+      this.indices[b + 5] = v + 2;
+    }
+    this.initUvs(0, 0, 1, 1);
+  }
+
+  /** Maps the quad-strip UVs once to an atlas sub-frame [u0..u1, v0..v1]. */
+  initUvs(u0: number, v0: number, u1: number, v1: number): void {
+    const segs = this.segments;
+    const uvs = this.uvs;
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs;
+      const u = u0 + (u1 - u0) * t;
+      const o = i * 4;
+      uvs[o] = u;
+      uvs[o + 1] = v0;
+      uvs[o + 2] = u;
+      uvs[o + 3] = v1;
+    }
+  }
+
+  reset(): void {
+    this.ribbonAlpha = 0;
+    this.streakCount = 0;
+    this.bladeState.fill(0);
+  }
+
+  evaluate(streakCount: number): void {
+    const P = this.params;
+    const x0 = P[0], y0 = P[1], tx = P[2], ty = P[3], squash = P[4];
+    const elapsedMs = P[5], durMs = P[6] > 1 ? P[6] : 1;
+    const widthPx = P[7], curvePx = P[8], overshoot = P[9];
+    const verticalMode = P[10] > 0.5;
+    const lingerMs = verticalMode ? 210 : 240;
+    this.ribbonAlpha = 0;
+    this.streakCount = 0;
+    this.bladeState[5] = 0;
+    if (elapsedMs < 0 || elapsedMs > durMs + lingerMs) return;
+
+    const dx = tx - x0, dy = ty - y0;
+    const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+    const ux = dx / dist, uy = dy / dist;
+    const nx = -uy, ny = ux;
+    let ex: number, ey: number, cx: number, cy: number;
+    if (verticalMode) {
+      // Active overhead vertical downward crescent arc: sweeps high over apex then slams straight into ground strike point.
+      // Guarantee a lateral bow on straight-up/straight-down casts (tx ≈ x0) so the Bezier never folds back on itself.
+      ex = tx + ux * overshoot * 0.25;
+      ey = ty + overshoot * 0.18;
+      const rawDx = tx - x0;
+      const absDx = rawDx < 0 ? -rawDx : rawDx;
+      const minBow = curvePx * 0.42;
+      const bowX = absDx < minBow ? (rawDx < 0 ? -minBow : minBow) : 0;
+      cx = x0 + rawDx * 0.76 + bowX;
+      cy = (y0 < ty ? y0 : ty) - curvePx * 0.48;
+    } else {
+      ex = tx + ux * overshoot;
+      ey = ty + uy * overshoot * (0.65 + 0.35 * squash);
+      cx = (x0 + ex) * 0.5 + nx * curvePx;
+      cy = (y0 + ey) * 0.5 + ny * curvePx * (0.65 + 0.35 * squash);
+    }
+
+    const uRaw = elapsedMs / durMs;
+    const headRaw = uRaw > 1 ? 1 : uRaw;
+    let headT: number;
+    if (verticalMode) {
+      // Explosive overhead snap accelerating fiercely downward into ground impact at uRaw = 1
+      if (headRaw < 0.28) {
+        const w = headRaw / 0.28;
+        headT = 0.18 * w * w;
+      } else {
+        const w = (headRaw - 0.28) / 0.72;
+        const wk = 1 - w;
+        headT = 0.18 + 0.82 * (1 - wk * wk * wk);
+      }
+    } else {
+      const hk = 1 - headRaw;
+      headT = 1 - hk * hk * hk;
+    }
+    const fadeU = uRaw <= 1 ? 1 : 1 - (elapsedMs - durMs) / lingerMs;
+    const tailT = uRaw <= 1
+      ? (verticalMode ? (headT > 0.82 ? (headT - 0.82) * 0.35 : 0) : (headT > 0.72 ? (headT - 0.72) * 0.45 : 0))
+      : (1 - fadeU) * 0.58;
+    const spanT = headT - tailT;
+    const verts = this.vertices;
+    const segs = this.segments;
+
+    for (let i = 0; i <= segs; i++) {
+      const s = i / segs;
+      const t = tailT + spanT * s;
+      const mt = 1 - t;
+      const px = mt * mt * x0 + 2 * mt * t * cx + t * t * ex;
+      const py = mt * mt * y0 + 2 * mt * t * cy + t * t * ey;
+      const dtx = 2 * mt * (cx - x0) + 2 * t * (ex - cx);
+      const dty = 2 * mt * (cy - y0) + 2 * t * (ey - cy);
+      const tLen = Math.sqrt(dtx * dtx + dty * dty) || 1;
+      const pnx = -dty / tLen;
+      const pny = dtx / tLen;
+      // Vertical crescent profile: broad blazing cleave belly tapering sharply into ground-piercing tip
+      const taper = Math.sin(s * Math.PI);
+      const crescentBias = verticalMode ? (0.68 + 0.46 * s) : 1;
+      const halfW = widthPx * 0.5 * (0.14 + 0.86 * Math.pow(taper, 0.58)) * crescentBias * (0.55 + 0.45 * fadeU);
+      const vo = i * 4;
+      verts[vo] = px + pnx * halfW;
+      verts[vo + 1] = py + pny * halfW;
+      verts[vo + 2] = px - pnx * halfW;
+      verts[vo + 3] = py - pny * halfW;
+    }
+
+    this.ribbonAlpha = (uRaw < 0.08 ? uRaw / 0.08 : 1) * (fadeU < 0 ? 0 : fadeU > 1 ? 1 : fadeU);
+
+    // Superheated blade tip riding the leading edge of the downward slash
+    if (uRaw < 1.18) {
+      const mt = 1 - headT;
+      const bx = mt * mt * x0 + 2 * mt * headT * cx + headT * headT * ex;
+      const by = mt * mt * y0 + 2 * mt * headT * cy + headT * headT * ey;
+      const dtx = 2 * mt * (cx - x0) + 2 * headT * (ex - cx);
+      const dty = 2 * mt * (cy - y0) + 2 * headT * (ey - cy);
+      const bFade = uRaw <= 1 ? 1 : 1 - (uRaw - 1) / 0.18;
+      this.bladeState[0] = bx;
+      this.bladeState[1] = by;
+      this.bladeState[2] = Math.atan2(dty, dtx);
+      this.bladeState[3] = 1.24 + 0.34 * (1 - headRaw);
+      this.bladeState[4] = verticalMode ? 1.12 : 1.05;
+      this.bladeState[5] = bFade < 0 ? 0 : bFade > 1 ? 1 : bFade;
+    }
+
+    // Parallel high-speed plasma air-cleaving wake streaks
+    const sn = streakCount < this.streakCapacity ? streakCount : this.streakCapacity;
+    const sd = this.streakData;
+    let sc = 0;
+    for (let i = 0; i < sn; i++) {
+      const f = (i + 0.5) / sn;
+      const tEnd = headT - (1 - f) * 0.18;
+      if (tEnd <= 0.05) continue;
+      const tStart = tEnd - (0.26 + 0.18 * arcHash(i * 4.7 + 1.1));
+      const ts = tStart < 0 ? 0 : tStart;
+      const te = tEnd > 1 ? 1 : tEnd;
+      const lat = (arcHash(i * 8.3 + 2.5) - 0.5) * widthPx * (verticalMode ? 0.95 : 1.15);
+      const mt0 = 1 - ts, mt1 = 1 - te;
+      const sx0 = mt0 * mt0 * x0 + 2 * mt0 * ts * cx + ts * ts * ex + nx * lat;
+      const sy0 = mt0 * mt0 * y0 + 2 * mt0 * ts * cy + ts * ts * ey + ny * lat * (verticalMode ? 1 : squash);
+      const sx1 = mt1 * mt1 * x0 + 2 * mt1 * te * cx + te * te * ex + nx * lat * 0.7;
+      const sy1 = mt1 * mt1 * y0 + 2 * mt1 * te * cy + te * te * ey + ny * lat * 0.7 * (verticalMode ? 1 : squash);
+      const sa = fadeU * fadeU * (0.55 + 0.45 * arcHash(i * 3.1 + 6.2));
+      if (sa <= 0.01) continue;
+      const so = sc++ * V23_RIBBON_SEGMENT_FLOATS;
+      sd[so] = sx0;
+      sd[so + 1] = sy0;
+      sd[so + 2] = sx1;
+      sd[so + 3] = sy1;
+      sd[so + 4] = 8 + 14 * fadeU;
+      sd[so + 5] = sa;
+    }
+    this.streakCount = sc;
+  }
+}
+
+export class LavaFissureSlabsBuffer {
+  readonly capacity: number;
+  readonly slabData: Float32Array;
+  /** [groundX, groundY, headingRad, squash, postMs, postRelMs, durationMs, fissureLenPx, eruptionHeightPx] */
+  readonly params = new Float64Array(9);
+  slabCount = 0;
+
+  constructor(capacity: number) {
+    this.capacity = capacity;
+    this.slabData = new Float32Array(capacity * V23_FISSURE_SLAB_FLOATS);
+  }
+
+  reset(): void {
+    this.slabCount = 0;
+  }
+
+  evaluate(count: number): void {
+    const P = this.params;
+    const gx = P[0], gy = P[1], heading = P[2], squash = P[3];
+    const postMs = P[4], postRelMs = P[5], durMs = P[6] > 1 ? P[6] : 1, len = P[7], maxLift = P[8];
+    const n = count < this.capacity ? count : this.capacity;
+    const sd = this.slabData;
+    this.slabCount = 0;
+    if (postMs < 0 || postRelMs >= durMs || n <= 0) return;
+
+    const growRaw = (postMs + postRelMs) / 90;
+    const growC = growRaw > 1 ? 1 : growRaw;
+    const gb = growC - 1;
+    const grow = 1 + 2.70158 * gb * gb * gb + 1.70158 * gb * gb;
+    const fadeU = postRelMs / durMs;
+    const fade = fadeU < 0.58 ? 1 : 1 - (fadeU - 0.58) / 0.42;
+    const alpha = fade < 0 ? 0 : fade > 1 ? 1 : fade;
+    const ux = Math.cos(heading), uy = Math.sin(heading);
+    const nx = -uy, ny = ux;
+
+    for (let i = 0; i < n; i++) {
+      const u = (i / Math.max(1, n - 1)) - 0.5;
+      const side = (i & 1) === 0 ? -1 : 1;
+      const along = u * len * (0.78 + 0.22 * arcHash(i * 4.3 + 1.1));
+      const lateral = side * (22 + 30 * arcHash(i * 6.7 + 2.3));
+      const worldX = ux * along + nx * lateral;
+      const worldY = uy * along + ny * lateral;
+      // Depth layer: slabs behind target ground Y go into REAR_VFX (0), slabs in front go into FRONT_VFX (1)
+      const depthLayer = worldY < 0 ? 0 : 1;
+      const liftPhase = postRelMs / 340;
+      const liftC = liftPhase > 1 ? 1 : liftPhase;
+      const arcZ = maxLift * (0.35 + 0.65 * arcHash(i * 9.1 + 3.7)) * Math.sin(liftC * Math.PI) * 0.42;
+      const sx = gx + worldX;
+      const sy = gy + worldY * squash - arcZ;
+      const tilt = side * (0.18 + 0.36 * arcHash(i * 5.9 + 0.8)) * (0.5 + 0.5 * grow);
+      const wScale = 0.42 + 0.36 * arcHash(i * 3.1 + 4.9);
+      const hScale = (0.46 + 0.44 * arcHash(i * 7.7 + 1.7)) * (0.25 + 0.75 * grow);
+      const o = i * V23_FISSURE_SLAB_FLOATS;
+      sd[o] = sx;
+      sd[o + 1] = sy;
+      sd[o + 2] = tilt;
+      sd[o + 3] = wScale;
+      sd[o + 4] = hScale;
+      sd[o + 5] = alpha;
+      sd[o + 6] = depthLayer;
+    }
+    this.slabCount = n;
   }
 }

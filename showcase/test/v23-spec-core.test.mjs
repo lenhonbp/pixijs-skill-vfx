@@ -195,3 +195,56 @@ test('orbital formation, criss-cross barrage, and crystalline shatter buffers ar
     assert.ok(shatter.spireData[i * core.V23_SHATTER_SPIRE_FLOATS + 5] > 0.9);
   }
 });
+
+test('thermobaric dash-slash implosion, plasma ribbon mesh, and lava fissure slab buffers are deterministic and reuse typed arrays', () => {
+  const impl = new core.ImplosionParticleBuffer(42, 4);
+  const pRef = impl.particleData, bRef = impl.barbData;
+  impl.params.set([40, 120, 260, 140, 0.57735, 240, 420, 165]);
+  impl.evaluate(42, 4);
+  assert.equal(impl.particleCount, 42);
+  assert.equal(impl.barbCount, 4);
+  assert.equal(impl.particleData, pRef);
+  assert.equal(impl.barbData, bRef);
+  let charcoalCount = 0;
+  for (let i = 0; i < impl.particleCount; i++) {
+    const o = i * core.V23_IMPLOSION_PARTICLE_FLOATS;
+    assert.ok(Number.isFinite(impl.particleData[o]) && Number.isFinite(impl.particleData[o + 1]));
+    if (impl.particleData[o + 6] === 1) charcoalCount++;
+  }
+  assert.ok(charcoalCount > 0 && charcoalCount < impl.particleCount, 'mixes ember and carbonized charcoal implosion particles');
+
+  const ribbon = new core.PlasmaRibbonBuffer(28, 10);
+  const vRef = ribbon.vertices, uvRef = ribbon.uvs, stRef = ribbon.streakData;
+  ribbon.initUvs(0.1, 0.2, 0.6, 0.4);
+  ribbon.params.set([60, -28, 260, 140, 0.57735, 160, 180, 86, 175, 26, 1]);
+  ribbon.evaluate(10);
+  assert.ok(ribbon.ribbonAlpha > 0.9);
+  assert.ok(ribbon.streakCount >= 4);
+  assert.ok(ribbon.bladeState[5] > 0.9);
+  assert.ok(Math.sin(ribbon.bladeState[2]) > 0.5, 'vertical overhead slash drives blade tip steeply downward into ground');
+  // Straight-down cast (x0 === tx) must bow laterally so the ribbon never folds over itself
+  ribbon.params.set([200, 48, 200, 260, 0.57735, 160, 180, 86, 175, 26, 1]);
+  ribbon.evaluate(10);
+  const midVo = Math.floor(28 / 2) * 4;
+  const midCenterX = (ribbon.vertices[midVo] + ribbon.vertices[midVo + 2]) * 0.5;
+  assert.ok(Math.abs(midCenterX - 200) > 20, 'straight-down vertical cast bows laterally instead of folding along x0');
+  assert.equal(ribbon.vertices, vRef);
+  assert.equal(ribbon.uvs, uvRef);
+  assert.equal(ribbon.streakData, stRef);
+  assert.ok(Math.abs(ribbon.uvs[0] - 0.1) < 1e-6 && Math.abs(ribbon.uvs[1] - 0.2) < 1e-6);
+
+  const slabs = new core.LavaFissureSlabsBuffer(10);
+  const slRef = slabs.slabData;
+  slabs.params.set([260, 200, 0.78, 0.57735, 0, 0, 500, 280, 96]);
+  slabs.evaluate(10);
+  assert.equal(slabs.slabCount, 10);
+  assert.equal(slabs.slabData, slRef);
+  let rearCount = 0, frontCount = 0;
+  for (let i = 0; i < 10; i++) {
+    const o = i * core.V23_FISSURE_SLAB_FLOATS;
+    assert.ok(slabs.slabData[o + 5] > 0.9);
+    if (slabs.slabData[o + 6] === 0) rearCount++;
+    else frontCount++;
+  }
+  assert.ok(rearCount > 0 && frontCount > 0, 'fissure slabs split across rear and front depth layers');
+});
