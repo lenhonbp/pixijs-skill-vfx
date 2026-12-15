@@ -63,7 +63,9 @@ node skills/lenhon-vfx/scripts/fetch-packs.mjs hoa-fireball --out public/vfx
   100 B/frame of runtime allocation with no major GC; `npm run bench` gates it
   and writes [benchmarks/latest.md](benchmarks/latest.md). `npm run bench:zero-gc`
   holds baked playback (1 and 10 live casts per pack) to < 0.5 B/frame and writes
-  [benchmarks/zero-gc.md](benchmarks/zero-gc.md). Instanced packs (Cự Kiếm) are
+  [benchmarks/zero-gc.md](benchmarks/zero-gc.md). That budget assumes the player's defaults
+  `reuseEvents: true` and `recycleHandles: true`; turning either off allocates per event or per
+  `play()` and breaks it (see [runtime/README.md](runtime/README.md#allocation-and-pooling)). Instanced packs (Cự Kiếm) are
   measured apart, with `--instanced cu-kiem --out benchmarks/zero-gc-instanced.md`:
   [benchmarks/zero-gc-instanced.md](benchmarks/zero-gc-instanced.md) records one live
   cast under the gate in all eight directions and ten live casts not yet under it

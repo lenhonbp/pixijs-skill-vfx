@@ -335,7 +335,7 @@ async function actorSmoke(engine) {
 async function impactSmoke(engine) {
   const { app, vfx: existing } = engine === 'v8' ? window.__showcase : window.__v7;
   const Player = engine === 'v8' ? existing.constructor : window.__v7.VfxPlayer;
-  const Box = app.stage.constructor, player = new Player(app);
+  const Box = app.stage.constructor, player = new Player(app, { reuseEvents: false }); // keeps tier events after the callback
   const check = (ok, message) => { if (!ok) throw Error(`${engine} impact: ${message}`); };
   const near = (a, b) => Math.abs(a - b) < 1e-6;
   const blend = { screen: engine === 'v8' ? 'screen' : 3, add: engine === 'v8' ? 'add' : 1 };
@@ -668,8 +668,8 @@ async function juiceSmoke({ engine, mode }) {
     check(count() <= stacked && stacked <= 2, 'repeated hits never stack flash filters or overlays: ' + stacked);
     h.stop(); for (let i = 0; i < 12; i++) frame(16);
     check(clear(), 'flash ends after the loop is stopped');
-    // reuseEvents hands out one object per type.
-    const shared = new VfxPlayer(app, { reuseEvents: true }), seen = [];
+    // reuseEvents (default true) hands out one object per type.
+    const shared = new VfxPlayer(app), seen = [];
     await shared.load('/juice.vfxb');
     shared.on('tier', e => seen.push(e)); shared.on('cue', e => seen.push(e));
     const r = shared.play('juice', { from, to: { x: 460, y: 200 }, fitDistance: true, parent: stage });
@@ -677,8 +677,12 @@ async function juiceSmoke({ engine, mode }) {
     const tiers = seen.filter(e => e.tier), cues = seen.filter(e => e.type);
     check(tiers.length >= 2 && tiers.every(e => e === tiers[0]) && cues.length >= 1 && cues.every(e => e === cues[0]), 'reuseEvents shares one object per type');
     r.stop(); shared.destroy();
-    // Playback records are pooled: a handle that is over stays inert even after its record is reused.
-    const pooled = new VfxPlayer(app), plain = { from, to: { x: 460, y: 200 }, fitDistance: true, parent: stage };
+    const fresh = new VfxPlayer(app, { reuseEvents: false }), own = [];
+    await fresh.load('/juice.vfxb'); fresh.on('tier', e => own.push(e));
+    const f = fresh.play('juice', { from, to: { x: 460, y: 200 }, fitDistance: true, parent: stage }); fresh.update(150);
+    check(own.length >= 2 && own[0] !== own[1], 'reuseEvents: false hands out a fresh object per event'); f.stop(); fresh.destroy();
+    // Playback records are pooled: with recycleHandles: false a handle that is over stays inert even after its record is reused.
+    const pooled = new VfxPlayer(app, { recycleHandles: false }), plain = { from, to: { x: 460, y: 200 }, fitDistance: true, parent: stage };
     await pooled.load('/juice.vfxb');
     const first = pooled.play('juice', plain); first.stop();
     const second = pooled.play('juice', plain);
@@ -686,7 +690,7 @@ async function juiceSmoke({ engine, mode }) {
     check(first !== second && first.elapsedMs === 0 && pooled.stats().active === 1, 'a stale handle cannot stop the play that reused its record: ' + pooled.stats().active);
     await first.finished;
     second.stop(); pooled.destroy();
-    const recycled = new VfxPlayer(app, { recycleHandles: true });
+    const recycled = new VfxPlayer(app); // recycleHandles defaults to true
     await recycled.load('/juice.vfxb');
     const one = recycled.play('juice', plain); one.stop();
     const two = recycled.play('juice', plain);

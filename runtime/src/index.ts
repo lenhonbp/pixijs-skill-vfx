@@ -74,14 +74,15 @@ export interface PlayerOptions {
   packs?: string[]; loadKey?: string; shake?: { target: Container }; hitstop?: boolean;
   /**
    * Hand listeners one shared event object per type instead of a fresh one per event. Nothing is allocated when a cue or
-   * tier fires, but the object is only valid inside the callback (copy what you need). Default false.
+   * tier fires, but the object is only valid inside the callback (copy what you need). Default true; `false` hands out a
+   * fresh object per event, which breaks the zero-GC budget (< 0.5 B/frame) whenever listeners are attached.
    */
   reuseEvents?: boolean;
   /**
    * Hand out the same `Playback` object every time a pooled playback record is reused, so `play()` allocates nothing.
    * The handle then belongs to the play that is running: once it has finished (or been stopped) do not call it again, because a
-   * later `play()` may be using the same object. Default false: each `play()` returns a fresh handle (one small object) that stays
-   * safely inert after its play ends.
+   * later `play()` may be using the same object. Default true. `false` returns a fresh handle (one small object) per `play()`
+   * that stays safely inert after its play ends, at the cost of one allocation per play, which breaks the zero-GC budget.
    */
   recycleHandles?: boolean;
   /**
@@ -626,7 +627,7 @@ export class VfxPlayer {
     a.freezeMs = options.hitstop === true ? 32 : typeof options.hitstop === 'number' ? Math.max(0, Math.min(100, options.hitstop)) : 0;
     a.impulsePx = options.impulse === false ? 0 : options.impulse ?? (juice ? 2.5 : 0);
     a.flashColor = flash?.color ?? 0xffffff; a.flashFrames = flash ? Math.max(0, flash.frames ?? 2) : 0; a.flashDecayMs = flash?.decayMs ?? 80;
-    const handle = this.options.recycleHandles ? a.handle : a.handle = new Handle(this, a, pack);
+    const handle = this.options.recycleHandles !== false ? a.handle : a.handle = new Handle(this, a, pack);
     handle.gen = a.gen; handle.pack = pack; handle.poseResets = 0; handle.promise = null; handle.resolve = null;
     put(this.list, this.listCount++, a); this.live++; this.draw(a); this.emitCues(a);
     this.batchSet_?.flush();
@@ -963,7 +964,7 @@ export class VfxPlayer {
       const plan = a.tierOrder[a.tierCursor++], ls = this.tierListeners;
       if (!plan.enabled || !ls.length) continue;
       const mx = this.scratch, t = plan.tier, s = (this.matrix(a, mx), Math.sign(mx[0]) || 1);
-      const ev = this.options.reuseEvents ? this.tierEvent : { point: { x: 0, y: 0 } } as TierEvent;
+      const ev = this.options.reuseEvents !== false ? this.tierEvent : { point: { x: 0, y: 0 } } as TierEvent;
       this.tierPoint(a, plan, mx, ev.point);
       ev.tier = t.id; ev.tierNumber = t.tier; ev.packId = a.pack.manifest.id; ev.handle = a.handle; ev.anchorType = t.anchor_type;
       ev.zLayer = t.default_z_layer; ev.blend = t.recommended_blend_mode; ev.startMs = a.pack.tierStartMs[plan.index]!;
@@ -985,7 +986,7 @@ export class VfxPlayer {
       const ls = this.listeners;
       // Like tiers, no event is filled for nobody: copying its numbers allocates even into a reused one.
       if (!ls.length) continue;
-      const ev = this.options.reuseEvents ? this.cueEvent : { t: 0, type: '', packId: '' } as CueEvent;
+      const ev = this.options.reuseEvents !== false ? this.cueEvent : { t: 0, type: '', packId: '' } as CueEvent;
       ev.t = cue.t; ev.type = cue.type; ev.id = cue.id; ev.amp = nums[2 * k]; ev.ms = nums[2 * k + 1]; ev.packId = a.pack.manifest.id; ev.handle = a.handle;
       for (let i = 0; i < ls.length; i++) ls[i](ev);
       if (this.dead || a.done) return false;
