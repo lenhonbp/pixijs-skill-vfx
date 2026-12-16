@@ -24,7 +24,8 @@ const VK_SMOKE = 5, VK_FISSURES = 5, VK_WAVE_POCKETS = 18;
 /** One ground wave, measured in the unsquashed plane, and the inverse used for side cues. */
 export const VK_WAVE_RADIUS = 220, VK_WAVE_ORIGIN = 28, VK_WAVE_MS = 465;
 export function tramMaWaveArrival(dx: number, dy: number, squash = VK_GROUND_Y, scale = 1): number {
-  const u = (Math.hypot(dx, dy / squash) / scale - VK_WAVE_ORIGIN) / (VK_WAVE_RADIUS - VK_WAVE_ORIGIN);
+  const sy = dy / squash;
+  const u = (Math.sqrt(dx * dx + sy * sy) / scale - VK_WAVE_ORIGIN) / (VK_WAVE_RADIUS - VK_WAVE_ORIGIN);
   return u > 1 ? Infinity : VK_WAVE_MS * (1 - Math.cbrt(1 - Math.max(0, u)));
 }
 /** Buildup ends and the swords launch, ms. */
@@ -254,7 +255,13 @@ export class VanKiemTramMa {
   private readonly groundY: number;
   private readonly coilBack: PIXI.Sprite;
   private readonly coilFront: PIXI.Sprite;
+  private readonly coils: PIXI.Sprite[] = [];
+  private readonly coilPoseIdx = new Int32Array(2);
+  private readonly coilT = new Float64Array(4);
   private readonly sheet: Texture[];
+  private readonly sheetAnchor = new Float32Array(15 * 2);
+  /** Per smoke cloud: delay, invLife, dirX, dirY, rSpan, alphaMul. */
+  private readonly smokeData = new Float32Array(VK_SMOKE * 6);
   private readonly heading: ClimaxPlayOptions['heading'];
   private readonly firstWeaponFrame: number;
   beat = -1;
@@ -265,8 +272,8 @@ export class VanKiemTramMa {
   private readonly solo: (PIXI.Sprite | null)[] = [];
   private readonly soloT = new Float64Array(SOLO * 4);
   private readonly dirRad: number;
-  /** [0] procedural time, [1] ms since release; written once per update so helpers never take a double argument. */
-  private readonly t = new Float64Array(2);
+  /** [0] procedural time, [1] ms since release, [2] apex mist travel; written in place so helpers never take a double argument. */
+  private readonly t = new Float64Array(3);
   /** Per blade: orbit phase, launch ms, merge start ms, blade-spine offset x/y. */
   private readonly blade = new Float32Array(VK_BLADES * 5);
   /** Per blade: drawn rotation and the cast time it was drawn at, so the sprite turns smoothly through tight curves. */
@@ -284,8 +291,11 @@ export class VanKiemTramMa {
   constructor(options: VanKiemOptions) {
     const k = this.k = options.scale ?? 1, g = this.groundY = options.groundY ?? VK_GROUND_Y;
     for (const cell of Object.values(VK_CELLS)) if (!options.art[cell]) throw Error(`Missing Vạn Kiếm texture ${cell}`);
-    this.sheet = SHEET_FOUR.map(cell => {
-      const texture = options.art[cell]; if (!texture) throw Error('Missing Sheet 4 texture ' + cell); return texture;
+    this.sheet = SHEET_FOUR.map((cell, i) => {
+      const texture = options.art[cell]; if (!texture) throw Error('Missing Sheet 4 texture ' + cell);
+      this.sheetAnchor[i * 2] = texture.defaultAnchor?.x ?? 0.5;
+      this.sheetAnchor[i * 2 + 1] = texture.defaultAnchor?.y ?? 0.5;
+      return texture;
     });
     this.heading = options.heading;
     this.ix = options.impact.x; this.iy = options.impact.y;
@@ -319,6 +329,9 @@ export class VanKiemTramMa {
     this.roots.push(below, above, rear, air);
     this.coilBack = sprite(rear, this.sheet[0], false);
     this.coilFront = sprite(air, this.sheet[4], false);
+    this.coilBack.scale.set(0.39 * k, 0.39 * k);
+    this.coilFront.scale.set(0.39 * k, 0.39 * k);
+    this.coils.push(this.coilBack, this.coilFront);
     this.mistVeil = polish ? sprite(rear, stormVeilTexture(), false) : null;
     if (this.mistVeil) this.mistVeil.label = 'tram-ma-storm-veil';
     if (polish) {
@@ -378,6 +391,14 @@ export class VanKiemTramMa {
       const tex = this.sheet[10 + (i % 3)];
       const cloud = sprite(above, tex, false, tex.defaultAnchor?.x, tex.defaultAnchor?.y);
       cloud.label = 'tram-ma-dust'; this.smoke.push(cloud);
+      const a = dir + i * TAU / VK_SMOKE + (hash(i + 37) - .5) * .78;
+      const o = i * 6;
+      this.smokeData[o] = 34 + i * 31;
+      this.smokeData[o + 1] = 1 / (590 + (i % 3) * 69);
+      this.smokeData[o + 2] = Math.cos(a);
+      this.smokeData[o + 3] = Math.sin(a) * g;
+      this.smokeData[o + 4] = 44 + 35 * hash(i + 50);
+      this.smokeData[o + 5] = .72 + .17 * hash(i + 88);
     }
     const charge = options.orbitBehindActors?.addChild(new PIXI.Container({ label: 'tram-ma-qi-transfer' }));
     if (charge) this.roots.push(charge);
@@ -519,7 +540,7 @@ export class VanKiemTramMa {
     }
     const alive = this.climax.advance();
     if (this.dead) return false; // an event handler destroyed the cast
-    this.drawSigils(); this.drawImpact(); this.flush(); this.drawMotes(); this.drawSwords(); this.drawSheetFour(); this.drawEmbers();
+    this.drawSigils(); this.drawImpact(); this.drawMotes(); this.drawSwords(); this.drawSheetFour(); this.drawEmbers(); this.flush();
     return alive;
   }
   private emitBeat(): void {
@@ -548,7 +569,7 @@ export class VanKiemTramMa {
       this.put(COLUMN, 1.1 * this.k * (1 + 0.08 * Math.sin(p * 0.02)), 2.6 * this.k * (rise * (2 - rise)), 0, 0.9 * rise * colFade);
     }
   }
-  /** Applies the solo table in one loop: the hot loop the optimizing compiler picks up, so no Pixi setter argument is boxed. */
+  /** Applies the solo and coil tables in one hot loop so TurboFan compiles it and no Pixi setter argument is boxed. */
   private flush(): void {
     const v = this.soloT;
     for (let i = 0; i < SOLO; i++) {
@@ -556,6 +577,18 @@ export class VanKiemTramMa {
       if (!s) continue;
       if (alpha <= 0.004) { s.alpha = 0; continue; }
       s.alpha = alpha; s.scale.set(v[o], v[o + 1]); s.rotation = v[o + 2];
+    }
+    const ct = this.coilT, cp = this.coilPoseIdx;
+    for (let i = 0; i < 2; i++) {
+      const s = this.coils[i], pose = cp[i], alpha = ct[2 + i];
+      if (pose < 0 || alpha <= 0.004) { s.alpha = 0; continue; }
+      const tex = this.sheet[pose];
+      if (s.texture !== tex) {
+        s.texture = tex;
+        s.anchor.set(this.sheetAnchor[pose * 2], this.sheetAnchor[pose * 2 + 1]);
+      }
+      s.position.set(ct[0], ct[1]);
+      s.alpha = alpha;
     }
   }
   /** One low sweep at the rim, then eight short curved paths to the orbit.
@@ -753,10 +786,16 @@ export class VanKiemTramMa {
    * Smoke centres travel on the projected ground plane; their billboards stay under the actors.
    */
   private drawSheetFour(): void {
-    const h = this.heading, frame = this.climax.frame, t = this.t[0], q = this.t[1], k = this.k;
-    this.coilBack.alpha = this.coilFront.alpha = 0;
+    this.drawCoils();
+    this.drawSmoke();
+  }
+
+  private drawCoils(): void {
+    const h = this.heading, frame = this.climax.frame, t = this.t[0], k = this.k;
+    this.coilPoseIdx[0] = -1;
+    this.coilPoseIdx[1] = -1;
     if (this.stormArcs.length) this.drawStormArcs();
-    let travel = 0;
+    this.t[2] = 0;
     if (frame >= this.firstWeaponFrame && frame <= h.impactFrame) {
       for (let r = h.offsets[frame - 1], end = h.offsets[frame]; r < end; r++) {
         if (h.layer[r] !== 0) continue;
@@ -766,32 +805,39 @@ export class VanKiemTramMa {
         const x = this.ix + h.x[r] * k, y = this.iy + h.y[r] * k;
         const body = this.climax.airborneWeaponAlpha;
         const charge = this.stormArcs.length ? smoothUnit((body - .39) / .31) : .46 + .54 * body;
-        travel = (y - this.apex[1]) / k;
+        let travel = (y - this.apex[1]) / k;
         if (this.mistVeil && frame >= h.descentFrame && frame < h.impactFrame) {
           // The artwork is sampled at 30 Hz, but the opening matte is continuous
           // across frames. Interpolate the authored displacement only for the cloud.
           const f = t / h.frameMs - (frame - 1);
-          for (let next = h.offsets[frame], end = h.offsets[frame + 1]; next < end; next++) {
+          for (let next = h.offsets[frame], nextEnd = h.offsets[frame + 1]; next < nextEnd; next++) {
             if (h.layer[next] !== 0) continue;
             travel += (h.y[next] - h.y[r]) * Math.min(1, Math.max(0, f));
             break;
           }
         }
-        this.coilPose(this.coilBack, pose, x, y, 0.72 * a * charge);
-        this.coilPose(this.coilFront, pose + 4, x, y, a * charge);
+        this.t[2] = travel;
+        this.coilT[0] = x; this.coilT[1] = y;
+        this.coilT[2] = 0.72 * a * charge; this.coilT[3] = a * charge;
+        this.coilPoseIdx[0] = pose;
+        this.coilPoseIdx[1] = pose + 4;
         break;
       }
     }
-    if (this.apexMist.length) this.drawApexMistForTravel(travel);
+    if (this.apexMist.length) this.drawApexMistForTravel();
+  }
+
+  private drawSmoke(): void {
+    const q = this.t[1], k = this.k, sd = this.smokeData;
     for (let i = 0; i < VK_SMOKE; i++) {
-      const s = this.smoke[i], u = (q - (34 + i * 31)) / (590 + i % 3 * 69);
-      if (u <= 0 || u >= 1) { show(s, 0); continue; }
-      const a = this.dirRad + i * TAU / VK_SMOKE + (hash(i + 37) - .5) * .78;
-      const r = (33 + (44 + 35 * hash(i + 50)) * u * (2 - u)) * k;
-      s.position.set(this.ix + Math.cos(a) * r, this.iy + Math.sin(a) * r * this.groundY - (2 + 8 * u) * k);
+      const s = this.smoke[i], o = i * 6, u = (q - sd[o]) * sd[o + 1];
+      if (u <= 0 || u >= 1) { s.alpha = 0; continue; }
+      const r = (33 + sd[o + 4] * u * (2 - u)) * k;
+      s.position.set(this.ix + sd[o + 2] * r, this.iy + sd[o + 3] * r - (2 + 8 * u) * k);
       const scale = (.13 + .19 * u) * k;
       s.scale.set(scale, scale * (.35 + .12 * u));
-      show(s, Math.min(1, u * 9) * (1 - u) * (.72 + .17 * hash(i + 88)));
+      const sa = Math.min(1, u * 9) * (1 - u) * sd[o + 5];
+      if (sa > 0.004) s.alpha = sa; else s.alpha = 0;
     }
   }
 
@@ -803,23 +849,24 @@ export class VanKiemTramMa {
       const arc = this.stormArcs[i], group = i >> 1, right = (i & 1) !== 0;
       const begin = this.orbitWeld[group] - (group === 0 ? 330 : 193) + (right ? 43 : 0);
       const u = (t - begin) / (group === 0 ? 265 : 190);
-      if (u <= 0 || u >= 1) { show(arc, 0); continue; }
+      if (u <= 0 || u >= 1) { arc.alpha = 0; continue; }
       const reach = smoothUnit(u / .78), fade = (1 - smoothUnit((u - .80) / .20));
       const x = right ? 103 - group * 13 : -137 + group * 17;
       const y = right ? -50 + group * 7 : -55 + group * 8;
       const targetY = -59 + 37 * group, dx = -x, dy = targetY - y;
       arc.position.set(this.apex[0] + x * k, this.apex[1] + y * k);
       arc.rotation = Math.atan2(dy, dx);
-      arc.scale.set(Math.hypot(dx, dy) / 143 * k * (.18 + .82 * reach), (.63 - group * .09) * k * (right ? -1 : 1));
+      arc.scale.set(Math.sqrt(dx * dx + dy * dy) / 143 * k * (.18 + .82 * reach), (.63 - group * .09) * k * (right ? -1 : 1));
       const pulse = .71 + .29 * Math.sin(47 * u + i * 2.3) ** 2;
-      show(arc, smoothUnit(u / .18) * fade * pulse * (group === 0 ? .90 : .75));
+      const aa = smoothUnit(u / .18) * fade * pulse * (group === 0 ? .90 : .75);
+      arc.alpha = aa > 0.004 ? aa : 0;
     }
   }
 
   /** Start the opening only after the real drawn sword pose crosses the lip.
    * Motion is in two pockets, not a non-uniform stretch of the whole bank. */
-  private drawApexMistForTravel(travel: number): void {
-    const t = this.t[0], k = this.k, start = this.orbitWeld[0] - 515;
+  private drawApexMistForTravel(): void {
+    const t = this.t[0], travel = this.t[2], k = this.k, start = this.orbitWeld[0] - 515;
     const fromCross = t - this.mistBreakMs;
     const tear = smoothUnit((travel - 7) / 49);
     const drift = 14 * smoothUnit((t - start) / 1480);
@@ -830,33 +877,23 @@ export class VanKiemTramMa {
       const alpha = .58 * mistIn * (1 - mistOut) ** 2;
       veil.position.set(this.apex[0] + (-39 + drift + tear * 8) * k, this.apex[1] - 32 * k);
       veil.scale.set((2.21 + .22 * tear) * k, (1.53 + .18 * tear) * k);
-      show(veil, alpha);
+      veil.alpha = alpha > 0.004 ? alpha : 0;
     }
     for (let i = 0; i < this.apexMist.length; i++) {
       const s = this.apexMist[i], swell = smoothUnit((t - start - i * 95) / (452 + 32 * i));
       // Main mass thins first. Torn fragments keep moving and fade separately.
       const dissolve = smoothUnit((fromCross - (i === 0 ? 5 : 65 + 24 * i)) / (335 + 34 * i));
       const alpha = swell * (1 - dissolve) ** 2;
-      if (alpha <= .004) { show(s, 0); continue; }
+      if (alpha <= .004) { s.alpha = 0; continue; }
       const x = i === 0 ? -94 - 9 * tear : i === 1 ? -46 - 44 * tear : 52 + 60 * tear;
       const y = i === 0 ? -32 : i === 1 ? -16 + 32 * tear : -29 + 26 * tear;
       s.position.set(this.apex[0] + (x + drift) * k, this.apex[1] + y * k);
       s.rotation = i === 0 ? .06 : i === 1 ? .18 - .35 * tear : -.12 + .30 * tear;
       const puff = .87 + .13 * swell + .08 * dissolve;
       s.scale.set((i === 0 ? 1.21 : i === 1 ? .76 : .70) * k * puff, (i === 0 ? .99 : i === 1 ? .71 : .62) * k * puff);
-      show(s, alpha * (i === 0 ? .92 : i === 1 ? .75 : .64));
+      const ma = alpha * (i === 0 ? .92 : i === 1 ? .75 : .64);
+      s.alpha = ma > 0.004 ? ma : 0;
     }
-  }
-
-  private coilPose(s: PIXI.Sprite, pose: number, x: number, y: number, alpha: number): void {
-    const tex = this.sheet[pose];
-    if (s.texture !== tex) {
-      s.texture = tex;
-      s.anchor.set(tex.defaultAnchor?.x ?? 0.5, tex.defaultAnchor?.y ?? 0.5);
-    }
-    s.position.set(x, y);
-    s.scale.set(0.39 * this.k, 0.39 * this.k);
-    show(s, alpha);
   }
 
   /** Beat 5: baked embers travel on ballistic arcs and fade into the crater. */

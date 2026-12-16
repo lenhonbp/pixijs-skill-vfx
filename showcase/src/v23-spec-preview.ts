@@ -1949,8 +1949,9 @@ export class V23SpecPreview implements PreviewSkill {
     T[o] = gx; T[o + 1] = gy - 12; T[o + 2] = io; T[o + 3] = io; T[o + 4] = 0; T[o + 5] = (1 - u) * (1 - u);
     const fr = postRel / 240;
     const fu = fr > 1 ? 1 : fr;
+    const fi = 1 - fu;
     o = S.Flare * NODE_FLOATS;
-    T[o] = gx; T[o + 1] = gy - 18; T[o + 2] = 3.2 * (1 - 0.3 * fu); T[o + 3] = 1.3; T[o + 4] = 0; T[o + 5] = Math.pow(1 - fu, 1.5);
+    T[o] = gx; T[o + 1] = gy - 18; T[o + 2] = 3.2 * (1 - 0.3 * fu); T[o + 3] = 1.3; T[o + 4] = 0; T[o + 5] = fi * Math.sqrt(fi);
     o = S.FlashVeil * NODE_FLOATS;
     T[o] = 0; T[o + 1] = 0; T[o + 2] = 1; T[o + 3] = 1; T[o + 4] = 0; const vr = postRel / 150;
     T[o + 5] = vr > 1 ? 0 : 0.16 * (1 - vr);

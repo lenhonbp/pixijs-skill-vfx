@@ -246,7 +246,7 @@ export class InstancedPack {
     } catch (error) { frames.forEach(t => t.destroy()); textures.forEach(t => t.destroy(true)); throw error; }
   }
   /** Distance in screen pixels between the baked caster and target anchors. */
-  get bakedRange(): number { return Math.hypot(this.manifest.target.x, this.manifest.target.y); }
+  get bakedRange(): number { const tx = this.manifest.target.x, ty = this.manifest.target.y; return Math.sqrt(tx * tx + ty * ty); }
   /** Cast length including a runtime hit-stop of `hitStopMs`. */
   castMs(hitStopMs = 0): number { return this.manifest.durationMs + hitStopMs; }
   destroy(): void { this.frames.forEach(t => t.destroy()); this.sheets.forEach(t => t.destroy(true)); this.frames.length = 0; this.sheets.length = 0; }
@@ -279,15 +279,11 @@ export class InstancedPlayback {
   readonly contactFrame: number;
   private readonly underSprites: Sprite[] = [];
   private readonly overSprites: Sprite[] = [];
-  private readonly anchors = new Float64Array(INSTANCED_ANCHORS.length * 2);
-  private scale = 1;
-  private viewportScale = 1;
-  private shakeScale = 1;
+  /** [0..5] caster/target/viewport xy, [6] scale, [7] viewportScale, [8] shakeScale, [9] bakedRange, [10] fitFlag, [11] vpFitFlag. */
+  private readonly anchors = new Float64Array(INSTANCED_ANCHORS.length * 2 + 6);
   private under: Container;
   private over: Container;
   private dead = false;
-  /** pack.bakedRange, read once: a getter returning a float to place() would box it on every cast. */
-  private readonly baked: number;
   private underCount = 0;
   private overCount = 0;
   frame = -1;
@@ -297,26 +293,61 @@ export class InstancedPlayback {
     this.contactMs = m.impact?.contactMs ?? m.durationMs;
     this.contactFrame = contactFrameOf(pack.track, this.contactMs, m.durationMs);
     this.under = options.under; this.over = options.over ?? options.under;
-    this.baked = pack.bakedRange;
+    this.anchors[0] = NaN;
+    this.anchors[6] = 1; this.anchors[7] = 1; this.anchors[8] = 1; this.anchors[9] = pack.bakedRange; this.anchors[10] = 0; this.anchors[11] = 0;
     const capacity = m.local.peakQuads + m.viewport.peakQuads;
     for (const [list, parent] of [[this.underSprites, this.under], [this.overSprites, this.over]] as const) {
       if (list === this.overSprites && this.over === this.under) break;
       for (let i = 0; i < capacity; i++) { const s = new Sprite(pack.frames[0]); s.visible = false; list.push(s); parent.addChild(s); }
     }
-    this.place(options);
+    // Apply initial placement without polluting place()'s hidden-class feedback with the full constructor options shape.
+    const a = this.anchors, cx = options.caster.x, cy = options.caster.y, tx = options.target.x, ty = options.target.y;
+    a[0] = cx; a[1] = cy; a[2] = tx; a[3] = ty;
+    if (typeof options.scale === 'number') { a[6] = options.scale; a[10] = 0; }
+    else {
+      const dx = tx - cx, dy = ty - cy, baked = a[9];
+      a[6] = baked > 0 && (dx !== 0 || dy !== 0) ? Math.sqrt(dx * dx + dy * dy) / baked : 1;
+      a[10] = 1;
+    }
+    const vp = options.viewport;
+    if (vp !== undefined) {
+      a[4] = vp.x; a[5] = vp.y;
+      if (typeof vp.scale === 'number') { a[7] = vp.scale; a[11] = 0; }
+      else { a[7] = a[6]; a[11] = 1; }
+    } else {
+      a[4] = (cx + tx) * 0.5; a[5] = (cy + ty) * 0.5; a[7] = a[6]; a[11] = 1;
+    }
+    if (options.shake !== undefined) a[8] = options.shake;
   }
   /** Moves the anchors (and rescales) without restarting. What it allocates is measured in benchmarks/zero-gc-instanced.md. */
   place(options: Pick<InstancedPlayOptions, 'caster' | 'target' | 'scale' | 'viewport' | 'shake'>): void {
-    const { caster, target } = options;
-    const range = Math.hypot(target.x - caster.x, target.y - caster.y), baked = this.baked;
-    this.scale = typeof options.scale === 'number' ? options.scale : baked > 0 && range > 0 ? range / baked : 1;
-    this.viewportScale = options.viewport?.scale ?? this.scale;
-    this.shakeScale = options.shake ?? this.shakeScale;
-    const a = this.anchors;
-    a[0] = caster.x; a[1] = caster.y; a[2] = target.x; a[3] = target.y;
-    a[4] = options.viewport?.x ?? (caster.x + target.x) / 2; a[5] = options.viewport?.y ?? (caster.y + target.y) / 2;
+    const caster = options.caster, target = options.target, a = this.anchors;
+    const cx = caster.x, cy = caster.y, tx = target.x, ty = target.y;
+    const optScale = options.scale;
+    let scaleChanged = false;
+    if (typeof optScale === 'number') {
+      if (a[10] !== 0 || optScale !== a[6]) { a[6] = optScale; a[10] = 0; scaleChanged = true; }
+    } else if (a[10] === 0 || cx !== a[0] || cy !== a[1] || tx !== a[2] || ty !== a[3]) {
+      const dx = tx - cx, dy = ty - cy, baked = a[9];
+      if (baked > 0 && (dx !== 0 || dy !== 0)) a[6] = Math.sqrt(dx * dx + dy * dy) / baked;
+      else a[6] = 1;
+      a[10] = 1;
+      scaleChanged = true;
+    }
+    a[0] = cx; a[1] = cy; a[2] = tx; a[3] = ty;
+    const vp = options.viewport;
+    if (vp !== undefined) {
+      a[4] = vp.x; a[5] = vp.y;
+      const vpScale = vp.scale;
+      if (typeof vpScale === 'number') { a[7] = vpScale; a[11] = 0; }
+      else if (scaleChanged || a[11] === 0) { a[7] = a[6]; a[11] = 1; }
+    } else {
+      a[4] = (cx + tx) * 0.5; a[5] = (cy + ty) * 0.5;
+      if (scaleChanged || a[11] === 0) { a[7] = a[6]; a[11] = 1; }
+    }
+    if (options.shake !== undefined) a[8] = options.shake;
   }
-  set shake(value: number) { this.shakeScale = value; }
+  set shake(value: number) { this.anchors[8] = value; }
   get castMs(): number { return this.pack.castMs(this.hitStopMs); }
   /** Frame index shown at cast time `tMs` (`frameCount` once the cast is over). */
   frameAt(tMs: number): number {
@@ -340,8 +371,8 @@ export class InstancedPlayback {
   private draw(partIndex: 0 | 1, frame: number): void {
     const track = this.pack.track, part = partIndex ? track.viewport : track.local, rowFrames = this.pack.rowFrames[partIndex];
     const q = part.floats, m = part.bytes, a = this.anchors, frames = this.pack.frames, split = this.over !== this.under;
-    const k = partIndex ? this.viewportScale : this.scale;
-    const sx = track.shake[frame * 2] * this.shakeScale, sy = track.shake[frame * 2 + 1] * this.shakeScale;
+    const k = partIndex ? a[7] : a[6], shakeScale = a[8];
+    const sx = track.shake[frame * 2] * shakeScale, sy = track.shake[frame * 2 + 1] * shakeScale;
     for (let r = part.offsets[frame], end = part.offsets[frame + 1]; r < end; r++) {
       const b = r * QUAD_BYTES, i = r * QUAD_FLOATS, flags = m[b + 2], anchor = m[b] * 2, flash = flags & FLAG_FLASH;
       const after = split && (flags & FLAG_AFTER_ACTORS);

@@ -26,8 +26,8 @@ export interface StickRig {
    * none): thrust and point moves bring the right hand there at the release.
    */
   update(x: number, y: number, lift: number, ms: number, breath?: number, reachX?: number, reachY?: number): void;
-  /** Where the right hand is, relative to the feet (for tests and effects that follow it). */
-  hand(): { x: number; y: number };
+  /** Where the right hand is, relative to the feet (writes into `out` or a reused scratch object to avoid per-frame allocations). */
+  hand(out?: { x: number; y: number }): { x: number; y: number };
   drawPose(x: number, y: number, pose: Float64Array, look: Float64Array, time: number): void;
   /** True while some part of the face is turned toward the camera (a face in front view, one eye in profile, none from behind). */
   faceShown(): boolean;
@@ -119,6 +119,7 @@ export function createStick(parent: Container, squash: number): StickRig {
     if (face.open) fit(mouthOpen, ELL_MOUTH);
   }
 
+  const handOut = { x: 0, y: 0 };
   return {
     root,
     setFacing(deg) { if (fig.setFacing(deg)) layout(); },
@@ -137,7 +138,7 @@ export function createStick(parent: Container, squash: number): StickRig {
       fig.solve(Number.NaN, Number.NaN, 0);
       draw();
     },
-    hand: () => ({ x: JX[HDR], y: JY[HDR] }),
+    hand: (out = handOut) => { out.x = JX[HDR]; out.y = JY[HDR]; return out; },
     faceShown: () => face.eyeR || face.eyeL || face.mouth,
     expression: fig.expression,
     destroy() { root.destroy({ children: true }); circle.destroy(true); arch.destroy(true); },
