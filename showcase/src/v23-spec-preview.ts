@@ -73,9 +73,14 @@ const FRONT_ARC_CAPACITY = 220;
 const EMBER_CAPACITY = 48;
 // Per-cast constants of the ground arcs and thunder spears.
 const GROUND_ARC_ANGLE = Float64Array.from({ length: 10 }, (_, k) => (k / 10) * TAU + arcHash(k * 3.7) * 0.5);
+const GROUND_ARC_COS = Float64Array.from(GROUND_ARC_ANGLE, a => Math.cos(a));
+const GROUND_ARC_SIN = Float64Array.from(GROUND_ARC_ANGLE, a => Math.sin(a));
 const GROUND_ARC_LEN = Float64Array.from({ length: 10 }, (_, k) => 130 + arcHash(k * 5.1) * 130);
 const SPEAR_ANGLE = Float64Array.from({ length: 4 }, (_, k) => Math.PI / 4 + (k * Math.PI) / 2 + arcHash(k * 2.9) * 0.4);
 const SPEAR_REACH = Float64Array.from({ length: 4 }, (_, k) => 105 + arcHash(k * 4.1) * 40);
+const SPEAR_DX = Float64Array.from({ length: 4 }, (_, k) => Math.cos(SPEAR_ANGLE[k]) * SPEAR_REACH[k]);
+const SPEAR_DY = Float64Array.from({ length: 4 }, (_, k) => Math.sin(SPEAR_ANGLE[k]) * SPEAR_REACH[k]);
+const SPEAR_SKY_DX = Float64Array.from({ length: 4 }, (_, k) => Math.cos(SPEAR_ANGLE[k]) * SPEAR_REACH[k] * 0.35);
 
 /** Per-frame values shared by the render passes (a typed array: passes read them without boxed arguments). */
 const enum FS {
@@ -238,6 +243,8 @@ export class V23SpecPreview implements PreviewSkill {
   private readonly groundArcs = new LightningArcBuffer(GROUND_ARC_CAPACITY);
   private readonly frontArcs = new LightningArcBuffer(FRONT_ARC_CAPACITY);
   private readonly arcParams = new ArcParams();
+  private readonly strikeArcParams = new ArcParams();
+  private readonly spearArcParams = new ArcParams();
   private lightTints = new Int32Array(0);
   private readonly fs = new Float64Array(FS.COUNT);
   private fx = new Float32Array(S.COUNT * NODE_FLOATS);
@@ -355,6 +362,13 @@ export class V23SpecPreview implements PreviewSkill {
     this.specRelPath = specRelPath;
     host.under.addChild(this.under);
     host.over.addChild(this.over);
+    const sp = this.strikeArcParams;
+    sp.branchLenMin = 0.3; sp.branchLenRange = 0.45; sp.branchAngleMin = 0.3; sp.branchAngleRange = 0.65;
+    sp.branchWidthScale = 0.55; sp.branchAlphaScale = 0.78; sp.taper = 0.35; sp.freeEnd = false; sp.branchSquash = 1;
+    const tp = this.spearArcParams;
+    tp.slices = 12; tp.amp = 24; tp.branchChance = 0.4; tp.branchDepth = 1;
+    tp.branchLenMin = 0.3; tp.branchLenRange = 0.45; tp.branchAngleMin = 0.3; tp.branchAngleRange = 0.65;
+    tp.branchWidthScale = 0.55; tp.branchAlphaScale = 0.78; tp.taper = 0.4; tp.freeEnd = false; tp.branchSquash = 1;
   }
 
   private specFile(name: string) {
@@ -993,19 +1007,24 @@ export class V23SpecPreview implements PreviewSkill {
       this.renderBarrage();
       this.renderCrystallineShatter();
     } else {
-      this.renderGround();
-      this.renderGroundArcs();
-      this.groundArcPool?.draw(this.groundArcs, 3.2);
-      this.renderStorm();
-      this.renderAureole();
-      this.renderStrike();
-      this.renderResidual();
-      this.frontArcPool?.draw(this.frontArcs, 4);
+      this.renderSingleStrike();
     }
     this.renderDebris();
     this.renderEmbers();
     this.renderLights();
     this.applyNodes();
+  }
+
+  private renderSingleStrike() {
+    this.renderGround();
+    this.renderGroundArcs();
+    this.groundArcPool?.draw(this.groundArcs, 3.2);
+    this.renderStorm();
+    this.renderAureole();
+    this.renderStrike();
+    this.renderStrikeArcs();
+    this.renderResidual();
+    this.frontArcPool?.draw(this.frontArcs, 4);
   }
 
   private hide(i: number) {
@@ -1800,10 +1819,9 @@ export class V23SpecPreview implements PreviewSkill {
     p.branchLenMin = 0.35; p.branchLenRange = 0.4; p.branchAngleMin = 0.4; p.branchAngleRange = 0.6;
     p.branchWidthScale = 0.6; p.branchAlphaScale = 0.8; p.taper = 0.7; p.freeEnd = true; p.branchSquash = squash;
     for (let k = 0; k < 10; k++) {
-      const a = GROUND_ARC_ANGLE[k];
       const len = GROUND_ARC_LEN[k] * reach;
       p.seed = k * 17 + step33 * 3.1;
-      e[0] = gx; e[1] = gy; e[2] = gx + Math.cos(a) * len; e[3] = gy + Math.sin(a) * len * squash;
+      e[0] = gx; e[1] = gy; e[2] = gx + GROUND_ARC_COS[k] * len; e[3] = gy + GROUND_ARC_SIN[k] * len * squash;
       this.groundArcs.boltFromParams(p);
     }
   }
@@ -1889,72 +1907,83 @@ export class V23SpecPreview implements PreviewSkill {
     T[o] = F[FS.TargetX]; T[o + 1] = F[FS.TargetY]; T[o + 2] = s; T[o + 3] = s; T[o + 4] = vMs * 0.0009; T[o + 5] = a;
   }
 
-  // FRONT_VFX: stepped leader -> branching main strike + four thunder spears; plasma column, orbs, flare, flash
+  // FRONT_VFX: plasma column, sky/impact orbs, flare, flash (branchless node-table pass so every path warms up evenly)
   private renderStrike() {
     const t = this.timing!;
     const F = this.fs;
     const T = this.fx;
     const vMs = F[FS.VMs], post = F[FS.Post], postRel = F[FS.PostRel], impactFade = F[FS.ImpactFade];
-    if (vMs < t.descentStartMs || vMs > F[FS.ImpactEnd]) {
-      this.hide(S.Column); this.hide(S.SkyOrb); this.hide(S.ImpactOrb); this.hide(S.Flare); this.hide(S.FlashVeil);
-      return;
-    }
-    const gx = F[FS.GroundX], gy = F[FS.GroundY], skyX = F[FS.SkyX], skyY = F[FS.SkyY], squash = F[FS.Squash];
-    const step33 = F[FS.Step33], descentU = F[FS.DescentU];
+    const active = vMs >= t.descentStartMs && vMs <= F[FS.ImpactEnd];
     const isDescent = post < 0;
+    const postActive = active && !isDescent;
+    const gx = F[FS.GroundX], gy = F[FS.GroundY], skyX = F[FS.SkyX], skyY = F[FS.SkyY];
+    const step33 = F[FS.Step33], descentU = F[FS.DescentU];
     const tipY = skyY + (gy - skyY) * descentU;
     const colW = isDescent ? 0.3 + descentU * 0.45 : 1.05 * (0.35 + 0.65 * impactFade);
+    const colH = (tipY - skyY) / this.columnTexH;
     let o = S.Column * NODE_FLOATS;
-    T[o] = gx; T[o + 1] = tipY; T[o + 2] = colW; T[o + 3] = Math.max(0.05, (tipY - skyY) / this.columnTexH); T[o + 4] = 0;
-    T[o + 5] = (isDescent ? 0.3 + descentU * 0.5 : 1) * impactFade;
+    T[o] = gx; T[o + 1] = tipY; T[o + 2] = colW; T[o + 3] = colH < 0.05 ? 0.05 : colH; T[o + 4] = 0;
+    T[o + 5] = active ? (isDescent ? 0.3 + descentU * 0.5 : 1) * impactFade : 0;
     const ho = Math.sin((step33 * 1.1) * 12.9898 + 78.233) * 43758.5453;
     const orb = 0.7 + 0.6 * descentU + 0.12 * (ho - Math.floor(ho));
     o = S.SkyOrb * NODE_FLOATS;
-    T[o] = skyX; T[o + 1] = skyY + 8; T[o + 2] = orb; T[o + 3] = orb; T[o + 4] = 0; T[o + 5] = 0.85 * impactFade;
-
-    const p = this.arcParams;
-    const e = p.ends;
-    const slices = this.meshSlices;
-    p.slices = isDescent ? Math.max(3, Math.round(slices * descentU)) : slices;
-    p.amp = isDescent ? 20 : 34;
-    p.width = isDescent ? 3.4 : 15 * (0.35 + 0.65 * impactFade);
-    p.alpha = impactFade;
-    p.seed = step33 + 1;
-    p.branchChance = isDescent ? 0.45 : 0.55; p.branchDepth = isDescent ? 1 : 2;
-    p.branchLenMin = 0.3; p.branchLenRange = 0.45; p.branchAngleMin = 0.3; p.branchAngleRange = 0.65;
-    p.branchWidthScale = 0.55; p.branchAlphaScale = 0.78; p.taper = 0.35; p.freeEnd = false; p.branchSquash = 1;
-    e[0] = skyX; e[1] = skyY; e[2] = gx; e[3] = tipY;
-    this.frontArcs.boltFromParams(p);
-
-    if (isDescent) {
-      this.hide(S.ImpactOrb); this.hide(S.Flare); this.hide(S.FlashVeil);
-      return;
-    }
-    for (let k = 0; k < 4; k++) {
-      const delay = k * 36;
-      const u = (postRel - delay) / 150;
-      if (u > 1 || (k > 0 && postRel < delay)) continue;
-      const a = SPEAR_ANGLE[k];
-      const r = SPEAR_REACH[k];
-      const live = 1 - Math.max(0, u);
-      p.slices = 12; p.amp = 24; p.width = 7 * live; p.alpha = live;
-      p.seed = step33 * 1.3 + k * 11; p.branchChance = 0.4; p.branchDepth = 1; p.taper = 0.4;
-      e[0] = skyX + Math.cos(a) * r * 0.35; e[1] = skyY + 20; e[2] = gx + Math.cos(a) * r; e[3] = gy + Math.sin(a) * r * squash;
-      this.frontArcs.boltFromParams(p);
-    }
+    T[o] = skyX; T[o + 1] = skyY + 8; T[o + 2] = orb; T[o + 3] = orb; T[o + 4] = 0;
+    T[o + 5] = active ? 0.85 * impactFade : 0;
     const ur = postRel / 300;
     const u = ur > 1 ? 1 : ur;
     const io = 2.5 * (1 - 0.45 * u);
     o = S.ImpactOrb * NODE_FLOATS;
-    T[o] = gx; T[o + 1] = gy - 12; T[o + 2] = io; T[o + 3] = io; T[o + 4] = 0; T[o + 5] = (1 - u) * (1 - u);
+    T[o] = gx; T[o + 1] = gy - 12; T[o + 2] = io; T[o + 3] = io; T[o + 4] = 0;
+    T[o + 5] = postActive ? (1 - u) * (1 - u) : 0;
     const fr = postRel / 240;
     const fu = fr > 1 ? 1 : fr;
     const fi = 1 - fu;
     o = S.Flare * NODE_FLOATS;
-    T[o] = gx; T[o + 1] = gy - 18; T[o + 2] = 3.2 * (1 - 0.3 * fu); T[o + 3] = 1.3; T[o + 4] = 0; T[o + 5] = fi * Math.sqrt(fi);
+    T[o] = gx; T[o + 1] = gy - 18; T[o + 2] = 3.2 * (1 - 0.3 * fu); T[o + 3] = 1.3; T[o + 4] = 0;
+    T[o + 5] = postActive ? fi * Math.sqrt(fi) : 0;
     o = S.FlashVeil * NODE_FLOATS;
-    T[o] = 0; T[o + 1] = 0; T[o + 2] = 1; T[o + 3] = 1; T[o + 4] = 0; const vr = postRel / 150;
-    T[o + 5] = vr > 1 ? 0 : 0.16 * (1 - vr);
+    T[o] = 0; T[o + 1] = 0; T[o + 2] = 1; T[o + 3] = 1; T[o + 4] = 0;
+    const vr = postRel / 150;
+    T[o + 5] = postActive && vr <= 1 ? 0.16 * (1 - vr) : 0;
+  }
+
+  // FRONT_VFX: stepped leader -> branching main strike + four cascading thunder spears
+  private renderStrikeArcs() {
+    const t = this.timing!;
+    const F = this.fs;
+    const vMs = F[FS.VMs];
+    if (vMs < t.descentStartMs || vMs > F[FS.ImpactEnd]) return;
+    const post = F[FS.Post], postRel = F[FS.PostRel], impactFade = F[FS.ImpactFade];
+    const gx = F[FS.GroundX], gy = F[FS.GroundY], skyX = F[FS.SkyX], skyY = F[FS.SkyY];
+    const squash = F[FS.Squash], step33 = F[FS.Step33], descentU = F[FS.DescentU];
+    const isDescent = post < 0;
+    const p = this.strikeArcParams;
+    const e = p.ends;
+    const slices = this.meshSlices;
+    const ds = (slices * descentU + 0.5) | 0;
+    p.slices = isDescent ? (ds < 3 ? 3 : ds) : slices;
+    p.amp = isDescent ? 20 : 34;
+    p.width = isDescent ? 3.4 : 15 * (0.35 + 0.65 * impactFade);
+    p.alpha = impactFade;
+    p.seed = step33 + 1;
+    p.branchChance = isDescent ? 0.45 : 0.55;
+    p.branchDepth = isDescent ? 1 : 2;
+    e[0] = skyX; e[1] = skyY; e[2] = gx; e[3] = skyY + (gy - skyY) * descentU;
+    this.frontArcs.boltFromParams(p);
+    if (isDescent) return;
+    const sp = this.spearArcParams;
+    const se = sp.ends;
+    for (let k = 0; k < 4; k++) {
+      const delay = k * 36;
+      const u = (postRel - delay) / 150;
+      if (u > 1 || (k > 0 && postRel < delay)) continue;
+      const live = u > 0 ? 1 - u : 1;
+      sp.width = 7 * live;
+      sp.alpha = live;
+      sp.seed = step33 * 1.3 + k * 11;
+      se[0] = skyX + SPEAR_SKY_DX[k]; se[1] = skyY + 20; se[2] = gx + SPEAR_DX[k]; se[3] = gy + SPEAR_DY[k] * squash;
+      this.frontArcs.boltFromParams(sp);
+    }
   }
 
   // BODY_RESIDUAL: crackling arcs clinging to the target, grounding arcs to the crater, chest plasma glow
