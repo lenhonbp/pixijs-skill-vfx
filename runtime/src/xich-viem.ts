@@ -1328,9 +1328,11 @@ export class XichViemDoatMenh {
     this.clk[4] = tMs - impactMs;
     this.clk[5] = tMs - releaseMs;
 
-    // Deterministic event emission order: beat:0 -> beat:1 -> beat:2 -> impact:2 -> release:2 -> beat:3 -> end:3
+    // Deterministic chronological event order even when a single step crosses multiple boundaries:
+    // beat:0 -> beat:1 -> beat:2 -> impact:2 -> release:2 -> beat:3 -> end:3
     const b = tMs >= tl[3] ? 3 : tMs >= tl[2] ? 2 : tMs >= tl[1] ? 1 : 0;
-    while (this.beatIdx < b && !this.dead) {
+    const preAftermath = b < 2 ? b : 2;
+    while (this.beatIdx < preAftermath && !this.dead) {
       this.beatIdx++;
       this.emit('beat', this.beatIdx, tl[this.beatIdx]);
       if (this.dead) return false;
@@ -1343,6 +1345,11 @@ export class XichViemDoatMenh {
     if (!this.released && tMs >= releaseMs) {
       this.released = true;
       this.emit('release', 2, releaseMs);
+      if (this.dead) return false;
+    }
+    while (this.beatIdx < b && !this.dead) {
+      this.beatIdx++;
+      this.emit('beat', this.beatIdx, tl[this.beatIdx]);
       if (this.dead) return false;
     }
 

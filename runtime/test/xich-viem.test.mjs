@@ -187,6 +187,15 @@ test('frame-rate independence: 30 Hz, 60 Hz, and 120 Hz produce identical lifecy
   const r30 = runAt(30), r60 = runAt(60), r120 = runAt(120);
   assert.deepEqual(r30, r60);
   assert.deepEqual(r60, r120);
+
+  // Large single-frame jumps across impact, release, and aftermath preserve chronological callback order
+  const jumpEvs = [];
+  const jumped = makeSkill({ onEvent: e => jumpEvs.push(`${e.type}:${e.beat}@${e.tMs}`) });
+  assert.equal(jumped.update(1100), true);
+  assert.deepEqual(jumpEvs, ['beat:0@0', 'beat:1@420', 'beat:2@600', 'impact:2@600', 'release:2@750', 'beat:3@1010']);
+  assert.equal(jumped.update(2000), false);
+  assert.deepEqual(jumpEvs, ['beat:0@0', 'beat:1@420', 'beat:2@600', 'impact:2@600', 'release:2@750', 'beat:3@1010', 'end:3@1590']);
+  jumped.destroy();
 });
 
 test('hit-stop freezes impact visuals (fissure, slabs, burst, body residual) over [600, 750) ms', () => {
