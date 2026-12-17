@@ -100,22 +100,29 @@ export function createStage(world: Container, from: { x: number; y: number }, to
   const compass = new Graphics(); world.addChild(compass);
   let sideFacing = 1; // the training dummy's art is drawn from one side: a pure up or down cast keeps the side it last faced
   function updateFacing() { const dx = to.x - from.x; if (Math.abs(dx) > 1) sideFacing = dx > 0 ? 1 : -1; }
+  const stationA = { x: 0, y: 0 }, stationB = { x: 0, y: 0 };
   function drawCompass() {
     const { centre, range, squash } = ground, radius = range / 2;
-    const station = (k: number) => ({ x: centre.x + Math.cos(k * Math.PI / 4) * radius, y: centre.y + Math.sin(k * Math.PI / 4) * radius * squash });
+    const station = (k: number, out: { x: number; y: number }) => {
+      const ang = k * Math.PI / 4;
+      out.x = centre.x + Math.cos(ang) * radius;
+      out.y = centre.y + Math.sin(ang) * radius * squash;
+    };
     const aimStep = Math.round(Math.atan2((to.y - from.y) / squash, to.x - from.x) * 180 / Math.PI / 45);
     const target = aimStep === -4 ? 4 : aimStep, source = target > 0 ? target - 4 : target + 4;
     compass.clear();
     compass.ellipse(centre.x, centre.y, radius, radius * squash).stroke({ color: 0xd6b477, width: 1.3, alpha: 0.34 });
     for (let k = -3; k <= 4; k++) {
-      const { x, y } = station(k), on = k === target, from_ = k === source;
+      station(k, stationA);
+      const x = stationA.x, y = stationA.y, on = k === target, from_ = k === source;
       compass.ellipse(x, y, on ? 18 : 13, (on ? 18 : 13) * squash).fill({ color: 0xd6b477, alpha: on ? 0.24 : 0.09 }).stroke({ color: 0xd6b477, width: on ? 1.8 : 1.1, alpha: on ? 0.95 : from_ ? 0.6 : 0.34 });
       if (on) compass.ellipse(x, y, 27, 27 * squash).stroke({ color: 0xd6b477, width: 1, alpha: 0.3 });
     }
-    const a = station(source), b = station(target), length = Math.hypot(b.x - a.x, b.y - a.y);
+    station(source, stationA); station(target, stationB);
+    const dx = stationB.x - stationA.x, dy = stationB.y - stationA.y, length = Math.sqrt(dx * dx + dy * dy);
     for (let at = 14; at < length - 14; at += 14) { // dashed aim line from the caster to the target
       const t0 = at / length, t1 = Math.min(length - 14, at + 7) / length;
-      compass.moveTo(a.x + (b.x - a.x) * t0, a.y + (b.y - a.y) * t0).lineTo(a.x + (b.x - a.x) * t1, a.y + (b.y - a.y) * t1);
+      compass.moveTo(stationA.x + dx * t0, stationA.y + dy * t0).lineTo(stationA.x + dx * t1, stationA.y + dy * t1);
     }
     compass.stroke({ color: 0xd6b477, width: 1.2, alpha: 0.28 });
   }

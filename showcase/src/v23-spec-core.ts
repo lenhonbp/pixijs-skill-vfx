@@ -896,12 +896,21 @@ export class LightningArcBuffer {
     const e = p.ends;
     const x0 = e[0], y0 = e[1], x1 = e[2], y1 = e[3];
     const before = this.count;
-    const J = this.jobs;
-    let head = 0;
-    this.jobTail = 0;
-    const rootLen = Math.sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)) || 1;
-    this.enqueue(x0, y0, x1, y1, Math.max(1, p.slices | 0), p.amp, p.width, p.alpha, p.branchDepth, p.seed, p.freeEnd ? 1 : 0);
-    while (head < this.jobTail && this.count < this.capacity) {
+    const J = this.jobs, D = this.data;
+    const jobCap = this.jobCapacity, segCap = this.capacity;
+    let head = 0, tail = 0, count = before;
+    const rdx = x1 - x0, rdy = y1 - y0;
+    const rootLen = Math.sqrt(rdx * rdx + rdy * rdy) || 1;
+    const taper = p.taper, branchChance = p.branchChance, branchAngleMin = p.branchAngleMin, branchAngleRange = p.branchAngleRange;
+    const branchLenMin = p.branchLenMin, branchLenRange = p.branchLenRange, branchSquash = p.branchSquash;
+    const pSlices = p.slices, pAmp = p.amp, branchWidthScale = p.branchWidthScale, branchAlphaScale = p.branchAlphaScale;
+    if (tail < jobCap) {
+      const o = tail++ * ARC_JOB_FLOATS;
+      J[o] = x0; J[o + 1] = y0; J[o + 2] = x1; J[o + 3] = y1;
+      J[o + 4] = Math.max(1, pSlices | 0); J[o + 5] = pAmp; J[o + 6] = p.width; J[o + 7] = p.alpha;
+      J[o + 8] = p.branchDepth; J[o + 9] = p.seed; J[o + 10] = p.freeEnd ? 1 : 0;
+    }
+    while (head < tail && count < segCap) {
       const o = head++ * ARC_JOB_FLOATS;
       const ax = J[o], ay = J[o + 1], bx = J[o + 2], by = J[o + 3];
       const slices = J[o + 4], amp = J[o + 5], width = J[o + 6], alpha = J[o + 7], depth = J[o + 8], seed = J[o + 9], free = J[o + 10] === 1;
@@ -913,24 +922,38 @@ export class LightningArcBuffer {
       for (let s = 1; s <= slices; s++) {
         const f = s / slices;
         const env = free ? Math.sqrt(f) : s === slices ? 0 : Math.sin(f * Math.PI);
-        const off = (arcHash(seed * 1.31 + s * 7.17) - 0.5) * 2 * amp * env;
+        let h = Math.sin((seed * 1.31 + s * 7.17) * 12.9898 + 78.233) * 43758.5453;
+        const off = (h - Math.floor(h) - 0.5) * 2 * amp * env;
         const qx = ax + dx * f + nx * off;
         const qy = ay + dy * f + ny * off;
-        const w = width * (1 - p.taper * f);
-        if (!this.push(px, py, qx, qy, w, alpha * (free ? 1 - 0.6 * f : 1))) break;
-        if (depth > 0 && s < slices && arcHash(seed * 2.71 + s * 3.33) < p.branchChance) {
-          const side = arcHash(seed * 5.13 + s * 1.97) < 0.5 ? -1 : 1;
-          const ang = heading + side * (p.branchAngleMin + arcHash(seed * 3.7 + s * 9.1) * p.branchAngleRange);
-          const bl = len * (1 - f) * (p.branchLenMin + arcHash(seed * 4.3 + s * 2.9) * p.branchLenRange);
-          const ex = qx + Math.cos(ang) * bl;
-          const ey = qy + Math.sin(ang) * bl * p.branchSquash;
-          const bs = Math.max(2, Math.round(p.slices * (bl / rootLen) + 1));
-          this.enqueue(qx, qy, ex, ey, bs, p.amp * (bl / rootLen) * 1.4, w * p.branchWidthScale, alpha * p.branchAlphaScale, depth - 1, seed * 1.618 + s * 13.7, 1);
+        const w = width * (1 - taper * f);
+        if (count >= segCap) break;
+        const b = count++ * V23_ARC_SEGMENT_FLOATS;
+        D[b] = px; D[b + 1] = py; D[b + 2] = qx; D[b + 3] = qy; D[b + 4] = w; D[b + 5] = alpha * (free ? 1 - 0.6 * f : 1);
+        if (depth > 0 && s < slices) {
+          h = Math.sin((seed * 2.71 + s * 3.33) * 12.9898 + 78.233) * 43758.5453;
+          if (h - Math.floor(h) < branchChance && tail < jobCap) {
+            h = Math.sin((seed * 5.13 + s * 1.97) * 12.9898 + 78.233) * 43758.5453;
+            const side = h - Math.floor(h) < 0.5 ? -1 : 1;
+            h = Math.sin((seed * 3.7 + s * 9.1) * 12.9898 + 78.233) * 43758.5453;
+            const ang = heading + side * (branchAngleMin + (h - Math.floor(h)) * branchAngleRange);
+            h = Math.sin((seed * 4.3 + s * 2.9) * 12.9898 + 78.233) * 43758.5453;
+            const bl = len * (1 - f) * (branchLenMin + (h - Math.floor(h)) * branchLenRange);
+            const ex = qx + Math.cos(ang) * bl;
+            const ey = qy + Math.sin(ang) * bl * branchSquash;
+            const bs = Math.max(2, Math.round(pSlices * (bl / rootLen) + 1));
+            const jo = tail++ * ARC_JOB_FLOATS;
+            J[jo] = qx; J[jo + 1] = qy; J[jo + 2] = ex; J[jo + 3] = ey;
+            J[jo + 4] = bs; J[jo + 5] = pAmp * (bl / rootLen) * 1.4; J[jo + 6] = w * branchWidthScale; J[jo + 7] = alpha * branchAlphaScale;
+            J[jo + 8] = depth - 1; J[jo + 9] = seed * 1.618 + s * 13.7; J[jo + 10] = 1;
+          }
         }
         px = qx; py = qy;
       }
     }
-    return this.count - before;
+    this.jobTail = tail;
+    this.count = count;
+    return count - before;
   }
 }
 
