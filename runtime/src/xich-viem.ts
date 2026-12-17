@@ -48,7 +48,7 @@ export const XV_PALETTE = {
   accent: 0xffd447,
 } as const;
 
-/** Optional atlas cell keys loaded from staging/xich-viem-doat-menh/xich-viem-main-atlas.atlas.json. */
+/** Optional atlas cell keys matching staging/xich-viem-doat-menh/xich-viem-main-atlas.atlas.json. */
 export const XV_CELLS = {
   lavaFissure: 'lava-fissure',
   lavaFissureGlow: 'lava-fissure-glow',
@@ -56,10 +56,12 @@ export const XV_CELLS = {
   superheatedBlade: 'superheated-blade',
   pinBarb: 'pin-barb',
   plasmaRibbon: 'plasma-ribbon',
+  dashStreak: 'dash-streak',
+  rockSlab: 'rock-slab',
   thermobaricBurst: 'thermobaric-burst',
-  volcanicSlab: 'volcanic-slab',
-  emberStreak: 'ember-streak',
-  charcoalChunk: 'charcoal-chunk',
+  flare: 'flare',
+  spark: 'spark',
+  charcoalFlake: 'charcoal-flake',
 } as const;
 
 export const XV_IMPLOSION_FLOATS = 7 as const; // x, y, rotation, scaleX, scaleY, alpha, kind (0=ember, 1=charcoal)
@@ -1113,13 +1115,15 @@ export class XichViemDoatMenh {
     const barbTex = tex(XV_CELLS.pinBarb, barbFallback);
     const ribbonTex = tex(XV_CELLS.plasmaRibbon, plasmaRibbonFallback);
     const impactTex = options.impactTexture ?? tex(XV_CELLS.thermobaricBurst, impactFallback);
-    const slabTex = tex(XV_CELLS.volcanicSlab, slabFallback);
-    const emberTex = tex(XV_CELLS.emberStreak, emberFallback);
-    const charcoalTex = tex(XV_CELLS.charcoalChunk, charcoalFallback);
+    const flareTex = art?.[XV_CELLS.flare] ?? impactTex;
+    const streakTex = art?.[XV_CELLS.dashStreak] ?? art?.[XV_CELLS.spark] ?? emberFallback();
+    const slabTex = tex(XV_CELLS.rockSlab, slabFallback);
+    const emberTex = tex(XV_CELLS.spark, emberFallback);
+    const charcoalTex = tex(XV_CELLS.charcoalFlake, charcoalFallback);
 
     this.scorchTexW = Math.max(1, (scorchTex as any).width || (scorchTex as any).frame?.width || 128);
-    this.streakTexW = Math.max(1, (emberTex as any).width || (emberTex as any).frame?.width || 32);
-    this.streakTexH = Math.max(1, (emberTex as any).height || (emberTex as any).frame?.height || 12);
+    this.streakTexW = Math.max(1, (streakTex as any).width || (streakTex as any).frame?.width || 32);
+    this.streakTexH = Math.max(1, (streakTex as any).height || (streakTex as any).frame?.height || 12);
 
     const makeSprite = (parent: Container, t: Texture, additive: boolean, ax = 0.5, ay = 0.5): PIXI.Sprite => {
       const sp = new PIXI.Sprite(t);
@@ -1150,7 +1154,7 @@ export class XichViemDoatMenh {
 
     // Slot 2: FRONT_VFX (overhead blade, heat distortion halo, implosion embers/charcoal, pinning barbs,
     //                    plasma ribbon mesh, dash streaks, front volcanic slabs, baked impact burst slot)
-    this.heatHaloSprite = makeSprite(slotFront, impactTex, true);
+    this.heatHaloSprite = makeSprite(slotFront, flareTex, true);
     this.bladeTelegraphSprite = makeSprite(slotFront, bladeTex, false);
     for (let i = 0; i < this.implosionCount; i++) {
       this.implosionEmbers.push(makeSprite(slotFront, emberTex, true));
@@ -1184,7 +1188,7 @@ export class XichViemDoatMenh {
     this.plasmaPosBuf = mesh.geometry?.getBuffer?.(v8 ? 'aPosition' : 'aVertexPosition') ?? null;
 
     for (let i = 0; i < this.streakCount; i++) {
-      this.dashStreaks.push(makeSprite(slotFront, emberTex, true));
+      this.dashStreaks.push(makeSprite(slotFront, streakTex, true));
     }
     this.bladeDashSprite = makeSprite(slotFront, bladeTex, true);
     for (let i = 0; i < this.slabCount; i++) {
@@ -1193,7 +1197,7 @@ export class XichViemDoatMenh {
     this.impactBurstSprite = makeSprite(slotFront, impactTex, true);
 
     // Slot 3: BODY_RESIDUAL (incandescent burn residual on target chest)
-    this.bodyResidualSprite = makeSprite(slotResidual, impactTex, true);
+    this.bodyResidualSprite = makeSprite(slotResidual, flareTex, true);
 
     // Slot 4: DEBRIS_OVERLAY (SoA ballistic volcanic rock chunks)
     for (let i = 0; i < this.debrisCount; i++) {

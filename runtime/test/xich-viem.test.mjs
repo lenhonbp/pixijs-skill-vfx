@@ -333,3 +333,25 @@ test('graceful missing-art nonfatal operation, optional impactTexture, and re-en
   // Idempotent second destroy()
   doomed.destroy();
 });
+
+test('XV_CELLS matches every shipped atlas frame and binds loaded atlas art without falling back', () => {
+  const atlasManifest = JSON.parse(readFileSync(new URL('../../staging/xich-viem-doat-menh/xich-viem-main-atlas.atlas.json', import.meta.url), 'utf8'));
+  const shippedFrames = Object.keys(atlasManifest.frames).sort();
+  const cellValues = Object.values(rt.XV_CELLS).sort();
+  assert.deepEqual(cellValues, shippedFrames);
+
+  const mockArt = {};
+  for (const name of shippedFrames) {
+    const f = atlasManifest.frames[name].frame;
+    mockArt[name] = { name, width: f.w, height: f.h, frame: { width: f.w, height: f.h } };
+  }
+  const fx = makeSkill({ art: mockArt });
+  assert.equal(fx.layerContainers[1].children[0].texture, mockArt['rock-slab']);
+  assert.equal(fx.layerContainers[3].children[0].texture, mockArt['flare']);
+  assert.equal(fx.layerContainers[4].children[0].texture, mockArt['charcoal-flake']);
+  const frontTexNames = new Set(fx.layerContainers[2].children.map(c => c.texture?.name).filter(Boolean));
+  for (const key of ['flare', 'superheated-blade', 'spark', 'charcoal-flake', 'pin-barb', 'dash-streak', 'rock-slab', 'thermobaric-burst']) {
+    assert.ok(frontTexNames.has(key), `FRONT_VFX binds shipped atlas frame ${key}`);
+  }
+  fx.destroy();
+});
