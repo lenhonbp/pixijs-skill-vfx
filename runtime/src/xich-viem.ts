@@ -1598,15 +1598,19 @@ export class XichViemDoatMenh {
 
   private renderFissureAndImpact(): void {
     const tMs = this.clk[0];
+    const vMs = this.clk[3];
     const post = this.clk[4];
-    const postRel = this.clk[5];
+    const postRel = this.clk[5] > 0 ? this.clk[5] : 0;
+    // Freeze impact-relative visual clock at 0 during hit-stop [impactMs, releaseMs), then advance post-release.
+    const vPost = post >= 0 ? (vMs - this.impactMs) : post;
+    const vSpan = Math.max(1, this.durationMs - this.impactMs - this.hitStopMs);
 
     // Directional lava fissure (Slot 0: GROUND_DECAL)
     if (post >= 0 && tMs < this.durationMs) {
-      let gb = (post + (postRel > 0 ? postRel : 0)) / 100;
+      let gb = (vPost + postRel) / 100;
       gb = (gb < 0 ? 0 : gb > 1 ? 1 : gb) - 1;
       const grow = 1 + 2.70158 * gb * gb * gb + 1.70158 * gb * gb;
-      const remain = 1 - post / Math.max(1, this.durationMs - this.impactMs);
+      const remain = 1 - vPost / vSpan;
       const fade = remain < 0.28 ? remain / 0.28 : 1;
       const s = (0.48 + grow * 0.44) * this.fissureScale;
       this.fissureWrap.position.set(
@@ -1621,7 +1625,7 @@ export class XichViemDoatMenh {
       const rotBox = QR[((this.worldHeading * QR_RES + 0.5) | 0) & QR_MASK];
       this.fissureSprite.rotation = rotBox;
       this.fissureSprite.alpha = QA[((0.98 * QA_RES + 0.5) | 0) & QA_MASK];
-      const magmaPulse = (0.42 + 0.30 * Math.exp(-(postRel > 0 ? postRel : 0) / 240)) * (0.9 + 0.1 * Math.sin(tMs * 0.028));
+      const magmaPulse = (0.42 + 0.30 * Math.exp(-postRel / 240)) * (0.9 + 0.1 * Math.sin(vMs * 0.028));
       this.fissureGlowSprite.rotation = rotBox;
       this.fissureGlowSprite.alpha = QA[((magmaPulse * QA_RES + 0.5) | 0) & QA_MASK];
     } else {
@@ -1631,7 +1635,7 @@ export class XichViemDoatMenh {
     // Depth-layered volcanic slabs (REAR_VFX vs FRONT_VFX)
     const P = this.fissureSlabs.params;
     P[0] = this.ix; P[1] = this.iy; P[2] = this.worldHeading; P[3] = this.squash;
-    P[4] = post; P[5] = postRel > 0 ? postRel : 0; P[6] = 600;
+    P[4] = vPost; P[5] = postRel; P[6] = 600;
     P[7] = this.fissureLengthPx; P[8] = this.eruptionHeightPx; P[9] = this.seed;
     this.fissureSlabs.evaluate(this.slabCount);
 
@@ -1663,8 +1667,8 @@ export class XichViemDoatMenh {
 
     // Baked impact slot (Slot 2: FRONT_VFX)
     const burstDur = 360;
-    if (post >= 0 && post < burstDur) {
-      const u = post / burstDur;
+    if (post >= 0 && vPost < burstDur) {
+      const u = vPost / burstDur;
       const scB = (0.7 + 1.15 * Math.sqrt(u)) * this.k;
       const aB = this.frozen ? 1 : Math.max(0, 1 - u * u);
       const sp = this.impactBurstSprite;
@@ -1681,11 +1685,13 @@ export class XichViemDoatMenh {
 
   private renderBodyResidual(): void {
     const tMs = this.clk[0];
-    const start = this.impactMs;
-    const end = this.durationMs;
-    if (tMs >= start && tMs < end) {
-      const u = (tMs - start) / Math.max(1, end - start);
-      const a = (1 - u) * (0.68 + 0.22 * Math.sin(tMs * 0.042));
+    const vMs = this.clk[3];
+    const post = this.clk[4];
+    if (post >= 0 && tMs < this.durationMs) {
+      const vPost = vMs - this.impactMs;
+      const vSpan = Math.max(1, this.durationMs - this.impactMs - this.hitStopMs);
+      const u = vPost / vSpan;
+      const a = (1 - u) * (0.68 + 0.22 * Math.sin(vMs * 0.042));
       const sc = (0.55 + 0.25 * (1 - u)) * this.k;
       const sp = this.bodyResidualSprite;
       sp.position.set(

@@ -189,6 +189,40 @@ test('frame-rate independence: 30 Hz, 60 Hz, and 120 Hz produce identical lifecy
   assert.deepEqual(r60, r120);
 });
 
+test('hit-stop freezes impact visuals (fissure, slabs, burst, body residual) over [600, 750) ms', () => {
+  const fx = makeSkill();
+  fx.update(600);
+  assert.equal(fx.frozen, true);
+  const fissureWrap = fx.layerContainers[0].children[1];
+  const fissureGlow = fissureWrap.children[1];
+  const bodyResidual = fx.layerContainers[3].children[0];
+  const frontChildren = fx.layerContainers[2].children;
+  const impactBurst = frontChildren[frontChildren.length - 1];
+  const snap600 = {
+    fissureScaleX: fissureWrap.scale.x,
+    fissureGlowAlpha: fissureGlow.alpha,
+    burstScaleX: impactBurst.scale.x,
+    bodyAlpha: bodyResidual.alpha,
+    bodyScaleX: bodyResidual.scale.x,
+    slabs: Array.from(fx.fissureSlabs.slabData),
+  };
+
+  fx.update(740);
+  assert.equal(fx.frozen, true);
+  assert.equal(fissureWrap.scale.x, snap600.fissureScaleX);
+  assert.equal(fissureGlow.alpha, snap600.fissureGlowAlpha);
+  assert.equal(impactBurst.scale.x, snap600.burstScaleX);
+  assert.equal(bodyResidual.alpha, snap600.bodyAlpha);
+  assert.equal(bodyResidual.scale.x, snap600.bodyScaleX);
+  assert.deepEqual(Array.from(fx.fissureSlabs.slabData), snap600.slabs);
+
+  fx.update(860);
+  assert.equal(fx.frozen, false);
+  assert.ok(impactBurst.scale.x > snap600.burstScaleX, 'burst expands after hit-stop release');
+  assert.ok(fissureWrap.scale.x > snap600.fissureScaleX, 'fissure grows after hit-stop release');
+  fx.destroy();
+});
+
 test('procedural SoA buffers: anti-formulaic telegraph, plasma ribbon bow, rear/front slabs, debris bounce, buffer reuse', () => {
   const fx = makeSkill();
   const impRef = fx.implosion.particleData;
