@@ -183,6 +183,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
       </div>
       <div class="controls"><button id="replay" type="button"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1.6 7.8M4 4v6h6"/></svg>Replay</button><label><input id="loop" type="checkbox"> Loop</label><label><input id="sound" type="checkbox"> Sound</label><label><input id="shake" type="checkbox" checked> Shake</label></div>
       </div>
+      <div id="vfx-lab-slot"></div>
       <div class="actions"><button id="download-kit" class="kit" type="button">Download kit (.zip) <span></span></button><button id="copy-url" type="button">Copy asset URL</button><button id="copy" type="button">Copy code</button></div>
       <div id="premium-preview" class="premium-preview" hidden></div>
       <div id="premium-actions" class="premium-actions" hidden>
@@ -807,7 +808,7 @@ const swordPose = swordStagePose();
 const handAnchor = { x: 0, y: 0 }; // the pack's hand_r anchor, reused every frame: the caster's right hand goes there at the release
 let labSpeed: LabSpeed = 1;
 const labInspector = mountVfxLabInspector(
-  document.querySelector<HTMLElement>('.stage-wrap')!,
+  document.getElementById('vfx-lab-slot')!,
   {
     onTickerModeChange(running) {
       if (running) {

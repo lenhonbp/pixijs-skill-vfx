@@ -427,6 +427,8 @@ h1 { margin-bottom: 10px; font-size: clamp(34px, 2.9vw, 44px); line-height: 1.1;
   /* The download row follows the rail, so it sits under the effect just chosen. It holds only the kit button (the copy buttons live in the details sheet). */
   .actions { order: 2; align-self: stretch; display: block; padding: 0 14px 14px; border-bottom: 0; }
   .actions .kit { width: 100%; min-height: 40px; }
+  #vfx-lab-slot { order: 3; padding: 0 14px 10px; }
+  #vfx-lab-slot .vfx-lab-inspector { padding: 6px 10px; gap: 4px; margin-top: 0; }
   .premium-preview, .premium-actions { order: 3; }
   .details { order: 4; }
 }
