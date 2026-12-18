@@ -605,7 +605,7 @@ const fxUnder = new Container(), fxOver = new Container();
 { const actors = [scene.caster, scene.dummy].map(a => world.children.indexOf(a as Container)).filter(i => i >= 0); world.addChildAt(fxUnder, actors.length ? Math.min(...actors) : world.children.length); world.addChild(fxOver); }
 const VIEWPORT = { x: 500, y: 290, scale: Math.max(1000 / 960, 580 / 540) };
 let instancedPack: { url: string; pack: InstancedPack } | undefined, instancedLoad: { url: string; task: Promise<InstancedPack> } | undefined;
-let instancedRun: { playback: InstancedPlayback; t0: number; ms: number; token: number; cues: { t: number; event: CueEvent; fired: boolean }[]; source?: AudioBufferSourceNode; rig?: SwordStage } | undefined;
+let instancedRun: { playback: InstancedPlayback; t0: number; ms: number; token: number; cues: { t: number; event: CueEvent; fired: boolean }[]; source?: AudioBufferSourceNode; stem?: AudioBuffer; rig?: SwordStage } | undefined;
 const stems = new Map<string, Promise<AudioBuffer>>();
 const instancedExtras = (p: Entry): HostedFile[] => isInstanced(p) ? [...(p.extras ?? []), ...(p.audio ? [{ file: p.audio.metadata, bytes: 0, sha256: '' }, ...p.audio.stems, ...(p.audio.foley ? [p.audio.foley] : [])] : [])].filter(f => f.bytes || f.file.endsWith('.json')) : [];
 async function fetchVerified(url: string, expected: { bytes: number; sha256?: string }): Promise<ArrayBuffer> {
@@ -675,7 +675,7 @@ async function castInstanced(token: number) {
       // The picture follows the audio clock: both start one short scheduling lead from now, the picture offset by the output latency.
       lead = 0.04; source.start(context.currentTime + lead); lead += context.outputLatency || context.baseLatency || 0;
     }
-    instancedRun = { playback, t0: performance.now() + lead * 1000, ms: 0, token, cues, source, rig };
+    instancedRun = { playback, t0: performance.now() + lead * 1000, ms: 0, token, cues, source, stem, rig };
     labInspector.controller.setContacts(deriveContactsManifest({
       effectId: p.id,
       durationMs: Math.round((pack.manifest.frameCount ?? 60) * 1000 / (pack.manifest.fps ?? 30)),
@@ -817,6 +817,17 @@ const labInspector = mountVfxLabInspector(
         }
         if (instancedRun) {
           instancedRun.t0 = performance.now() - instancedRun.ms;
+          if (!instancedRun.source && instancedRun.stem && audio && audio.state === 'running' && el<HTMLInputElement>('sound').checked) {
+            const offsetSec = instancedRun.ms / 1000;
+            if (offsetSec < instancedRun.stem.duration) {
+              if (!swordAudio) { swordAudio = audio.createGain(); swordAudio.connect(audio.destination); }
+              const src = audio.createBufferSource();
+              src.buffer = instancedRun.stem;
+              src.connect(swordAudio);
+              src.start(audio.currentTime, offsetSec);
+              instancedRun.source = src;
+            }
+          }
         }
         app.ticker.start();
       } else {
