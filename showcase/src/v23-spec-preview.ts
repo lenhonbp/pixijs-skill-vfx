@@ -10,6 +10,13 @@ import { Assets, Container, Graphics, MeshSimple, Rectangle, Sprite, Texture } f
 import type { PointData } from 'pixi.js';
 import type { PreviewSkill } from './preview-skill';
 import {
+  V23_LAYER_MASK_ALL,
+  V23_LAYER_SLOT_BIT,
+  deriveContactsManifest,
+  normalizeV23LayerMask,
+  type ContactsManifest,
+} from '../../runtime/src/index';
+import {
   ArcParams,
   BarrageTrajectoryBuffer,
   CameraDirectorField,
@@ -347,6 +354,9 @@ export class V23SpecPreview implements PreviewSkill {
   private debrisSpawned = false;
   private disposed = false;
   private playing = false;
+  private speedScale = 1;
+  private currentLayerMask: number = V23_LAYER_MASK_ALL;
+  private cachedContacts?: ContactsManifest;
   private paletteCore = 0xf5fcff;
   private paletteMain = 0x5ecbff;
   private cueBuffer?: Promise<AudioBuffer | undefined>;
@@ -813,7 +823,7 @@ export class V23SpecPreview implements PreviewSkill {
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     source.connect(ctx.destination);
-    const at = ctx.currentTime + (this.audioTriggerMs - cycleMs) / 1000 - this.outputDelayS;
+    const at = ctx.currentTime + (this.audioTriggerMs - cycleMs) / (1000 * this.speedScale) - this.outputDelayS;
     if (this.tailSource) {
       const tail = this.tailSource;
       if (at > ctx.currentTime) {
@@ -896,6 +906,7 @@ export class V23SpecPreview implements PreviewSkill {
     this.fs[FS.Ms] = 0;
     this.fs[FS.Dt] = 0;
     this.renderFrame();
+    this.applyLayerMask();
   }
 
   stop() {
@@ -918,7 +929,7 @@ export class V23SpecPreview implements PreviewSkill {
 
   tick(now: number): number {
     if (!this.playing || !this.spec || !this.timing) return -1;
-    let rawElapsed = now - this.startAt;
+    let rawElapsed = (now - this.startAt) * this.speedScale;
     if (rawElapsed < 0) return 0; // audio scheduling lead
     const total = this.timing.totalDurationMs;
     if (rawElapsed >= total) {
@@ -958,7 +969,193 @@ export class V23SpecPreview implements PreviewSkill {
     this.fs[FS.Ms] = rawElapsed;
     this.fs[FS.Dt] = dt;
     this.renderFrame();
+    this.applyLayerMask();
     return rawElapsed | 0; // whole ms: a fractional return value would be boxed every frame
+  }
+
+  pause(): void {
+    this.stopAudio();
+    this.playing = false;
+  }
+
+  resume(): void {
+    if (!this.spec || !this.timing) return;
+    if (this.elapsedMs >= this.timing.totalDurationMs) {
+      this.elapsedMs = 0;
+      this.debrisSpawned = false;
+      this.debrisPool?.reset();
+      this.emberPool?.reset();
+    }
+    this.startAt = performance.now() - this.elapsedMs / this.speedScale;
+    this.lastTickMs = this.elapsedMs;
+    this.playing = true;
+    this.under.visible = true;
+    this.over.visible = true;
+    if (this.audioCtx) {
+      this.scheduleCue(this.elapsedMs);
+    }
+  }
+
+  setSpeed(speed: number): void {
+    const next = speed > 0 && Number.isFinite(speed) ? speed : 1;
+    if (next === this.speedScale) return;
+    if (this.playing && this.startAt >= 0) {
+      const now = performance.now();
+      this.startAt = now - this.elapsedMs / next;
+    }
+    this.speedScale = next;
+    if (this.playing && this.source) {
+      this.scheduleCue(this.elapsedMs);
+    }
+  }
+
+  setLayerMask(mask: number): void {
+    const prev = this.currentLayerMask;
+    const next = normalizeV23LayerMask(mask);
+    this.currentLayerMask = next;
+    const restored = next & ~prev;
+    if (restored !== 0) {
+      if ((restored & V23_LAYER_SLOT_BIT.GROUND_DECAL) !== 0) {
+        if (this.scorchWrap) this.scorchWrap.visible = true;
+        if (this.fissureWrap) this.fissureWrap.visible = true;
+      }
+      if ((restored & V23_LAYER_SLOT_BIT.REAR_VFX) !== 0) {
+        for (let i = 0; i < this.orbitalRearSprites.length; i++) this.orbitalRearSprites[i].visible = true;
+        for (let i = 0; i < this.fissureRearSlabSprites.length; i++) this.fissureRearSlabSprites[i].visible = true;
+      }
+      if ((restored & V23_LAYER_SLOT_BIT.FRONT_VFX) !== 0) {
+        if (this.bladeTelegraphSprite) this.bladeTelegraphSprite.visible = true;
+        if (this.bladeDashSprite) this.bladeDashSprite.visible = true;
+        if (this.plasmaMesh) this.plasmaMesh.visible = true;
+        for (let i = 0; i < this.orbitalFrontSprites.length; i++) this.orbitalFrontSprites[i].visible = true;
+        for (let i = 0; i < this.barrageSlashSprites.length; i++) this.barrageSlashSprites[i].visible = true;
+        for (let i = 0; i < this.barrageSwordSprites.length; i++) this.barrageSwordSprites[i].visible = true;
+        for (let i = 0; i < this.ribbonSprites.length; i++) this.ribbonSprites[i].visible = true;
+        for (let i = 0; i < this.dashStreakSprites.length; i++) this.dashStreakSprites[i].visible = true;
+        for (let i = 0; i < this.pinBarbSprites.length; i++) this.pinBarbSprites[i].visible = true;
+      }
+      if ((restored & V23_LAYER_SLOT_BIT.DEBRIS_OVERLAY) !== 0) {
+        for (let i = 0; i < this.debrisSprites.length; i++) this.debrisSprites[i].visible = true;
+        for (let i = 0; i < this.emberSprites.length; i++) this.emberSprites[i].visible = true;
+        for (let i = 0; i < this.spireSprites.length; i++) this.spireSprites[i].visible = true;
+        for (let i = 0; i < this.fissureFrontSlabSprites.length; i++) this.fissureFrontSlabSprites[i].visible = true;
+        for (let i = 0; i < this.implosionEmberSprites.length; i++) this.implosionEmberSprites[i].visible = true;
+        for (let i = 0; i < this.implosionCharcoalSprites.length; i++) this.implosionCharcoalSprites[i].visible = true;
+      }
+    }
+    if (this.spec && this.timing) {
+      this.fs[FS.Dt] = 0;
+      this.renderFrame();
+    }
+    this.applyLayerMask();
+  }
+
+  private applyLayerMask(): void {
+    const m = this.currentLayerMask;
+    if (m === V23_LAYER_MASK_ALL) return;
+    if ((m & V23_LAYER_SLOT_BIT.GROUND_DECAL) === 0) {
+      if (this.craterSprite) this.craterSprite.visible = false;
+      if (this.craterGlowSprite) this.craterGlowSprite.visible = false;
+      if (this.casterSealWrap) this.casterSealWrap.visible = false;
+      if (this.targetSealWrap) this.targetSealWrap.visible = false;
+      if (this.scorchWrap) this.scorchWrap.visible = false;
+      if (this.fissureWrap) this.fissureWrap.visible = false;
+      for (let i = 0; i < this.shockRings.length; i++) this.shockRings[i].visible = false;
+    }
+    if ((m & V23_LAYER_SLOT_BIT.REAR_VFX) === 0) {
+      if (this.stormCloudSprite) this.stormCloudSprite.visible = false;
+      if (this.stormGlowSprite) this.stormGlowSprite.visible = false;
+      if (this.aureoleSprite) this.aureoleSprite.visible = false;
+      for (let i = 0; i < this.orbitalRearSprites.length; i++) this.orbitalRearSprites[i].visible = false;
+      for (let i = 0; i < this.fissureRearSlabSprites.length; i++) this.fissureRearSlabSprites[i].visible = false;
+    }
+    if ((m & V23_LAYER_SLOT_BIT.FRONT_VFX) === 0) {
+      if (this.columnSprite) this.columnSprite.visible = false;
+      if (this.skyOrbSprite) this.skyOrbSprite.visible = false;
+      if (this.impactOrbSprite) this.impactOrbSprite.visible = false;
+      if (this.flareSprite) this.flareSprite.visible = false;
+      if (this.bladeTelegraphSprite) this.bladeTelegraphSprite.visible = false;
+      if (this.bladeDashSprite) this.bladeDashSprite.visible = false;
+      if (this.plasmaMesh) this.plasmaMesh.visible = false;
+      for (let i = 0; i < this.orbitalFrontSprites.length; i++) this.orbitalFrontSprites[i].visible = false;
+      for (let i = 0; i < this.barrageSlashSprites.length; i++) this.barrageSlashSprites[i].visible = false;
+      for (let i = 0; i < this.barrageSwordSprites.length; i++) this.barrageSwordSprites[i].visible = false;
+      for (let i = 0; i < this.ribbonSprites.length; i++) this.ribbonSprites[i].visible = false;
+      for (let i = 0; i < this.dashStreakSprites.length; i++) this.dashStreakSprites[i].visible = false;
+      for (let i = 0; i < this.pinBarbSprites.length; i++) this.pinBarbSprites[i].visible = false;
+    }
+    if ((m & V23_LAYER_SLOT_BIT.BODY_RESIDUAL) === 0) {
+      if (this.chestOrbSprite) this.chestOrbSprite.visible = false;
+    }
+    if ((m & V23_LAYER_SLOT_BIT.DEBRIS_OVERLAY) === 0) {
+      for (let i = 0; i < this.debrisSprites.length; i++) this.debrisSprites[i].visible = false;
+      for (let i = 0; i < this.emberSprites.length; i++) this.emberSprites[i].visible = false;
+      for (let i = 0; i < this.spireSprites.length; i++) this.spireSprites[i].visible = false;
+      for (let i = 0; i < this.fissureFrontSlabSprites.length; i++) this.fissureFrontSlabSprites[i].visible = false;
+      for (let i = 0; i < this.implosionEmberSprites.length; i++) this.implosionEmberSprites[i].visible = false;
+      for (let i = 0; i < this.implosionCharcoalSprites.length; i++) this.implosionCharcoalSprites[i].visible = false;
+    }
+  }
+
+  /** Deterministically scrubs and renders the V23 preview at normalized time `t` in [0, 1]. */
+  renderAt(normalizedT: number): number {
+    if (!this.spec || !this.timing) return 0;
+    const clamped = normalizedT < 0 ? 0 : normalizedT > 1 ? 1 : normalizedT;
+    const ms = clamped * this.timing.totalDurationMs;
+    this.stopAudio();
+    this.playing = false;
+    this.under.visible = true;
+    this.over.visible = true;
+    this.debrisSpawned = false;
+    this.debrisPool?.reset();
+    this.emberPool?.reset();
+    if (ms >= this.timing.impactMs) {
+      this.debrisSpawned = true;
+      this.debrisPool?.restoreBurst();
+      this.emberPool?.restoreBurst();
+      const activeMs = ms - (this.timing.impactMs + this.timing.hitStopMs);
+      if (activeMs > 0) {
+        const stepMs = 1000 / 60;
+        let rem = activeMs;
+        while (rem > 0) {
+          const dt = rem > stepMs ? stepMs : rem;
+          if (this.debrisPool) {
+            this.debrisPool.clock[0] = dt;
+            this.debrisPool.stepClock();
+          }
+          if (this.emberPool) {
+            this.emberPool.clock[0] = dt;
+            this.emberPool.stepClock();
+          }
+          rem -= dt;
+        }
+      }
+    }
+    this.elapsedMs = ms;
+    this.lastTickMs = ms;
+    this.fs[FS.Ms] = ms;
+    this.fs[FS.Dt] = 0;
+    this.renderFrame();
+    this.applyLayerMask();
+    return ms | 0;
+  }
+
+  getContactsManifest(): ContactsManifest {
+    if (this.cachedContacts) return this.cachedContacts;
+    const duration = this.timing?.totalDurationMs ?? 1500;
+    const hits: number[] = [];
+    if (this.timing) {
+      if (this.timing.descentStartMs > 0) hits.push(this.timing.descentStartMs);
+      if (this.timing.impactMs > 0) hits.push(this.timing.impactMs);
+    }
+    this.cachedContacts = deriveContactsManifest({
+      effectId: this.id,
+      durationMs: duration,
+      fps: 60,
+      hitTimesMs: hits,
+      hitStopMs: this.timing?.hitStopMs,
+    });
+    return this.cachedContacts;
   }
 
   private spawnDebrisBurst() {
@@ -2158,6 +2355,9 @@ export class V23SpecPreview implements PreviewSkill {
   get impactMs() { return this.timing?.impactMs; }
   get releaseMs() { return this.timing ? this.timing.impactMs + this.timing.hitStopMs : undefined; }
   get descentStartMs() { return this.timing?.descentStartMs ?? 450; }
+  get durationMs() { return this.timing?.totalDurationMs ?? 1500; }
+  get elapsedTimeMs() { return this.elapsedMs; }
+  get layerMask() { return this.currentLayerMask; }
 
   async destroy() {
     this.disposed = true;

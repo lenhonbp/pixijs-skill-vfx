@@ -7,7 +7,7 @@
 // so every id, listener and test hook keeps working; below the breakpoint they go back to their original place.
 
 /** Selectors of the nodes the inspector adopts, in the order they are shown. */
-const INSPECTOR_PARTS = ['.stage-tools', '.controls', '.actions', '.details'] as const;
+const INSPECTOR_PARTS = ['.stage-tools', '.controls', '.actions', '#vfx-lab-slot', '.details'] as const;
 
 import './studio.css';
 

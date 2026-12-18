@@ -1218,3 +1218,8 @@ export { V23_ISO_TILE_HEIGHT_PX, V23_ISO_TILE_WIDTH_PX, V23_LAYER_MASK_ALL, V23_
 export type { V23LayerSlot, V23LayerSlotRankValue } from './v23-layers.js';
 export { XV_AUDIO_CUE_ID, XV_AUDIO_SYNC_ANCHOR_MS, XV_BEATS, XV_CELLS, XV_GROUND_Y, XV_HIT_STOP_MS, XV_IMPLOSION_FLOATS, XV_PALETTE, XV_PIN_BARB_FLOATS, XV_SLAB_FLOATS, XV_STREAK_FLOATS, XVDebrisPool, XVFissureSlabsBuffer, XVImplosionBuffer, XVPlasmaRibbonBuffer, XichViemDoatMenh, loadXichViemAtlas, xichViemSfxEvents, xvHash } from './xich-viem.js';
 export type { XichViemBeat, XichViemEvent, XichViemEventType, XichViemLayerContainers, XichViemOptions, XichViemSfxSchedule, XichViemSpec, XichViemTimelinePhase } from './xich-viem.js';
+export { CONTACTS_SCHEMA_VERSION, CONTACT_TYPES, CONTACT_TYPE_CODE, ContactTimelineBinder, deriveContactsManifest, scheduleContactsAudio, validateContactsManifest } from './contacts.js';
+export type { ContactCallback, ContactPoint, ContactType, ContactsManifest, DeriveContactsInput, ZeroGcAudioVoiceScheduler } from './contacts.js';
+export { PortableEffectAdapter, PortableEffectState, PortableIntField, PortableStateField, assertPortableEffectContract, createPortableEffectAdapter } from './portable-effect.js';
+export type { PortableAudioBridge, PortableCastParams, PortableEffect, PortableEffectAdapterConfig, PortableEffectStateValue } from './portable-effect.js';
+export { NIGHTGLASS_RIBBON_FRAG_GLSL1, NIGHTGLASS_RIBBON_FRAG_GLSL3, NIGHTGLASS_RIBBON_VERT_GLSL1, NIGHTGLASS_RIBBON_VERT_GLSL3, ProceduralRibbonMeshBuffers, RIBBON_UNIFORM_FLOATS, RibbonUniform } from './procedural-ribbon.js';

@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: MIT
 import 'pixi.js/unsafe-eval'; // lets the page's CSP keep script-src 'self' (see vite.config.ts)
 import { Application, Container, Texture, TilingSprite } from 'pixi.js';
-import { GroundDissolveFilter, ISO_GROUND_SQUASH, InstancedPack, InstancedPlayback, VfxPlayer, packDirection } from '../../runtime/src/index';
+import { GroundDissolveFilter, ISO_GROUND_SQUASH, InstancedPack, InstancedPlayback, V23_LAYER_SLOT_BIT, VfxPlayer, deriveContactsManifest, packDirection } from '../../runtime/src/index';
 import type { Playback, CueEvent } from '../../runtime/src/index';
+import { mountVfxLabInspector, type LabSpeed } from './vfx-lab-inspector';
 import '../../brand/fonts.css'; // latin + vietnamese only: the full @fontsource sets would add ~85 KB to the first load (budget in runtime/test/smoke.mjs)
 import '../../brand/tokens.css';
 import './style.css';
@@ -182,6 +183,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
       </div>
       <div class="controls"><button id="replay" type="button"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1.6 7.8M4 4v6h6"/></svg>Replay</button><label><input id="loop" type="checkbox"> Loop</label><label><input id="sound" type="checkbox"> Sound</label><label><input id="shake" type="checkbox" checked> Shake</label></div>
       </div>
+      <div id="vfx-lab-slot"></div>
       <div class="actions"><button id="download-kit" class="kit" type="button">Download kit (.zip) <span></span></button><button id="copy-url" type="button">Copy asset URL</button><button id="copy" type="button">Copy code</button></div>
       <div id="premium-preview" class="premium-preview" hidden></div>
       <div id="premium-actions" class="premium-actions" hidden>
@@ -604,7 +606,7 @@ const fxUnder = new Container(), fxOver = new Container();
 { const actors = [scene.caster, scene.dummy].map(a => world.children.indexOf(a as Container)).filter(i => i >= 0); world.addChildAt(fxUnder, actors.length ? Math.min(...actors) : world.children.length); world.addChild(fxOver); }
 const VIEWPORT = { x: 500, y: 290, scale: Math.max(1000 / 960, 580 / 540) };
 let instancedPack: { url: string; pack: InstancedPack } | undefined, instancedLoad: { url: string; task: Promise<InstancedPack> } | undefined;
-let instancedRun: { playback: InstancedPlayback; t0: number; ms: number; token: number; cues: { t: number; event: CueEvent; fired: boolean }[]; source?: AudioBufferSourceNode; rig?: SwordStage } | undefined;
+let instancedRun: { playback: InstancedPlayback; t0: number; ms: number; token: number; cues: { t: number; event: CueEvent; fired: boolean }[]; source?: AudioBufferSourceNode; stem?: AudioBuffer; rig?: SwordStage } | undefined;
 const stems = new Map<string, Promise<AudioBuffer>>();
 const instancedExtras = (p: Entry): HostedFile[] => isInstanced(p) ? [...(p.extras ?? []), ...(p.audio ? [{ file: p.audio.metadata, bytes: 0, sha256: '' }, ...p.audio.stems, ...(p.audio.foley ? [p.audio.foley] : [])] : [])].filter(f => f.bytes || f.file.endsWith('.json')) : [];
 async function fetchVerified(url: string, expected: { bytes: number; sha256?: string }): Promise<ArrayBuffer> {
@@ -674,7 +676,15 @@ async function castInstanced(token: number) {
       // The picture follows the audio clock: both start one short scheduling lead from now, the picture offset by the output latency.
       lead = 0.04; source.start(context.currentTime + lead); lead += context.outputLatency || context.baseLatency || 0;
     }
-    instancedRun = { playback, t0: performance.now() + lead * 1000, ms: 0, token, cues, source, rig };
+    instancedRun = { playback, t0: performance.now() + lead * 1000, ms: 0, token, cues, source, stem, rig };
+    labInspector.controller.setContacts(deriveContactsManifest({
+      effectId: p.id,
+      durationMs: Math.round((pack.manifest.frameCount ?? 60) * 1000 / (pack.manifest.fps ?? 30)),
+      fps: pack.manifest.fps ?? 30,
+      cues: p.cues,
+      hitStopMs: p.hitStopMs,
+    }));
+    if (labInspector.controller.paused) labInspector.controller.play();
     playback.update(0);
     el('status').textContent = 'Playing · ' + sizeLabel();
   } catch (error) {
@@ -783,6 +793,10 @@ async function castV23Spec(token: number) {
     await skill.start(castDirection(), sound ? audio : undefined);
     if (token !== request) return;
     loading(false); v23Playing = true;
+    skill.setSpeed(labInspector.controller.speed);
+    skill.setLayerMask(labInspector.controller.layerMask);
+    labInspector.controller.setContacts(skill.getContactsManifest());
+    if (labInspector.controller.paused) labInspector.controller.play();
     el('status').textContent = 'Playing · ' + sizeLabel() + (sound && !skill.soundPlaying ? ' · Sound unavailable' : '');
   } catch (error) {
     if (token !== request) return;
@@ -792,12 +806,82 @@ async function castV23Spec(token: number) {
 }
 const swordPose = swordStagePose();
 const handAnchor = { x: 0, y: 0 }; // the pack's hand_r anchor, reused every frame: the caster's right hand goes there at the release
+let labSpeed: LabSpeed = 1;
+const labInspector = mountVfxLabInspector(
+  document.getElementById('vfx-lab-slot')!,
+  {
+    onTickerModeChange(running) {
+      if (running) {
+        if (v23Spec && isV23Spec(selected)) {
+          v23Spec.resume();
+          v23Playing = true;
+        }
+        if (instancedRun) {
+          let totalLead = 0;
+          if (!instancedRun.source && instancedRun.stem && audio && audio.state === 'running' && el<HTMLInputElement>('sound').checked) {
+            const offsetSec = instancedRun.ms / 1000;
+            if (offsetSec < instancedRun.stem.duration) {
+              if (!swordAudio) { swordAudio = audio.createGain(); swordAudio.connect(audio.destination); }
+              const src = audio.createBufferSource();
+              src.buffer = instancedRun.stem;
+              src.connect(swordAudio);
+              const lead = 0.04;
+              src.start(audio.currentTime + lead, offsetSec);
+              totalLead = lead + (audio.outputLatency || audio.baseLatency || 0);
+              instancedRun.source = src;
+            }
+          }
+          instancedRun.t0 = performance.now() - instancedRun.ms + totalLead * 1000;
+        }
+        app.ticker.start();
+      } else {
+        v23Spec?.pause();
+        if (instancedRun?.source) {
+          try { instancedRun.source.stop(); } catch {}
+          instancedRun.source.disconnect();
+          instancedRun.source = undefined;
+        }
+        app.ticker.stop();
+      }
+    },
+    onDirtyRender() {
+      app.render();
+    },
+    onSeek(normalizedT, timeMs) {
+      if (v23Spec && isV23Spec(selected)) {
+        const ms = v23Spec.renderAt(normalizedT);
+        moveV23Camera(v23Spec);
+        scene.animate(0, undefined, undefined, ms);
+      } else if (instancedRun) {
+        instancedRun.ms = timeMs;
+        instancedRun.playback.update(timeMs);
+        moveCamera(0, timeMs);
+        scene.animate(0, undefined, undefined, timeMs);
+      }
+    },
+    onSpeedChange(speed) {
+      labSpeed = speed;
+      v23Spec?.setSpeed(speed);
+    },
+    onLayerMaskChange(mask) {
+      v23Spec?.setLayerMask(mask);
+      fxGround.visible = (mask & V23_LAYER_SLOT_BIT.GROUND_DECAL) !== 0;
+      fxBody.visible = (mask & V23_LAYER_SLOT_BIT.BODY_RESIDUAL) !== 0;
+      if (!v23Spec || !isV23Spec(selected)) {
+        fxUnder.visible = (mask & (V23_LAYER_SLOT_BIT.GROUND_DECAL | V23_LAYER_SLOT_BIT.REAR_VFX)) !== 0;
+        fxOver.visible = (mask & (V23_LAYER_SLOT_BIT.FRONT_VFX | V23_LAYER_SLOT_BIT.DEBRIS_OVERLAY)) !== 0;
+      }
+    },
+  },
+  el('stage'),
+);
 app.ticker.add((ticker: any) => {
   if (v23Spec && isV23Spec(selected)) {
     const elapsed = v23Spec.tick(performance.now()), frozen = v23Spec.frozen;
     moveV23Camera(v23Spec);
+    if (elapsed >= 0) labInspector.controller.syncLiveProgress(elapsed);
     if (v23Playing && !v23Spec.active) { v23Playing = false; el('status').textContent = 'Ready · ' + sizeLabel(); }
-    scene.animate(frozen ? 0 : ticker.deltaMS, undefined, undefined, elapsed < 0 ? undefined : elapsed);
+    scene.animate(frozen ? 0 : ticker.deltaMS * labSpeed, undefined, undefined, elapsed < 0 ? undefined : elapsed);
     return;
   }
   if (tramMa && isStaged(selected)) {
@@ -984,6 +1068,7 @@ el('next-effect').onclick = () => stepEffect(1);
 window.addEventListener('keydown', event => {
   if (event.altKey || event.ctrlKey || event.metaKey || event.repeat || (event.key !== '[' && event.key !== ']')) return;
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes((event.target as HTMLElement).tagName)) return;
+  if (!event.shiftKey && labInspector.controller.contactCount > 0) return;
   event.preventDefault(); stepEffect(event.key === ']' ? 1 : -1);
 });
 renderSelection();
@@ -994,6 +1079,7 @@ if (activeProduct.tier === 'free' && isStaged(selected)) {
     if (isV23Spec(selected)) {
       const skill = await v23Instance(selected);
       await skill.init(castDirection());
+      labInspector.controller.setContacts(skill.getContactsManifest());
     } else {
       const skill = await tramMaInstance();
       await skill.init(castDirection());
@@ -1008,6 +1094,13 @@ if (activeProduct.tier === 'free' && isStaged(selected)) {
   try {
     const pack = await loadInstanced(selected, castDirection());
     if (initialToken === request) {
+      labInspector.controller.setContacts(deriveContactsManifest({
+        effectId: selected.id,
+        durationMs: Math.round((pack.manifest.frameCount ?? 60) * 1000 / (pack.manifest.fps ?? 30)),
+        fps: pack.manifest.fps ?? 30,
+        cues: selected.cues,
+        hitStopMs: selected.hitStopMs,
+      }));
       if (selected.id === 'cu-kiem') {
         const rig = swordStageOf(pack);
         if (rig) { const stand = swordStagePose(); sampleSwordStage(stand, rig, 0, 0, false); scene.setSwordStand(stand); }
@@ -1026,7 +1119,7 @@ if (activeProduct.tier === 'free' && isStaged(selected)) {
     if (initialToken === request) { loading(false); el('status').textContent = 'Pack download failed. Tap Replay to retry.'; }
   }
 } else app.stop();
-(window as any).__showcase = { vfx, app, get packs() { return packs.filter(p => !isInstanced(p) && !isStaged(p)); }, instancedPacks, stagedPacks, products, loadLegacy: async (reveal = true) => {
+(window as any).__showcase = { vfx, app, lab: labInspector.controller, get packs() { return packs.filter(p => !isInstanced(p) && !isStaged(p)); }, instancedPacks, stagedPacks, products, loadLegacy: async (reveal = true) => {
   const legacy = await ensureLegacyLoaded();
   catalogView.addLegacyProducts(legacy, reveal);
   return legacy;
@@ -1061,7 +1154,7 @@ phone.addEventListener('change', placePreviewControls);
 studioQuery.addEventListener('change', placePreviewControls);
 window.addEventListener('pagehide', event => {
   if (event.persisted) return;
-  leaveV23Spec(); leaveTramMa(); releaseInstanced(); resize.disconnect(); vfx.destroy(); stopSwordAudio(); void audio?.close(); app.destroy(true, { children: true });
+  labInspector.destroy(); leaveV23Spec(); leaveTramMa(); releaseInstanced(); resize.disconnect(); vfx.destroy(); stopSwordAudio(); void audio?.close(); app.destroy(true, { children: true });
 }, { once: true });
 }
 void startShowcase().catch(error => {
