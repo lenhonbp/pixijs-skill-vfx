@@ -47,6 +47,11 @@ export interface PortableCastParams {
   layerMask?: number;
 }
 
+export interface PortableAudioBridge {
+  cancelAll(): void;
+  dispose?(): void;
+}
+
 export interface PortableEffect {
   readonly effectId: string;
   readonly durationMs: number;
@@ -56,6 +61,7 @@ export interface PortableEffect {
   readonly normalizedTime: number;
   warm(): void;
   cast(params?: PortableCastParams): void;
+  cancel?(): void;
   update(dtMs: number): boolean;
   renderAt(normalizedT: number): void;
   setLayerMask(mask: number): void;
@@ -65,8 +71,10 @@ export interface PortableEffect {
 export interface PortableEffectAdapterConfig {
   effectId: string;
   contacts: ContactsManifest;
+  audioBridge?: PortableAudioBridge;
   onWarm?: () => void;
   onCast?: (state: Float64Array, ints: Int32Array) => void;
+  onCancel?: (state: Float64Array, ints: Int32Array) => void;
   onRenderAt: (state: Float64Array, ints: Int32Array) => void;
   onLayerMask?: (mask: number) => void;
   onContact?: ContactCallback;
@@ -94,11 +102,25 @@ export class PortableEffectAdapter implements PortableEffect {
   readonly binder: ContactTimelineBinder;
   readonly state: Float64Array;
   readonly ints: Int32Array;
-  private readonly cfg: PortableEffectAdapterConfig;
+  private audioBridgeRef: PortableAudioBridge | null;
+  private onWarmCb: (() => void) | null;
+  private onCastCb: ((state: Float64Array, ints: Int32Array) => void) | null;
+  private onCancelCb: ((state: Float64Array, ints: Int32Array) => void) | null;
+  private onRenderAtCb: ((state: Float64Array, ints: Int32Array) => void) | null;
+  private onLayerMaskCb: ((mask: number) => void) | null;
+  private onContactCb: ContactCallback | null;
+  private onDisposeCb: (() => void) | null;
 
   constructor(config: PortableEffectAdapterConfig) {
     validateContactsManifest(config.contacts);
-    this.cfg = config;
+    this.audioBridgeRef = config.audioBridge ?? null;
+    this.onWarmCb = config.onWarm ?? null;
+    this.onCastCb = config.onCast ?? null;
+    this.onCancelCb = config.onCancel ?? null;
+    this.onRenderAtCb = config.onRenderAt;
+    this.onLayerMaskCb = config.onLayerMask ?? null;
+    this.onContactCb = config.onContact ?? null;
+    this.onDisposeCb = config.onDispose ?? null;
     this.effectId = config.effectId;
     this.durationMs = config.contacts.duration;
     this.contacts = config.contacts;
@@ -129,19 +151,38 @@ export class PortableEffectAdapter implements PortableEffect {
       throw new Error(`PortableEffect(${this.effectId}): cannot warm after dispose()`);
     }
     if (this.ints[INT_LIFECYCLE] >= PortableEffectState.WARMED) return;
-    this.cfg.onWarm?.();
+    this.onWarmCb?.();
     this.ints[INT_LIFECYCLE] = PortableEffectState.WARMED;
   }
 
-  cast(params?: PortableCastParams): void {
-    if (this.ints[INT_LIFECYCLE] === PortableEffectState.DISPOSED) {
-      throw new Error(`PortableEffect(${this.effectId}): cannot cast after dispose()`);
-    }
-    if (this.ints[INT_LIFECYCLE] === PortableEffectState.IDLE) this.warm();
-    const s = this.state;
+  /** Interrupts an active cast: stops active audio voices, resets timeline/trails via onCancel, and returns to WARMED. */
+  cancel(): void {
     const iv = this.ints;
+    if (iv[INT_LIFECYCLE] !== PortableEffectState.ACTIVE) return;
+    const s = this.state;
+    this.audioBridgeRef?.cancelAll();
+    this.binder.reset();
     s[ST_ELAPSED_MS] = 0;
     s[ST_NORMALIZED_T] = 0;
+    s[ST_DT_MS] = 0;
+    iv[INT_LIFECYCLE] = PortableEffectState.WARMED;
+    this.onCancelCb?.(s, iv);
+  }
+
+  cast(params?: PortableCastParams): void {
+    const iv = this.ints;
+    if (iv[INT_LIFECYCLE] === PortableEffectState.DISPOSED) {
+      throw new Error(`PortableEffect(${this.effectId}): cannot cast after dispose()`);
+    }
+    if (iv[INT_LIFECYCLE] === PortableEffectState.ACTIVE) {
+      this.cancel();
+    } else if (iv[INT_LIFECYCLE] === PortableEffectState.IDLE) {
+      this.warm();
+    }
+    const s = this.state;
+    s[ST_ELAPSED_MS] = 0;
+    s[ST_NORMALIZED_T] = 0;
+    s[ST_DT_MS] = 0;
     if (params) {
       if (params.speed !== undefined && params.speed > 0) s[ST_SPEED] = params.speed;
       if (params.fromX !== undefined) s[ST_FROM_X] = params.fromX;
@@ -153,8 +194,8 @@ export class PortableEffectAdapter implements PortableEffect {
     }
     this.binder.reset();
     iv[INT_LIFECYCLE] = PortableEffectState.ACTIVE;
-    this.cfg.onCast?.(s, iv);
-    this.cfg.onRenderAt(s, iv);
+    this.onCastCb?.(s, iv);
+    this.onRenderAtCb?.(s, iv);
   }
 
   updateFromState(): boolean {
@@ -174,8 +215,8 @@ export class PortableEffectAdapter implements PortableEffect {
     s[ST_ELAPSED_MS] = elapsed;
     s[ST_NORMALIZED_T] = normT;
     this.binder.clock[0] = normT;
-    this.binder.evaluateClock(this.cfg.onContact);
-    this.cfg.onRenderAt(s, iv);
+    this.binder.evaluateClock(this.onContactCb ?? undefined);
+    this.onRenderAtCb?.(s, iv);
     if (finished) {
       iv[INT_LIFECYCLE] = PortableEffectState.WARMED;
       return false;
@@ -199,7 +240,7 @@ export class PortableEffectAdapter implements PortableEffect {
     s[ST_ELAPSED_MS] = clamped * s[ST_DURATION_MS];
     this.binder.clock[0] = clamped;
     this.binder.seekClock();
-    this.cfg.onRenderAt(s, iv);
+    this.onRenderAtCb?.(s, iv);
   }
 
   renderAt(normalizedT: number): void {
@@ -208,16 +249,35 @@ export class PortableEffectAdapter implements PortableEffect {
   }
 
   setLayerMask(mask: number): void {
+    if (this.ints[INT_LIFECYCLE] === PortableEffectState.DISPOSED) return;
     const normalized = (mask | 0) & V23_LAYER_MASK_ALL;
     this.ints[INT_LAYER_MASK] = normalized;
-    this.cfg.onLayerMask?.(normalized);
+    this.onLayerMaskCb?.(normalized);
   }
 
   dispose(): void {
     if (this.ints[INT_LIFECYCLE] === PortableEffectState.DISPOSED) return;
-    this.ints[INT_LIFECYCLE] = PortableEffectState.DISPOSED;
+    if (this.ints[INT_LIFECYCLE] === PortableEffectState.ACTIVE) {
+      this.cancel();
+    } else {
+      this.audioBridgeRef?.cancelAll();
+    }
+    const disposeCb = this.onDisposeCb;
+    const bridge = this.audioBridgeRef;
+    this.onWarmCb = null;
+    this.onCastCb = null;
+    this.onCancelCb = null;
+    this.onRenderAtCb = null;
+    this.onLayerMaskCb = null;
+    this.onContactCb = null;
+    this.onDisposeCb = null;
+    this.audioBridgeRef = null;
     this.binder.reset();
-    this.cfg.onDispose?.();
+    this.state.fill(0);
+    this.ints.fill(0);
+    this.ints[INT_LIFECYCLE] = PortableEffectState.DISPOSED;
+    bridge?.dispose?.();
+    disposeCb?.();
   }
 }
 

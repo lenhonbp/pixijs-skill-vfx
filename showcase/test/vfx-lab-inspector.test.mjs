@@ -55,10 +55,12 @@ test('VfxLabInspectorController: play/pause RAF loop, dirty rendering, speed, 24
   lab.requestDirtyRender();
   assert.equal(events.dirtyRenders, 1);
 
-  // Hit timestamp navigation ([ / ])
+  // Hit timestamp navigation ([ / ]) — clamps at boundaries, never wraps
   assert.equal(lab.jumpNextContact(), 0.2);
   assert.equal(lab.jumpNextContact(), 0.65);
+  assert.equal(lab.jumpNextContact(), 0.65, '] at last contact must stay at last contact');
   assert.equal(lab.jumpPrevContact(), 0.2);
+  assert.equal(lab.jumpPrevContact(), 0.2, '[ at first contact must stay at first contact');
   assert.equal(events.tickerRunning, false);
 
   // Frame stepping at 60fps and 24fps

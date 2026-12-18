@@ -217,6 +217,7 @@ export class ContactTimelineBinder {
   readonly layerBit: Uint8Array;
   readonly soundIds: readonly (string | null)[];
   readonly fired: Uint8Array;
+  readonly audioScheduled: Uint8Array;
   readonly clock: Float64Array;
   readonly manifest: ContactsManifest;
 
@@ -236,6 +237,7 @@ export class ContactTimelineBinder {
     this.damageScale = new Float32Array(n);
     this.layerBit = new Uint8Array(n);
     this.fired = new Uint8Array(n);
+    this.audioScheduled = new Uint8Array(n);
     this.clock = new Float64Array(1);
 
     const ids: (string | null)[] = new Array(n);
@@ -257,6 +259,7 @@ export class ContactTimelineBinder {
 
   reset(): void {
     this.fired.fill(0);
+    this.audioScheduled.fill(0);
     this.clock[0] = 0;
   }
 
@@ -286,8 +289,11 @@ export class ContactTimelineBinder {
     const n = this.count;
     const ts = this.t;
     const f = this.fired;
+    const a = this.audioScheduled;
     for (let i = 0; i < n; i++) {
-      f[i] = ts[i] <= nt + 1e-9 ? 1 : 0;
+      const passed = ts[i] <= nt + 1e-9 ? 1 : 0;
+      f[i] = passed;
+      a[i] = passed;
     }
   }
 
@@ -296,6 +302,7 @@ export class ContactTimelineBinder {
     this.seekClock();
   }
 
+  /** Returns normalized `t` of the previous contact before `currentT`, clamped at the first contact (never wraps). */
   prevContactT(currentT: number, eps = 1e-4): number {
     const n = this.count;
     if (n === 0) return 0;
@@ -303,9 +310,10 @@ export class ContactTimelineBinder {
     for (let i = n - 1; i >= 0; i--) {
       if (ts[i] < currentT - eps) return ts[i];
     }
-    return ts[n - 1];
+    return ts[0];
   }
 
+  /** Returns normalized `t` of the next contact after `currentT`, clamped at the last contact (never wraps). */
   nextContactT(currentT: number, eps = 1e-4): number {
     const n = this.count;
     if (n === 0) return 1;
@@ -313,7 +321,7 @@ export class ContactTimelineBinder {
     for (let i = 0; i < n; i++) {
       if (ts[i] > currentT + eps) return ts[i];
     }
-    return ts[0];
+    return ts[n - 1];
   }
 }
 
@@ -322,8 +330,9 @@ export interface ZeroGcAudioVoiceScheduler {
 }
 
 /**
- * Schedules all contact-linked sounds onto an `SfxVoices` / audio scheduler with A15 19.44ms WebKit latency
- * compensation and zero per-trigger allocations.
+ * Schedules unscheduled contact-linked sounds once (one-shot per cast/reset) onto a Zero-GC audio voice scheduler
+ * with A15 19.44ms WebKit latency compensation. Validates `soundIndexByContact.length === binder.count` and guards
+ * index bounds and non-finite timings.
  */
 export function scheduleContactsAudio(
   binder: ContactTimelineBinder,
@@ -333,15 +342,33 @@ export function scheduleContactsAudio(
   syncAnchorMsBySoundId: Float64Array,
   submitAfterOutputMs = INK_A15_SUBMIT_AFTER_OUTPUT_MS,
 ): number {
-  let scheduled = 0;
   const n = binder.count;
+  if (soundIndexByContact.length !== n) {
+    throw new RangeError(
+      `scheduleContactsAudio: soundIndexByContact length (${soundIndexByContact.length}) must match contact count (${n})`,
+    );
+  }
+  if (!Number.isFinite(originAudioTimeSec) || !Number.isFinite(submitAfterOutputMs)) {
+    return 0;
+  }
+  let scheduled = 0;
   const times = binder.timeMs;
+  const done = binder.audioScheduled;
+  const anchorLen = syncAnchorMsBySoundId.length;
   for (let i = 0; i < n; i++) {
-    const sid = soundIndexByContact[i];
-    if (sid < 0) continue;
-    const anchorMs = sid < syncAnchorMsBySoundId.length ? syncAnchorMsBySoundId[sid] : 0;
-    const triggerSec = originAudioTimeSec + (times[i] - anchorMs + submitAfterOutputMs) * 0.001;
-    if (scheduler.trigger(sid, triggerSec)) scheduled++;
+    if (done[i] !== 0) continue;
+    const sid = soundIndexByContact[i] | 0;
+    if (sid < 0 || sid >= anchorLen) continue;
+    const timeMs = times[i];
+    const anchorMs = syncAnchorMsBySoundId[sid];
+    if (!Number.isFinite(timeMs) || !Number.isFinite(anchorMs)) continue;
+    const triggerSec = originAudioTimeSec + (timeMs - anchorMs + submitAfterOutputMs) * 0.001;
+    if (!Number.isFinite(triggerSec)) continue;
+    const clampedSec = triggerSec < 0 ? 0 : triggerSec;
+    if (scheduler.trigger(sid, clampedSec)) {
+      done[i] = 1;
+      scheduled++;
+    }
   }
   return scheduled;
 }
