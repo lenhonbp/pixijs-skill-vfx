@@ -1050,10 +1050,30 @@ export class V23SpecPreview implements PreviewSkill {
     this.playing = false;
     this.under.visible = true;
     this.over.visible = true;
-    if (ms < this.timing.impactMs && this.debrisSpawned) {
-      this.debrisSpawned = false;
-      this.debrisPool?.reset();
-      this.emberPool?.reset();
+    this.debrisSpawned = false;
+    this.debrisPool?.reset();
+    this.emberPool?.reset();
+    if (ms >= this.timing.impactMs) {
+      this.debrisSpawned = true;
+      this.debrisPool?.restoreBurst();
+      this.emberPool?.restoreBurst();
+      const activeMs = ms - (this.timing.impactMs + this.timing.hitStopMs);
+      if (activeMs > 0) {
+        const stepMs = 1000 / 60;
+        let rem = activeMs;
+        while (rem > 0) {
+          const dt = rem > stepMs ? stepMs : rem;
+          if (this.debrisPool) {
+            this.debrisPool.clock[0] = dt;
+            this.debrisPool.stepClock();
+          }
+          if (this.emberPool) {
+            this.emberPool.clock[0] = dt;
+            this.emberPool.stepClock();
+          }
+          rem -= dt;
+        }
+      }
     }
     this.elapsedMs = ms;
     this.lastTickMs = ms;
