@@ -823,7 +823,7 @@ export class V23SpecPreview implements PreviewSkill {
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     source.connect(ctx.destination);
-    const at = ctx.currentTime + (this.audioTriggerMs - cycleMs) / 1000 - this.outputDelayS;
+    const at = ctx.currentTime + (this.audioTriggerMs - cycleMs) / (1000 * this.speedScale) - this.outputDelayS;
     if (this.tailSource) {
       const tail = this.tailSource;
       if (at > ctx.currentTime) {
@@ -981,6 +981,9 @@ export class V23SpecPreview implements PreviewSkill {
       this.startAt = now - this.elapsedMs / next;
     }
     this.speedScale = next;
+    if (this.playing && this.source) {
+      this.scheduleCue(this.elapsedMs);
+    }
   }
 
   setLayerMask(mask: number): void {
