@@ -1214,3 +1214,7 @@ export { VK_BEATS, VK_BLADES, VK_CELLS, VK_EMBERS, VK_GROUND_Y, VK_HIT_MS, VK_HI
 export type { VanKiemBeat, VanKiemEvent, VanKiemOptions } from './van-kiem.js';
 export { INK_A15_SUBMIT_AFTER_OUTPUT_MS, SFX_FORMAT, SFX_MAX_ONSET_TOLERANCE_MS, SFX_TARGET_LUFS, SFX_TRUE_PEAK_LIMIT, SfxBufferPool, SfxVoices, isWebKitAudioClock, pickSfxFormat, triggerAudioTimestampMs, validateSfxManifest } from './sfx-pool.js';
 export type { SfxCue, SfxFile, SfxManifest } from './sfx-pool.js';
+export { V23_ISO_TILE_HEIGHT_PX, V23_ISO_TILE_WIDTH_PX, V23_LAYER_MASK_ALL, V23_LAYER_SLOTS, V23_LAYER_SLOT_BIT, V23_LAYER_SLOT_RANK, normalizeV23LayerMask, v23IsoDepthSortKey, v23LayerSlotBit, v23LayerSlotRank, v23MaskAllowsRank, v23MaskHasSlot } from './v23-layers.js';
+export type { V23LayerSlot, V23LayerSlotRankValue } from './v23-layers.js';
+export { XV_AUDIO_CUE_ID, XV_AUDIO_SYNC_ANCHOR_MS, XV_BEATS, XV_CELLS, XV_GROUND_Y, XV_HIT_STOP_MS, XV_IMPLOSION_FLOATS, XV_PALETTE, XV_PIN_BARB_FLOATS, XV_SLAB_FLOATS, XV_STREAK_FLOATS, XVDebrisPool, XVFissureSlabsBuffer, XVImplosionBuffer, XVPlasmaRibbonBuffer, XichViemDoatMenh, loadXichViemAtlas, xichViemSfxEvents, xvHash } from './xich-viem.js';
+export type { XichViemBeat, XichViemEvent, XichViemEventType, XichViemLayerContainers, XichViemOptions, XichViemSfxSchedule, XichViemSpec, XichViemTimelinePhase } from './xich-viem.js';
