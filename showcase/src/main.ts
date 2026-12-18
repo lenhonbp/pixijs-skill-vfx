@@ -676,6 +676,14 @@ async function castInstanced(token: number) {
       lead = 0.04; source.start(context.currentTime + lead); lead += context.outputLatency || context.baseLatency || 0;
     }
     instancedRun = { playback, t0: performance.now() + lead * 1000, ms: 0, token, cues, source, rig };
+    labInspector.controller.setContacts(deriveContactsManifest({
+      effectId: p.id,
+      durationMs: Math.round((pack.manifest.frameCount ?? 60) * 1000 / (pack.manifest.fps ?? 30)),
+      fps: pack.manifest.fps ?? 30,
+      cues: p.cues,
+      hitStopMs: p.hitStopMs,
+    }));
+    if (labInspector.controller.paused) labInspector.controller.play();
     playback.update(0);
     el('status').textContent = 'Playing · ' + sizeLabel();
   } catch (error) {
