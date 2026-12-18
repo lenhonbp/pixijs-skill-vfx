@@ -111,14 +111,14 @@ export class VfxLabInspectorController {
   }
 
   jumpPrevContact(): number {
+    if (this._binder.count === 0) return this._normalizedT;
     this.pause();
-    if (this._binder.count === 0) return this.seek(0);
     return this.seek(this._binder.prevContactT(this._normalizedT));
   }
 
   jumpNextContact(): number {
+    if (this._binder.count === 0) return this._normalizedT;
     this.pause();
-    if (this._binder.count === 0) return this.seek(1);
     return this.seek(this._binder.nextContactT(this._normalizedT));
   }
 
