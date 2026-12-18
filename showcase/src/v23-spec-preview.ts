@@ -985,53 +985,57 @@ export class V23SpecPreview implements PreviewSkill {
 
   setLayerMask(mask: number): void {
     this.currentLayerMask = normalizeV23LayerMask(mask);
+    if (!this.playing && this.spec && this.timing) {
+      this.renderFrame();
+    }
     this.applyLayerMask();
   }
 
   private applyLayerMask(): void {
     const m = this.currentLayerMask;
-    const showGround = (m & V23_LAYER_SLOT_BIT.GROUND_DECAL) !== 0;
-    const showRear = (m & V23_LAYER_SLOT_BIT.REAR_VFX) !== 0;
-    const showFront = (m & V23_LAYER_SLOT_BIT.FRONT_VFX) !== 0;
-    const showBody = (m & V23_LAYER_SLOT_BIT.BODY_RESIDUAL) !== 0;
-    const showDebris = (m & V23_LAYER_SLOT_BIT.DEBRIS_OVERLAY) !== 0;
-
-    if (this.craterSprite) this.craterSprite.visible = showGround;
-    if (this.craterGlowSprite) this.craterGlowSprite.visible = showGround;
-    if (this.casterSealWrap) this.casterSealWrap.visible = showGround && this.casterSealWrap.visible;
-    if (this.targetSealWrap) this.targetSealWrap.visible = showGround && this.targetSealWrap.visible;
-    if (this.scorchWrap) this.scorchWrap.visible = showGround;
-    if (this.fissureWrap) this.fissureWrap.visible = showGround;
-    for (let i = 0; i < this.shockRings.length; i++) this.shockRings[i].visible = showGround;
-
-    if (this.stormCloudSprite) this.stormCloudSprite.visible = showRear;
-    if (this.stormGlowSprite) this.stormGlowSprite.visible = showRear;
-    if (this.aureoleSprite) this.aureoleSprite.visible = showRear;
-    for (let i = 0; i < this.orbitalRearSprites.length; i++) this.orbitalRearSprites[i].visible = showRear;
-    for (let i = 0; i < this.fissureRearSlabSprites.length; i++) this.fissureRearSlabSprites[i].visible = showRear;
-
-    if (this.columnSprite) this.columnSprite.visible = showFront;
-    if (this.skyOrbSprite) this.skyOrbSprite.visible = showFront;
-    if (this.impactOrbSprite) this.impactOrbSprite.visible = showFront;
-    if (this.flareSprite) this.flareSprite.visible = showFront;
-    if (this.bladeTelegraphSprite) this.bladeTelegraphSprite.visible = showFront;
-    if (this.bladeDashSprite) this.bladeDashSprite.visible = showFront;
-    if (this.plasmaMesh) this.plasmaMesh.visible = showFront;
-    for (let i = 0; i < this.orbitalFrontSprites.length; i++) this.orbitalFrontSprites[i].visible = showFront;
-    for (let i = 0; i < this.barrageSlashSprites.length; i++) this.barrageSlashSprites[i].visible = showFront;
-    for (let i = 0; i < this.barrageSwordSprites.length; i++) this.barrageSwordSprites[i].visible = showFront;
-    for (let i = 0; i < this.ribbonSprites.length; i++) this.ribbonSprites[i].visible = showFront;
-    for (let i = 0; i < this.dashStreakSprites.length; i++) this.dashStreakSprites[i].visible = showFront;
-    for (let i = 0; i < this.pinBarbSprites.length; i++) this.pinBarbSprites[i].visible = showFront;
-
-    if (this.chestOrbSprite) this.chestOrbSprite.visible = showBody;
-
-    for (let i = 0; i < this.debrisSprites.length; i++) this.debrisSprites[i].visible = showDebris;
-    for (let i = 0; i < this.emberSprites.length; i++) this.emberSprites[i].visible = showDebris;
-    for (let i = 0; i < this.spireSprites.length; i++) this.spireSprites[i].visible = showDebris;
-    for (let i = 0; i < this.fissureFrontSlabSprites.length; i++) this.fissureFrontSlabSprites[i].visible = showDebris;
-    for (let i = 0; i < this.implosionEmberSprites.length; i++) this.implosionEmberSprites[i].visible = showDebris;
-    for (let i = 0; i < this.implosionCharcoalSprites.length; i++) this.implosionCharcoalSprites[i].visible = showDebris;
+    if (m === V23_LAYER_MASK_ALL) return;
+    if ((m & V23_LAYER_SLOT_BIT.GROUND_DECAL) === 0) {
+      if (this.craterSprite) this.craterSprite.visible = false;
+      if (this.craterGlowSprite) this.craterGlowSprite.visible = false;
+      if (this.casterSealWrap) this.casterSealWrap.visible = false;
+      if (this.targetSealWrap) this.targetSealWrap.visible = false;
+      if (this.scorchWrap) this.scorchWrap.visible = false;
+      if (this.fissureWrap) this.fissureWrap.visible = false;
+      for (let i = 0; i < this.shockRings.length; i++) this.shockRings[i].visible = false;
+    }
+    if ((m & V23_LAYER_SLOT_BIT.REAR_VFX) === 0) {
+      if (this.stormCloudSprite) this.stormCloudSprite.visible = false;
+      if (this.stormGlowSprite) this.stormGlowSprite.visible = false;
+      if (this.aureoleSprite) this.aureoleSprite.visible = false;
+      for (let i = 0; i < this.orbitalRearSprites.length; i++) this.orbitalRearSprites[i].visible = false;
+      for (let i = 0; i < this.fissureRearSlabSprites.length; i++) this.fissureRearSlabSprites[i].visible = false;
+    }
+    if ((m & V23_LAYER_SLOT_BIT.FRONT_VFX) === 0) {
+      if (this.columnSprite) this.columnSprite.visible = false;
+      if (this.skyOrbSprite) this.skyOrbSprite.visible = false;
+      if (this.impactOrbSprite) this.impactOrbSprite.visible = false;
+      if (this.flareSprite) this.flareSprite.visible = false;
+      if (this.bladeTelegraphSprite) this.bladeTelegraphSprite.visible = false;
+      if (this.bladeDashSprite) this.bladeDashSprite.visible = false;
+      if (this.plasmaMesh) this.plasmaMesh.visible = false;
+      for (let i = 0; i < this.orbitalFrontSprites.length; i++) this.orbitalFrontSprites[i].visible = false;
+      for (let i = 0; i < this.barrageSlashSprites.length; i++) this.barrageSlashSprites[i].visible = false;
+      for (let i = 0; i < this.barrageSwordSprites.length; i++) this.barrageSwordSprites[i].visible = false;
+      for (let i = 0; i < this.ribbonSprites.length; i++) this.ribbonSprites[i].visible = false;
+      for (let i = 0; i < this.dashStreakSprites.length; i++) this.dashStreakSprites[i].visible = false;
+      for (let i = 0; i < this.pinBarbSprites.length; i++) this.pinBarbSprites[i].visible = false;
+    }
+    if ((m & V23_LAYER_SLOT_BIT.BODY_RESIDUAL) === 0) {
+      if (this.chestOrbSprite) this.chestOrbSprite.visible = false;
+    }
+    if ((m & V23_LAYER_SLOT_BIT.DEBRIS_OVERLAY) === 0) {
+      for (let i = 0; i < this.debrisSprites.length; i++) this.debrisSprites[i].visible = false;
+      for (let i = 0; i < this.emberSprites.length; i++) this.emberSprites[i].visible = false;
+      for (let i = 0; i < this.spireSprites.length; i++) this.spireSprites[i].visible = false;
+      for (let i = 0; i < this.fissureFrontSlabSprites.length; i++) this.fissureFrontSlabSprites[i].visible = false;
+      for (let i = 0; i < this.implosionEmberSprites.length; i++) this.implosionEmberSprites[i].visible = false;
+      for (let i = 0; i < this.implosionCharcoalSprites.length; i++) this.implosionCharcoalSprites[i].visible = false;
+    }
   }
 
   /** Deterministically scrubs and renders the V23 preview at normalized time `t` in [0, 1]. */
