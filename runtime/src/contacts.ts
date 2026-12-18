@@ -142,14 +142,12 @@ export function deriveContactsManifest(input: DeriveContactsInput): ContactsMani
       if (!Number.isFinite(cue.t) || cue.t < 0 || cue.t > duration + 1) continue;
       const clampedMs = Math.max(0, Math.min(duration, cue.t));
       const rawType = (cue.type ?? 'hit').toLowerCase();
-      if (rawType === 'shake' || rawType === 'flash') continue;
-      const type: ContactType = VALID_TYPES.has(rawType)
-        ? (rawType as ContactType)
-        : rawType.includes('impact')
-          ? 'impact'
-          : rawType.includes('telegraph')
-            ? 'telegraph'
-            : 'hit';
+      let type: ContactType | null = null;
+      if (VALID_TYPES.has(rawType)) type = rawType as ContactType;
+      else if (rawType.includes('impact')) type = 'impact';
+      else if (rawType.includes('telegraph')) type = 'telegraph';
+      else if (rawType.includes('hit') || rawType.includes('slash') || rawType.includes('burst')) type = 'hit';
+      if (!type) continue;
       const resolvedHitStop =
         cue.hitStopMs ??
         (typeof cue.ms === 'number' && Number.isFinite(cue.ms) && cue.ms >= 0 ? cue.ms : undefined) ??
