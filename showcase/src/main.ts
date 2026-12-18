@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: MIT
 import 'pixi.js/unsafe-eval'; // lets the page's CSP keep script-src 'self' (see vite.config.ts)
 import { Application, Container, Texture, TilingSprite } from 'pixi.js';
-import { GroundDissolveFilter, ISO_GROUND_SQUASH, InstancedPack, InstancedPlayback, VfxPlayer, packDirection } from '../../runtime/src/index';
+import { GroundDissolveFilter, ISO_GROUND_SQUASH, InstancedPack, InstancedPlayback, V23_LAYER_SLOT_BIT, VfxPlayer, deriveContactsManifest, packDirection } from '../../runtime/src/index';
 import type { Playback, CueEvent } from '../../runtime/src/index';
+import { mountVfxLabInspector, type LabSpeed } from './vfx-lab-inspector';
 import '../../brand/fonts.css'; // latin + vietnamese only: the full @fontsource sets would add ~85 KB to the first load (budget in runtime/test/smoke.mjs)
 import '../../brand/tokens.css';
 import './style.css';
@@ -783,6 +784,10 @@ async function castV23Spec(token: number) {
     await skill.start(castDirection(), sound ? audio : undefined);
     if (token !== request) return;
     loading(false); v23Playing = true;
+    skill.setSpeed(labInspector.controller.speed);
+    skill.setLayerMask(labInspector.controller.layerMask);
+    labInspector.controller.setContacts(skill.getContactsManifest());
+    if (labInspector.controller.paused) labInspector.controller.play();
     el('status').textContent = 'Playing · ' + sizeLabel() + (sound && !skill.soundPlaying ? ' · Sound unavailable' : '');
   } catch (error) {
     if (token !== request) return;
@@ -792,12 +797,52 @@ async function castV23Spec(token: number) {
 }
 const swordPose = swordStagePose();
 const handAnchor = { x: 0, y: 0 }; // the pack's hand_r anchor, reused every frame: the caster's right hand goes there at the release
+let labSpeed: LabSpeed = 1;
+const labInspector = mountVfxLabInspector(
+  document.querySelector<HTMLElement>('.stage-wrap')!,
+  {
+    onTickerModeChange(running) {
+      if (running) app.ticker.start();
+      else app.ticker.stop();
+    },
+    onDirtyRender() {
+      app.render();
+    },
+    onSeek(normalizedT, timeMs) {
+      if (v23Spec && isV23Spec(selected)) {
+        const ms = v23Spec.renderAt(normalizedT);
+        moveV23Camera(v23Spec);
+        scene.animate(0, undefined, undefined, ms);
+      } else if (instancedRun) {
+        instancedRun.ms = timeMs;
+        instancedRun.playback.update(timeMs);
+        moveCamera(0, timeMs);
+        scene.animate(0, undefined, undefined, timeMs);
+      }
+    },
+    onSpeedChange(speed) {
+      labSpeed = speed;
+      v23Spec?.setSpeed(speed);
+    },
+    onLayerMaskChange(mask) {
+      v23Spec?.setLayerMask(mask);
+      fxGround.visible = (mask & V23_LAYER_SLOT_BIT.GROUND_DECAL) !== 0;
+      fxBody.visible = (mask & V23_LAYER_SLOT_BIT.BODY_RESIDUAL) !== 0;
+      if (!v23Spec || !isV23Spec(selected)) {
+        fxUnder.visible = (mask & (V23_LAYER_SLOT_BIT.GROUND_DECAL | V23_LAYER_SLOT_BIT.REAR_VFX)) !== 0;
+        fxOver.visible = (mask & (V23_LAYER_SLOT_BIT.FRONT_VFX | V23_LAYER_SLOT_BIT.DEBRIS_OVERLAY)) !== 0;
+      }
+    },
+  },
+  el('stage'),
+);
 app.ticker.add((ticker: any) => {
   if (v23Spec && isV23Spec(selected)) {
     const elapsed = v23Spec.tick(performance.now()), frozen = v23Spec.frozen;
     moveV23Camera(v23Spec);
+    if (elapsed >= 0) labInspector.controller.syncLiveProgress(elapsed);
     if (v23Playing && !v23Spec.active) { v23Playing = false; el('status').textContent = 'Ready · ' + sizeLabel(); }
-    scene.animate(frozen ? 0 : ticker.deltaMS, undefined, undefined, elapsed < 0 ? undefined : elapsed);
+    scene.animate(frozen ? 0 : ticker.deltaMS * labSpeed, undefined, undefined, elapsed < 0 ? undefined : elapsed);
     return;
   }
   if (tramMa && isStaged(selected)) {
@@ -984,6 +1029,7 @@ el('next-effect').onclick = () => stepEffect(1);
 window.addEventListener('keydown', event => {
   if (event.altKey || event.ctrlKey || event.metaKey || event.repeat || (event.key !== '[' && event.key !== ']')) return;
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes((event.target as HTMLElement).tagName)) return;
+  if (!event.shiftKey && labInspector.controller.contactCount > 0) return;
   event.preventDefault(); stepEffect(event.key === ']' ? 1 : -1);
 });
 renderSelection();
@@ -994,6 +1040,7 @@ if (activeProduct.tier === 'free' && isStaged(selected)) {
     if (isV23Spec(selected)) {
       const skill = await v23Instance(selected);
       await skill.init(castDirection());
+      labInspector.controller.setContacts(skill.getContactsManifest());
     } else {
       const skill = await tramMaInstance();
       await skill.init(castDirection());
@@ -1008,6 +1055,13 @@ if (activeProduct.tier === 'free' && isStaged(selected)) {
   try {
     const pack = await loadInstanced(selected, castDirection());
     if (initialToken === request) {
+      labInspector.controller.setContacts(deriveContactsManifest({
+        effectId: selected.id,
+        durationMs: Math.round((pack.manifest.frameCount ?? 60) * 1000 / (pack.manifest.fps ?? 30)),
+        fps: pack.manifest.fps ?? 30,
+        cues: selected.cues,
+        hitStopMs: selected.hitStopMs,
+      }));
       if (selected.id === 'cu-kiem') {
         const rig = swordStageOf(pack);
         if (rig) { const stand = swordStagePose(); sampleSwordStage(stand, rig, 0, 0, false); scene.setSwordStand(stand); }
@@ -1026,7 +1080,7 @@ if (activeProduct.tier === 'free' && isStaged(selected)) {
     if (initialToken === request) { loading(false); el('status').textContent = 'Pack download failed. Tap Replay to retry.'; }
   }
 } else app.stop();
-(window as any).__showcase = { vfx, app, get packs() { return packs.filter(p => !isInstanced(p) && !isStaged(p)); }, instancedPacks, stagedPacks, products, loadLegacy: async (reveal = true) => {
+(window as any).__showcase = { vfx, app, lab: labInspector.controller, get packs() { return packs.filter(p => !isInstanced(p) && !isStaged(p)); }, instancedPacks, stagedPacks, products, loadLegacy: async (reveal = true) => {
   const legacy = await ensureLegacyLoaded();
   catalogView.addLegacyProducts(legacy, reveal);
   return legacy;
@@ -1061,7 +1115,7 @@ phone.addEventListener('change', placePreviewControls);
 studioQuery.addEventListener('change', placePreviewControls);
 window.addEventListener('pagehide', event => {
   if (event.persisted) return;
-  leaveV23Spec(); leaveTramMa(); releaseInstanced(); resize.disconnect(); vfx.destroy(); stopSwordAudio(); void audio?.close(); app.destroy(true, { children: true });
+  labInspector.destroy(); leaveV23Spec(); leaveTramMa(); releaseInstanced(); resize.disconnect(); vfx.destroy(); stopSwordAudio(); void audio?.close(); app.destroy(true, { children: true });
 }, { once: true });
 }
 void startShowcase().catch(error => {
