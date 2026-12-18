@@ -22,6 +22,8 @@
   .inspector .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; padding: 14px 18px; }
   .inspector .actions .kit { grid-column: 1 / -1; margin-right: 0; }
   .inspector .actions button:not(.kit) { padding-inline: 8px; }
+  .inspector #vfx-lab-slot { padding: 0 18px 14px; }
+  .inspector #vfx-lab-slot .vfx-lab-inspector { margin-top: 0; }
   .inspector .details { padding: 18px; }
   .inspector .effect-description { margin-top: 0; }
   .inspector .integration pre { max-width: 100%; overflow-x: auto; }
