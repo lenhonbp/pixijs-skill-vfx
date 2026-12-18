@@ -973,6 +973,29 @@ export class V23SpecPreview implements PreviewSkill {
     return rawElapsed | 0; // whole ms: a fractional return value would be boxed every frame
   }
 
+  pause(): void {
+    this.stopAudio();
+    this.playing = false;
+  }
+
+  resume(): void {
+    if (!this.spec || !this.timing) return;
+    if (this.elapsedMs >= this.timing.totalDurationMs) {
+      this.elapsedMs = 0;
+      this.debrisSpawned = false;
+      this.debrisPool?.reset();
+      this.emberPool?.reset();
+    }
+    this.startAt = performance.now() - this.elapsedMs / this.speedScale;
+    this.lastTickMs = this.elapsedMs;
+    this.playing = true;
+    this.under.visible = true;
+    this.over.visible = true;
+    if (this.audioCtx) {
+      this.scheduleCue(this.elapsedMs);
+    }
+  }
+
   setSpeed(speed: number): void {
     const next = speed > 0 && Number.isFinite(speed) ? speed : 1;
     if (next === this.speedScale) return;

@@ -802,8 +802,24 @@ const labInspector = mountVfxLabInspector(
   document.querySelector<HTMLElement>('.stage-wrap')!,
   {
     onTickerModeChange(running) {
-      if (running) app.ticker.start();
-      else app.ticker.stop();
+      if (running) {
+        if (v23Spec && isV23Spec(selected)) {
+          v23Spec.resume();
+          v23Playing = true;
+        }
+        if (instancedRun) {
+          instancedRun.t0 = performance.now() - instancedRun.ms;
+        }
+        app.ticker.start();
+      } else {
+        v23Spec?.pause();
+        if (instancedRun?.source) {
+          try { instancedRun.source.stop(); } catch {}
+          instancedRun.source.disconnect();
+          instancedRun.source = undefined;
+        }
+        app.ticker.stop();
+      }
     },
     onDirtyRender() {
       app.render();
