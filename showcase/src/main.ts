@@ -816,7 +816,7 @@ const labInspector = mountVfxLabInspector(
           v23Playing = true;
         }
         if (instancedRun) {
-          instancedRun.t0 = performance.now() - instancedRun.ms;
+          let totalLead = 0;
           if (!instancedRun.source && instancedRun.stem && audio && audio.state === 'running' && el<HTMLInputElement>('sound').checked) {
             const offsetSec = instancedRun.ms / 1000;
             if (offsetSec < instancedRun.stem.duration) {
@@ -824,10 +824,13 @@ const labInspector = mountVfxLabInspector(
               const src = audio.createBufferSource();
               src.buffer = instancedRun.stem;
               src.connect(swordAudio);
-              src.start(audio.currentTime, offsetSec);
+              const lead = 0.04;
+              src.start(audio.currentTime + lead, offsetSec);
+              totalLead = lead + (audio.outputLatency || audio.baseLatency || 0);
               instancedRun.source = src;
             }
           }
+          instancedRun.t0 = performance.now() - instancedRun.ms + totalLead * 1000;
         }
         app.ticker.start();
       } else {
