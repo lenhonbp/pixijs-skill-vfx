@@ -1010,8 +1010,40 @@ export class V23SpecPreview implements PreviewSkill {
   }
 
   setLayerMask(mask: number): void {
-    this.currentLayerMask = normalizeV23LayerMask(mask);
-    if (!this.playing && this.spec && this.timing) {
+    const prev = this.currentLayerMask;
+    const next = normalizeV23LayerMask(mask);
+    this.currentLayerMask = next;
+    const restored = next & ~prev;
+    if (restored !== 0) {
+      if ((restored & V23_LAYER_SLOT_BIT.GROUND_DECAL) !== 0) {
+        if (this.scorchWrap) this.scorchWrap.visible = true;
+        if (this.fissureWrap) this.fissureWrap.visible = true;
+      }
+      if ((restored & V23_LAYER_SLOT_BIT.REAR_VFX) !== 0) {
+        for (let i = 0; i < this.orbitalRearSprites.length; i++) this.orbitalRearSprites[i].visible = true;
+        for (let i = 0; i < this.fissureRearSlabSprites.length; i++) this.fissureRearSlabSprites[i].visible = true;
+      }
+      if ((restored & V23_LAYER_SLOT_BIT.FRONT_VFX) !== 0) {
+        if (this.bladeTelegraphSprite) this.bladeTelegraphSprite.visible = true;
+        if (this.bladeDashSprite) this.bladeDashSprite.visible = true;
+        if (this.plasmaMesh) this.plasmaMesh.visible = true;
+        for (let i = 0; i < this.orbitalFrontSprites.length; i++) this.orbitalFrontSprites[i].visible = true;
+        for (let i = 0; i < this.barrageSlashSprites.length; i++) this.barrageSlashSprites[i].visible = true;
+        for (let i = 0; i < this.barrageSwordSprites.length; i++) this.barrageSwordSprites[i].visible = true;
+        for (let i = 0; i < this.ribbonSprites.length; i++) this.ribbonSprites[i].visible = true;
+        for (let i = 0; i < this.dashStreakSprites.length; i++) this.dashStreakSprites[i].visible = true;
+        for (let i = 0; i < this.pinBarbSprites.length; i++) this.pinBarbSprites[i].visible = true;
+      }
+      if ((restored & V23_LAYER_SLOT_BIT.DEBRIS_OVERLAY) !== 0) {
+        for (let i = 0; i < this.debrisSprites.length; i++) this.debrisSprites[i].visible = true;
+        for (let i = 0; i < this.emberSprites.length; i++) this.emberSprites[i].visible = true;
+        for (let i = 0; i < this.spireSprites.length; i++) this.spireSprites[i].visible = true;
+        for (let i = 0; i < this.fissureFrontSlabSprites.length; i++) this.fissureFrontSlabSprites[i].visible = true;
+        for (let i = 0; i < this.implosionEmberSprites.length; i++) this.implosionEmberSprites[i].visible = true;
+        for (let i = 0; i < this.implosionCharcoalSprites.length; i++) this.implosionCharcoalSprites[i].visible = true;
+      }
+    }
+    if (this.spec && this.timing) {
       this.renderFrame();
     }
     this.applyLayerMask();
