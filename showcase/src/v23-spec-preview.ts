@@ -1044,6 +1044,7 @@ export class V23SpecPreview implements PreviewSkill {
       }
     }
     if (this.spec && this.timing) {
+      this.fs[FS.Dt] = 0;
       this.renderFrame();
     }
     this.applyLayerMask();
