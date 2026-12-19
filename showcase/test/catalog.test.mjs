@@ -211,18 +211,41 @@ test('a bracketed seal is shown apart from the name, with the star, and plain na
   assert.deepEqual(splitSeal('Sword Rain [Beta]'), { name: 'Sword Rain', seal: 'Beta' });
   for (const plain of ['Frost Nova', 'Băng Phong Tỏa', '⭐ Star Fall']) assert.deepEqual(splitSeal(plain), { name: plain, seal: '' });
   // Every published name splits into a non-empty name, so no card or title is ever left blank.
-  for (const file of ['instanced-catalog.json', 'staged-catalog.json']) for (const pack of JSON.parse(readFileSync(`showcase/src/${file}`, 'utf8')).packs)
+  for (const file of ['instanced-catalog.json', 'next-gen-catalog.json', 'staged-catalog.json']) for (const pack of JSON.parse(readFileSync(`showcase/src/${file}`, 'utf8')).packs)
     for (const name of [pack.name.en, pack.name.vi]) assert.ok(splitSeal(name).name.length > 0, name);
 });
-
 test('filterProducts excludes legacy products when includeLegacy is false and keeps production catalogs', () => {
   const instanced = JSON.parse(readFileSync('showcase/src/instanced-catalog.json', 'utf8'));
+  const nextGen = JSON.parse(readFileSync('showcase/src/next-gen-catalog.json', 'utf8'));
   const staged = JSON.parse(readFileSync('showcase/src/staged-catalog.json', 'utf8'));
-  const production = resolveCatalog([...instanced.packs, ...staged.packs], [...instanced.products, ...staged.products]);
+  const production = resolveCatalog([...instanced.packs, ...nextGen.packs, ...staged.packs], [...instanced.products, ...nextGen.products, ...staged.products]);
   const legacy = resolveCatalog(packs).map(p => ({ ...p, legacy: true }));
   const combined = [...production, ...legacy];
   assert.equal(filterProducts(combined, { includeLegacy: false }).length, production.length);
   assert.deepEqual(filterProducts(combined, { includeLegacy: false }).map(p => p.id), production.map(p => p.id));
   assert.equal(filterProducts(combined, { includeLegacy: true }).length, combined.length);
   assert.equal(filterProducts(combined).length, combined.length);
+});
+
+test('the 5 Next-Gen R2 packs resolve cleanly in the showcase catalog with 8 directions and 4-phase lifecycle metadata', () => {
+  const nextGen = JSON.parse(readFileSync('showcase/src/next-gen-catalog.json', 'utf8'));
+  const expectedIds = [
+    'hoa-long-pha-thien',
+    'loi-than-giang-the-nextgen',
+    'bang-phong-kiem-vu',
+    'kim-chung-tran-ma',
+    'phong-loi-than-kich',
+  ];
+  assert.deepEqual(nextGen.packs.map(p => p.id), expectedIds);
+  assert.deepEqual(nextGen.products.map(p => p.packId), expectedIds);
+  for (const pack of nextGen.packs) {
+    assert.equal(pack.format, 'lenhon-nextgen-direction-bundle');
+    assert.match(pack.url, /^https:\/\/pub-7fe121e57ee84d0085a3e618f4424634\.r2\.dev\/skills\/next-gen\/[a-z0-9-]+\.vfxb$/);
+    assert.equal(pack.audioSyncOffsetMs, 19.44);
+    assert.equal(pack.lifecycle.impact.audio.syncOffsetMs, 19.44);
+    assert.deepEqual(Object.keys(pack.directions).map(Number).sort((a, b) => a - b), [45, 90, 135, 180, 225, 270, 315]);
+    assert.ok(pack.rgba8Cap <= 45000000);
+  }
+  const products = resolveCatalog([...packs, ...nextGen.packs], [...productDefinitions, ...nextGen.products]);
+  assert.equal(products.length, 28 + 5);
 });

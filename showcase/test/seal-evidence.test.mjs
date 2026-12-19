@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
-const catalogs = ['showcase/src/instanced-catalog.json', 'showcase/src/staged-catalog.json'];
+const catalogs = ['showcase/src/instanced-catalog.json', 'showcase/src/next-gen-catalog.json', 'showcase/src/staged-catalog.json'];
 const packs = catalogs.flatMap(file => JSON.parse(readFileSync(file, 'utf8')).packs.map(p => ({ ...p, file })));
 /** The Chromium benchmark of the code each sealed product runs in the store. */
 const BENCHMARK = { 'cu-kiem': 'benchmarks/zero-gc-instanced.md', 'van-kiem-tram-ma': 'benchmarks/zero-gc-van-kiem.md' };

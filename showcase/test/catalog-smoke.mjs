@@ -6,10 +6,14 @@ import { readFileSync } from 'node:fs';
 const instancedCatalog = JSON.parse(readFileSync(new URL('../src/instanced-catalog.json', import.meta.url), 'utf8'));
 const instancedIds = instancedCatalog.packs.map(p => p.id);
 const instancedUrls = instancedCatalog.packs.map(p => `${p.base.replace(/\/+$/, '')}/${p.release}/`);
+// Next-Gen 8-direction bundles hosted on Cloudflare R2.
+const nextGenCatalog = JSON.parse(readFileSync(new URL('../src/next-gen-catalog.json', import.meta.url), 'utf8'));
+const nextGenIds = nextGenCatalog.packs.map(p => p.id);
+const nextGenUrls = nextGenCatalog.packs.map(p => p.url);
 // Staged previews (Vạn Kiếm Trảm Ma) are played from same-origin fx/ assets and have no download.
 const stagedCatalog = JSON.parse(readFileSync(new URL('../src/staged-catalog.json', import.meta.url), 'utf8'));
 const stagedIds = stagedCatalog.packs.map(p => p.id);
-const productionIds = [...instancedIds, ...stagedIds];
+const productionIds = [...instancedIds, ...nextGenIds, ...stagedIds];
 const total = collection => collection.length + productionIds.length;
 
 const product = (page, id) => page.locator(`#list [data-product-id="${id}"]`);
@@ -41,7 +45,7 @@ function observePublicRequests(page) {
     if (path.endsWith('/packs/free/index.json')) result.legacyIndex++;
     if (path.endsWith('.vfxb')) {
       result.packs.push(path);
-      if (!path.startsWith('/collection/packs/free/') && !instancedUrls.some(prefix => address.href.startsWith(prefix))) result.unexpected.push(address.href);
+      if (!path.startsWith('/collection/packs/free/') && !instancedUrls.some(prefix => address.href.startsWith(prefix)) && !nextGenUrls.includes(address.href)) result.unexpected.push(address.href);
     }
     if (path.includes('/previews/') || /\.(mp4|webm)$/.test(path) || /(?:^|\.)(?:itch\.io|gumroad\.com)$/.test(address.hostname)) {
       result.unexpected.push(address.href);
@@ -68,7 +72,7 @@ async function expectDefaultProductionCatalog(page) {
 
 async function expectFreeCatalog(page, collection) {
   assert.ok(collection.length >= 1);
-  assert.deepEqual(await page.locator('#list .skill').evaluateAll(nodes => nodes.map(node => node.dataset.productId).sort()), [...collection.map(pack => pack.id), ...instancedIds, ...stagedIds].sort());
+  assert.deepEqual(await page.locator('#list .skill').evaluateAll(nodes => nodes.map(node => node.dataset.productId).sort()), [...collection.map(pack => pack.id), ...instancedIds, ...nextGenIds, ...stagedIds].sort());
   assert.equal(await page.locator('#list .product-entry, #premium-grid > *, #purchase-links a, video').count(), 0);
   assert.equal(await page.locator('a[href*="itch.io/"], a[href*="gumroad.com/"]').count(), 0);
   for (const selector of ['#catalog-access', '#collection-filter', 'label[for="collection-filter"]', '#premium-preview', '#premium-actions']) {
@@ -126,7 +130,7 @@ export async function catalogSmoke({ browser, url, collection }) {
     await expectFreeCatalog(page, collection);
     assert.equal(await product(page, 'kim-sword-rain').locator('.seal').count(), 0, 'only a sealed name gets a badge');
 
-    const fire = [...collection, ...instancedCatalog.packs, ...stagedCatalog.packs].filter(pack => pack.element === 'hoa');
+    const fire = [...collection, ...instancedCatalog.packs, ...nextGenCatalog.packs, ...stagedCatalog.packs].filter(pack => pack.element === 'hoa');
     await page.locator('#filters [data-element="hoa"]').click();
     assert.deepEqual(await page.locator('#list .skill').evaluateAll(nodes => nodes.map(node => node.dataset.productId).sort()), fire.map(pack => pack.id).sort());
     assert.equal(await page.locator('#catalog-count').textContent(), `${fire.length} of ${total(collection)} effects`);

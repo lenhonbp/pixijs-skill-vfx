@@ -1223,3 +1223,34 @@ export type { ContactCallback, ContactPoint, ContactType, ContactsManifest, Deri
 export { PortableEffectAdapter, PortableEffectState, PortableIntField, PortableStateField, assertPortableEffectContract, createPortableEffectAdapter } from './portable-effect.js';
 export type { PortableAudioBridge, PortableCastParams, PortableEffect, PortableEffectAdapterConfig, PortableEffectStateValue } from './portable-effect.js';
 export { NIGHTGLASS_RIBBON_FRAG_GLSL1, NIGHTGLASS_RIBBON_FRAG_GLSL3, NIGHTGLASS_RIBBON_VERT_GLSL1, NIGHTGLASS_RIBBON_VERT_GLSL3, ProceduralRibbonMeshBuffers, RIBBON_UNIFORM_FLOATS, RibbonUniform } from './procedural-ribbon.js';
+export {
+  ActiveFlag, FOUR_PHASE_AUDIO_SYNC_OFFSET_MS, FOUR_PHASE_DEFAULT_DISSOLVE_MS, FOUR_PHASE_DEFAULT_FPS,
+  FOUR_PHASE_DEFAULT_HIT_STOP_MS, FOUR_PHASE_DEFAULT_MAX_VFX_DT_MS, FOUR_PHASE_DEFAULT_SHAKE_DURATION_MS,
+  FOUR_PHASE_DEFAULT_TARGET_FLASH_FRAMES, FOUR_PHASE_HIT_STOP_MAX_MS, FOUR_PHASE_HIT_STOP_MIN_MS,
+  FOUR_PHASE_MAX_VISUAL_TRIGGERS, FourPhase, FourPhasePlaybackEngine, LifecycleTrajectoryId, PLAN_F64, PLAN_I32,
+  PhaseEventBit, STATE_F64, STATE_I32, ShakeEaseId, compileSkillLifecycle, computeAudioTriggerTimestampMs,
+  parseFourPhaseLifecycle,
+} from './four-phase-lifecycle.js';
+export type { CompiledFourPhasePlan, FourPhaseId, FourPhaseLifecycleHooks } from './four-phase-lifecycle.js';
+export {
+  DEFAULT_SCORCH_HEX, HYBRID_AUDIO_SYNC_OFFSET_MS, HYBRID_RULEBOOK, HYBRID_ZERO_GC_BYTES_PER_FRAME,
+  ISO_PITCH_DEG, ISO_YAW_DEG, ISO_Y_COMPRESSION, LIFECYCLE_AUDIO_SYNC_OFFSET_MS, LIFECYCLE_DEFAULT_DISSOLVE_MS,
+  LIFECYCLE_DEFAULT_FPS, LIFECYCLE_DEFAULT_HIT_STOP_MAX_MS, LIFECYCLE_DEFAULT_HIT_STOP_MIN_MS,
+  LIFECYCLE_DEFAULT_HIT_STOP_MS, LIFECYCLE_DEFAULT_SHAKE_DURATION_MS, LIFECYCLE_DEFAULT_TARGET_FLASH_FRAMES,
+  SKILL_V2_VERSION, VRAM_BUDGET_BYTES,
+} from './skill-v2.js';
+export type {
+  AftermathPhaseSpec, AnchorName as SkillV2AnchorName, ApproachPhaseSpec, AtlasFormat, AtlasRef, CastPhaseSpec,
+  EasingName, EmitterSpec, FourPhaseLifecycleSpec, HexColor, HitStopSpec, HybridBakedKind, HybridBakedSpec,
+  HybridBeatName, HybridBeatSpec, HybridElement, HybridLayer, HybridProceduralSpec, HybridSocket, HybridSpec,
+  HybridTechnique, HybridTrajectoryKind, HybridTrajectorySpec, ImpactAudioSpec, ImpactCameraShakeSpec,
+  ImpactGroundDecalSpec, ImpactPhaseSpec, Layer as SkillV2Layer, LifecycleShakeEase, LifecycleTrajectoryKind,
+  LifecycleVisualTriggerKind, LifecycleVisualTriggerSpec, MeshSliceSpec, SkillCategory, SkillInvariants,
+  SkillPalette, SkillProjection, SkillSpecV2, SkillVram, TimelineBeat, VfxGateResult,
+} from './skill-v2.js';
+export {
+  DRAGON_AFTER_FADE_END_FRAME, DRAGON_BEAT1_END_FRAME, DRAGON_BEAT2_END_FRAME, DRAGON_HEAD_TRANSFORM,
+  DRAGON_IMPACT_FRAME, DRAGON_ISO_SQUASH, DragonEmberGeometry, DragonRibbonMesh, DragonSpineGeometry,
+  evaluateDragonPoint, headingSlot,
+} from './dragon-trajectory.js';
+export type { DragonSpineOptions } from './dragon-trajectory.js';

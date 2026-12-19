@@ -1,0 +1,342 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/lenhonbp/pixijs-vfx-factory/schemas/skill.v2.schema.json",
+  "title": "SkillSpec v2",
+  "description": "Creative parameters (timeline, easing, emitters, mesh slices, palettes) decoupled from Hard Invariants I1 to I5. Hard invariant values are const and cannot be overridden by a skill. The optional hybrid block declares the Procedural Code / Baked Sprite split of docs/HYBRID_VFX_RULEBOOK.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "name", "version", "category", "palette", "projection", "timeline", "emitters", "vram", "invariants"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "minLength": 1 },
+    "name": { "type": "string", "minLength": 1 },
+    "version": { "const": "2.0.0" },
+    "category": { "enum": ["kim", "moc", "hoa", "tho", "thuy", "loi", "phong", "custom"] },
+    "palette": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["core", "main", "dark"],
+      "properties": {
+        "core": { "$ref": "#/$defs/hexColor" },
+        "main": { "$ref": "#/$defs/hexColor" },
+        "dark": { "$ref": "#/$defs/hexColor" },
+        "scorch": { "$ref": "#/$defs/hexColor", "default": "#2b231a", "description": "Ground cracks and neutral scorch." }
+      }
+    },
+    "projection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "yCompression", "pitchDeg", "yawDeg"],
+      "properties": {
+        "kind": { "const": "isometric" },
+        "yCompression": { "const": 0.57735, "description": "I3: ~1/sqrt(3)." },
+        "pitchDeg": { "const": 35.264, "description": "I3: camera pitch." },
+        "yawDeg": { "const": 45, "description": "I3: camera yaw." }
+      }
+    },
+    "timeline": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "durationMs", "holdMs", "easing"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "startMs": { "type": "number", "minimum": 0, "description": "Optional. If present, must be >= the previous beat end." },
+          "durationMs": { "type": "number", "exclusiveMinimum": 0 },
+          "holdMs": { "type": "number", "minimum": 0 },
+          "easing": { "$ref": "#/$defs/easing" }
+        }
+      }
+    },
+    "hitStop": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["weight", "durationMs", "accumulator"],
+      "properties": {
+        "weight": { "enum": ["light", "heavy", "ultimate"] },
+        "durationMs": { "type": "number", "minimum": 0, "maximum": 250, "description": "light 40-60 ms, heavy 80-110 ms, ultimate 120-250 ms (validator enforces the ranges)." },
+        "accumulator": { "const": true, "description": "I5: hit-stop accumulator clock F (issue #61)." }
+      }
+    },
+    "emitters": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "layer", "anchor", "maxParticles"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "layer": { "enum": ["Ground_Under", "Actor", "Roof"] },
+          "anchor": { "enum": ["feet_ground", "hand", "caster", "impact"] },
+          "maxParticles": { "type": "integer", "minimum": 1, "maximum": 4096 }
+        }
+      }
+    },
+    "meshSlices": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "layer", "slices"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "layer": { "enum": ["Ground_Under", "Actor", "Roof"] },
+          "slices": { "type": "integer", "minimum": 1, "maximum": 256 }
+        }
+      }
+    },
+    "vram": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["budgetBytes", "atlases"],
+      "properties": {
+        "budgetBytes": { "const": 45000000, "description": "I4: residency strictly < 45000000 bytes (decimal 45 MB, NOT 45 MiB)." },
+        "atlases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "width", "height", "format", "mipmaps"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "width": { "type": "integer", "minimum": 1, "maximum": 8192 },
+              "height": { "type": "integer", "minimum": 1, "maximum": 8192 },
+              "format": { "enum": ["rgba8", "rgba16f", "rgb565", "bc1", "bc3", "bc7"] },
+              "mipmaps": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
+    "invariants": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["I1", "I2", "I3", "I4", "I5"],
+      "properties": {
+        "I1": { "const": "zero-gc", "description": "Compiles to flat Float32Array/Uint32Array SoA buffers." },
+        "I2": { "const": "alpha-gating", "description": "Visibility via alpha 0/1 only; visible is banned." },
+        "I3": { "const": "isometric-0.57735-35.264-45" },
+        "I4": { "const": "vram-lt-45000000B" },
+        "I5": { "const": "hitstop-accumulator-F" }
+      }
+    },
+    "hybrid": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Hybrid VFX Rulebook contract (docs/HYBRID_VFX_RULEBOOK.md). Procedural code owns motion and orchestration; baked sprites own organic impact and aftermath imagery.",
+      "required": ["rulebook", "element", "trajectory", "lifecycle", "procedural", "baked", "impact", "budgets"],
+      "properties": {
+        "rulebook": { "const": "hybrid-vfx-1" },
+        "element": { "enum": ["hoa", "kim", "moc", "tho", "thuy", "bang", "loi", "phong"], "description": "Must match category (bang belongs to thuy) unless category is custom." },
+        "trajectory": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "isoYRatio", "shadow"],
+          "properties": {
+            "kind": { "enum": ["ballistic", "homing-bezier", "instant-beam", "orbital"] },
+            "isoYRatio": { "const": 0.57735, "description": "screen = (worldX, worldY * 0.57735 - heightZ)." },
+            "shadow": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["projection", "scale"],
+              "properties": {
+                "projection": { "const": "ground-z0", "description": "Shadow drawn at (worldX, worldY, 0)." },
+                "scale": { "const": "inverse-height", "description": "Scale and alpha = falloffPx / (falloffPx + heightZ), floored at min." },
+                "falloffPx": { "type": "number", "exclusiveMinimum": 0, "default": 96 },
+                "min": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.25 }
+              }
+            }
+          }
+        },
+        "lifecycle": {
+          "type": "array",
+          "minItems": 5,
+          "maxItems": 5,
+          "description": "The five beats in order: telegraph, release, hold, impact, dissipate. hold equals hitStop.durationMs (validator enforces order and equality).",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["beat", "durationMs"],
+            "properties": {
+              "beat": { "$ref": "#/$defs/hybridBeat" },
+              "durationMs": { "type": "number", "minimum": 0 }
+            }
+          }
+        },
+        "procedural": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "technique", "layer", "blend"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "technique": { "enum": ["ribbon-trail", "trajectory", "noise-field", "cellular-spread", "spline-growth", "l-system", "particle-vortex", "shockwave-ring", "wave", "lightning", "camera-shake", "hit-stop"] },
+              "layer": { "enum": ["Ground_Under", "Actor", "Roof"] },
+              "blend": { "enum": ["add", "normal"], "description": "ribbon-trail must be add (additive glow)." },
+              "beat": { "$ref": "#/$defs/hybridBeat" }
+            }
+          }
+        },
+        "baked": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "kind", "source", "layer", "beat", "alphaClip"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "kind": { "enum": ["impact-burst", "climax-burst", "shockwave", "ground-decal", "smoke", "lingering-burn", "socket-fx", "debris", "weapon-model", "aura"] },
+              "source": { "enum": ["dot", "blender-cycles"] },
+              "layer": { "enum": ["Ground_Decal", "Actor_Socket", "Screen_FX"] },
+              "socket": { "enum": ["feet_ground", "chest", "head", "mouth", "hand_r", "hand_l", "weapon_tip", "back", "overhead"], "description": "Ground_Decal requires feet_ground; Actor_Socket requires a body socket; Screen_FX takes none." },
+              "beat": { "$ref": "#/$defs/hybridBeat" },
+              "alphaClip": { "const": true, "description": "Tight alpha clipping: no halo or matte fringe." }
+            }
+          }
+        },
+        "impact": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["authority", "dedupKey", "hitStopHandoff", "audioSyncOffsetMs"],
+          "properties": {
+            "authority": { "const": "gameplay" },
+            "dedupKey": { "const": "attack_id" },
+            "hitStopHandoff": { "const": "accumulator" },
+            "audioSyncOffsetMs": { "const": 19.44, "description": "playhead = visual_time - sfx.sync_anchor + 19.44 ms (A15)." }
+          }
+        },
+        "budgets": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["zeroGcBytesPerFrame", "packResidentBytes"],
+          "properties": {
+            "zeroGcBytesPerFrame": { "const": 0.5, "description": "Logic allocation strictly below 0.5 B/frame." },
+            "packResidentBytes": { "const": 45000000, "description": "Resident decoded bytes per baked pack on A15, strictly below 45,000,000 B (stricter than 45 MiB)." }
+          }
+        }
+      }
+    },
+    "lifecycle": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Generic schema-driven four-phase animation/timing lifecycle: cast/build-up, approach/trajectory, impact/climax, aftermath/residual. Strict ordering enforced by validator: cast <= approach < impact <= aftermath.",
+      "required": ["cast", "approach", "impact", "aftermath"],
+      "properties": {
+        "fps": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 240,
+          "default": 60,
+          "description": "Reference frame rate for frame-to-ms conversions."
+        },
+        "cast": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["castStart"],
+          "properties": {
+            "castStart": { "type": "number", "minimum": 0, "description": "Cast/build-up start frame." },
+            "castStartMs": { "type": "number", "minimum": 0, "description": "Optional ms override for castStart." },
+            "castDurationFrames": { "type": "number", "minimum": 0, "description": "Cast/build-up duration in frames." },
+            "castDurationMs": { "type": "number", "minimum": 0, "description": "Optional cast/build-up duration in ms (overrides castDurationFrames)." },
+            "visualTriggers": {
+              "type": "array",
+              "maxItems": 32,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["id"],
+                "properties": {
+                  "id": { "type": "string", "minLength": 1 },
+                  "offsetFrames": { "type": "number", "minimum": 0, "description": "Offset in frames relative to cast start." },
+                  "offsetMs": { "type": "number", "minimum": 0, "description": "Optional offset in ms relative to cast start (overrides offsetFrames)." },
+                  "kind": { "enum": ["sigil", "charge", "aura", "flash", "emitter", "custom"], "default": "custom" },
+                  "layer": { "enum": ["Ground_Under", "Actor", "Roof"] }
+                }
+              }
+            }
+          }
+        },
+        "approach": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["approachStart"],
+          "properties": {
+            "approachStart": { "type": "number", "minimum": 0, "description": "Approach/trajectory start frame." },
+            "approachStartMs": { "type": "number", "minimum": 0, "description": "Optional ms override for approachStart." },
+            "trajectoryDurationFrames": { "type": "number", "minimum": 0, "description": "Trajectory duration in frames." },
+            "trajectoryDurationMs": { "type": "number", "minimum": 0, "description": "Optional trajectory duration in ms (overrides trajectoryDurationFrames; defaults to impact - approach)." },
+            "trajectoryKind": { "enum": ["ballistic", "homing-bezier", "instant-beam", "orbital", "linear"] }
+          }
+        },
+        "impact": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["impactFrame"],
+          "properties": {
+            "impactFrame": { "type": "number", "minimum": 0, "description": "Impact/climax frame." },
+            "impactMs": { "type": "number", "minimum": 0, "description": "Optional ms override for impactFrame." },
+            "hitStopMs": { "type": "number", "minimum": 0, "maximum": 250, "default": 75, "description": "Impact hit-stop freeze duration in ms (default band 60-90 ms, default 75 ms)." },
+            "targetFlashFrames": { "type": "integer", "minimum": 0, "maximum": 30, "default": 2, "description": "Target flash duration in frames (default 2 frames)." },
+            "targetFlashMs": { "type": "number", "minimum": 0, "maximum": 500, "description": "Optional ms override for target flash duration." },
+            "cameraShake": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["intensityPx", "durationMs"],
+              "properties": {
+                "intensityPx": { "type": "number", "minimum": 0, "maximum": 64 },
+                "durationMs": { "type": "number", "minimum": 0, "maximum": 2000 },
+                "ease": { "enum": ["linear", "quadratic", "outCubic"], "default": "quadratic" }
+              }
+            },
+            "groundDecal": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["enabled"],
+              "properties": {
+                "enabled": { "type": "boolean" },
+                "triggerOffsetMs": { "type": "number", "minimum": 0, "maximum": 5000, "default": 0 },
+                "layer": { "enum": ["Ground_Under", "Ground_Decal"], "default": "Ground_Under" },
+                "socket": { "const": "feet_ground" }
+              }
+            },
+            "audio": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["syncAnchorMs"],
+              "properties": {
+                "syncAnchorMs": { "type": "number", "minimum": 0, "description": "sfx.sync_anchor_ms: transient offset inside the SFX clip." },
+                "syncOffsetMs": { "type": "number", "minimum": -100, "maximum": 100, "default": 19.44, "description": "trigger_audio_timestamp = visual_event_time_ms - sfx.sync_anchor_ms + 19.44ms." },
+                "cueId": { "type": "string", "minLength": 1 }
+              }
+            }
+          }
+        },
+        "aftermath": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["aftermathFrame"],
+          "properties": {
+            "aftermathFrame": { "type": "number", "minimum": 0, "description": "Aftermath/residual phase start frame." },
+            "aftermathMs": { "type": "number", "minimum": 0, "description": "Optional ms override for aftermathFrame." },
+            "dissolveDurationFrames": { "type": "number", "minimum": 0, "description": "Dissolve duration in frames." },
+            "dissolveDurationMs": { "type": "number", "minimum": 0, "description": "Optional dissolve duration in ms (overrides dissolveDurationFrames; default 300 ms)." },
+            "decalCleanupFrames": { "type": "number", "minimum": 0, "description": "Lingering decal cleanup duration from aftermath start, in frames." },
+            "decalCleanupMs": { "type": "number", "minimum": 0, "description": "Optional lingering decal cleanup duration from aftermath start, in ms (defaults to dissolveDurationMs)." }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "hybridBeat": { "enum": ["telegraph", "release", "hold", "impact", "dissipate"] },
+    "hexColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+    "easing": {
+      "enum": ["linear", "easeIn", "easeOut", "easeInOut", "easeOutBack", "easeInCubic", "easeOutCubic", "steps"]
+    }
+  }
+}

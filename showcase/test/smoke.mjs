@@ -35,9 +35,10 @@ export async function showcaseSmoke({ page, browser, url, collection }) {
   });
   for (const key of ['aside', 'viewer', 'inspector']) assert.ok(columns.library - columns[key] <= 2, `${key} reaches the bottom of the workspace at 1440×900: ${JSON.stringify(columns)}`);
   assert.ok(columns.viewer - columns.stage < 60, `the stage ground fills the centre column: ${JSON.stringify(columns)}`);
-  const elementOrder = [['kim', 'Metal'], ['moc', 'Wood'], ['thuy', 'Water'], ['hoa', 'Fire'], ['tho', 'Earth'], ['loi', 'Thunder'], ['phong', 'Wind'], ['am', 'Shadow'], ['quang', 'Light']];
+  const elementOrder = [['kim', 'Metal'], ['moc', 'Wood'], ['thuy', 'Water'], ['hoa', 'Fire'], ['tho', 'Earth'], ['phong', 'Wind'], ['loi', 'Thunder'], ['am', 'Shadow'], ['quang', 'Light']];
   const productionElements = new Set([
     ...JSON.parse(readFileSync(new URL('../src/instanced-catalog.json', import.meta.url), 'utf8')).packs,
+    ...JSON.parse(readFileSync(new URL('../src/next-gen-catalog.json', import.meta.url), 'utf8')).packs,
     ...JSON.parse(readFileSync(new URL('../src/staged-catalog.json', import.meta.url), 'utf8')).packs,
   ].map(p => p.element));
   const expectedProductionGroups = elementOrder.filter(([code]) => productionElements.has(code)).map(([, label]) => label);
@@ -280,7 +281,7 @@ export async function showcaseSmoke({ page, browser, url, collection }) {
     assert.equal(await linkPage.locator('#selected-vi').textContent(), collection.find(p => p.id === 'phong-tailwind').name.vi);
     assert.match(await linkPage.locator('#description').textContent(), /.+/);
     assert.equal(await linkPage.locator('[data-tier]').count(), 0);
-    assert.equal(await linkPage.locator('.skill').count(), collection.length + ['instanced', 'staged'].reduce((n, name) => n + JSON.parse(readFileSync(new URL(`../src/${name}-catalog.json`, import.meta.url), 'utf8')).packs.length, 0));
+    assert.equal(await linkPage.locator('.skill').count(), collection.length + ['instanced', 'next-gen', 'staged'].reduce((n, name) => n + JSON.parse(readFileSync(new URL(`../src/${name}-catalog.json`, import.meta.url), 'utf8')).packs.length, 0));
     await linkPage.locator('.skill').filter({ hasText: 'Golden Edge' }).click();
     await linkPage.waitForFunction(() => location.pathname === '/collection/kim-golden-edge/' && document.getElementById('status').textContent.startsWith('Playing'));
     assert.equal(await linkPage.evaluate(() => window.__showcase.vfx.stats().packs), 1);
