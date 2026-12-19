@@ -47,3 +47,11 @@ runtime defaults and Cự Kiếm are unchanged. The former five-beat recordings
 are archived here but not loaded by the showcase.
 `tram-ma-vang-nhe.json` records timing, edition digest and source rights.
 This is a review stem, not a downloadable commercial pack or A15 certificate.
+
+### VRAM repack
+`python3 scripts/repack-atlas-pages.py staging/van-kiem-tram-ma/atlas.json` (Pillow) repacked
+`van-kiem-metal-lightning-0.webp` from 1872x1444 to 1248x1629 (MaxRects, same 2 px gutter, no rotation)
+and stored it as lossless WebP: every frame is byte-identical to the Factory page, trims and pivots are
+unchanged. Decoded size (RGBA8, full mip chain) fell from 14,416,008 B to 10,840,088 B, which puts
+the declared climax VRAM (climax sheets + this atlas) at 25,183,256 B, under the 26,000,000 B ceiling.
+The ground-marks page is already 98.8% full and is kept.

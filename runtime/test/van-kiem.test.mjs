@@ -43,6 +43,20 @@ const make = (d, onEvent, orbitBehindActors) => {
     impact: { x: 0, y: 0 }, under: layer(), over: layer(), targets, colorMatrixFilter: CMF, onEvent, orbitBehindActors });
 };
 
+test('climax VRAM: Trảm Ma pages (RGBA8, full mip chain when mipmapped) + climax sheets stay < 26,000,000 B', () => {
+  const mipBytes = (w, h, mips) => { let b = 0; for (;;) { b += w * h * 4; if (!mips || (w === 1 && h === 1)) return b; w = Math.max(1, w >> 1); h = Math.max(1, h >> 1); } };
+  for (const p of atlas.pages) assert.equal(p.vramBytes, mipBytes(p.width, p.height, p.mipmaps), p.name);
+  assert.equal(atlas.vramBytes, atlas.pages.reduce((n, p) => n + p.vramBytes, 0));
+  const climax = json(`${CLIMAX}/preflight.json`);
+  assert.equal(climax.rgba8Bytes, climax.sheets.reduce((n, s) => n + s.rgba8Bytes, 0));
+  assert.ok(climax.rgba8Bytes + atlas.vramBytes < 26_000_000, `${climax.rgba8Bytes} + ${atlas.vramBytes} B`);
+  const pages = Object.fromEntries(atlas.pages.map(p => [p.name, []]));
+  for (const [name, { page, frame: f }] of Object.entries(atlas.frames)) {
+    for (const [other, g] of pages[page]) assert.ok(f.x + f.w + 2 <= g.x || g.x + g.w + 2 <= f.x || f.y + f.h + 2 <= g.y || g.y + g.h + 2 <= f.y, `${name} keeps a 2 px gutter from ${other}`);
+    pages[page].push([name, f]);
+  }
+});
+
 test('staged Dot atlas: studio pages, valid cells, complete Sheet 4 and no crescent', () => {
   assert.equal(atlas.format, 'lenhon-spritesheet-atlas-v1'); assert.equal(atlas.skill, 'van-kiem-tram-ma');
   for (const p of atlas.pages) {
