@@ -4,7 +4,7 @@
 // the texture sheets and an LVQT v2 track. Every keyframe lists affine quads (x, y, a, b, c, d, u0, v0, u1, v1, alpha)
 // anchored to the caster's feet, the target's feet or the viewport centre. Playback only writes sprite transforms.
 import { Container, Sprite, Texture } from 'pixi.js';
-import { applyMatrix, frameTexture, scratchMatrix, scratchPosition, scratchScale } from './compat.js';
+import { applyMatrix, frameTexture, scratchMatrix, scratchPosition, scratchScale, scratchSkew, v8 } from './compat.js';
 import { readLvfx } from './format.js';
 
 export const INSTANCED_FORMAT = 'lenhon-vfx-instanced';
@@ -281,6 +281,11 @@ export class InstancedPlayback {
   private readonly overSprites: Sprite[] = [];
   /** [0..5] caster/target/viewport xy, [6] scale, [7] viewportScale, [8] shakeScale, [9] bakedRange, [10] fitFlag, [11] vpFitFlag. */
   private readonly anchors = new Float64Array(INSTANCED_ANCHORS.length * 2 + 6);
+  private readonly aOff = new Float64Array(INSTANCED_ANCHORS.length * 2);
+  private readonly aOffA = new Uint8Array(INSTANCED_ANCHORS.length);
+  private readonly aLin = new Float64Array(INSTANCED_ANCHORS.length * 4);
+  private readonly alF = new Int16Array(INSTANCED_ANCHORS.length * 4);
+  private readonly aPiv = new Float64Array(INSTANCED_ANCHORS.length * 2);
   private under: Container;
   private over: Container;
   private dead = false;
@@ -347,6 +352,23 @@ export class InstancedPlayback {
     }
     if (options.shake !== undefined) a[8] = options.shake;
   }
+  /** Sets a per-frame screen offset on an anchor (0 = caster, 1 = target, 2 = viewport) without allocating. */
+  setAnchorOffset(anchorIndex: 0 | 1 | 2, dx: number, dy: number, afterActorsOnly = false): void {
+    const i = anchorIndex * 2;
+    this.aOff[i] = dx;
+    this.aOff[i + 1] = dy;
+    this.aOffA[anchorIndex] = afterActorsOnly ? 1 : 0;
+  }
+  /** Sets a per-frame local 2x2 affine transform `[a, b, c, d]` around the shared bounding-box center of matching quads on an anchor without allocating. Optional `afterActorsOnly`, `layerIndex` (`-1` = any), and `spriteIndex` (`-1` = all matching quads, `>= 0` = single frame-local quad index) strictly scope which sprites are transformed. */
+  setAnchorMatrix(anchorIndex: 0 | 1 | 2, mat: ArrayLike<number> | null, offset = 0, afterActorsOnly = false, layerIndex = -1, spriteIndex = -1): void {
+    const li = anchorIndex * 4, al = this.aLin, f = this.alF;
+    const a = mat ? mat[offset] : 1, b = mat ? mat[offset + 1] : 0, c = mat ? mat[offset + 2] : 0, d = mat ? mat[offset + 3] : 1;
+    al[li] = a; al[li + 1] = b; al[li + 2] = c; al[li + 3] = d;
+    f[li] = a !== 1 || b || c || d !== 1 ? 1 : 0;
+    f[li + 1] = mat && afterActorsOnly ? 1 : 0;
+    f[li + 2] = mat ? layerIndex : -1;
+    f[li + 3] = mat ? spriteIndex : -1;
+  }
   set shake(value: number) { this.anchors[8] = value; }
   get castMs(): number { return this.pack.castMs(this.hitStopMs); }
   /** Frame index shown at cast time `tMs` (`frameCount` once the cast is over). */
@@ -370,11 +392,32 @@ export class InstancedPlayback {
   }
   private draw(partIndex: 0 | 1, frame: number): void {
     const track = this.pack.track, part = partIndex ? track.viewport : track.local, rowFrames = this.pack.rowFrames[partIndex];
-    const q = part.floats, m = part.bytes, a = this.anchors, frames = this.pack.frames, split = this.over !== this.under;
+    const q = part.floats, m = part.bytes, a = this.anchors, ao = this.aOff, aoAfter = this.aOffA, al = this.aLin, af = this.alF, pv = this.aPiv, frames = this.pack.frames, split = this.over !== this.under;
     const k = partIndex ? a[7] : a[6], shakeScale = a[8];
     const sx = track.shake[frame * 2] * shakeScale, sy = track.shake[frame * 2 + 1] * shakeScale;
-    for (let r = part.offsets[frame], end = part.offsets[frame + 1]; r < end; r++) {
-      const b = r * QUAD_BYTES, i = r * QUAD_FLOATS, flags = m[b + 2], anchor = m[b] * 2, flash = flags & FLAG_FLASH;
+    const start = part.offsets[frame], end = part.offsets[frame + 1];
+    if (start < end && (af[0] | af[4] | af[8])) {
+      for (let idx = 0; idx < INSTANCED_ANCHORS.length; idx++) {
+        const fi = idx * 4;
+        if (!af[fi]) continue;
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (let r = start; r < end; r++) {
+          const b = r * QUAD_BYTES;
+          if (m[b] !== idx) continue;
+          const flags = m[b + 2];
+          if ((af[fi + 1] && !(flags & FLAG_AFTER_ACTORS)) || (af[fi + 2] >= 0 && m[b + 1] !== af[fi + 2]) || (af[fi + 3] >= 0 && r - start !== af[fi + 3])) continue;
+          const i = r * QUAD_FLOATS, flash = flags & FLAG_FLASH;
+          const x0 = q[i] + (flash ? 0 : sx), y0 = q[i + 1] + (flash ? 0 : sy);
+          const x1 = x0 + q[i + 2], x2 = x0 + q[i + 4], x3 = x1 + q[i + 4];
+          const y1 = y0 + q[i + 3], y2 = y0 + q[i + 5], y3 = y1 + q[i + 5];
+          minX = Math.min(minX, x0, x1, x2, x3); maxX = Math.max(maxX, x0, x1, x2, x3);
+          minY = Math.min(minY, y0, y1, y2, y3); maxY = Math.max(maxY, y0, y1, y2, y3);
+        }
+        if (minX <= maxX) { pv[idx * 2] = 0.5 * (minX + maxX); pv[idx * 2 + 1] = 0.5 * (minY + maxY); }
+      }
+    }
+    for (let r = start; r < end; r++) {
+      const b = r * QUAD_BYTES, i = r * QUAD_FLOATS, flags = m[b + 2], anchorIdx = m[b], anchor = anchorIdx * 2, fi = anchorIdx * 4, flash = flags & FLAG_FLASH;
       const after = split && (flags & FLAG_AFTER_ACTORS);
       const sprite = after ? this.overSprites[this.overCount++] : this.underSprites[this.underCount++];
       const texture = frames[rowFrames[r]];
@@ -384,11 +427,29 @@ export class InstancedPlayback {
       let x = q[i] + (flash ? 0 : sx), y = q[i + 1] + (flash ? 0 : sy);
       if (q[i + 6] > q[i + 8]) { x += ax; y += ay; ax = -ax; ay = -ay; }
       if (q[i + 7] > q[i + 9]) { x += bx; y += by; bx = -bx; by = -by; }
+      const applyOffset = !aoAfter[anchorIdx] || (flags & FLAG_AFTER_ACTORS) !== 0;
+      if (af[fi] && (!af[fi + 1] || (flags & FLAG_AFTER_ACTORS)) && (af[fi + 2] < 0 || m[b + 1] === af[fi + 2]) && (af[fi + 3] < 0 || r - start === af[fi + 3])) {
+        const ta = al[fi], tb = al[fi + 1], tc = al[fi + 2], td = al[fi + 3];
+        const px = pv[anchor], py = pv[anchor + 1];
+        const dx = x - px, dy = y - py;
+        x = px + ta * dx + tc * dy;
+        y = py + tb * dx + td * dy;
+        const nax = ta * ax + tc * ay, nay = tb * ax + td * ay;
+        const nbx = ta * bx + tc * by, nby = tb * bx + td * by;
+        ax = nax; ay = nay; bx = nbx; by = nby;
+      }
       // Filled here, not passed to setMatrix: V8 boxes every fractional argument of a call it does not inline (compat.ts).
-      const mb = k * ay / w, mc = k * bx / h, mat = scratchMatrix;
-      mat.a = scratchScale.x = k * ax / w; mat.b = mb; mat.c = mc; mat.d = scratchScale.y = k * by / h;
-      mat.tx = scratchPosition.x = a[anchor] + k * x; mat.ty = scratchPosition.y = a[anchor + 1] + k * y;
-      applyMatrix(sprite, mb !== 0 || mc !== 0);
+      const ma = k * ax / w, mb = k * ay / w, mc = k * bx / h, md = k * by / h;
+      const tx = a[anchor] + (applyOffset ? ao[anchor] : 0) + k * x, ty = a[anchor + 1] + (applyOffset ? ao[anchor + 1] : 0) + k * y;
+      scratchPosition.x = tx; scratchPosition.y = ty;
+      if (!mb && !mc) { scratchScale.x = ma; scratchScale.y = md; applyMatrix(sprite, false); }
+      else if (v8) {
+        scratchScale.x = Math.sqrt(ma * ma + mb * mb); scratchScale.y = Math.sqrt(mc * mc + md * md);
+        scratchSkew.x = -Math.atan2(-mc, md); scratchSkew.y = Math.atan2(mb, ma);
+        sprite.rotation = 0; sprite.skew.copyFrom(scratchSkew); sprite.scale.copyFrom(scratchScale); sprite.position.copyFrom(scratchPosition);
+      } else {
+        const mat = scratchMatrix; mat.a = ma; mat.b = mb; mat.c = mc; mat.d = md; mat.tx = tx; mat.ty = ty; applyMatrix(sprite, true);
+      }
       sprite.alpha = q[i + 10];
       sprite.visible = true;
     }

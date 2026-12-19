@@ -25,6 +25,7 @@
     "synth:v23-sfx": "node showcase/scripts/synth-v23-thunder.mjs",
     "bench:v23": "node showcase/scripts/bench-v23.mjs",
     "check:instanced": "node --test runtime/test/instanced.test.mjs",
+    "check:lifecycle": "node --test runtime/test/four-phase-lifecycle.test.mjs",
     "check:climax": "node --test runtime/test/climax.test.mjs",
     "bench:climax": "node runtime/test/bench-climax.mjs",
     "check:van-kiem": "node --test runtime/test/van-kiem.test.mjs",
