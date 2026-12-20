@@ -50,16 +50,25 @@ const under = new Container(); // ground layer behind characters
 const over = new Container();  // aerial/foreground layer in front of characters
 app.stage.addChild(under, world, over);
 
-const pack = await InstancedPack.load('vfx/<pack-id>.vfxb');
+const pack = await InstancedPack.load('vfx/cu-kiem.vfxb'); // single-direction .vfxb
+// For multi-direction Next-Gen R2 bundles, fetch the direction's byte range (offset..offset+bytes-1
+// from showcase/src/next-gen-catalog.json) and decode with InstancedPack.fromBuffer(slice).
+
 const playback = new InstancedPlayback(pack, {
   caster: hero.position,
   target: enemy.position,
   under,
   over,
 });
-app.ticker.add(t => {
-  if (!playback.update(t.deltaMS)) playback.destroy();
-});
+let elapsedMs = 0;
+const tick = () => {
+  elapsedMs += app.ticker.deltaMS; // works on both Pixi v7 and v8
+  if (!playback.update(elapsedMs)) {
+    app.ticker.remove(tick);
+    playback.destroy();
+  }
+};
+app.ticker.add(tick);
 ```
 
 ## V1 baked-atlas integration (`VfxPlayer`)
