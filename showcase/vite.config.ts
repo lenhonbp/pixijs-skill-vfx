@@ -20,9 +20,11 @@ function packsUrl(): string | undefined {
   return `${pointer.base.replace(/\/+$/, '')}/${pointer.release}`;
 }
 const packs = packsUrl();
-// Instanced packs (showcase/src/instanced-catalog.json) name their own immutable release on the same kind of CDN.
-const instancedOrigins = (JSON.parse(readFileSync(fileURLToPath(new URL('./src/instanced-catalog.json', import.meta.url)), 'utf8')).packs as { base: string }[])
-  .map(p => new URL(p.base).origin);
+// Instanced packs (showcase/src/instanced-catalog.json) and Next-Gen bundles (showcase/src/next-gen-catalog.json) name their own CDN origins.
+const instancedOrigins = [
+  ...(JSON.parse(readFileSync(fileURLToPath(new URL('./src/instanced-catalog.json', import.meta.url)), 'utf8')).packs as { base: string }[]).map(p => new URL(p.base).origin),
+  ...(JSON.parse(readFileSync(fileURLToPath(new URL('./src/next-gen-catalog.json', import.meta.url)), 'utf8')).packs as { url: string }[]).map(p => new URL(p.url).origin),
+];
 
 // Response headers for Cloudflare Pages, in step with lenhon.dev. The CSP allows only the R2 CDN origins
 // the Free and instanced packs load from (taken from the same release pointer, so it follows a factory release), plus
@@ -60,7 +62,7 @@ function effectCount(): Plugin {
   return {
     name: 'vfx-store-effect-count',
     transformIndexHtml(html) {
-      const free = [...read('./src/instanced-catalog.json').products, ...read('./src/staged-catalog.json').products].filter((p: { tier: string }) => p.tier === 'free').length;
+      const free = [...read('./src/instanced-catalog.json').products, ...read('./src/next-gen-catalog.json').products, ...read('./src/staged-catalog.json').products].filter((p: { tier: string }) => p.tier === 'free').length;
       return html.replaceAll('%FREE_COUNT%', String(free));
     },
   };
@@ -76,9 +78,9 @@ function prerender(): Plugin {
     apply: 'build',
     configResolved(config) { out = resolve(config.root, config.build.outDir); },
     writeBundle() {
-      const instanced = read('./src/instanced-catalog.json'), staged = read('./src/staged-catalog.json'), catalog = read('./src/catalog-data.json');
-      const names = new Map<string, Named['name']>([...read('./public/packs/free/index.json'), ...instanced.packs, ...staged.packs].map((p: Named) => [p.id, p.name]));
-      const effects = [...catalog.products, ...instanced.products, ...staged.products].filter((p: { tier: string }) => p.tier === 'free').map((p: { packId: string; description: string }) => {
+      const instanced = read('./src/instanced-catalog.json'), nextGen = read('./src/next-gen-catalog.json'), staged = read('./src/staged-catalog.json'), catalog = read('./src/catalog-data.json');
+      const names = new Map<string, Named['name']>([...read('./public/packs/free/index.json'), ...instanced.packs, ...nextGen.packs, ...staged.packs].map((p: Named) => [p.id, p.name]));
+      const effects = [...catalog.products, ...instanced.products, ...nextGen.products, ...staged.products].filter((p: { tier: string }) => p.tier === 'free').map((p: { packId: string; description: string }) => {
         const name = names.get(p.packId);
         if (!name) throw new Error(`prerender: free product ${p.packId} has no pack in the collection index`);
         return { id: p.packId, name, description: p.description };

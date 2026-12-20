@@ -9,7 +9,7 @@ export function frameTexture(sheet: PIXI.Texture, x: number, y: number, width: n
 }
 /** Reused for every root: nothing is allocated per frame. An optimized caller fills them and calls applyMatrix, so no
  *  float crosses a call boundary (V8 boxes a fractional argument to a call it does not inline: heap garbage per cast). */
-export const scratchMatrix = new PIXI.Matrix(), scratchPosition = { x: 0.5, y: 0.5 }, scratchScale = { x: 0.5, y: 0.5 };
+export const scratchMatrix = new PIXI.Matrix(), scratchPosition = { x: 0.5, y: 0.5 }, scratchScale = { x: 0.5, y: 0.5 }, scratchSkew = { x: 0.5, y: 0.5 };
 /** Places a root from scratchMatrix, or for an unsheared one from scratchPosition and scratchScale (keeping a mirror's negative scale). */
 export function applyMatrix(target: PIXI.Container, sheared: boolean) {
   if (!sheared) { target.position.copyFrom(scratchPosition); target.scale.copyFrom(scratchScale); target.rotation = 0; target.skew.set(0, 0); return; }

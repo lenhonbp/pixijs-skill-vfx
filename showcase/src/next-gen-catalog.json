@@ -1,0 +1,614 @@
+{
+  "version": 1,
+  "packs": [
+    {
+      "id": "hoa-long-pha-thien",
+      "name": {
+        "en": "⭐ Fire Dragon Skybreaker [A15 Hardware Telemetry Pending]",
+        "vi": "⭐ Hỏa Long Phá Thiên [A15 Hardware Telemetry Pending]"
+      },
+      "element": "hoa",
+      "category": "aoe",
+      "format": "lenhon-nextgen-direction-bundle",
+      "url": "https://pub-7fe121e57ee84d0085a3e618f4424634.r2.dev/skills/next-gen/hoa-long-pha-thien.vfxb",
+      "bundleBytes": 46607012,
+      "fps": 60,
+      "frameCount": 108,
+      "durationMs": 1800,
+      "contactMs": 1083,
+      "hitStopMs": 67,
+      "audioSyncOffsetMs": 19.44,
+      "rgba8Cap": 26000000,
+      "residency": "one-heading-no-mips",
+      "proceduralRibbon": {
+        "kind": "dragon-trajectory",
+        "segments": 24,
+        "maxHalfWidth": 28,
+        "trailSpanFrames": 18,
+        "emberCount": 48
+      },
+      "lifecycle": {
+        "fps": 60,
+        "cast": {
+          "castStart": 0
+        },
+        "approach": {
+          "approachStart": 0
+        },
+        "impact": {
+          "impactFrame": 65,
+          "hitStopMs": 67,
+          "targetFlashFrames": 4,
+          "cameraShake": {
+            "intensityPx": 6,
+            "durationMs": 160,
+            "ease": "quadratic"
+          },
+          "groundDecal": {
+            "enabled": true,
+            "layer": "Ground_Under",
+            "socket": "feet_ground"
+          },
+          "audio": {
+            "syncAnchorMs": 0,
+            "syncOffsetMs": 19.44
+          }
+        },
+        "aftermath": {
+          "aftermathFrame": 69,
+          "dissolveDurationMs": 650
+        }
+      },
+      "cues": [
+        {
+          "t": 0,
+          "type": "sound",
+          "id": "windup"
+        },
+        {
+          "t": 1083,
+          "type": "hit"
+        }
+      ],
+      "file": "d000.vfxb",
+      "bytes": 6021554,
+      "sha256": "e2bb7c1832aea71bb89fd877bb958f2d318c1d5f75c19a0ef035a50bd750bfbd",
+      "offset": 1590,
+      "directions": {
+        "45": {
+          "file": "d315.vfxb",
+          "bytes": 5683541,
+          "sha256": "1abc8a22c14ace82a0ff34dfb0af1ebabd6bda20e62039bfaa9f53fbd5260696",
+          "offset": 40923471
+        },
+        "90": {
+          "file": "d270.vfxb",
+          "bytes": 5645607,
+          "sha256": "92dea1186aa8249d6f437ba0cf697c280e50f0d71589a1860867dfd1262c399c",
+          "offset": 35277849
+        },
+        "135": {
+          "file": "d225.vfxb",
+          "bytes": 6037292,
+          "sha256": "02f82b952ac8f163e880ad703ea7c3f718784d27e2372e7e4db16da01d3bc342",
+          "offset": 29240542
+        },
+        "180": {
+          "file": "d180.vfxb",
+          "bytes": 6014539,
+          "sha256": "8c0aad8d3116e4eb9828deee27333ceab506a133357fcd003a9f65609b310954",
+          "offset": 23225988
+        },
+        "225": {
+          "file": "d135.vfxb",
+          "bytes": 5927247,
+          "sha256": "c10226f6e77ec26ff64f572f55541891a6025f8ddf412c6c34185eca6d1f30b8",
+          "offset": 17298726
+        },
+        "270": {
+          "file": "d090.vfxb",
+          "bytes": 5068604,
+          "sha256": "48be7ec011609bb0e4e57f7c5066242999069751969b09b0774bdc99a1e3f514",
+          "offset": 12230107
+        },
+        "315": {
+          "file": "d045.vfxb",
+          "bytes": 6206933,
+          "sha256": "fd9ab313bd3381b51c9e8e3f921fd822a0b95f69b5b6b4c2f56c9e1ef6fcfc94",
+          "offset": 6023159
+        }
+      },
+      "stageRange": 444
+    },
+    {
+      "id": "loi-than-giang-the-nextgen",
+      "name": {
+        "en": "⭐ Thunder God Descent (Next-Gen) [A15 Hardware Telemetry Pending]",
+        "vi": "⭐ Lôi Thần Giáng Thế (Next-Gen) [A15 Hardware Telemetry Pending]"
+      },
+      "element": "loi",
+      "category": "aoe",
+      "format": "lenhon-nextgen-direction-bundle",
+      "url": "https://pub-7fe121e57ee84d0085a3e618f4424634.r2.dev/skills/next-gen/loi-than-giang-the.vfxb",
+      "bundleBytes": 62448866,
+      "fps": 60,
+      "frameCount": 108,
+      "durationMs": 1800,
+      "contactMs": 783,
+      "hitStopMs": 83,
+      "audioSyncOffsetMs": 19.44,
+      "rgba8Cap": 26000000,
+      "residency": "one-heading-no-mips",
+      "lifecycle": {
+        "fps": 60,
+        "cast": {
+          "castStart": 0
+        },
+        "approach": {
+          "approachStart": 0
+        },
+        "impact": {
+          "impactFrame": 47,
+          "hitStopMs": 83,
+          "targetFlashFrames": 5,
+          "cameraShake": {
+            "intensityPx": 7,
+            "durationMs": 160,
+            "ease": "quadratic"
+          },
+          "groundDecal": {
+            "enabled": true,
+            "layer": "Ground_Under",
+            "socket": "feet_ground"
+          },
+          "audio": {
+            "syncAnchorMs": 0,
+            "syncOffsetMs": 19.44
+          }
+        },
+        "aftermath": {
+          "aftermathFrame": 52,
+          "dissolveDurationMs": 933
+        }
+      },
+      "cues": [
+        {
+          "t": 0,
+          "type": "sound",
+          "id": "windup"
+        },
+        {
+          "t": 783,
+          "type": "hit"
+        }
+      ],
+      "file": "d000.vfxb",
+      "bytes": 7750578,
+      "sha256": "e400bafe57563945c2b2c8999714bde911a57f80c23c41eee4b43ff17dd18738",
+      "offset": 1590,
+      "directions": {
+        "45": {
+          "file": "d315.vfxb",
+          "bytes": 7429029,
+          "sha256": "913fb7f2e98ae10bba3cae4e61ccbd56cd057678755123eda3094dddf8b35925",
+          "offset": 55019837
+        },
+        "90": {
+          "file": "d270.vfxb",
+          "bytes": 7952811,
+          "sha256": "a1455d78677a12aec92e5af962e3282b522e94a9fea99bd1cfd9e880d4bca2c0",
+          "offset": 47067011
+        },
+        "135": {
+          "file": "d225.vfxb",
+          "bytes": 7971901,
+          "sha256": "ae563c30a554baaf189e98bc5cbbc0e22d19fb0dbb76bfced4eecc8c44fc046c",
+          "offset": 39095095
+        },
+        "180": {
+          "file": "d180.vfxb",
+          "bytes": 7831777,
+          "sha256": "0329e98aff23cb3b5b6cec2dfccc58b28b5ae809308360d2283745a5e63bff3b",
+          "offset": 31263303
+        },
+        "225": {
+          "file": "d135.vfxb",
+          "bytes": 7820313,
+          "sha256": "04ebaaa8a49166005cbf4deb8065af8566b50fdd1fca8e8b96e903083ccb9ccd",
+          "offset": 23442975
+        },
+        "270": {
+          "file": "d090.vfxb",
+          "bytes": 7645309,
+          "sha256": "ebb732c98c2592a880eb2a2a83ce0c82172dff9d2ec4163657530b5e1b376d2f",
+          "offset": 15797651
+        },
+        "315": {
+          "file": "d045.vfxb",
+          "bytes": 8045453,
+          "sha256": "31a06d8ce72608a21f06625b71c1180146b334a937f3c02279b9bfcaf6687e75",
+          "offset": 7752183
+        }
+      },
+      "stageRange": 230
+    },
+    {
+      "id": "bang-phong-kiem-vu",
+      "name": {
+        "en": "⭐ Frost Gale Sword Dance [A15 Hardware Telemetry Pending]",
+        "vi": "⭐ Băng Phong Kiếm Vũ [A15 Hardware Telemetry Pending]"
+      },
+      "element": "thuy",
+      "category": "aoe",
+      "format": "lenhon-nextgen-direction-bundle",
+      "url": "https://pub-7fe121e57ee84d0085a3e618f4424634.r2.dev/skills/next-gen/bang-phong-kiem-vu.vfxb",
+      "bundleBytes": 49451434,
+      "fps": 60,
+      "frameCount": 108,
+      "durationMs": 1800,
+      "contactMs": 1100,
+      "hitStopMs": 67,
+      "audioSyncOffsetMs": 19.44,
+      "rgba8Cap": 22000000,
+      "residency": "one-heading-no-mips",
+      "lifecycle": {
+        "fps": 60,
+        "cast": {
+          "castStart": 0
+        },
+        "approach": {
+          "approachStart": 0
+        },
+        "impact": {
+          "impactFrame": 66,
+          "hitStopMs": 67,
+          "targetFlashFrames": 4,
+          "cameraShake": {
+            "intensityPx": 6,
+            "durationMs": 160,
+            "ease": "quadratic"
+          },
+          "groundDecal": {
+            "enabled": true,
+            "layer": "Ground_Under",
+            "socket": "feet_ground"
+          },
+          "audio": {
+            "syncAnchorMs": 0,
+            "syncOffsetMs": 19.44
+          }
+        },
+        "aftermath": {
+          "aftermathFrame": 70,
+          "dissolveDurationMs": 633
+        }
+      },
+      "cues": [
+        {
+          "t": 0,
+          "type": "sound",
+          "id": "windup"
+        },
+        {
+          "t": 1100,
+          "type": "hit"
+        }
+      ],
+      "file": "d000.vfxb",
+      "bytes": 6338091,
+      "sha256": "2f3965ac3a75aa6f09a1c3754f8160d97136f843bed5d879750d64e084ede8dd",
+      "offset": 1590,
+      "directions": {
+        "45": {
+          "file": "d315.vfxb",
+          "bytes": 6187606,
+          "sha256": "03bd4b2db35daf435dd1ccca907867cd67f27fdabf0b6cb218956f72ae803a2d",
+          "offset": 43263828
+        },
+        "90": {
+          "file": "d270.vfxb",
+          "bytes": 5812502,
+          "sha256": "ed3e32d4f75ce9468fd4312a8150412b3d54d89e1081372355b70320fec52b4c",
+          "offset": 37451311
+        },
+        "135": {
+          "file": "d225.vfxb",
+          "bytes": 6285162,
+          "sha256": "85803527d4a253974223e72f20d986bd9ab0e321ff6d73fdf88346ec35cf0807",
+          "offset": 31166134
+        },
+        "180": {
+          "file": "d180.vfxb",
+          "bytes": 6322233,
+          "sha256": "344cc8a44f0040c6e959c785c51fb34ded54c8876c97b2e87d06b483d123866c",
+          "offset": 24843886
+        },
+        "225": {
+          "file": "d135.vfxb",
+          "bytes": 6320631,
+          "sha256": "e18e5b42bd9cba935d300a5bea16377f0d66c4ddbfc5660c4ba662d429181878",
+          "offset": 18523240
+        },
+        "270": {
+          "file": "d090.vfxb",
+          "bytes": 6000242,
+          "sha256": "96a431d104ec24c760ac25f446693507f9e29da3e5ed569d9a703e9cf03b3348",
+          "offset": 12522983
+        },
+        "315": {
+          "file": "d045.vfxb",
+          "bytes": 6183272,
+          "sha256": "41751af82ca98848a2c7490df8038e16dda018c1aafbc79504a5b3357666c32c",
+          "offset": 6339696
+        }
+      },
+      "stageRange": 230
+    },
+    {
+      "id": "kim-chung-tran-ma",
+      "name": {
+        "en": "⭐ Golden Bell Demon Suppressor [A15 Hardware Telemetry Pending]",
+        "vi": "⭐ Kim Chung Trấn Ma [A15 Hardware Telemetry Pending]"
+      },
+      "element": "kim",
+      "category": "aoe",
+      "format": "lenhon-nextgen-direction-bundle",
+      "url": "https://pub-7fe121e57ee84d0085a3e618f4424634.r2.dev/skills/next-gen/kim-chung-tran-ma.vfxb",
+      "bundleBytes": 65342524,
+      "fps": 60,
+      "frameCount": 108,
+      "durationMs": 1800,
+      "contactMs": 1067,
+      "hitStopMs": 83,
+      "audioSyncOffsetMs": 19.44,
+      "rgba8Cap": 22000000,
+      "residency": "one-heading-no-mips",
+      "lifecycle": {
+        "fps": 60,
+        "cast": {
+          "castStart": 0
+        },
+        "approach": {
+          "approachStart": 0
+        },
+        "impact": {
+          "impactFrame": 64,
+          "hitStopMs": 83,
+          "targetFlashFrames": 5,
+          "cameraShake": {
+            "intensityPx": 6,
+            "durationMs": 160,
+            "ease": "quadratic"
+          },
+          "groundDecal": {
+            "enabled": true,
+            "layer": "Ground_Under",
+            "socket": "feet_ground"
+          },
+          "audio": {
+            "syncAnchorMs": 0,
+            "syncOffsetMs": 19.44
+          }
+        },
+        "aftermath": {
+          "aftermathFrame": 69,
+          "dissolveDurationMs": 650
+        }
+      },
+      "cues": [
+        {
+          "t": 0,
+          "type": "sound",
+          "id": "windup"
+        },
+        {
+          "t": 1067,
+          "type": "hit"
+        }
+      ],
+      "file": "d000.vfxb",
+      "bytes": 8162242,
+      "sha256": "ec67dc83321a6468696d10dc59424fe094ac608acb0d0dcd4fd96b63b14778aa",
+      "offset": 1589,
+      "directions": {
+        "45": {
+          "file": "d315.vfxb",
+          "bytes": 8109171,
+          "sha256": "4014025cce4ee1270b36db29a10957617daaed0fb874216156d8f6cf076a2f79",
+          "offset": 57233353
+        },
+        "90": {
+          "file": "d270.vfxb",
+          "bytes": 8035537,
+          "sha256": "90f3d861e086479dbffd5412566f65f5cabf7a2f5a948fbf909734668e97069b",
+          "offset": 49197801
+        },
+        "135": {
+          "file": "d225.vfxb",
+          "bytes": 8287489,
+          "sha256": "e036db69f6dd6668aae1dab25f2277ef1bee4b062c57eb50adddc6fde54cf1e4",
+          "offset": 40910297
+        },
+        "180": {
+          "file": "d180.vfxb",
+          "bytes": 8138589,
+          "sha256": "4c2df98868da58f12e0a5d6ddc6181aab77734fc1538c232bc2b7ede8b5e6e30",
+          "offset": 32771693
+        },
+        "225": {
+          "file": "d135.vfxb",
+          "bytes": 8114518,
+          "sha256": "70601cebaf282f05a5d9a400f956a1f72147badaf8acad689a1e23d6a16276a5",
+          "offset": 24657160
+        },
+        "270": {
+          "file": "d090.vfxb",
+          "bytes": 8237865,
+          "sha256": "5c75b472b163c49246a7b1d81f674e901580187039cd5ade810592a586570d48",
+          "offset": 16419280
+        },
+        "315": {
+          "file": "d045.vfxb",
+          "bytes": 8255419,
+          "sha256": "abe929c07b5cca410a88431c1b27380fa76517f19810ab80d23f76f2cbb41df3",
+          "offset": 8163846
+        }
+      },
+      "stageRange": 230
+    },
+    {
+      "id": "phong-loi-than-kich",
+      "name": {
+        "en": "⭐ Wind-Thunder Divine Strike [A15 Hardware Telemetry Pending]",
+        "vi": "⭐ Phong Lôi Thần Kích [A15 Hardware Telemetry Pending]"
+      },
+      "element": "phong",
+      "category": "aoe",
+      "format": "lenhon-nextgen-direction-bundle",
+      "url": "https://pub-7fe121e57ee84d0085a3e618f4424634.r2.dev/skills/next-gen/phong-loi-than-kich.vfxb",
+      "bundleBytes": 51242929,
+      "fps": 60,
+      "frameCount": 108,
+      "durationMs": 1800,
+      "contactMs": 1033,
+      "hitStopMs": 67,
+      "audioSyncOffsetMs": 19.44,
+      "rgba8Cap": 22000000,
+      "residency": "one-heading-no-mips",
+      "lifecycle": {
+        "fps": 60,
+        "cast": {
+          "castStart": 0
+        },
+        "approach": {
+          "approachStart": 0
+        },
+        "impact": {
+          "impactFrame": 62,
+          "hitStopMs": 67,
+          "targetFlashFrames": 4,
+          "cameraShake": {
+            "intensityPx": 6,
+            "durationMs": 160,
+            "ease": "quadratic"
+          },
+          "groundDecal": {
+            "enabled": true,
+            "layer": "Ground_Under",
+            "socket": "feet_ground"
+          },
+          "audio": {
+            "syncAnchorMs": 0,
+            "syncOffsetMs": 19.44
+          }
+        },
+        "aftermath": {
+          "aftermathFrame": 66,
+          "dissolveDurationMs": 700
+        }
+      },
+      "cues": [
+        {
+          "t": 0,
+          "type": "sound",
+          "id": "windup"
+        },
+        {
+          "t": 1033,
+          "type": "hit"
+        }
+      ],
+      "file": "d000.vfxb",
+      "bytes": 6507227,
+      "sha256": "adfc20c4fb526b9047ac2b649e174f32cd8473025dde5b0834f3d17a89c58f78",
+      "offset": 1591,
+      "directions": {
+        "45": {
+          "file": "d315.vfxb",
+          "bytes": 6366313,
+          "sha256": "ed90ae66a29f847dc8f332cd2e70f41a2fd164a562c8de4932e120b68421bfeb",
+          "offset": 44876616
+        },
+        "90": {
+          "file": "d270.vfxb",
+          "bytes": 6029209,
+          "sha256": "0e1d3d766a82959c09bb6220e06dcbf427ae381a6ce096f80c34ab43bce8d06c",
+          "offset": 38847392
+        },
+        "135": {
+          "file": "d225.vfxb",
+          "bytes": 6733217,
+          "sha256": "f7eff2006d015094bcc1dc7bc3719c5610156884c408b64da162a2091815cc2a",
+          "offset": 32114160
+        },
+        "180": {
+          "file": "d180.vfxb",
+          "bytes": 6666395,
+          "sha256": "9721796b58ef17fecb65ceba8963ee1bd760621c6dd8ab7736d411cba9fb1867",
+          "offset": 25447750
+        },
+        "225": {
+          "file": "d135.vfxb",
+          "bytes": 6328779,
+          "sha256": "8b4d41a6679dabcfe2cd56175c7b4b80d475917876c711f6b9b7c034271d9101",
+          "offset": 19118956
+        },
+        "270": {
+          "file": "d090.vfxb",
+          "bytes": 5966594,
+          "sha256": "e85e919555742dff8eafc3889266ebc32448df52f6efd840da096a8cb349772e",
+          "offset": 13152347
+        },
+        "315": {
+          "file": "d045.vfxb",
+          "bytes": 6643499,
+          "sha256": "7898a6ae436510d71af7863e0803ac8f0089b985e5a9b5077953a6f7dfdf560c",
+          "offset": 6508833
+        }
+      },
+      "stageRange": 340
+    }
+  ],
+  "products": [
+    {
+      "id": "hoa-long-pha-thien",
+      "packId": "hoa-long-pha-thien",
+      "collectionId": "free-collection",
+      "tier": "free",
+      "status": "available",
+      "description": "A blazing fire dragon surges from the caster and erupts skyward on impact, leaving scorched ground embers across all eight isometric directions. Driven by the 4-phase lifecycle engine (cast, approach, impact, aftermath)."
+    },
+    {
+      "id": "loi-than-giang-the-nextgen",
+      "packId": "loi-than-giang-the-nextgen",
+      "collectionId": "free-collection",
+      "tier": "free",
+      "status": "available",
+      "description": "Heavenly thunder gathers overhead and strikes down with an 83 ms hit-stop climax and crackling ground aftermath across all eight isometric directions. Driven by the 4-phase lifecycle engine."
+    },
+    {
+      "id": "bang-phong-kiem-vu",
+      "packId": "bang-phong-kiem-vu",
+      "collectionId": "free-collection",
+      "tier": "free",
+      "status": "available",
+      "description": "Crystalline ice blades swirl through a cutting frost gale, converging on impact with crisp hit-stop and lingering glacial shards across all eight isometric directions. Driven by the 4-phase lifecycle engine."
+    },
+    {
+      "id": "kim-chung-tran-ma",
+      "packId": "kim-chung-tran-ma",
+      "collectionId": "free-collection",
+      "tier": "free",
+      "status": "available",
+      "description": "A resonant golden bell descends to suppress the target with an 83 ms impact hold, shockwave runes, and metallic aftermath across all eight isometric directions. Driven by the 4-phase lifecycle engine."
+    },
+    {
+      "id": "phong-loi-than-kich",
+      "packId": "phong-loi-than-kich",
+      "collectionId": "free-collection",
+      "tier": "free",
+      "status": "available",
+      "description": "Twin currents of wind and lightning converge into a high-velocity divine strike with crisp impact flash and swirling residual gusts across all eight isometric directions. Driven by the 4-phase lifecycle engine."
+    }
+  ]
+}
