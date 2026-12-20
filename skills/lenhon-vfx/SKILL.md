@@ -35,25 +35,50 @@ https://vfx.lenhon.dev/ before choosing.
 6. **Clean up** with `vfx.unload(id)` for packs a scene no longer needs and
    `vfx.destroy()` when the game or scene is torn down.
 
-## Minimal integration (`VfxPlayer`)
+## Minimal integration (v3 instanced packs — `cu-kiem` & Next-Gen)
+
+All active downloadable `.vfxb` packs in the showcase (`cu-kiem` and the 5 Next-Gen R2 skills) are **v3 instanced packs** (`lenhon-vfx-instanced`). Load them with `InstancedPack` and drive playback with `InstancedPlayback` (do **not** pass v3 instanced packs to `VfxPlayer.create`, which validates v1 baked-atlas manifests only):
 
 ```ts
-import { Application } from 'pixi.js';
-import { VfxPlayer } from '@lenhonbp/pixijs-vfx-runtime';
+import { Application, Container } from 'pixi.js';
+import { InstancedPack, InstancedPlayback } from '@lenhonbp/pixijs-vfx-runtime';
 
 const app = new Application();
 await app.init({ width: 1280, height: 720 }); // Pixi v7: new Application({ ... })
 
-const vfx = await VfxPlayer.create(app, { packs: ['vfx/<pack-id>.vfxb'] });
-vfx.play('<pack-id>', { from: hero.position, to: enemy.position });
+const under = new Container(); // ground layer behind characters
+const over = new Container();  // aerial/foreground layer in front of characters
+app.stage.addChild(under, world, over);
+
+const pack = await InstancedPack.load('vfx/<pack-id>.vfxb');
+const playback = new InstancedPlayback(pack, {
+  caster: hero.position,
+  target: enemy.position,
+  under,
+  over,
+});
+app.ticker.add(t => {
+  if (!playback.update(t.deltaMS)) playback.destroy();
+});
 ```
 
-Choose the mobile file on small or high-DPR screens when a pack provides one:
+## V1 baked-atlas integration (`VfxPlayer`)
+
+For external or custom **v1 baked-atlas** `.vfxb` packs (`format: "lenhon-vfx", version: 1`), use `VfxPlayer`:
+
+```ts
+import { VfxPlayer } from '@lenhonbp/pixijs-vfx-runtime';
+
+const vfx = await VfxPlayer.create(app, { packs: ['vfx/<v1-pack-id>.vfxb'] });
+vfx.play('<v1-pack-id>', { from: hero.position, to: enemy.position });
+```
+
+Choose the mobile file on small or high-DPR screens when a v1 pack provides one:
 
 ```ts
 const mobile = matchMedia('(max-width: 720px)').matches;
 const pack = (id: string) => `vfx/${id}${mobile ? '.m' : ''}.vfxb`;
-await vfx.load([pack('<pack-id>')]);
+await vfx.load([pack('<v1-pack-id>')]);
 ```
 
 ## Gameplay hooks
