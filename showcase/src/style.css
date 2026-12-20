@@ -148,10 +148,8 @@ input[type="search"]:focus-visible { outline-offset: 2px; }
 .actions { display: flex; align-items: center; gap: 8px; padding: 12px 24px 14px; border-bottom: 1px solid var(--line); }
 .actions button { flex: 0 1 auto; min-width: 0; min-height: 40px; padding: 10px 14px; border: 1px solid var(--line-strong); border-radius: 4px; color: var(--muted); background: transparent; font-size: 11px; line-height: 1.5; white-space: nowrap; }
 .actions button:hover { color: var(--text); border-color: #e6edf350; }
-.actions .kit { flex: 1 1 auto; margin-right: 4px; color: #0d1117; border-color: var(--gold); background: var(--gold); font-weight: 600; }
-.actions .kit:hover { color: #0d1117; border-color: #e2c48a; background: #e2c48a; }
-.actions .kit span { margin-left: 4px; font-size: 11px; font-weight: 400; color: #30363d; }
 .actions button[aria-busy="true"] { opacity: 0.65; cursor: progress; }
+.actions:empty { display: none; }
 /* A preview-only effect has no download; at midsize widths Replay lives in this row and stays. */
 .actions.preview-only > :not(#replay) { display: none; }
 .actions.preview-only:not(:has(#replay)) { display: none; }
@@ -222,7 +220,6 @@ input[type="search"]:focus-visible { outline-offset: 2px; }
   .controls { gap: 8px 12px; padding-inline: 20px; }
   .actions { padding-inline: 20px; }
   .actions button { padding-inline: 10px; font-size: 11px; }
-  .actions .kit span { font-size: 11px; }
   .details { padding: 22px 20px; }
 }
 @media (min-width: 721px) and (max-width: 900px) {
@@ -237,8 +234,7 @@ input[type="search"]:focus-visible { outline-offset: 2px; }
   .skill small, .product-entry small { font-size: 11px; }
   .arrow { display: none; }
   .actions { flex-wrap: wrap; }
-  .actions .kit { flex-basis: 100%; margin-right: 0; }
-  .actions button:not(.kit) { flex: 1; }
+  .actions button { flex: 1; }
   .viewer { --viewer-chrome: 466px; }
 }
 @media (max-width: 720px) {
@@ -321,9 +317,7 @@ input[type="search"]:focus-visible { outline-offset: 2px; }
   .controls label { min-height: 36px; font-size: 11px; gap: 5px; }
   .controls input { width: 13px; height: 13px; }
   .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; padding: 11px 14px 13px; }
-  .actions .kit { grid-column: 1 / -1; margin-right: 0; min-height: 43px; font-size: 12px; }
-  .actions .kit span { font-size: 11px; }
-  .actions button:not(.kit) { min-height: 36px; padding: 8px 10px; font-size: 11px; }
+  .actions button { min-height: 36px; padding: 8px 10px; font-size: 11px; }
   .effect-description { font-size: 12px; }
   .product-info { margin-top: 18px; }
   .product-specs { grid-template-columns: 1fr; gap: 16px; padding-top: 16px; }
@@ -421,9 +415,7 @@ h1 { margin-bottom: 10px; font-size: clamp(34px, 2.9vw, 44px); line-height: 1.1;
   .dock .controls label { min-height: 40px; }
   .dock .stage-wrap { position: relative; }
   aside { order: 1; }
-  /* The download row follows the rail, so it sits under the effect just chosen. It holds only the kit button (the copy buttons live in the details sheet). */
   .actions { order: 2; align-self: stretch; display: block; padding: 0 14px 14px; border-bottom: 0; }
-  .actions .kit { width: 100%; min-height: 40px; }
   #vfx-lab-slot { order: 3; padding: 0 14px 10px; }
   #vfx-lab-slot .vfx-lab-inspector { padding: 6px 10px; gap: 4px; margin-top: 0; }
   .premium-preview, .premium-actions { order: 3; }
@@ -442,11 +434,10 @@ h1 { margin-bottom: 10px; font-size: clamp(34px, 2.9vw, 44px); line-height: 1.1;
 @media (pointer: coarse) {
   .brand, .site-header nav a { min-height: 44px; display: inline-flex; align-items: center; }
   #filters button, .aim-toolbar button, .stage-toolbar button { min-height: 44px; }
-  #replay, .controls label, .actions button, .actions .kit, .downloads a, #search, input[type="search"] { min-height: 44px; }
+  #replay, .controls label, .actions button, .downloads a, #search, input[type="search"] { min-height: 44px; }
   .dock .controls label, .dock #replay, .dock .stage-toolbar button, .dock .aim-toolbar button { min-height: 44px; }
-  .actions button:not(.kit) { min-height: 44px; }
   .stage-toolbar button { min-width: 44px; }
-  .kit, .catalog-reset { min-height: 44px; }
+  .catalog-reset { min-height: 44px; }
   .integration .section-heading a, .product-license a { display: inline-block; padding-block: 12px; }
 }
 
@@ -514,8 +505,7 @@ h1 { margin-bottom: 10px; font-size: clamp(34px, 2.9vw, 44px); line-height: 1.1;
 }
 @media (orientation: landscape) and (max-height: 520px) and (min-width: 721px) and (max-width: 1000px) {
   .arena-header + .actions { flex-wrap: nowrap; padding: 0 10px 6px; }
-  .arena-header + .actions .kit { flex-basis: auto; }
-  .arena-header + .actions button:not(.kit) { flex: 0 1 auto; }
+  .arena-header + .actions button { flex: 0 1 auto; }
 }
 #stage, #catalog-heading { scroll-margin-top: 12px; }
 .skill:focus-visible, .product-entry:focus-visible { outline-offset: -2px; }

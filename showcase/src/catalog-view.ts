@@ -172,10 +172,10 @@ export function createCatalogView(products: CatalogProduct[], theme: Theme, sele
     el('product-badge').dataset.access = product.tier;
     el('product-status').textContent = product.status === 'available' ? 'Available' : 'Coming soon';
     el('product-collection').textContent = product.collection.name;
-    el('product-includes-title').textContent = free ? 'In the download kit' : 'Collection contents';
+    el('product-includes-title').textContent = free ? 'Included' : 'Collection contents';
     el('product-includes').replaceChildren(...(product.includes.length ? product.includes : ['The full contents will be announced at launch.']).map(value => text('li', value)));
     el('product-compatibility').replaceChildren(...(product.compatibility.length ? product.compatibility : ['Compatibility details will be confirmed at launch.']).map(value => text('li', value)));
-    el('product-license').textContent = free ? 'Free packs and runtime: MIT. Character artwork is separate and is not included in the kit.'
+    el('product-license').textContent = free ? 'Free packs and runtime: MIT. Character artwork is separate and is not included.'
       : product.status === 'available' ? 'See the store listing for the license and terms included with this collection.'
         : 'License details will be published with this collection at launch.';
     el('coming-soon').hidden = action.kind !== 'coming-soon';

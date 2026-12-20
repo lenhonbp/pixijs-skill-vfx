@@ -45,6 +45,9 @@ export async function showcaseSmoke({ page, browser, url }) {
   const expectedProductionGroups = elementOrder.filter(([code]) => productionElements.has(code)).map(([, label]) => label);
   assert.deepEqual(await page.locator('.group').evaluateAll(g => g.map(e => e.textContent.split(' · ')[0])), expectedProductionGroups, 'renders only active production skill groups');
   assert.equal(await page.locator('#legacy-toggle').count(), 0, 'legacy archive toggle is removed');
+  assert.equal(await page.locator('#download-kit').count(), 0, 'download kit (.zip) button is removed');
+  assert.equal(await page.locator('a[href$=".zip"], a[download$=".zip"]').count(), 0, 'no .zip download links exist');
+  assert.doesNotMatch(await page.locator('body').innerText(), /Legacy archive|Download kit|\.zip/i, 'rendered showcase omits legacy archive and download kit (.zip) labels');
 
   for (const mode of ['checker', 'light', 'dark', 'stage']) {
     await page.click(`.stage-toolbar [data-bg=${mode}]`);
@@ -168,8 +171,11 @@ export async function showcaseSmoke({ page, browser, url }) {
   const pathErrors = [];
   pathPage.on('pageerror', e => pathErrors.push(e.message));
   try {
+    const homeHtml = await (await pathPage.request.get(url + '/collection/')).text();
+    assert.doesNotMatch(homeHtml, /Legacy archive|Download kit|download-kit|legacy-toggle|\.zip/i, 'built root HTML omits legacy archive and download kit (.zip)');
     const raw = await pathPage.request.get(url + '/collection/van-kiem-tram-ma/'), html = await raw.text();
     assert.equal(raw.status(), 200);
+    assert.doesNotMatch(html, /Legacy archive|Download kit|download-kit|legacy-toggle|\.zip/i, 'prerendered effect HTML omits legacy archive and download kit (.zip)');
     assert.match(html, /<title>.*Myriad Swords.* • VFX Store<\/title>/);
     assert.match(html, /<link rel="canonical" href="https:\/\/vfx\.lenhon\.dev\/van-kiem-tram-ma\/">/);
     assert.match(html, /<meta property="og:title" content=".*Myriad Swords.* • VFX Store">/);

@@ -24,7 +24,7 @@ vfx.play('my-skill', { from: caster, to: target });
 npm install @lenhonbp/pixijs-vfx-runtime
 ```
 
-Get packs from the showcase's **Download kit (.zip)** / **Desktop pack** buttons
+Get packs from the showcase's **Desktop pack** button
 or from hosted releases (see [docs/pack-hosting.md](docs/pack-hosting.md)), and
 serve them from your app's public directory.
 

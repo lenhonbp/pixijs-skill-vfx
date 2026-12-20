@@ -57,6 +57,10 @@ function observePublicRequests(page) {
 async function expectActiveCatalog(page) {
   assert.deepEqual(await page.locator('#list .skill').evaluateAll(nodes => nodes.map(node => node.dataset.productId).sort()), [...productionIds].sort(), 'catalog renders only the 10 active skills');
   assert.equal(await page.locator('#legacy-toggle').count(), 0, 'legacy archive toggle is permanently removed');
+  assert.equal(await page.locator('#download-kit').count(), 0, 'download kit (.zip) button is permanently removed');
+  assert.equal(await page.locator('a[href$=".zip"], a[download$=".zip"]').count(), 0, 'no .zip download links exist');
+  const renderedText = await page.locator('body').innerText();
+  assert.doesNotMatch(renderedText, /Legacy archive|Download kit|\.zip/i, 'rendered page has no legacy archive or download kit (.zip) text');
   assert.equal(await page.locator('#list .product-entry, #premium-grid > *, #purchase-links a, video').count(), 0);
   assert.equal(await page.locator('a[href*="itch.io/"], a[href*="gumroad.com/"]').count(), 0);
   for (const selector of ['#catalog-access', '#collection-filter', 'label[for="collection-filter"]', '#premium-preview', '#premium-actions']) {
@@ -134,7 +138,8 @@ export async function catalogSmoke({ browser, url }) {
     assert.equal(await page.title(), '⭐ Myriad Swords [A15 Hardware Telemetry Pending] • VFX Store', 'the tab title keeps the full catalog name');
     assert.equal(await product(page, 'van-kiem-tram-ma').getAttribute('aria-pressed'), 'true');
     const noDownload = async () => {
-      for (const selector of ['#download-kit', '#copy-url', '#copy', '#integration']) assert.equal(await page.locator(selector).isVisible(), false, `${selector}: the staged preview has no download`);
+      assert.equal(await page.locator('#download-kit').count(), 0, 'download kit (.zip) button is removed');
+      for (const selector of ['#copy-url', '#copy', '#integration']) assert.equal(await page.locator(selector).isVisible(), false, `${selector}: the staged preview has no download`);
       assert.equal(await page.locator('#replay').isVisible(), true, 'Replay stays available');
     };
     await noDownload();
@@ -167,7 +172,8 @@ export async function catalogSmoke({ browser, url }) {
     await page.locator('.stage-toolbar [data-bg=stage]').click();
     await product(page, 'cu-kiem').click(); await playing(page, instancedCatalog.packs[0].assetId);
     assert.equal(await page.evaluate(() => window.__showcase.preview()), undefined, 'leaving the staged preview releases it');
-    assert.equal(await page.locator('#download-kit').isVisible(), true);
+    assert.equal(await page.locator('#download-kit').count(), 0, 'download kit (.zip) button stays absent on active instanced skills');
+    assert.equal(await page.locator('#copy-url').isVisible(), true);
     if (process.env.VFX_CATALOG_SCREENSHOT) {
       await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
       await page.screenshot({ path: process.env.VFX_CATALOG_SCREENSHOT, fullPage: true });

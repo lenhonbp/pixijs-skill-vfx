@@ -22,7 +22,6 @@ import type { TramMaPreview } from './tram-ma-preview';
 import type { V23SpecPreview } from './v23-spec-preview';
 import { sampleTramMaCamera } from './tram-ma-camera';
 import { createCatalogView } from './catalog-view';
-import { zip } from './zip';
 import { effectDescription, effectPath, effectTitle, SITE } from './seo.mjs';
 import { mountSheet } from './sheet';
 function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
@@ -188,7 +187,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
       <div class="controls"><button id="replay" type="button"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1.6 7.8M4 4v6h6"/></svg>Replay</button><label><input id="loop" type="checkbox"> Loop</label><label><input id="sound" type="checkbox"> Sound</label><label><input id="shake" type="checkbox" checked> Shake</label></div>
       </div>
       <div id="vfx-lab-slot"></div>
-      <div class="actions"><button id="download-kit" class="kit" type="button">Download kit (.zip) <span></span></button><button id="copy-url" type="button">Copy asset URL</button><button id="copy" type="button">Copy code</button></div>
+      <div class="actions"><button id="copy-url" type="button">Copy asset URL</button><button id="copy" type="button">Copy code</button></div>
       <div id="premium-preview" class="premium-preview" hidden></div>
       <div id="premium-actions" class="premium-actions" hidden>
         <p id="coming-soon"><strong>Coming soon</strong><span id="coming-soon-note">Pack contents, pricing and purchase links will be announced at launch.</span></p>
@@ -200,10 +199,10 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
       <section class="product-info" aria-label="Product details">
         <div class="product-meta"><span id="product-collection"></span><span id="product-status" class="release-status"></span></div>
         <dl id="product-spec" class="product-spec" aria-label="Effect specifications" hidden></dl>
-        <div class="product-specs"><div><h3 id="product-includes-title">In the download kit</h3><ul id="product-includes"></ul></div><div><h3>Compatibility</h3><ul id="product-compatibility"></ul></div></div>
+        <div class="product-specs"><div><h3 id="product-includes-title">Included</h3><ul id="product-includes"></ul></div><div><h3>Compatibility</h3><ul id="product-compatibility"></ul></div></div>
         <p id="product-license" class="product-license"></p>
       </section>
-      <div id="integration" class="integration"><div class="section-heading"><h3>From preview to your game</h3><span>npm i @lenhonbp/pixijs-vfx-runtime</span></div><pre><code id="snippet"></code></pre><div class="downloads" aria-label="Download the selected pack"><a id="download-desktop" download>Desktop pack <span></span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 16v5h14v-5"/></svg></a><a id="download-mobile" download>Mobile pack <span></span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 16v5h14v-5"/></svg></a></div><p class="integration-note">Individual packs follow the selected cast direction. The complete kit includes every direction.</p><div class="documentation-links"><a href="https://github.com/lenhonbp/pixijs-skill-vfx/blob/main/runtime/README.md">Runtime documentation <span aria-hidden="true">${arrowIcon(-45, 12)}</span></a><a href="https://github.com/lenhonbp/pixijs-skill-vfx/tree/main/skills/lenhon-vfx">Agent skill <span aria-hidden="true">${arrowIcon(-45, 12)}</span></a></div></div>
+      <div id="integration" class="integration"><div class="section-heading"><h3>From preview to your game</h3><span>npm i @lenhonbp/pixijs-vfx-runtime</span></div><pre><code id="snippet"></code></pre><div class="downloads" aria-label="Download the selected pack"><a id="download-desktop" download>Desktop pack <span></span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 16v5h14v-5"/></svg></a><a id="download-mobile" download>Mobile pack <span></span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 16v5h14v-5"/></svg></a></div><p class="integration-note">Pack files follow the selected cast direction.</p><div class="documentation-links"><a href="https://github.com/lenhonbp/pixijs-skill-vfx/blob/main/runtime/README.md">Runtime documentation <span aria-hidden="true">${arrowIcon(-45, 12)}</span></a><a href="https://github.com/lenhonbp/pixijs-skill-vfx/tree/main/skills/lenhon-vfx">Agent skill <span aria-hidden="true">${arrowIcon(-45, 12)}</span></a></div></div>
     </div>
   </section>
   <section id="premium" hidden aria-label="Future collections"><div id="premium-grid" class="premium-grid"></div></section>
@@ -341,7 +340,6 @@ function loading(active: boolean) {
   el('status').classList.toggle('is-loading', active); el('stage').setAttribute('aria-busy', String(active));
   if (active) el('status').textContent = 'Loading · ' + sizeLabel();
 }
-const bakedDirections = (p: Entry) => [0, ...Object.keys(p.directions ?? {}).map(Number)];
 // Active instanced, Next-Gen, and staged skills support all eight ground directions (0 = right, 90 = toward the camera).
 const castDirection = () => ((aim % 360) + 360) % 360;
 const fileOf = (id: string, direction: number) => {
@@ -429,7 +427,7 @@ function renderSelection() {
   el('category').textContent = `LIVE PREVIEW / ${labels[selected.element].toUpperCase()} · ${native[selected.element].toUpperCase()} / ${selected.category.toUpperCase()}`;
   const staged = isStaged(selected);
   actions.classList.toggle('preview-only', staged); el('integration').hidden = staged;
-  el('product-includes-title').textContent = staged ? 'In this preview' : 'In the download kit';
+  el('product-includes-title').textContent = staged ? 'In this preview' : 'Included';
   el('product-spec').hidden = true;
   el('product-spec').replaceChildren();
   if (staged) {
@@ -451,13 +449,6 @@ function renderSelection() {
     link.href = assetUrl(file); link.download = file.split('/').pop()!; link.hidden = mobile;
     link.title = `Download ${file}`; link.querySelector('span')!.textContent = bytes ? '· ' + formatBytes(bytes) : '';
   }
-  const kit = el('download-kit');
-  const kitBytes = isNextGen(selected)
-    ? (selected.bundleBytes ?? variant.bytes)
-    : bakedDirections(selected).reduce((n, d) => { const v = variantOf(selected, d); return n + (v.desktopBytes ?? v.bytes) + (v.mobileBytes ?? 0); }, 0)
-      + instancedExtras(selected).reduce((n, f) => n + f.bytes, 0);
-  kit.dataset.label = `Download kit (.zip) <span>· ${formatBytes(kitBytes)}</span>`;
-  if (!kit.dataset.timer) kit.innerHTML = kit.dataset.label;
   catalogView.updateSelection(activeProduct);
 }
 async function cast() {
@@ -490,7 +481,6 @@ function alignNextGenActors(pack: InstancedPack) {
   scene.layout();
 }
 const stems = new Map<string, Promise<AudioBuffer>>();
-const instancedExtras = (p: Entry): HostedFile[] => isInstanced(p) ? [...(p.extras ?? []), ...(p.audio ? [{ file: p.audio.metadata, bytes: 0, sha256: '' }, ...p.audio.stems, ...(p.audio.foley ? [p.audio.foley] : [])] : [])].filter(f => f.bytes || f.file.endsWith('.json')) : [];
 async function fetchVerified(url: string, expected: { bytes: number; sha256?: string; offset?: number }): Promise<ArrayBuffer> {
   const init: RequestInit | undefined = expected.offset !== undefined
     ? { headers: { Range: `bytes=${expected.offset}-${expected.offset + expected.bytes - 1}` } }
@@ -637,31 +627,6 @@ function tickInstanced(): number | undefined {
   if (el<HTMLInputElement>('loop').checked) void cast();
   else { stopStemAudio(); scene.reset(); el('status').textContent = 'Ready · ' + sizeLabel(); }
   return undefined;
-}
-function instancedReadme(p: Entry): string {
-  const dirs = bakedDirections(p);
-  return [
-    `# ${p.name.en} (${p.name.vi})`, '', `Instanced LVFX pack from the VFX Store. Live preview: ${location.origin}${rootPath}${effectPath(p.id)}`, '',
-    `- \`${fileOf(p.id, 0)}\` … \`${fileOf(p.id, dirs[dirs.length - 1])}\`: one LVFX container (format \`lenhon-vfx-instanced\`) per ground direction ${dirs.join(', ')} degrees (0 = right, 90 = toward the camera); each holds its manifest, texture sheets and LVQT v2 track`,
-    '- `*.vfx.json`: the same manifests, readable', `- \`${p.audio?.metadata}\`: audio clock and cues; the stem is one mastered file: start it once with the cast, do not also play per-beat cues`,
-    ...(p.audio?.stems ?? []).map(s => `- \`${s.file}\`: ${s.mime}`), ...(p.audio?.foley ? [`- \`${p.audio.foley.file}\`: the descent foley source used in the mix (not played separately)`] : []),
-    '- `SHA256SUMS`, `pack.json`, `bake-provenance.json`: integrity and provenance', '',
-    'Compatibility: Factory Instanced LVFX (v3). The current npm release does not load this format. The showcase uses the source runtime:',
-    'https://github.com/lenhonbp/pixijs-skill-vfx/tree/main/runtime', '',
-    'Docs: https://github.com/lenhonbp/pixijs-skill-vfx/blob/main/docs/pack-format.md', 'Support: contact@lenhon.dev', '',
-  ].join('\n');
-}
-function nextGenReadme(p: Entry): string {
-  const dirs = bakedDirections(p);
-  const file = fileOf(p.id, 0);
-  return [
-    `# ${p.name.en} (${p.name.vi})`, '', `Next-Gen LVFX direction bundle from the VFX Store. Live preview: ${location.origin}${rootPath}${effectPath(p.id)}`, '',
-    `- \`${file}\`: one \`lenhon-nextgen-direction-bundle\` container holding ${dirs.length} embedded \`lenhon-vfx-instanced\` (v3) direction slices (${dirs.join(', ')} degrees; 0 = right, 90 = toward the camera)`,
-    `- 4-phase lifecycle: cast → approach → impact (${p.contactMs ?? 0} ms, ${p.hitStopMs ?? 0} ms hit-stop) → aftermath; audio sync offset ${p.audioSyncOffsetMs ?? 19.44} ms`, '',
-    'Compatibility: Next-Gen Direction Bundle wrapping Factory Instanced LVFX (v3). Load a heading slice by byte range and decode it with `InstancedPack.fromBuffer(...)` + `FourPhasePlaybackEngine` from the source runtime:',
-    'https://github.com/lenhonbp/pixijs-skill-vfx/tree/main/runtime', '',
-    'Docs: https://github.com/lenhonbp/pixijs-skill-vfx/blob/main/docs/pack-format.md', 'Support: contact@lenhon.dev', '',
-  ].join('\n');
 }
 let tramMa: TramMaPreview | undefined, tramMaDisposal: Promise<void> | undefined, tramMaPlaying = false;
 const tramMaId = 'van-kiem-tram-ma', tramMaTimeline = { move: 'open' as const, windup: 0, release: 1400 };
@@ -896,27 +861,6 @@ async function copy(id: string, text: string) {
 const assetUrl = (file: string) => isNextGen(selected) ? selected.url! : instancedUrl(selected, file);
 el('copy').onclick = () => { if (activeProduct.tier === 'free' && !isStaged(selected)) void copy('copy', el('snippet').textContent!); };
 el('copy-url').onclick = () => { if (activeProduct.tier === 'free' && !isStaged(selected)) void copy('copy-url', assetUrl(fileOf(selectedId(), castDirection()))); };
-el('download-kit').onclick = async () => {
-  if (activeProduct.tier !== 'free' || isStaged(selected)) return;
-  const pack = selected, id = pack.id, button = el<HTMLButtonElement>('download-kit');
-  if (button.getAttribute('aria-busy') === 'true') return;
-  button.setAttribute('aria-busy', 'true');
-  try {
-    const names = isNextGen(pack) ? [fileOf(id, 0)]
-      : [...bakedDirections(pack).map(d => fileOf(id, d)), ...instancedExtras(pack).map(f => f.file)];
-    const files = await Promise.all(names.map(async name => {
-      const res = await fetch(assetUrl(name)); if (!res.ok) throw Error(`${name}: HTTP ${res.status}`);
-      return { name: `${id}/${name}`, data: new Uint8Array(await res.arrayBuffer()) };
-    }));
-    const readme = isNextGen(pack) ? nextGenReadme(pack) : instancedReadme(pack);
-    files.push({ name: `${id}/README.md`, data: new TextEncoder().encode(readme) });
-    const url = URL.createObjectURL(zip(files)), link = document.createElement('a');
-    link.href = url; link.download = `vfx-store-${id}.zip`; document.body.append(link); link.click(); link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
-    flash('download-kit', 'Downloaded ✓');
-  } catch (error) { console.warn(error); flash('download-kit', 'Download failed · retry'); }
-  finally { button.removeAttribute('aria-busy'); }
-};
 // Inspection backdrops are drawn inside the canvas so additive layers composite onto them as they would in a game.
 // Each is a 40 px tile repeated well past the world, so a camera pulled back for a tall effect never runs off its edge.
 const paints: Record<string, (ctx: CanvasRenderingContext2D) => void> = {

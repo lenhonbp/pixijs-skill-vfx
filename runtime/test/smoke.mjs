@@ -976,6 +976,9 @@ try {
   await page.locator('#search').fill('cu kiem'); assert.equal(await page.locator('.skill').count(), 1);
   await page.locator('#search').fill('');
   assert.equal(await page.locator('#legacy-toggle').count(), 0);
+  assert.equal(await page.locator('#download-kit').count(), 0);
+  assert.equal(await page.locator('a[href$=".zip"], a[download$=".zip"]').count(), 0);
+  assert.doesNotMatch(await page.locator('body').innerText(), /Legacy archive|Download kit|\.zip/i);
   await page.locator('#loop').check(); await page.locator('#sound').check();
   await page.waitForFunction(() => window.__showcase.audioState() === 'running');
   await page.locator('#loop').uncheck();
@@ -1124,6 +1127,9 @@ try {
   console.log(`Mobile first load split: shell ${first.transfer - first.packBytes} B + pack ${first.packBytes} B`);
   assert.ok(first.transfer - first.packBytes <= SHELL_MOBILE, `Mobile shell budget exceeded: ${first.transfer - first.packBytes} B`);
   assert.equal(await mobile.locator('#legacy-toggle').count(), 0);
+  assert.equal(await mobile.locator('#download-kit').count(), 0);
+  assert.equal(await mobile.locator('a[href$=".zip"], a[download$=".zip"]').count(), 0);
+  assert.doesNotMatch(await mobile.locator('body').innerText(), /Legacy archive|Download kit|\.zip/i);
   await mobile.locator('.skill[data-product-id="van-kiem-tram-ma"]').tap();
   await mobile.waitForFunction(() => window.__showcase.preview()?.id === 'van-kiem-tram-ma' && window.__showcase.preview()?.active);
   const timing = await mobile.evaluate(async () => {
