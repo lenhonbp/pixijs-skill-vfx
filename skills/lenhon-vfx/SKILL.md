@@ -1,6 +1,6 @@
 ---
 name: lenhon-vfx
-description: Add Lenhon's free pre-baked 2.5D skill effects (fireball, sword rain, frost nova, chain lightning, tornado, buffs, debuffs and more) to a PixiJS v7 or v8 game with the MIT @lenhonbp/pixijs-vfx-runtime. Use when the user wants spell, skill, hit or combat VFX in a PixiJS project, or asks to wire up a Lenhon `.vfxb` pack.
+description: Add Lenhon's free 2.5D skill effects (Giant Sword, Myriad Swords, Thunder God Descent, Next-Gen 4-phase skills and more) to a PixiJS v7 or v8 game with the MIT @lenhonbp/pixijs-vfx-runtime. Use when the user wants spell, skill, hit or combat VFX in a PixiJS project, or asks to wire up a Lenhon `.vfxb` pack.
 license: MIT
 ---
 
@@ -21,16 +21,13 @@ https://vfx.lenhon.dev/ before choosing.
    npm install @lenhonbp/pixijs-vfx-runtime
    ```
    `pixi.js` is a peer dependency; do not add a second copy.
-3. **Download the chosen packs** with the bundled script (Node 18+). It reads
-   the live collection index, downloads desktop and mobile files and checks
-   their byte sizes:
+3. **Choose an effect** from https://vfx.lenhon.dev/ and download its kit or
+   direction bundle from the showcase. For compatible `.vfxb` pack indexes, the
+   bundled fetch script also supports downloading by ID:
    ```sh
-   node <this-skill-dir>/scripts/fetch-packs.mjs --list
-   node <this-skill-dir>/scripts/fetch-packs.mjs hoa-fireball lightning-chain --out public/vfx
+   node <this-skill-dir>/scripts/fetch-packs.mjs --list --source <index-base-url>
+   node <this-skill-dir>/scripts/fetch-packs.mjs <pack-id> --out public/vfx --source <index-base-url>
    ```
-   Use `--tier desktop` or `--tier mobile` to fetch one variant only. A pack's
-   desktop file is `<id>.vfxb`; its smaller phone file is `<id>.m.vfxb`. Both
-   contain the same effect id.
 4. **Create one player** after the Pixi application exists, and load packs once
    (at startup or before a fight), not on every cast.
 5. **Play at ground positions.** `from` and `to` are the caster's and target's
@@ -38,32 +35,66 @@ https://vfx.lenhon.dev/ before choosing.
 6. **Clean up** with `vfx.unload(id)` for packs a scene no longer needs and
    `vfx.destroy()` when the game or scene is torn down.
 
-## Minimal integration
+## Minimal integration (v3 instanced packs — `cu-kiem` & Next-Gen)
+
+All active downloadable `.vfxb` packs in the showcase (`cu-kiem` and the 5 Next-Gen R2 skills) are **v3 instanced packs** (`lenhon-vfx-instanced`). Load them with `InstancedPack` and drive playback with `InstancedPlayback` (do **not** pass v3 instanced packs to `VfxPlayer.create`, which validates v1 baked-atlas manifests only):
 
 ```ts
-import { Application } from 'pixi.js';
-import { VfxPlayer } from '@lenhonbp/pixijs-vfx-runtime';
+import { Application, Container } from 'pixi.js';
+import { InstancedPack, InstancedPlayback } from '@lenhonbp/pixijs-vfx-runtime';
 
 const app = new Application();
 await app.init({ width: 1280, height: 720 }); // Pixi v7: new Application({ ... })
 
-const vfx = await VfxPlayer.create(app, { packs: ['vfx/hoa-fireball.vfxb'] });
-vfx.play('hoa-fireball', { from: hero.position, to: enemy.position });
+const under = new Container(); // ground layer behind characters
+const over = new Container();  // aerial/foreground layer in front of characters
+app.stage.addChild(under, world, over);
+
+const pack = await InstancedPack.load('vfx/cu-kiem.vfxb'); // single-direction .vfxb
+// For multi-direction Next-Gen R2 bundles, fetch the direction's byte range (offset..offset+bytes-1
+// from showcase/src/next-gen-catalog.json) and decode with InstancedPack.fromBuffer(slice).
+
+const playback = new InstancedPlayback(pack, {
+  caster: hero.position,
+  target: enemy.position,
+  under,
+  over,
+});
+let elapsedMs = 0;
+const tick = () => {
+  elapsedMs += app.ticker.deltaMS; // works on both Pixi v7 and v8
+  if (!playback.update(elapsedMs)) {
+    app.ticker.remove(tick);
+    playback.destroy();
+  }
+};
+app.ticker.add(tick);
 ```
 
-Choose the mobile file on small or high-DPR screens to cut download size:
+## V1 baked-atlas integration (`VfxPlayer`)
+
+For external or custom **v1 baked-atlas** `.vfxb` packs (`format: "lenhon-vfx", version: 1`), use `VfxPlayer`:
+
+```ts
+import { VfxPlayer } from '@lenhonbp/pixijs-vfx-runtime';
+
+const vfx = await VfxPlayer.create(app, { packs: ['vfx/<v1-pack-id>.vfxb'] });
+vfx.play('<v1-pack-id>', { from: hero.position, to: enemy.position });
+```
+
+Choose the mobile file on small or high-DPR screens when a v1 pack provides one:
 
 ```ts
 const mobile = matchMedia('(max-width: 720px)').matches;
 const pack = (id: string) => `vfx/${id}${mobile ? '.m' : ''}.vfxb`;
-await vfx.load([pack('hoa-fireball'), pack('lightning-chain')]);
+await vfx.load([pack('<v1-pack-id>')]);
 ```
 
 ## Gameplay hooks
 
 ```ts
 const vfx = await VfxPlayer.create(app, {
-  packs: ['vfx/kim-golden-edge.vfxb'],
+  packs: ['vfx/<pack-id>.vfxb'],
   shake: { target: world }, // optional camera shake on the given container
   hitstop: true,            // optional freeze-frame on impact cues
 });
@@ -72,7 +103,7 @@ vfx.on('cue', cue => {
   if (cue.type === 'hit') flashTarget();      // visual contact; keep damage server/game authoritative
 });
 
-const handle = vfx.play('kim-golden-edge', { from: home, to: enemy.position, parent: world, zIndex: 10 });
+const handle = vfx.play('<pack-id>', { from: home, to: enemy.position, parent: world, zIndex: 10 });
 app.ticker.add(() => {
   const pose = handle.pose('caster'); // dashes and flight baked into the effect; null if none
   if (pose) hero.position.set(home.x + pose.x, home.y + pose.y - pose.lift);
@@ -92,10 +123,8 @@ Directional packs come as a family: `<id>.vfxb` (cast right), `<id>@45.vfxb`
 (up); mobile adds `.m` before `.vfxb`. Left-hand casts mirror these. Load the
 direction a cast needs under the same id; `play` picks the nearest loaded one
 for the real caster–target ground angle and corrects the rest. `packDirection(from, to)`
-returns which file a cast needs. Self buffs ship only `<id>.vfxb`. Check
-`directions` in the public `index.json` for which files a skill has.
-`fetch-packs.mjs` downloads every baked direction of a requested id by default;
-append `@<dir>` (e.g. `hoa-fireball@90`) to fetch one direction only.
+returns which file a cast needs. Instanced and Next-Gen bundles bake all eight
+ground directions (0, 45, 90, 135, 180, 225, 270, 315 degrees) without mirroring.
 `vfx.getManifest(id)` returns duration and cues for syncing animations;
 `vfx.stats()` reports active plays, pooled sprites, loaded packs and resident
 texture bytes. A player keeps one direction of each skill in GPU memory by
@@ -114,40 +143,21 @@ default: loading another evicts the least recently used one
 - `.vfxb` files are lightly scrambled against casual scraping. Do not try to
   decode, edit or re-export them; play them through the runtime.
 
-## Free collection
+## Active Free collection
 
-| Id | Name (EN / VI) | Element | Category | Desktop / mobile MB |
+| Id | Name (EN / VI) | Element | Category | Format |
 |---|---|---|---|---|
-| `kim-sword-rain` | Sword Rain / Vạn Kiếm Quy Tông | kim | aoe | 2.42 / 1.17 |
-| `kim-golden-edge` | Golden Edge / Kim Quang Trảm | kim | attack | 2.87 / 0.68 |
-| `kim-golden-bell` | Golden Bell / Kim Chung Tráo | kim | buff | 2.38 / 0.77 |
-| `moc-vine-bind` | Vine Bind / Triền Đằng Phược | moc | control | 1.72 / 0.36 |
-| `moc-spring-bloom` | Spring Bloom / Xuân Hồi Đại Địa | moc | buff | 2.02 / 0.66 |
-| `moc-toxic-spores` | Toxic Spores / Độc Chướng Vụ | moc | debuff | 2.91 / 1.22 |
-| `thuy-frost-nova` | Frost Nova / Băng Phong Tỏa | thuy | control | 3.23 / 1.28 |
-| `thuy-glacier-path` | Glacier Path / Băng Hà Lộ | thuy | aoe | 3.30 / 1.29 |
-| `hoa-fireball` | Fireball / Hỏa Cầu Thuật | hoa | attack | 1.62 / 0.87 |
-| `hoa-dragon-breath` | Dragon Breath / Long Tức Liệt Diễm | hoa | channel | 3.04 / 1.14 |
-| `hoa-heaven-fire` | Heavenfall Meteor / Thiên Hỏa Lưu Tinh | hoa | aoe | 2.68 / 1.27 |
-| `hoa-fire-dragon-crossing` | Fire Dragon Crossing / Hỏa Long Quá Giang | hoa | aoe | 2.44 / 1.05 |
-| `tho-fissure` | Earth Fissure / Địa Liệt Trảm | tho | control | 3.01 / 1.05 |
-| `tho-stone-skin` | Stone Skin / Thạch Giáp Hộ Thể | tho | buff | 2.69 / 0.89 |
-| `phong-gale-blade` | Gale Blades / Phong Nhận Trảm | phong | attack | 0.91 / 0.17 |
-| `phong-whirlwind` | Whirlwind / Toàn Phong Trảm | phong | aoe | 2.11 / 0.41 |
-| `phong-tornado` | Dragon Cyclone / Long Quyển Phong | phong | control | 2.81 / 1.30 |
-| `phong-tailwind` | Tailwind / Tật Phong Bộ | phong | buff | 1.83 / 0.35 |
-| `lightning-chain` | Chain Lightning / Lôi Đình Liên Kích | loi | attack | 0.36 / 0.10 |
-| `loi-heaven-strike` | Heavenly Thunder / Thiên Lôi Giáng | loi | aoe | 2.46 / 0.76 |
-| `loi-thunder-domain` | Thunder Domain / Lôi Vực | loi | control | 2.81 / 1.15 |
-| `seal-silence` | Silencing Seal / Phong Ấn Thuật | neutral | debuff | 2.04 / 0.82 |
-| `sunder-mark` | Sundering Mark / Phá Giáp Ấn | neutral | debuff | 1.06 / 0.33 |
-| `war-cry` | War Cry / Chiến Hống | neutral | buff | 2.09 / 0.78 |
-| `curse-weaken` | Curse of Frailty / Suy Nhược Chú | neutral | debuff | 2.65 / 0.95 |
-| `moc-combo-bind` | Parasite Vine Bind / Ký Sinh Đằng Phược | moc | control | 1.67 / 0.54 |
-| `moc-combo-spores` | Parasite Spores / Ký Sinh Độc Bào | moc | debuff | 0.45 / 0.24 |
-| `moc-combo-rupture` | Thorn Rupture / Vạn Gai Bạo Phá | moc | attack | 0.94 / 0.52 |
+| `cu-kiem` | Giant Sword / Cự Kiếm | kim | aoe | Instanced LVFX v3 |
+| `hoa-long-pha-thien` | Fire Dragon Sky-Shatter / Hỏa Long Phá Thiên | hoa | attack | Next-Gen 4-Phase LVFX |
+| `loi-than-giang-the-nextgen` | Thunder God Descent / Lôi Thần Giáng Thế (Next-Gen) | loi | aoe | Next-Gen 4-Phase LVFX |
+| `bang-phong-kiem-vu` | Frostwind Sword Dance / Băng Phong Kiếm Vũ | thuy | aoe | Next-Gen 4-Phase LVFX |
+| `kim-chung-tran-ma` | Golden Bell Demon-Seal / Kim Chung Trấn Ma | kim | buff | Next-Gen 4-Phase LVFX |
+| `phong-loi-than-kich` | Wind-Thunder God Strike / Phong Lôi Thần Kích | phong | attack | Next-Gen 4-Phase LVFX |
+| `van-kiem-tram-ma` | Myriad Swords / Vạn Kiếm Trảm Ma | kim | aoe | Staged preview |
+| `loi-than-giang-the` | Thunder God Descent / Lôi Thần Giáng Thế | loi | aoe | V23 SkillSpec v2 |
+| `han-bang-kiem-tran` | Frost Sword Formation / Hàn Băng Kiếm Trận | thuy | aoe | V23 SkillSpec v2 |
+| `xich-viem-doat-menh` | Scarlet Flame Soul-Reaver / Xích Viêm Đoạt Mệnh | hoa | attack | V23 SkillSpec v2 |
 
 The runtime and free packs are MIT and may be used commercially; keep the
 copyright and license notice. The showcase's character artwork is not part of
-the packs. Larger production collections are listed under Premium Skill Packs
-at https://github.com/lenhonbp/pixijs-skill-vfx#premium-skill-packs--coming-soon.
+the packs.

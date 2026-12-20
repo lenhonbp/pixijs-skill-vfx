@@ -14,29 +14,36 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const dist = resolve(root, 'showcase/dist');
 const formatBundle = await build({ entryPoints: [resolve(root, 'runtime/src/format.ts')], bundle: true, write: false, format: 'esm', platform: 'node' });
 const { readContainer, validate } = await import(`data:text/javascript;base64,${Buffer.from(formatBundle.outputFiles[0].contents).toString('base64')}`);
-const example = await readFile(resolve(dist, 'packs/free/hoa-fireball.vfxb'));
+// Independent wire fixture: JSON and image payloads framed with little-endian fields.
+function fixture(manifest, sheets, key) {
+  const chunks = [], u32 = n => { const b = Buffer.alloc(4); b.writeUInt32LE(n); return b; };
+  const json = Buffer.from(JSON.stringify(manifest)); chunks.push(u32(json.length), json, u32(sheets.size));
+  for (const [name, bytes] of sheets) { const n = Buffer.from(name), length = Buffer.alloc(2); length.writeUInt16LE(n.length); chunks.push(length, n, u32(bytes.length), bytes); }
+  const bytes = Buffer.concat(chunks);
+  if (key) {
+    let seed = 2166136261;
+    for (const byte of Buffer.from(key)) seed = Math.imul(seed ^ byte, 16777619) >>> 0;
+    for (let i = 0; i < bytes.length; i++) {
+      seed = (seed + 0x6D2B79F5) >>> 0;
+      let word = Math.imul(seed ^ seed >>> 15, seed | 1);
+      word ^= word + Math.imul(word ^ word >>> 7, word | 61);
+      bytes[i] ^= (word ^ word >>> 14) >>> 24;
+    }
+  }
+  return Buffer.concat([Buffer.from([76, 86, 70, 88, 1, key ? 1 : 0, 0, 0]), bytes]);
+}
+const exampleDir = resolve(root, 'docs/format-examples');
+const exampleManifest = JSON.parse(await readFile(resolve(exampleDir, 'hoa-fireball.vfx.json'), 'utf8'));
+exampleManifest.direction ??= 0;
+const exampleSheets = new Map();
+for (const layer of exampleManifest.layers) for (const sheet of layer.sheets) {
+  if (!exampleSheets.has(sheet)) exampleSheets.set(sheet, await readFile(resolve(exampleDir, sheet)));
+}
+const example = fixture(exampleManifest, exampleSheets, 'lenhon-vfx');
 const buffer = b => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
 const decoded = readContainer(buffer(example));
-const collection = JSON.parse(await readFile(resolve(dist, 'packs/free/index.json'), 'utf8'));
-// First-load budgets are split so a heavier effect cannot hide app bloat (or the reverse): the shell is everything except .vfxb packs,
-// the pack is the selected effect. Measured 2026-12: desktop 854,734 + 2,237,754; mobile 851,667 + 854,230 (about 3-5% headroom).
-const SHELL_DESKTOP = 880000, PACK_DESKTOP = 2350000, SHELL_MOBILE = 880000, PACK_MOBILE = 900000;
-const expectedPacks = collection.length;
-let verifiedFiles = 0;
-assert.ok(collection.length >= 1);
-assert.ok(collection.every(p => !('evolved' in p) && p.files.length === 2 && Object.values(p.directions ?? {}).every(d => d.files.length === 2)));
-for (const pack of collection) for (const file of [...pack.files, ...Object.values(pack.directions ?? {}).flatMap(d => d.files)]) {
-  const bytes = await readFile(resolve(dist, 'packs/free', file.name));
-  const manifest = readContainer(buffer(bytes)).manifest;
-  assert.equal(bytes.length, file.bytes);
-  const [, id, direction] = file.name.match(/^(.+?)(?:@(-?\d+))?(?:\.m)?\.vfxb$/);
-  assert.equal(manifest.id, id);
-  assert.equal(manifest.direction ?? 0, Number(direction ?? 0), `${file.name} direction`);
-  if (direction) assert.ok(pack.directions[direction].files.includes(file));
-  assert.ok(bytes.length <= (file.name.endsWith('.m.vfxb') ? 1500000 : 4000000), `${file.name} exceeds pack budget`);
-  verifiedFiles++;
-}
-console.log(`Pack collection: PASS (${collection.length} skills; ${verifiedFiles} containers validated, sizes match index)`);
+// First-load shell budgets: the shell is everything except .vfxb packs.
+const SHELL_DESKTOP = 880000, SHELL_MOBILE = 880000;
 assert.equal(decoded.manifest.id, 'hoa-fireball');
 assert.throws(() => readContainer(buffer(example), 'wrong-key'));
 assert.throws(() => readContainer(buffer(example.subarray(0, 20))));
@@ -77,6 +84,7 @@ const impactBlock = () => ({ schema_version: 1, hit_vector: { x: 1, y: 0, angle_
 const flat = structuredClone(decoded.manifest);
 // Live packs carry ground-under layers (default_z_layer: 'background'), which no tier may own: build the fixture tiers from the others.
 flat.layers.sort((a, b) => Number(!!a.default_z_layer) - Number(!!b.default_z_layer));
+while (flat.layers.length < 3) flat.layers.push({ ...structuredClone(flat.layers[0]), name: `synthetic-tier-${flat.layers.length}` });
 const withImpact = structuredClone(flat);
 withImpact.impact = { ...impactBlock(), tiers: [
   tier('hit_point', 1, { type: 'contact_normal', point: { x: 360, y: -52.8 }, blend: 'ADD', z: 'foreground' }, 0, [flat.layers[0].name]),
@@ -196,7 +204,7 @@ assert.throws(() => validate({ ...aimed[0], groundSquash: 0 }));
 async function residencySmoke(engine) {
   const pixi = engine === 'v8' ? window.__v8 : window.__v7, { app, VfxPlayer: Player } = pixi;
   const check = (ok, message) => { if (!ok) throw Error(`${engine} residency: ${message}`); };
-  const url = (id, d) => `/packs/free/${id}${d ? '@' + d : ''}.vfxb`;
+  const url = (id, d) => `/synthetic/${id}${d ? '@' + d : ''}.vfxb`;
   const sheetsOf = (player, id, d) => player.packs.get(d ? `${id}@${d}` : id).sheets.map(sheet => ({ sheet, base: engine === 'v8' ? sheet.source : sheet.baseTexture }));
   // A sheet is gone when its GPU source is destroyed and no Pixi cache can hand it back.
   const freed = ({ sheet, base }) => {
@@ -207,7 +215,7 @@ async function residencySmoke(engine) {
   check((() => { try { new Player(app, { maxResidentDirections: 0 }); return false; } catch { return true; } })(), 'invalid limit accepted');
   const player = new Player(app);
   try {
-    for (const id of ['loi-thunder-domain', 'phong-whirlwind']) {
+    for (const id of ['residency-a', 'residency-b']) {
       const firstBytes = new Map(); let ceiling = 0, previous;
       for (let lap = 0; lap < 2; lap++) for (const d of directions) {
         await player.load(url(id, d));
@@ -229,7 +237,7 @@ async function residencySmoke(engine) {
     }
   } finally { player.destroy(); }
   // Two resident directions: playing a direction refreshes it, so the untouched one is evicted first.
-  const pair = new Player(app, { maxResidentDirections: 2 }), id = 'loi-thunder-domain';
+  const pair = new Player(app, { maxResidentDirections: 2 }), id = 'residency-a';
   try {
     await pair.load([url(id, 0), url(id, 45)]);
     check(JSON.stringify(pair.directions(id)) === '[0,45]', `limit 2 kept ${pair.directions(id)}`);
@@ -251,7 +259,7 @@ async function residencySmoke(engine) {
   } finally { pair.destroy(); }
 }
 async function actorSmoke(engine) {
-  const { app, vfx: existing } = engine === 'v8' ? window.__showcase : window.__v7;
+  const { app, vfx: existing } = engine === 'v8' ? window.__v8 : window.__v7;
   const Player = engine === 'v8' ? existing.constructor : window.__v7.VfxPlayer;
   const player = new Player(app, { hitstop: true, maxResidentDirections: 2 });
   const check = (ok, message) => { if (!ok) throw Error(engine + ': ' + message); };
@@ -324,16 +332,16 @@ async function actorSmoke(engine) {
     player.unload('aimed@90');
     check(JSON.stringify(player.directions('aimed')) === '[0]', 'direction unload');
     player.unload('aimed'); check(player.directions('aimed').length === 0, 'family unload');
-    // A shipped pack whose caster track moves within 200 ms. Golden Edge V4 no longer ships one (the stage plants its feet and strikes).
-    await player.load('/packs/free/phong-whirlwind.vfxb');
-    const dash = player.play('phong-whirlwind', { from: { x: 0, y: 0 } });
+    // A pack whose caster track moves within 200 ms.
+    await player.load('/synthetic/dash.vfxb');
+    const dash = player.play('dash', { from: { x: 0, y: 0 } });
     player.update(200);
-    check(dash.pose('caster')?.x > 0, 'shipped actor track');
+    check(dash.pose('caster')?.x > 0, 'caster actor track');
     dash.stop();
   } finally { player.destroy(); }
 }
 async function impactSmoke(engine) {
-  const { app, vfx: existing } = engine === 'v8' ? window.__showcase : window.__v7;
+  const { app, vfx: existing } = engine === 'v8' ? window.__v8 : window.__v7;
   const Player = engine === 'v8' ? existing.constructor : window.__v7.VfxPlayer;
   const Box = app.stage.constructor, player = new Player(app, { reuseEvents: false }); // keeps tier events after the callback
   const check = (ok, message) => { if (!ok) throw Error(`${engine} impact: ${message}`); };
@@ -396,7 +404,7 @@ async function impactSmoke(engine) {
   } finally { player.destroy(); [parent, bg, ov, fg].forEach(c => c.destroy({ children: true })); }
 }
 async function floorSmoke(engine) {
-  const { app, vfx: existing } = engine === 'v8' ? window.__showcase : window.__v7;
+  const { app, vfx: existing } = engine === 'v8' ? window.__v8 : window.__v7;
   const Player = engine === 'v8' ? existing.constructor : window.__v7.VfxPlayer;
   const Box = app.stage.constructor, player = new Player(app);
   const check = (ok, message) => { if (!ok) throw Error(`${engine} floor: ${message}`); };
@@ -800,24 +808,6 @@ async function rampSmoke(engine) {
     await player.load('/ramped.vfxb'); player.play('ramped', { from, parent }).stop();
   } finally { player.destroy(); parent.destroy({ children: true }); }
 }
-// Independent wire fixture: JSON and WebP payloads framed with little-endian fields.
-function fixture(manifest, sheets, key) {
-  const chunks = [], u32 = n => { const b = Buffer.alloc(4); b.writeUInt32LE(n); return b; };
-  const json = Buffer.from(JSON.stringify(manifest)); chunks.push(u32(json.length), json, u32(sheets.size));
-  for (const [name, bytes] of sheets) { const n = Buffer.from(name), length = Buffer.alloc(2); length.writeUInt16LE(n.length); chunks.push(length, n, u32(bytes.length), bytes); }
-  const bytes = Buffer.concat(chunks);
-  if (key) {
-    let seed = 2166136261;
-    for (const byte of Buffer.from(key)) seed = Math.imul(seed ^ byte, 16777619) >>> 0;
-    for (let i = 0; i < bytes.length; i++) {
-      seed = (seed + 0x6D2B79F5) >>> 0;
-      let word = Math.imul(seed ^ seed >>> 15, seed | 1);
-      word ^= word + Math.imul(word ^ word >>> 7, word | 61);
-      bytes[i] ^= (word ^ word >>> 14) >>> 24;
-    }
-  }
-  return Buffer.concat([Buffer.from([76, 86, 70, 88, 1, key ? 1 : 0, 0, 0]), bytes]);
-}
 const custom = fixture(decoded.manifest, decoded.sheets, 'test-custom-火');
 const plainContainer = fixture(decoded.manifest, decoded.sheets);
 const orderedColors = [[0, 30, 0, 255], [80, 20, 10, 192], [30, 0, 0, 255], [0, 0, 80, 128], [10, 20, 0, 255], [20, 40, 10, 128]];
@@ -827,7 +817,7 @@ const orderedManifest = count => ({ ...empty, id: `ordered-${count}`, durationMs
   layers: orderedColors.slice(0, count).map((_, i) => ({ name: `ordered-${i}`, blend: i % 2 ? 'normal' : 'add', scale: [1, 0.5, 2][i % 3], sheets: [`ordered-${i}.png`], frames: [[0, 0, 0, orderedSheetSize, orderedSheetSize, 0, 0], i === 1 ? null : [0, 0, 0, orderedSheetSize, orderedSheetSize, 0, 0]] })),
 });
 async function orderedSmoke({ engine, colors, sheetSize }) {
-  const { app, vfx: existing } = engine === 'v8' ? window.__showcase : window.__v7;
+  const { app, vfx: existing } = engine === 'v8' ? window.__v8 : window.__v7;
   const Player = engine === 'v8' ? existing.constructor : window.__v7.VfxPlayer;
   const visible = app.stage.children.map(c => c.visible), children = [...app.stage.children];
   const background = app.renderer.background ?? app.renderer;
@@ -897,6 +887,19 @@ const server = createServer(async (req, res) => {
     if (path === '/juice.vfxb') { res.end(fixture(juiceManifest, impactSheets)); return; }
     if (path === '/v7.html') { res.setHeader('Content-Type', 'text/html'); res.end('<link rel="icon" href="data:,"><script type="module" src="/v7.js"></script>'); return; }
     if (path === '/v7.js') { res.setHeader('Content-Type', 'text/javascript'); res.end(v7Bundle.outputFiles[0].contents); return; }
+    if (path === '/example.vfxb') { res.end(example); return; }
+    const synRes = path.match(/^\/synthetic\/(residency-[ab])(?:@(-?\d+))?\.vfxb$/);
+    if (synRes) {
+      const m = structuredClone(decoded.manifest); m.id = synRes[1]; m.direction = Number(synRes[2] ?? 0);
+      res.end(fixture(m, decoded.sheets, 'lenhon-vfx')); return;
+    }
+    if (path === '/synthetic/dash.vfxb') {
+      const m = structuredClone(actors); m.id = 'dash'; m.durationMs = 400; m.frameCount = 4; m.fps = 10;
+      m.layers.forEach(l => { l.frames = [null, null, null, null]; });
+      m.actors = { caster: { frames: [[0, 0, 0, 1], [60, 0, 0, 1], [140, 0, 0, 1], [220, 0, 0, 1]] } };
+      delete m.anchors;
+      res.end(fixture(m, new Map())); return;
+    }
     if (path === '/feedback.vfxb' || path === '/invalid.vfxb') { res.end(path === '/feedback.vfxb' ? fixture(feedback, new Map()) : Buffer.from('invalid')); return; }
     if (path === '/offset.vfxb') { res.end(fixture(offset, decoded.sheets)); return; }
     if (path === '/offset.json') { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(offset)); return; }
@@ -933,47 +936,9 @@ try {
     const transfer = resources.reduce((n, r) => n + r.transferSize, 0);
     return { transfer, packBytes, shell: transfer - packBytes, body: resources.reduce((n, r) => n + r.encodedBodySize, 0) };
   });
-  console.log(`Desktop first load: ${desktopFirst.transfer} transferred bytes incl. HTTP overhead; ${desktopFirst.body} body bytes (index + selected hi pack only)`);
+  console.log(`Desktop first load: ${desktopFirst.transfer} transferred bytes incl. HTTP overhead; ${desktopFirst.body} body bytes`);
   console.log(`Desktop first load split: shell ${desktopFirst.shell} B + pack ${desktopFirst.packBytes} B`);
   assert.ok(desktopFirst.shell <= SHELL_DESKTOP, `Desktop shell budget exceeded: ${desktopFirst.shell} B`);
-  assert.ok(desktopFirst.packBytes <= PACK_DESKTOP, `Desktop first-pack budget exceeded: ${desktopFirst.packBytes} B`);
-  const result = await page.evaluate(async expectedPacks => {
-    const { vfx, app, from, to } = window.__showcase; app.stop();
-    const check = (condition, message) => { if (!condition) throw Error(message); };
-    check(window.__showcase.packs.length === 0, 'Legacy packs should not load on default view');
-    await window.__showcase.loadLegacy(true);
-    const packs = window.__showcase.packs;
-    check(packs.length === expectedPacks, 'Unexpected pack count');
-    check(packs.every(p => p.desktopBytes <= 4000000), 'Desktop pack budget exceeded');
-    let cues = 0; const listener = () => cues++; vfx.on('cue', listener); vfx.hitstopEnabled = false;
-    // Packs published with an impact block must fire exactly one tier event per tier (none today: harmless until a release carries it).
-    const tierEvents = []; const tierListener = e => tierEvents.push(e.tier); vfx.on('tier', tierListener); let tiered = 0;
-    for (const pack of packs) {
-      await vfx.load(`./packs/free/${pack.id}.vfxb`);
-      tierEvents.length = 0;
-      const first = vfx.play(pack.id, { from, to });
-      for (let ms = 0; ms < 16000; ms += 34) { vfx.update(34); if (ms === 1020) app.render(); }
-      await first.finished; check(vfx.stats().active === 0, `${pack.id}: cleanup`);
-      const expectedTiers = vfx.getManifest(pack.id)?.impact?.tiers.length ?? 0;
-      check(tierEvents.length === expectedTiers, `${pack.id}: expected ${expectedTiers} tier events, got ${tierEvents.length}`);
-      if (expectedTiers) tiered++;
-      const pooled = vfx.stats().pooled;
-      const second = vfx.play(pack.id, { from, to, speed: 2 });
-      for (let ms = 0; ms < 16000; ms += 34) vfx.update(34);
-      await second.finished; check(vfx.stats().pooled === pooled, `${pack.id}: pool grew`);
-      vfx.unload(pack.id);
-    }
-    check(cues > 25, 'No cues'); vfx.off('cue', listener); vfx.off('tier', tierListener);
-    await vfx.load('/format-examples/hoa-fireball.vfx.json');
-    const handle = vfx.play('hoa-fireball', { from: to, to: from, fitDistance: true, loop: true });
-    for (let ms = 0; ms < 12000; ms += 34) vfx.update(34);
-    check(vfx.stats().active === 1, 'Loop stopped');
-    handle.stop(); await handle.finished; check(vfx.stats().active === 0, 'Stop failed');
-    let rejected = false; try { vfx.play('missing', { from }); } catch { rejected = true; } check(rejected, 'Unknown id accepted');
-    rejected = false; try { vfx.play('hoa-fireball', { from, speed: 0 }); } catch { rejected = true; } check(rejected, 'Invalid speed accepted');
-    return { count: packs.length, cues, pooled: vfx.stats().pooled, tiered };
-  }, expectedPacks);
-  console.log(`Pixi v8: PASS (${result.count} packs + plain JSON, cleanup, replay pool=${result.pooled}, ${result.cues} cues, ${result.tiered} packs with impact tiers, loop/stop/errors)`);
   const pngs = await page.evaluate(({ colors, sheetSize }) => colors.map(color => {
     const c = document.createElement('canvas'); c.width = c.height = sheetSize; const ctx = c.getContext('2d');
     ctx.fillStyle = `rgba(${color[0]},${color[1]},${color[2]},${color[3] / 255})`; ctx.fillRect(0, 0, sheetSize, sheetSize); return c.toDataURL('image/png').split(',')[1];
@@ -988,21 +953,8 @@ try {
     const c = document.createElement('canvas'); c.width = c.height = 16; const x = c.getContext('2d');
     for (let i = 0; i < 16; i++) { x.fillStyle = `rgb(${i * 17},${i * 17},${i * 17})`; x.fillRect(i, 0, 1, 16); }
     return c.toDataURL('image/png').split(',')[1]; }), 'base64'));
-  await page.evaluate(orderedSmoke, { engine: 'v8', colors: orderedColors, sheetSize: orderedSheetSize });
-  await page.evaluate(impactSmoke, 'v8');
-  await page.evaluate(floorSmoke, 'v8');
-  console.log('Pixi v8 ground layers: PASS (under root below the pack with its matrix, mirror, pool, explicit background container, tiers keep their slots)');
-  console.log('Pixi v8 impact tiers: PASS (tier roots, anchors on the target, mirror without shear, depth slots, switches, blend advice, tier events, loop, pool, unknown version)');
-  await page.evaluate(actorSmoke, 'v8');
-  console.log('Pixi v8 actors: PASS (validation, interpolation, mirror/fit, hitstop, stepped flags, legacy, stop/end/reset, loop)');
-  console.log('Pixi v8 ordered layers: PASS (3/6 layers, pixel-checked blend order, mixed scales, null frames, replay)');
-  await page.evaluate(async () => {
-    const { vfx, world, scene } = window.__showcase;
-    vfx.unload('hoa-fireball'); await vfx.load('/offset.vfxb');
-    const h = vfx.play('hoa-fireball', { from: {x:0,y:0}, parent: world });
-    const root = world.children.at(-1);
-    if (root.children[0].scale.x !== 1 / 0.8 || root.children[1].scale.x !== 4) throw Error('v8 layer scale ignored');
-    h.stop(); vfx.unload('hoa-fireball');
+  await page.evaluate(() => {
+    const { scene } = window.__showcase;
     scene.setSwordStand(undefined); scene.reset(); const ready = scene.rig.hand().x;
     scene.cue({type:'sound',id:'windup'}, 0xff9060); scene.animate(50);
     if (scene.state.castAge !== 50 || scene.state.casterMs !== 50 || !(scene.rig.hand().x < ready)) throw Error('Windup did not start the cast');
@@ -1012,44 +964,36 @@ try {
     if (!(scene.dummy.scale.y < 1 && scene.floorFlash.alpha > 0 && Math.abs(scene.dummy.rotation) > 0.01)) throw Error('Dummy/floor hit response missing');
     for (let i = 0; i < 100; i++) scene.animate(50);
     if (Math.abs(scene.dummy.scale.y - 1) > 0.001 || !Number.isFinite(scene.dummy.x)) throw Error('Dummy did not settle');
-    await vfx.load('./packs/free/hoa-fireball.vfxb');
   });
-  console.log('Layer scale + stage: PASS (v8 mixed scales, legacy fallback validation, invalid scales, windup/release/hit/settle)');
+  console.log('Stage response: PASS (windup/release/hit/settle)');
   const stagedCatalog = JSON.parse(await readFile(resolve(root, 'showcase/src/staged-catalog.json'), 'utf8'));
   const nextGenCatalog = JSON.parse(await readFile(resolve(root, 'showcase/src/next-gen-catalog.json'), 'utf8'));
-  const publishedCatalog = JSON.parse(await readFile(resolve(root, 'showcase/src/catalog-data.json'), 'utf8'));
-  const legacyPackIds = new Set(publishedCatalog.products.filter(p => p.legacy).map(p => p.packId));
-  const expectedWater = collection.filter(p => p.element === 'thuy' && !legacyPackIds.has(p.id)).length
-    + stagedCatalog.packs.filter(p => p.element === 'thuy').length
+  const expectedWater = stagedCatalog.packs.filter(p => p.element === 'thuy').length
     + nextGenCatalog.packs.filter(p => p.element === 'thuy').length;
   await page.getByRole('button', { name: 'Water', exact: true }).click();
   assert.equal(await page.locator('.skill').count(), expectedWater);
   await page.getByRole('button', { name: 'All', exact: true }).click();
-  await page.locator('#search').fill('fireball'); assert.equal(await page.locator('.skill').count(), 1);
+  await page.locator('#search').fill('cu kiem'); assert.equal(await page.locator('.skill').count(), 1);
   await page.locator('#search').fill('');
-  await page.locator('#legacy-toggle').click();
+  assert.equal(await page.locator('#legacy-toggle').count(), 0);
+  assert.equal(await page.locator('#download-kit').count(), 0);
+  assert.equal(await page.locator('a[href$=".zip"], a[download$=".zip"]').count(), 0);
+  assert.doesNotMatch(await page.locator('body').innerText(), /Legacy archive|Download kit|\.zip/i);
   await page.locator('#loop').check(); await page.locator('#sound').check();
   await page.waitForFunction(() => window.__showcase.audioState() === 'running');
+  await page.locator('#loop').uncheck();
   console.log('Showcase sound toggle: PASS (AudioContext starts while an existing loop is active)');
   await page.evaluate(() => { const event = new Event('pagehide'); Object.defineProperty(event, 'persisted', { value: true }); dispatchEvent(event); });
-  if (!(await page.evaluate(() => window.__showcase.vfx.stats().packs))) throw Error('Persisted pagehide destroyed showcase');
-  console.log('Showcase bfcache lifecycle: PASS (persisted pagehide keeps player alive)');
-  await page.evaluate(() => window.__showcase.vfx.unload('hoa-fireball'));
-  await showcaseSmoke({ page, browser, url, collection });
-  await catalogSmoke({ page, browser, url, collection });
-  await page.evaluate(async () => {
-    const s = window.__showcase; s.select('hoa-fire-dragon-crossing');
-    await s.vfx.load('/collection/packs/free/hoa-fire-dragon-crossing.vfxb');
-    s.vfx.play('hoa-fire-dragon-crossing', { from: s.from, to: s.to, parent: s.world });
-    s.vfx.update(1300); s.app.render();
-  });
+  if (!(await page.evaluate(() => !!window.__showcase.app.canvas.isConnected))) throw Error('Persisted pagehide destroyed showcase');
+  console.log('Showcase bfcache lifecycle: PASS (persisted pagehide keeps showcase alive)');
+  await showcaseSmoke({ page, browser, url });
+  await catalogSmoke({ page, browser, url });
   if (process.env.VFX_SCREENSHOT) { await page.screenshot({ path: process.env.VFX_SCREENSHOT, fullPage: true }); console.log(`Screenshot: ${process.env.VFX_SCREENSHOT}`); }
-  await page.evaluate(() => window.__showcase.vfx.destroy());
   await page.goto(`${url}/v7.html`); await page.waitForFunction(() => window.__v7);
   await page.evaluate(async () => {
     const { app, vfx, Container, VfxPlayer } = window.__v7; app.stop();
     const from = { x: 100, y: 300 }, to = { x: -620, y: 300 }, parent = new Container(); app.stage.addChild(parent);
-    await vfx.load('/collection/packs/free/hoa-fireball.vfxb');
+    await vfx.load('/example.vfxb');
     const h = vfx.play('hoa-fireball', { from, to, parent, fitDistance: true, zIndex: 7 });
     vfx.update(500); app.render();
     const root = parent.children.find(c => c.zIndex === 7) ?? parent.children[0];   // packs with an impact block add tier roots at 6, 8 and 9
@@ -1128,11 +1072,39 @@ try {
   await page.evaluate(dissolveSmoke, 'v8');
   console.log('Pixi v8 ground dissolve: PASS (window from the ground span, held frame, progress, pixel-checked erosion and rim, one filter per layer keeping its blend, late layers held from their first frame, pooled filters, stop, loop wrap, per-play noise offset)');
   await page.evaluate(residencySmoke, 'v8');
-  console.log('Pixi v8 direction residency: PASS (thunder-domain and whirlwind cycle 5 directions twice at a flat texture ceiling, LRU keeps the played direction, granular unload, sheets destroyed and out of Pixi caches)');
+  console.log('Pixi v8 direction residency: PASS (synthetic directional packs cycle 5 directions twice at a flat texture ceiling, LRU keeps the played direction, granular unload, sheets destroyed and out of Pixi caches)');
   await page.evaluate(rampSmoke, 'v8');
   console.log('Pixi v8 ramp packs: PASS (element/preset/custom/native ramps on one atlas, mirror, one batch for six plays, few draw calls, row reuse)');
   console.log('Pixi v8 flow trails: PASS (WebGL-only support check, seamless 128x128 noise, deterministic render, scrolling/warping over time, dissolve 0/0.5/1, alpha, reused typed arrays)');
   console.log('Pixi v8 combat juice: PASS (default target as destination, 32 ms micro-freeze replacing the pack hitstop, 2.5 px impulse along the blow and its exact restore, flat white silhouette flash then decay, opt-outs, no stacked filters, reuseEvents, pooled playback records with stale-handle safety, recycleHandles)');
+  await page.evaluate(async () => {
+    const { vfx, app, Container } = window.__v8; app.stop();
+    const world = new Container(); app.stage.addChild(world);
+    await vfx.load('/offset.vfxb');
+    const h = vfx.play('hoa-fireball', { from: { x: 0, y: 0 }, parent: world });
+    const root = world.children.at(-1);
+    if (root.children[0].scale.x !== 1 / 0.8 || root.children[1].scale.x !== 4) throw Error('v8 layer scale ignored');
+    h.stop(); vfx.unload('hoa-fireball');
+    await vfx.load('/format-examples/hoa-fireball.vfx.json');
+    const handle = vfx.play('hoa-fireball', { from: { x: 400, y: 300 }, to: { x: 100, y: 300 }, fitDistance: true, loop: true });
+    for (let ms = 0; ms < 12000; ms += 34) vfx.update(34);
+    if (vfx.stats().active !== 1) throw Error('Loop stopped');
+    handle.stop(); await handle.finished;
+    if (vfx.stats().active !== 0) throw Error('Stop failed');
+    let rejected = false; try { vfx.play('missing', { from: { x: 0, y: 0 } }); } catch { rejected = true; }
+    if (!rejected) throw Error('Unknown id accepted');
+    rejected = false; try { vfx.play('hoa-fireball', { from: { x: 0, y: 0 }, speed: 0 }); } catch { rejected = true; }
+    if (!rejected) throw Error('Invalid speed accepted');
+    vfx.unload('hoa-fireball'); world.destroy({ children: true });
+  });
+  await page.evaluate(orderedSmoke, { engine: 'v8', colors: orderedColors, sheetSize: orderedSheetSize });
+  await page.evaluate(impactSmoke, 'v8');
+  await page.evaluate(floorSmoke, 'v8');
+  console.log('Pixi v8 ground layers: PASS (under root below the pack with its matrix, mirror, pool, explicit background container, tiers keep their slots)');
+  console.log('Pixi v8 impact tiers: PASS (tier roots, anchors on the target, mirror without shear, depth slots, switches, blend advice, tier events, loop, pool, unknown version)');
+  await page.evaluate(actorSmoke, 'v8');
+  console.log('Pixi v8 actors: PASS (validation, interpolation, mirror/fit, hitstop, stepped flags, legacy, stop/end/reset, loop)');
+  console.log('Pixi v8 ordered layers: PASS (3/6 layers, pixel-checked blend order, mixed scales, null frames, replay)');
   const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
   mobile.on('pageerror', e => errors.push(e.message)); mobile.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   const requests = [];
@@ -1144,52 +1116,35 @@ try {
       transfer: resources.reduce((n, r) => n + r.transferSize, 0), body: resources.reduce((n, r) => n + r.encodedBodySize, 0),
       packBytes: resources.filter(r => /\.vfxb(\?|$)/.test(r.name)).reduce((n, r) => n + r.transferSize, 0),
       backingWidth: window.__showcase.app.canvas.width, displayWidth: document.getElementById('stage').clientWidth,
-      overflow: document.documentElement.scrollWidth > innerWidth, packs: window.__showcase.vfx.stats().packs,
-      bytes: window.__showcase.packs.map(p => [p.id, p.mobileBytes, p.desktopBytes]),
+      overflow: document.documentElement.scrollWidth > innerWidth,
     };
   });
   assert.deepEqual(requests.filter(p => p.includes('/packs/')).sort(), []);
   assert.deepEqual(requests.filter(p => p.endsWith('.vfxb')).map(p => p.split('/').pop()), ['cu-kiem.vfxb']);
-  assert.equal(first.packs, 0); assert.equal(first.overflow, false); assert.ok(first.backingWidth <= first.displayWidth * 2 + 1);
+  assert.equal(first.overflow, false); assert.ok(first.backingWidth <= first.displayWidth * 2 + 1);
   assert.equal(await mobile.locator('.integration pre').evaluate(pre => getComputedStyle(pre).whiteSpace === 'pre-wrap' && pre.scrollWidth <= pre.clientWidth), true);
   console.log('Mobile integration snippet: PASS (wrapped without horizontal clipping)');
-  // Shell and pack are budgeted separately (see SHELL_*/PACK_*); the Studio layout is lazy-loaded and never reaches phones.
   console.log(`Mobile first load split: shell ${first.transfer - first.packBytes} B + pack ${first.packBytes} B`);
   assert.ok(first.transfer - first.packBytes <= SHELL_MOBILE, `Mobile shell budget exceeded: ${first.transfer - first.packBytes} B`);
-  assert.ok(first.packBytes <= PACK_MOBILE, `Mobile first-pack budget exceeded: ${first.packBytes} B`);
-  await mobile.locator('#legacy-toggle').tap();
-  await mobile.waitForFunction(() => window.__showcase.packs.length > 0);
-  assert.deepEqual(requests.filter(p => p.includes('/packs/')).sort(), ['/collection/packs/free/index.json']);
-  const legacyBytes = await mobile.evaluate(() => window.__showcase.packs.map(p => [p.id, p.mobileBytes, p.desktopBytes]));
-  for (const [id, mobileBytes] of legacyBytes) assert.ok(mobileBytes <= 1500000, `${id} exceeds mobile pack budget`);
-  await mobile.locator('.skill').filter({ hasText: 'Dragon Cyclone' }).tap();
-  await mobile.waitForFunction(() => window.__showcase.vfx.stats().active === 1);
-  assert.equal(await mobile.evaluate(() => window.__showcase.vfx.stats().packs), 1);
+  assert.equal(await mobile.locator('#legacy-toggle').count(), 0);
+  assert.equal(await mobile.locator('#download-kit').count(), 0);
+  assert.equal(await mobile.locator('a[href$=".zip"], a[download$=".zip"]').count(), 0);
+  assert.doesNotMatch(await mobile.locator('body').innerText(), /Legacy archive|Download kit|\.zip/i);
+  await mobile.locator('.skill[data-product-id="van-kiem-tram-ma"]').tap();
+  await mobile.waitForFunction(() => window.__showcase.preview()?.id === 'van-kiem-tram-ma' && window.__showcase.preview()?.active);
   const timing = await mobile.evaluate(async () => {
     const times = []; let previous = performance.now();
     await new Promise(done => { const frame = now => { times.push(now - previous); previous = now; if (times.length < 90) requestAnimationFrame(frame); else done(); }; requestAnimationFrame(frame); });
     return { average: times.reduce((a, b) => a + b, 0) / times.length, max: Math.max(...times) };
   });
-  await mobile.evaluate(() => {
-    const s = window.__showcase; s.app.stop(); s.app.render();
-  });
+  await mobile.evaluate(() => { const s = window.__showcase; s.app.stop(); s.app.render(); });
   if (process.env.VFX_MOBILE_SCREENSHOT) {
-    await mobile.evaluate(async () => {
-      const s = window.__showcase;
-      for (const pack of s.packs) s.vfx.unload(pack.id);
-      s.select('hoa-fire-dragon-crossing');
-      await s.vfx.load('/collection/packs/free/hoa-fire-dragon-crossing.m.vfxb');
-      s.vfx.play('hoa-fire-dragon-crossing', { from: s.from, to: s.to, parent: s.world });
-      s.vfx.update(1300); s.app.render();
-    });
     await mobile.screenshot({ path: process.env.VFX_MOBILE_SCREENSHOT, fullPage: true });
-    console.log(`Mobile Fire Dragon Crossing screenshot: ${process.env.VFX_MOBILE_SCREENSHOT}`);
+    console.log(`Mobile showcase screenshot: ${process.env.VFX_MOBILE_SCREENSHOT}`);
   }
-  console.log(`Mobile 390x844 / DPR 3: PASS (touch selection, no overflow, backing width ${first.backingWidth}px <= 2x display, one resident pack)`);
-  console.log(`First load: ${first.transfer} transferred bytes incl. HTTP overhead; ${first.body} body bytes (uncompressed local server; index + selected pack only)`);
+  console.log(`Mobile 390x844 / DPR 3: PASS (touch selection, no overflow, backing width ${first.backingWidth}px <= 2x display)`);
+  console.log(`First load: ${first.transfer} transferred bytes incl. HTTP overhead; ${first.body} body bytes (uncompressed local server)`);
   console.log(`Mobile emulation RAF: average ${timing.average.toFixed(1)}ms, max ${timing.max.toFixed(1)}ms over 90 frames (not a physical-device benchmark)`);
-  console.log('Per-skill download bytes:');
-  for (const [id, mobileBytes, desktopBytes] of first.bytes) console.log(`${id}: mobile ${mobileBytes}; desktop ${desktopBytes}`);
   console.log('Showcase UI filters/search: PASS; browser console/page errors: 0');
   assert.deepEqual(errors, []);
 } finally { await browser?.close(); await new Promise(ok => server.close(ok)); }

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Le Nhon Studio <contact@lenhon.dev> — MIT
-// Storefront metadata only. Playback manifests remain in packs/free/index.json.
+// Storefront metadata only. Active production packs live in instanced-catalog.json, next-gen-catalog.json, and staged-catalog.json.
 import importedCatalog from './catalog-data.json';
 
 export interface PackMetadata {
@@ -44,7 +44,6 @@ interface ProductContent {
   category: string;
   includes: string[];
   compatibility: string[];
-  legacy?: boolean;
 }
 export type CatalogProduct = ProductDefinition & ProductContent;
 export type ProductAction =
@@ -162,7 +161,6 @@ export function validateCatalogData(value: unknown): CatalogData {
   }
   const catalogCollections = data.collections as CatalogCollection[];
   const products = validateDefinitions(data.products, catalogCollections);
-  if (!products.length) throw new Error('Catalog: products must be a nonempty list');
   return { version: 1, collections: catalogCollections, products };
 }
 
@@ -224,11 +222,11 @@ export function splitSeal(full: string): { name: string; seal: string } {
 }
 
 export function filterProducts(products: CatalogProduct[], options: {
-  tier?: 'all' | 'free' | 'premium'; query?: string; element?: string; collectionId?: string; includeLegacy?: boolean;
+  tier?: 'all' | 'free' | 'premium'; query?: string; element?: string; collectionId?: string;
 } = {}): CatalogProduct[] {
   const normalize = (text: string) => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
   const query = normalize(options.query?.trim() ?? '');
-  return products.filter(p => (options.includeLegacy !== false || !p.legacy) &&
+  return products.filter(p =>
     (!options.tier || options.tier === 'all' || p.tier === options.tier) &&
     (!options.element || options.element === 'all' || p.element === options.element) &&
     (!options.collectionId || options.collectionId === 'all' || p.collectionId === options.collectionId) &&

@@ -22,23 +22,16 @@ jobs:
       - run: npm run check:prerender
       - run: npm run check:v23
       - run: npm run check:instanced
+      - run: npm run check:lifecycle
       - run: npm run check:climax
       - run: npm run check:van-kiem
+      - run: npm run check:xich-viem
       - run: npm run check:stick
       - run: npm run check:hub
       - run: npm run check:fetch
       - run: npm run typecheck
-      - name: Restore hosted Free packs for the smoke tests
-        uses: actions/cache@v4
-        with:
-          path: showcase/public/packs/free
-          key: free-packs-${{ hashFiles('showcase/public/packs/free/index.json') }}
-      # Test the release this commit points to, not the one the live site serves (they differ on a pointer PR).
-      - run: node skills/lenhon-vfx/scripts/fetch-packs.mjs --all --out showcase/public/packs/free --source "$(node -p "const p=require('./showcase/public/packs-release.json');p.base.replace(/\/+$/,'')+'/'+p.release+'/'")"
-      - name: Build the showcase against the local restored packs
+      - name: Build the showcase
         run: npm run build
-        env:
-          VITE_PACKS_URL: packs/free
       - run: npx playwright install --with-deps chromium
       - name: Runtime and storefront browser checks
         run: |

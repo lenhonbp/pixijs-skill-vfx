@@ -22,7 +22,7 @@ export function mountSheet(library: HTMLElement, host: HTMLElement): Sheet | und
   close.type = 'button'; close.className = 'sheet-close'; close.textContent = 'Close';
   const grip = document.createElement('span'); grip.className = 'sheet-grip'; grip.setAttribute('aria-hidden', 'true');
   const body = document.createElement('div'); body.className = 'sheet-body';
-  // The two copy buttons leave the download row (which keeps only the kit button, compact and near the top) for a row at the head of the sheet.
+  // Move the copy buttons into the head of the phone bottom sheet.
   const copyRow = document.createElement('div'); copyRow.className = 'sheet-copy';
   const copies = ['copy-url', 'copy'].map(id => ({ node: document.getElementById(id)!, slot: document.createComment(`sheet:#${id}`) })).filter(entry => entry.node);
   body.append(copyRow);
