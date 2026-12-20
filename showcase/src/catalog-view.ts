@@ -48,17 +48,10 @@ const featuredRank = (id: string) => {
   return index === -1 ? FEATURED_PRODUCT_IDS.length : index;
 };
 
-export interface LegacyArchiveOptions {
-  count: number;
-  initialOpen?: boolean;
-  load: () => Promise<CatalogProduct[]>;
-}
-
 /** Product presentation is independent of the pack loader and PixiJS world. */
-export function createCatalogView(products: CatalogProduct[], theme: Theme, select: (product: CatalogProduct) => void, legacyArchive?: LegacyArchiveOptions) {
-  let allProducts = [...products];
+export function createCatalogView(products: CatalogProduct[], theme: Theme, select: (product: CatalogProduct) => void) {
+  const allProducts = [...products];
   let active = allProducts[0], access: 'all' | 'free' | 'premium' = 'all', element = 'all';
-  let showLegacy = Boolean(legacyArchive?.initialOpen);
   const hasPremium = allProducts.some(product => product.tier === 'premium');
   const collections = [...new Map(allProducts.map(product => [product.collectionId, product.collection])).values()];
   const collectionSelect = el<HTMLSelectElement>('collection-filter');
@@ -76,10 +69,9 @@ export function createCatalogView(products: CatalogProduct[], theme: Theme, sele
     return button;
   }));
 
-  const pool = () => showLegacy ? allProducts : allProducts.filter(p => !p.legacy);
   let filterKeys = '';
   function renderFilters() {
-    const present = new Set(pool().map(p => p.element));
+    const present = new Set(allProducts.map(p => p.element));
     if (element !== 'all' && !present.has(element)) element = 'all';
     const entries = Object.entries(theme.labels).filter(([key]) => key === 'all' || present.has(key));
     const signature = entries.map(([key]) => key).join(',');
@@ -95,37 +87,6 @@ export function createCatalogView(products: CatalogProduct[], theme: Theme, sele
       b.classList.toggle('active', activeElement);
       b.setAttribute('aria-pressed', String(activeElement));
     });
-  }
-
-  const legacyToggle = document.getElementById('legacy-toggle') as HTMLButtonElement | null;
-  function syncLegacyToggle() {
-    if (!legacyToggle || !legacyArchive || legacyArchive.count <= 0) return;
-    legacyToggle.hidden = false;
-    legacyToggle.textContent = showLegacy ? `Hide legacy archive (${legacyArchive.count})` : `Legacy archive (${legacyArchive.count})`;
-    legacyToggle.setAttribute('aria-pressed', String(showLegacy));
-  }
-  function addLegacyProducts(legacy: CatalogProduct[], reveal = false) {
-    const existing = new Set(allProducts.map(p => p.id));
-    for (const item of legacy) if (!existing.has(item.id)) allProducts.push(item);
-    if (reveal) showLegacy = true;
-    renderList(active);
-  }
-  if (legacyToggle && legacyArchive && legacyArchive.count > 0) {
-    legacyToggle.onclick = async () => {
-      if (!showLegacy) {
-        if (!allProducts.some(p => p.legacy)) {
-          legacyToggle.disabled = true;
-          legacyToggle.textContent = 'Loading legacy archive…';
-          try { addLegacyProducts(await legacyArchive.load(), true); }
-          catch (error) { console.warn(error); syncLegacyToggle(); }
-          finally { legacyToggle.disabled = false; }
-          return;
-        }
-        showLegacy = true; renderList(active);
-      } else {
-        showLegacy = false; renderList(active);
-      }
-    };
   }
 
   function productButton(product: CatalogProduct) {
@@ -175,9 +136,7 @@ export function createCatalogView(products: CatalogProduct[], theme: Theme, sele
     el('catalog-access').querySelectorAll<HTMLButtonElement>('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.access === access)));
     el('filters').hidden = access === 'premium';
     renderFilters();
-    syncLegacyToggle();
-    const activePool = pool();
-    const visible = filterProducts(allProducts, { tier: access, query: el<HTMLInputElement>('search').value, element, collectionId: collectionSelect.value, includeLegacy: showLegacy });
+    const visible = filterProducts(allProducts, { tier: access, query: el<HTMLInputElement>('search').value, element, collectionId: collectionSelect.value });
     const free = visible.filter(p => p.tier === 'free'), premium = visible.filter(p => p.tier === 'premium');
     const nodes: HTMLElement[] = Object.keys(theme.native).flatMap(key => {
       const group = free.filter(p => p.element === key).sort((a, b) => featuredRank(a.id) - featuredRank(b.id));
@@ -198,7 +157,7 @@ export function createCatalogView(products: CatalogProduct[], theme: Theme, sele
       el('list').append(empty);
     }
     el('catalog-count').textContent = hasPremium ? `${free.length} FREE · ${premium.length} PREMIUM`
-      : visible.length === activePool.length ? `${visible.length} effects · All free` : `${visible.length} of ${activePool.length} effects`;
+      : visible.length === allProducts.length ? `${visible.length} effects · All free` : `${visible.length} of ${allProducts.length} effects`;
   }
 
   function renderProduct(product: CatalogProduct) {
@@ -259,5 +218,5 @@ export function createCatalogView(products: CatalogProduct[], theme: Theme, sele
     card.append(mark, text('p', 'PREMIUM COLLECTION', 'eyebrow'), text('h3', product.name.en), text('p', product.description), actions); return card;
   }));
   renderList(active);
-  return { updateSelection, renderProduct, addLegacyProducts };
+  return { updateSelection, renderProduct };
 }

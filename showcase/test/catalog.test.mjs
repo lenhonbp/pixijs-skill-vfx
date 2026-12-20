@@ -15,8 +15,12 @@ async function loadCatalog(data) {
 }
 const { collections, productDefinitions, resolveCatalog, getProductAction, filterProducts, validateCatalogData, splitSeal } = await loadCatalog();
 const catalogData = JSON.parse(readFileSync('showcase/src/catalog-data.json', 'utf8'));
-const packs = JSON.parse(readFileSync('showcase/public/packs/free/index.json', 'utf8'));
-const fresh = () => structuredClone(productDefinitions);
+const instancedCatalog = JSON.parse(readFileSync('showcase/src/instanced-catalog.json', 'utf8'));
+const nextGenCatalog = JSON.parse(readFileSync('showcase/src/next-gen-catalog.json', 'utf8'));
+const stagedCatalog = JSON.parse(readFileSync('showcase/src/staged-catalog.json', 'utf8'));
+const activePacks = [...instancedCatalog.packs, ...nextGenCatalog.packs, ...stagedCatalog.packs];
+const activeDefinitions = [...instancedCatalog.products, ...nextGenCatalog.products, ...stagedCatalog.products];
+const fresh = () => structuredClone(activeDefinitions);
 const fixtureCollection = {
   id: 'fixture-premium', name: 'Synthetic premium collection', description: 'Test-only collection metadata.',
   accent: '#d6b477', symbol: '✧',
@@ -31,18 +35,18 @@ const premiumDefinition = () => ({
 function mutatePremium(change) {
   const premium = premiumDefinition();
   change(premium);
-  const definitions = [...fresh(), premium];
-  return definitions;
+  return [...fresh(), premium];
 }
-const resolveFixture = definitions => resolveCatalog(packs, definitions, fixtureCollections);
+const resolveFixture = definitions => resolveCatalog(activePacks, definitions, fixtureCollections);
 
-test('catalog references all 28 delivered free packs without duplicating their names', () => {
-  const products = resolveCatalog(packs);
+test('active production catalog references all 10 modern & Next-Gen free skills with zero legacy entries', () => {
+  assert.equal(productDefinitions.length, 0);
+  const products = resolveCatalog(activePacks, activeDefinitions);
   const free = products.filter(p => p.tier === 'free');
-  assert.equal(free.length, 28);
-  assert.deepEqual(free.map(p => p.packId), packs.map(p => p.id));
+  assert.equal(free.length, 10);
+  assert.deepEqual(free.map(p => p.packId), activePacks.map(p => p.id));
   for (const product of free) {
-    assert.deepEqual(product.name, packs.find(p => p.id === product.packId).name);
+    assert.deepEqual(product.name, activePacks.find(p => p.id === product.packId).name);
     assert.equal(getProductAction(product).kind, 'download');
     assert.equal(product.collectionId, 'free-collection');
     assert.ok(product.description);
@@ -54,48 +58,47 @@ test('catalog references all 28 delivered free packs without duplicating their n
 test('imported catalog data validates version, collection identity and supported fields', () => {
   const valid = validateCatalogData(catalogData);
   assert.equal(valid.version, 1);
-  assert.equal(valid.products.length, 28);
+  assert.equal(valid.products.length, 0);
   assert.throws(() => validateCatalogData({ ...catalogData, version: 2 }), /unsupported data version/);
   assert.throws(() => validateCatalogData({ ...catalogData, version: '1' }), /unsupported data version/);
   assert.throws(() => validateCatalogData({ ...catalogData, sourcePath: '/private/recipes' }), /unsupported fields/);
   assert.throws(() => validateCatalogData({ ...catalogData, collections: [] }), /nonempty list/);
-  assert.throws(() => validateCatalogData({ ...catalogData, products: [] }), /nonempty list/);
   assert.throws(() => validateCatalogData({ ...catalogData, collections: [...catalogData.collections, catalogData.collections[0]] }), /duplicate collection/);
   const invalid = structuredClone(catalogData);
   invalid.collections[0].accent = 'url(https://media.test/theme)';
   assert.throws(() => validateCatalogData(invalid), /hex color/);
 });
 
-test('imported Free metadata contains descriptions and rejects duplicate or playback fields', () => {
-  const invalid = structuredClone(catalogData);
+test('Free metadata requires descriptions and rejects duplicate or playback fields', () => {
+  const invalid = { ...structuredClone(catalogData), products: fresh() };
   delete invalid.products[0].description;
   assert.throws(() => validateCatalogData(invalid), /description must be nonempty/);
-  assert.throws(() => validateCatalogData({ ...catalogData, products: [...catalogData.products, catalogData.products[0]] }), /duplicate product/);
-  invalid.products[0] = { ...catalogData.products[0], name: { en: 'Wrong name', vi: 'Wrong name' } };
+  assert.throws(() => validateCatalogData({ ...catalogData, products: [...fresh(), fresh()[0]] }), /duplicate product/);
+  invalid.products[0] = { ...fresh()[0], name: { en: 'Wrong name', vi: 'Wrong name' } };
   assert.throws(() => validateCatalogData(invalid), /unsupported fields in free definition/);
   const badStatus = { ...structuredClone(catalogData), collections: fixtureCollections,
     products: mutatePremium(p => { p.status = ['available']; }) };
   assert.throws(() => validateCatalogData(badStatus), /tier or status/);
 });
 
-test('a data-only export update reaches the default catalog without editing TypeScript', async () => {
-  const updated = structuredClone(catalogData);
-  const effect = updated.products.find(p => p.id === 'hoa-fireball');
+test('a data-only export update reaches the catalog without editing TypeScript', async () => {
+  const updated = { ...structuredClone(catalogData), products: fresh() };
+  const effect = updated.products.find(p => p.id === 'cu-kiem');
   effect.description = 'Updated release description supplied through the data fixture.';
   updated.collections[0].name = 'Updated collection in data fixture';
   const imported = await loadCatalog(updated);
-  const product = imported.resolveCatalog(packs).find(p => p.id === 'hoa-fireball');
+  const product = imported.resolveCatalog(activePacks).find(p => p.id === 'cu-kiem');
   assert.equal(product.description, effect.description);
   assert.equal(product.collection.name, updated.collections[0].name);
-  assert.deepEqual(product.name, packs.find(p => p.id === 'hoa-fireball').name);
-  assert.equal(product.element, packs.find(p => p.id === 'hoa-fireball').element);
+  assert.deepEqual(product.name, activePacks.find(p => p.id === 'cu-kiem').name);
+  assert.equal(product.element, activePacks.find(p => p.id === 'cu-kiem').element);
   assert.equal(imported.getProductAction(product).kind, 'download');
-  assert.equal(imported.resolveCatalog(packs).length, 28);
+  assert.equal(imported.resolveCatalog(activePacks).length, 10);
 });
 
-test('the published catalog contains only the 28 Free effects and their used collection', () => {
-  const products = resolveCatalog(packs);
-  assert.equal(products.length, 28);
+test('the published catalog contains only the 10 Free effects and their used collection', () => {
+  const products = resolveCatalog(activePacks, activeDefinitions);
+  assert.equal(products.length, 10);
   assert.deepEqual([...new Set(products.map(product => product.tier))], ['free']);
   assert.deepEqual(collections.map(collection => collection.id), ['free-collection']);
   for (const product of products) {
@@ -107,13 +110,13 @@ test('the published catalog contains only the 28 Free effects and their used col
 });
 
 test('missing, duplicate and unlisted packs fail before rendering a broken catalog', () => {
-  assert.throws(() => resolveCatalog(packs.slice(1)), /missing free pack/);
-  assert.throws(() => resolveCatalog([...packs, packs[0]]), /duplicate pack/);
-  assert.throws(() => resolveCatalog(packs, productDefinitions.slice(1)), /has no product entry/);
-  assert.throws(() => resolveCatalog(packs, [...fresh(), fresh()[0]]), /duplicate product/);
+  assert.throws(() => resolveCatalog(activePacks.slice(1), activeDefinitions), /missing free pack/);
+  assert.throws(() => resolveCatalog([...activePacks, activePacks[0]], activeDefinitions), /duplicate pack/);
+  assert.throws(() => resolveCatalog(activePacks, activeDefinitions.slice(1)), /has no product entry/);
+  assert.throws(() => resolveCatalog(activePacks, [...fresh(), fresh()[0]]), /duplicate product/);
   const definitions = fresh();
   definitions[1].packId = definitions[0].packId;
-  assert.throws(() => resolveCatalog(packs, definitions), /duplicate pack reference/);
+  assert.throws(() => resolveCatalog(activePacks, definitions), /duplicate pack reference/);
 });
 
 test('premium release requires a supported product URL and coming-soon gates prepared links', () => {
@@ -151,20 +154,20 @@ test('premium video previews accept media assets and reject full packs or execut
     'packs/premium/launch.vfxb', 'https://media.test/launch.vfxb', 'https://media.test/placeholder.mp4']) {
     assert.throws(() => resolveFixture(mutatePremium(p => { p.preview = { type: 'video', src }; })), /Catalog:/, src);
   }
-  assert.throws(() => resolveFixture(mutatePremium(p => { p.packId = 'hoa-fireball'; })), /premium definitions/);
+  assert.throws(() => resolveFixture(mutatePremium(p => { p.packId = 'cu-kiem'; })), /premium definitions/);
 });
 
 test('invalid product metadata is rejected and discovery supports tier, collection and Vietnamese names', () => {
   assert.throws(() => resolveFixture(mutatePremium(p => { p.collectionId = 'missing'; })), /unknown collection/);
   assert.throws(() => resolveFixture(mutatePremium(p => { p.status = 'unpublished'; })), /status/);
   assert.throws(() => resolveFixture(mutatePremium(p => { p.description = ''; })), /nonempty/);
-  const products = resolveCatalog(packs);
+  const products = resolveCatalog(activePacks, activeDefinitions);
   assert.equal(filterProducts(products, { tier: 'premium' }).length, 0);
-  assert.equal(filterProducts(products, { tier: 'free', element: 'hoa' }).length, 4);
-  assert.equal(filterProducts(products, { collectionId: 'free-collection' }).length, 28);
-  assert.equal(filterProducts(products, { query: 'hoa cau' })[0].id, 'hoa-fireball');
-  assert.equal(filterProducts(products, { query: 'dia liet' })[0].id, 'tho-fissure');
-  assert.deepEqual(filterProducts(products, { query: 'Golden Edge' }).map(product => product.id), ['kim-golden-edge']);
+  assert.equal(filterProducts(products, { tier: 'free', element: 'hoa' }).length, 2);
+  assert.equal(filterProducts(products, { collectionId: 'free-collection' }).length, 10);
+  assert.equal(filterProducts(products, { query: 'cu kiem' })[0].id, 'cu-kiem');
+  assert.equal(filterProducts(products, { query: 'van kiem tram ma' })[0].id, 'van-kiem-tram-ma');
+  assert.deepEqual(filterProducts(products, { query: 'Han Bang Kiem Tran' }).map(product => product.id), ['han-bang-kiem-tran']);
   assert.equal(filterProducts(products, { query: 'missing effect' }).length, 0);
   const syntheticProducts = resolveFixture(mutatePremium(p => { p.includes = ['Ánh Sáng Thử Nghiệm — Test Spark']; }));
   assert.deepEqual(filterProducts(syntheticProducts, { tier: 'premium' }).map(product => product.id), ['fixture-premium']);
@@ -177,12 +180,11 @@ test('invalid product metadata is rejected and discovery supports tier, collecti
 test('staged previews list exactly the QA assets they play, by size and SHA-256', async () => {
   const { createHash } = await import('node:crypto');
   const { readdirSync } = await import('node:fs');
-  const staged = JSON.parse(readFileSync('showcase/src/staged-catalog.json', 'utf8'));
-  assert.ok(staged.packs.length >= 1);
-  assert.deepEqual(staged.products.map(p => p.packId), staged.packs.map(p => p.id));
+  assert.ok(stagedCatalog.packs.length >= 1);
+  assert.deepEqual(stagedCatalog.products.map(p => p.packId), stagedCatalog.packs.map(p => p.id));
   // The same filter showcase/staged-fx.ts emits under fx/.
   const fxFilter = /^(atlas.*\.json|.*\.atlas\.json|heading-\d{3}\.json|.*\.skill\.v2\.json|.*\.webp|[a-z0-9-]+-[a-f0-9]{12}\.wav)$/;
-  for (const pack of staged.packs) {
+  for (const pack of stagedCatalog.packs) {
     assert.equal(pack.format, 'lenhon-vfx-staged-preview');
     const dirs = [...new Set(pack.files.map(f => f.file.split('/')[0]))];
     const served = dirs.flatMap(dir => readdirSync(`staging/${dir}`).filter(f => fxFilter.test(f)).map(f => `${dir}/${f}`));
@@ -200,35 +202,21 @@ test('staged previews list exactly the QA assets they play, by size and SHA-256'
       assert.equal(pack.files.find(f => f.file === pack.sound.file).sha256, audio.sha256);
     }
   }
-  const products = resolveCatalog([...packs, ...JSON.parse(readFileSync('showcase/src/instanced-catalog.json', 'utf8')).packs, ...staged.packs],
-    [...productDefinitions, ...JSON.parse(readFileSync('showcase/src/instanced-catalog.json', 'utf8')).products, ...staged.products]);
-  for (const pack of staged.packs) assert.equal(products.find(p => p.id === pack.id).name.en, pack.name.en);
+  const products = resolveCatalog(activePacks, activeDefinitions);
+  for (const pack of stagedCatalog.packs) assert.equal(products.find(p => p.id === pack.id).name.en, pack.name.en);
 });
 
 test('a bracketed seal is shown apart from the name, with the star, and plain names pass through', () => {
   assert.deepEqual(splitSeal('⭐ Giant Sword [A15 Hardware Telemetry Pending]'), { name: 'Giant Sword', seal: '⭐ A15 Hardware Telemetry Pending' });
   assert.deepEqual(splitSeal('⭐ Vạn Kiếm Trảm Ma [Chromium Zero-GC Verified (A15 Hardware Telemetry Pending)]'), { name: 'Vạn Kiếm Trảm Ma', seal: '⭐ Chromium Zero-GC Verified (A15 Hardware Telemetry Pending)' });
-  assert.deepEqual(splitSeal('Sword Rain [Beta]'), { name: 'Sword Rain', seal: 'Beta' });
-  for (const plain of ['Frost Nova', 'Băng Phong Tỏa', '⭐ Star Fall']) assert.deepEqual(splitSeal(plain), { name: plain, seal: '' });
+  assert.deepEqual(splitSeal('Frost Sword Formation [Beta]'), { name: 'Frost Sword Formation', seal: 'Beta' });
+  for (const plain of ['Giant Sword', 'Cự Kiếm', '⭐ Star Fall']) assert.deepEqual(splitSeal(plain), { name: plain, seal: '' });
   // Every published name splits into a non-empty name, so no card or title is ever left blank.
-  for (const file of ['instanced-catalog.json', 'next-gen-catalog.json', 'staged-catalog.json']) for (const pack of JSON.parse(readFileSync(`showcase/src/${file}`, 'utf8')).packs)
+  for (const pack of activePacks)
     for (const name of [pack.name.en, pack.name.vi]) assert.ok(splitSeal(name).name.length > 0, name);
-});
-test('filterProducts excludes legacy products when includeLegacy is false and keeps production catalogs', () => {
-  const instanced = JSON.parse(readFileSync('showcase/src/instanced-catalog.json', 'utf8'));
-  const nextGen = JSON.parse(readFileSync('showcase/src/next-gen-catalog.json', 'utf8'));
-  const staged = JSON.parse(readFileSync('showcase/src/staged-catalog.json', 'utf8'));
-  const production = resolveCatalog([...instanced.packs, ...nextGen.packs, ...staged.packs], [...instanced.products, ...nextGen.products, ...staged.products]);
-  const legacy = resolveCatalog(packs).map(p => ({ ...p, legacy: true }));
-  const combined = [...production, ...legacy];
-  assert.equal(filterProducts(combined, { includeLegacy: false }).length, production.length);
-  assert.deepEqual(filterProducts(combined, { includeLegacy: false }).map(p => p.id), production.map(p => p.id));
-  assert.equal(filterProducts(combined, { includeLegacy: true }).length, combined.length);
-  assert.equal(filterProducts(combined).length, combined.length);
 });
 
 test('the 5 Next-Gen R2 packs resolve cleanly in the showcase catalog with 8 directions and 4-phase lifecycle metadata', () => {
-  const nextGen = JSON.parse(readFileSync('showcase/src/next-gen-catalog.json', 'utf8'));
   const expectedIds = [
     'hoa-long-pha-thien',
     'loi-than-giang-the-nextgen',
@@ -236,9 +224,9 @@ test('the 5 Next-Gen R2 packs resolve cleanly in the showcase catalog with 8 dir
     'kim-chung-tran-ma',
     'phong-loi-than-kich',
   ];
-  assert.deepEqual(nextGen.packs.map(p => p.id), expectedIds);
-  assert.deepEqual(nextGen.products.map(p => p.packId), expectedIds);
-  for (const pack of nextGen.packs) {
+  assert.deepEqual(nextGenCatalog.packs.map(p => p.id), expectedIds);
+  assert.deepEqual(nextGenCatalog.products.map(p => p.packId), expectedIds);
+  for (const pack of nextGenCatalog.packs) {
     assert.equal(pack.format, 'lenhon-nextgen-direction-bundle');
     assert.match(pack.url, /^https:\/\/pub-7fe121e57ee84d0085a3e618f4424634\.r2\.dev\/skills\/next-gen\/[a-z0-9-]+\.vfxb$/);
     assert.equal(pack.audioSyncOffsetMs, 19.44);
@@ -246,6 +234,6 @@ test('the 5 Next-Gen R2 packs resolve cleanly in the showcase catalog with 8 dir
     assert.deepEqual(Object.keys(pack.directions).map(Number).sort((a, b) => a - b), [45, 90, 135, 180, 225, 270, 315]);
     assert.ok(pack.rgba8Cap <= 45000000);
   }
-  const products = resolveCatalog([...packs, ...nextGen.packs], [...productDefinitions, ...nextGen.products]);
-  assert.equal(products.length, 28 + 5);
+  const products = resolveCatalog(activePacks, activeDefinitions);
+  assert.equal(products.length, 10);
 });

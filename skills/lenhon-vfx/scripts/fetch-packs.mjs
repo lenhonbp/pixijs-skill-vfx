@@ -55,7 +55,7 @@ for (const arg of all ? collection.map(p => p.id) : ids) {
   wanted.push({ ...entry, files: variant.files, directions: undefined });
 }
 if (unknown.length) { console.error(`Unknown pack id: ${unknown.join(', ')}. Run with --list.`); process.exit(2); }
-if (missing.length) { console.error(`Pack has no direction bake: ${missing.join(', ')}. Directional ids look like hoa-fireball@90.`); process.exit(2); }
+if (missing.length) { console.error(`Pack has no direction bake: ${missing.join(', ')}. Directional ids look like <id>@90.`); process.exit(2); }
 const files = wanted.flatMap(p => [...p.files, ...Object.values(p.directions ?? {}).flatMap(d => d.files)]).filter(f => opts.tier === 'both' || f.name.endsWith('.m.vfxb') === (opts.tier === 'mobile'));
 const out = resolve(opts.out);
 await mkdir(out, { recursive: true });

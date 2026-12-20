@@ -2,17 +2,56 @@
 
 The public showcase has two related data sets:
 
-- `showcase/public/packs/free/index.json` describes playable Free assets, their directions and download sizes. The runtime uses the loaded pack manifest for playback.
-- `showcase/src/catalog-data.json` describes the products visitors can browse, their collections, release status, descriptions, contents, previews and store destinations. It is the public data boundary for approved product updates.
+- `showcase/src/instanced-catalog.json`, `showcase/src/next-gen-catalog.json`, and `showcase/src/staged-catalog.json` describe the active playable Free assets, their directions, hosted bundles or staged manifests, and download sizes.
+- `showcase/src/catalog-data.json` holds the shared storefront `collections` registry (`free-collection`) and optional future product entries. It is the public data boundary for approved product updates.
 
-The catalog references existing pack IDs. It does not replace the delivery index or change the VFX container format.
+The catalog references existing pack IDs. It does not replace the delivery manifests or change the VFX container format.
 
 ## Current products
 
-The production catalog lists exactly the existing **28 available Free effects** (the 25 originals plus the three Mộc combo packs `moc-combo-bind`, `moc-combo-spores` and `moc-combo-rupture`).
+The production catalog lists exactly **10 active Free effects** across three modern pipelines:
+- **Instanced LVFX v3 (1):** `cu-kiem` (Cự Kiếm)
+- **Next-Gen 4-Phase LVFX (5):** `hoa-long-pha-thien`, `loi-than-giang-the-nextgen`, `bang-phong-kiem-vu`, `kim-chung-tran-ma`, `phong-loi-than-kich`
+- **Staged & V23 SkillSpec v2 previews (4):** `van-kiem-tram-ma` (Vạn Kiếm Trảm Ma), `loi-than-giang-the` (Lôi Thần Giáng Thế), `han-bang-kiem-tran`, `xich-viem-doat-menh`
+
 Premium VFX will be developed later. No Premium products, named collections,
 trailers, prices or checkout links are currently advertised. The previous Kiếm
 Hiệp marketing entries and public media have been removed to reflect this scope.
+
+## Retired legacy VFX (28 items)
+
+The 28 first-generation legacy sprite-sheet `.vfxb` packs (previously listed in `showcase/public/packs/free/index.json` and `showcase/src/catalog-data.json`, and served behind the legacy archive toggle) have been permanently retired from the live showcase and repository in favor of the modern instanced, Next-Gen 4-phase, and V23 SkillSpec v2 pipelines:
+
+1. `kim-sword-rain` — Sword Rain / Vạn Kiếm Quy Tông (kim / aoe)
+2. `kim-golden-edge` — Golden Edge / Kim Quang Trảm (kim / attack)
+3. `kim-golden-bell` — Golden Bell / Kim Chung Tráo (kim / buff)
+4. `moc-vine-bind` — Vine Bind / Triền Đằng Phược (moc / control)
+5. `moc-spring-bloom` — Spring Bloom / Xuân Hồi Đại Địa (moc / buff)
+6. `moc-toxic-spores` — Toxic Spores / Độc Chướng Vụ (moc / debuff)
+7. `thuy-frost-nova` — Frost Nova / Băng Phong Tỏa (thuy / control)
+8. `thuy-glacier-path` — Glacier Path / Băng Hà Lộ (thuy / aoe)
+9. `hoa-fireball` — Fireball / Hỏa Cầu Thuật (hoa / attack)
+10. `hoa-dragon-breath` — Dragon Breath / Long Tức Liệt Diễm (hoa / channel)
+11. `hoa-heaven-fire` — Heavenfall Meteor / Thiên Hỏa Lưu Tinh (hoa / aoe)
+12. `hoa-fire-dragon-crossing` — Fire Dragon Crossing / Hỏa Long Quá Giang (hoa / aoe)
+13. `tho-fissure` — Earth Fissure / Địa Liệt Trảm (tho / control)
+14. `tho-stone-skin` — Stone Skin / Thạch Giáp Hộ Thể (tho / buff)
+15. `phong-gale-blade` — Gale Blades / Phong Nhận Trảm (phong / attack)
+16. `phong-whirlwind` — Whirlwind / Toàn Phong Trảm (phong / aoe)
+17. `phong-tornado` — Dragon Cyclone / Long Quyển Phong (phong / control)
+18. `phong-tailwind` — Tailwind / Tật Phong Bộ (phong / buff)
+19. `lightning-chain` — Chain Lightning / Lôi Đình Liên Kích (loi / attack)
+20. `loi-heaven-strike` — Heavenly Thunder / Thiên Lôi Giáng (loi / aoe)
+21. `loi-thunder-domain` — Thunder Domain / Lôi Vực (loi / control)
+22. `seal-silence` — Silencing Seal / Phong Ấn Thuật (neutral / debuff)
+23. `sunder-mark` — Sundering Mark / Phá Giáp Ấn (neutral / debuff)
+24. `war-cry` — War Cry / Chiến Hống (neutral / buff)
+25. `curse-weaken` — Curse of Frailty / Suy Nhược Chú (neutral / debuff)
+26. `moc-combo-bind` — Parasite Vine Bind / Ký Sinh Đằng Phược (moc / control)
+27. `moc-combo-spores` — Parasite Spores / Ký Sinh Độc Bào (moc / debuff)
+28. `moc-combo-rupture` — Thorn Rupture / Vạn Gai Bạo Phá (moc / attack)
+
+Shared runtime contracts (`@lenhonbp/pixijs-vfx-runtime`, `VfxPlayer`, `InstancedPack`, `FourPhasePlaybackEngine`, and reusable schemas) remain intact for external consumers.
 
 Search accepts English, Vietnamese and Vietnamese without accents. Element
 filters help visitors browse the Free collection, and each effect keeps its
@@ -38,7 +77,7 @@ The JSON document has `version: 1`, a `collections` array and a `products` array
 
 ### Free products
 
-A Free definition has `id`, `packId`, `collectionId`, `tier: 'free'`, `status: 'available'` and `description`. The initial records explicitly reference the 25 approved packs and belong to `free-collection`. Each description is stored with its product record, rather than in a separate source file.
+A Free definition has `id`, `packId`, `collectionId`, `tier: 'free'`, `status: 'available'` and `description`. Active records live in `instanced-catalog.json`, `next-gen-catalog.json`, and `staged-catalog.json`, and reference `free-collection` declared in `catalog-data.json`. Each description is stored with its product record, rather than in a separate source file.
 
 An approved delivery updates the corresponding catalog data record and delivery-index entry together. A release containing one effect must preserve every unrelated product and index entry. Every pack in the Free index must have exactly one catalog reference. Missing references, duplicate references and unknown pack IDs fail validation rather than silently listing an unintended asset. Adding an approved new pack also requires updating the collection's documented membership and existing count checks as part of that release.
 
@@ -102,7 +141,7 @@ npm run build
 npm run check:runtime
 ```
 
-The focused catalog tests verify the exact 25-Free production catalog, schema
+The focused catalog tests verify the active 10-Free production catalog, schema
 validation, duplicate and missing references, search and future release rules.
 A data-only fixture update verifies that exported descriptions and collection
 names reach the default catalog without editing TypeScript. The browser suite

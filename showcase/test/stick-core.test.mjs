@@ -81,7 +81,7 @@ test('moves, moods and cue timing are chosen from the skill', () => {
   const { moveFor, moodFor, timelineOf, facingOf } = core;
   assert.deepEqual(['attack', 'channel', 'aoe', 'buff', 'control', 'debuff'].map(c => moveFor(c, 'x')), ['thrust', 'thrust', 'slam', 'open', 'point', 'point']);
   assert.deepEqual(['attack', 'channel', 'aoe', 'buff', 'control', 'debuff'].map(c => moodFor(c, 'x')), ['fierce', 'focus', 'roar', 'joy', 'smirk', 'sneer']);
-  assert.equal(moveFor('control', 'phong-whirlwind'), 'lunge'); assert.equal(moodFor('control', 'phong-whirlwind'), 'fierce');
+  assert.equal(moveFor('dash', 'x'), 'lunge'); assert.equal(moodFor('dash', 'x'), 'fierce');
   assert.equal(moodFor('constructor', 'x'), 'smirk'); // an unknown category never reads the prototype
   const { timeline, hits } = timelineOf([{ type: 'sound', id: 'windup', t: 40 }, { type: 'hit', t: 500 }, { type: 'sound', id: 'release', t: 300 }, { type: 'hit', t: 420 }], 'attack', 'x');
   assert.deepEqual(timeline, { move: 'thrust', mood: 'fierce', windup: 40, release: 300 });

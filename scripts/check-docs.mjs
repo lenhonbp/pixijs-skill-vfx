@@ -6,9 +6,14 @@ const readme = readFileSync('README.md', 'utf8');
 if (!/MIT/i.test(readme) || !/showcase/i.test(readme) || !/runtime/i.test(readme)) throw new Error('README must describe the MIT runtime and showcase');
 const skill = readFileSync('skills/lenhon-vfx/SKILL.md', 'utf8');
 if (!/^---\nname: lenhon-vfx\ndescription: .+\n/.test(skill)) throw new Error('Agent skill needs name and description frontmatter');
-const ids = JSON.parse(readFileSync('showcase/public/packs/free/index.json', 'utf8')).map(p => p.id);
-const listed = [...skill.matchAll(/^\| `([a-z-]+)` \|/gm)].map(m => m[1]);
-if (listed.join() !== ids.join()) throw new Error('Agent skill pack table must list exactly the free collection, in index order');
+const readPacks = file => JSON.parse(readFileSync(file, 'utf8')).packs;
+const ids = [
+  ...readPacks('showcase/src/instanced-catalog.json'),
+  ...readPacks('showcase/src/next-gen-catalog.json'),
+  ...readPacks('showcase/src/staged-catalog.json'),
+].map(p => p.id);
+const listed = [...skill.matchAll(/^\| `([a-z0-9-]+)` \|/gm)].map(m => m[1]);
+if (listed.join() !== ids.join()) throw new Error('Agent skill pack table must list exactly the active free collection, in catalog order');
 const contract = readFileSync('docs/iso-map-contract.md', 'utf8');
 const runtimeSrc = readFileSync('runtime/src/index.ts', 'utf8');
 if (!/export const ISO_GROUND_SQUASH = 1 \/ Math\.sqrt\(3\);/.test(runtimeSrc)) throw new Error('ISO_GROUND_SQUASH must stay 1 / Math.sqrt(3) (docs/iso-map-contract.md)');

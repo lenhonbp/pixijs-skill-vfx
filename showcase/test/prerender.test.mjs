@@ -7,31 +7,31 @@ const home = `<!doctype html>
 <html lang="en">
 <head>
 <title>VFX Store • Game-Ready PixiJS Skill Effects</title>
-<meta name="description" content="28 free effects.">
+<meta name="description" content="10 free effects.">
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="https://vfx.lenhon.dev/">
 <meta property="og:url" content="https://vfx.lenhon.dev/">
 <meta property="og:title" content="VFX Store">
-<meta property="og:description" content="28 effects.">
-<meta property="og:image:alt" content="The Fireball effect">
+<meta property="og:description" content="10 effects.">
+<meta property="og:image:alt" content="Live 2.5D skill VFX preview">
 <meta name="twitter:title" content="VFX Store">
-<meta name="twitter:description" content="28 effects.">
+<meta name="twitter:description" content="10 effects.">
   <script type="module" crossorigin src="./assets/index-abc.js"></script>
   <link rel="stylesheet" crossorigin href="./assets/index-abc.css">
 </head>
 <body><div id="app"></div></body>
 </html>`;
-const frost = { id: 'thuy-frost-nova', name: { en: 'Frost Nova', vi: 'Băng Phong Tỏa' }, description: 'A ring of "ice" & frost.' };
+const frost = { id: 'han-bang-kiem-tran', name: { en: 'Frost Sword Formation', vi: 'Hàn Băng Kiếm Trận' }, description: 'A ring of "ice" & frost.' };
 
 test('an effect page carries that effect\'s title, canonical and share tags', () => {
   const html = effectPage(home, frost);
-  assert.match(html, /<title>Frost Nova • VFX Store<\/title>/);
-  assert.match(html, /<link rel="canonical" href="https:\/\/vfx\.lenhon\.dev\/thuy-frost-nova\/">/);
-  assert.match(html, /<meta property="og:url" content="https:\/\/vfx\.lenhon\.dev\/thuy-frost-nova\/">/);
-  assert.match(html, /<meta property="og:title" content="Frost Nova • VFX Store">/);
-  assert.match(html, /<meta name="twitter:title" content="Frost Nova • VFX Store">/);
-  assert.match(html, /<meta name="description" content="Frost Nova \(Băng Phong Tỏa\): A ring of &quot;ice&quot; &amp; frost\. Live 2\.5D preview/);
-  assert.ok(!html.includes('28 effects'), 'no home-page text is left behind');
+  assert.match(html, /<title>Frost Sword Formation • VFX Store<\/title>/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/vfx\.lenhon\.dev\/han-bang-kiem-tran\/">/);
+  assert.match(html, /<meta property="og:url" content="https:\/\/vfx\.lenhon\.dev\/han-bang-kiem-tran\/">/);
+  assert.match(html, /<meta property="og:title" content="Frost Sword Formation • VFX Store">/);
+  assert.match(html, /<meta name="twitter:title" content="Frost Sword Formation • VFX Store">/);
+  assert.match(html, /<meta name="description" content="Frost Sword Formation \(Hàn Băng Kiếm Trận\): A ring of &quot;ice&quot; &amp; frost\. Live 2\.5D preview/);
+  assert.ok(!html.includes('10 effects'), 'no home-page text is left behind');
 });
 
 test('asset links move up one directory and a noscript summary is added', () => {
@@ -40,13 +40,13 @@ test('asset links move up one directory and a noscript summary is added', () => 
   assert.match(html, /src="\.\.\/assets\/index-abc\.js"/);
   assert.match(html, /href="\.\.\/assets\/index-abc\.css"/);
   assert.ok(!/(?:href|src)="\.\//.test(html));
-  assert.match(html, /<body><noscript><h1>Frost Nova \(Băng Phong Tỏa\)<\/h1><p>A ring of &quot;ice&quot; &amp; frost\.<\/p>/);
+  assert.match(html, /<body><noscript><h1>Frost Sword Formation \(Hàn Băng Kiếm Trận\)<\/h1><p>A ring of &quot;ice&quot; &amp; frost\.<\/p>/);
 });
 
 test('an effect whose Vietnamese name equals the English one is not named twice', () => {
-  const html = effectPage(home, { ...frost, name: { en: 'Tailwind', vi: 'Tailwind' } });
-  assert.match(html, /<noscript><h1>Tailwind<\/h1>/);
-  assert.match(html, /content="Tailwind: A ring/);
+  const html = effectPage(home, { ...frost, name: { en: 'Giant Sword', vi: 'Giant Sword' } });
+  assert.match(html, /<noscript><h1>Giant Sword<\/h1>/);
+  assert.match(html, /content="Giant Sword: A ring/);
 });
 
 test('a template that lost a tag fails the build instead of shipping the home page\'s tag', () => {
@@ -55,9 +55,9 @@ test('a template that lost a tag fails the build instead of shipping the home pa
 });
 
 test('the build writes one page per effect plus sitemap, robots and 404', () => {
-  const files = new Map(prerenderFiles(home, [frost, { ...frost, id: 'hoa-fireball', name: { en: 'Fireball', vi: 'Hỏa Cầu Thuật' } }]));
-  assert.deepEqual([...files.keys()], ['thuy-frost-nova/index.html', 'hoa-fireball/index.html', 'sitemap.xml', 'robots.txt', '404.html']);
-  assert.match(files.get('sitemap.xml'), /<loc>https:\/\/vfx\.lenhon\.dev\/<\/loc>[\s\S]*<loc>https:\/\/vfx\.lenhon\.dev\/hoa-fireball\/<\/loc>/);
+  const files = new Map(prerenderFiles(home, [frost, { ...frost, id: 'cu-kiem', name: { en: 'Giant Sword', vi: 'Cự Kiếm' } }]));
+  assert.deepEqual([...files.keys()], ['han-bang-kiem-tran/index.html', 'cu-kiem/index.html', 'sitemap.xml', 'robots.txt', '404.html']);
+  assert.match(files.get('sitemap.xml'), /<loc>https:\/\/vfx\.lenhon\.dev\/<\/loc>[\s\S]*<loc>https:\/\/vfx\.lenhon\.dev\/cu-kiem\/<\/loc>/);
   assert.match(files.get('robots.txt'), /Sitemap: https:\/\/vfx\.lenhon\.dev\/sitemap\.xml/);
   assert.match(files.get('404.html'), /noindex/);
 });

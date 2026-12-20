@@ -7,18 +7,17 @@
 
 /** How the caster moves a skill: chosen from the effect's category (a dash effect lunges). */
 export type Move = 'thrust' | 'slam' | 'open' | 'point' | 'lunge' | 'dao' | 'sword-domain';
-const LUNGES = new Set(['kim-golden-edge', 'phong-whirlwind', 'phong-tailwind']);
-export function moveFor(category: string, id: string): Move {
-  if (LUNGES.has(id)) return 'lunge';
+export function moveFor(category: string, _id?: string): Move {
+  if (category === 'dash') return 'lunge';
   return category === 'attack' || category === 'channel' ? 'thrust' : category === 'aoe' ? 'slam' : category === 'buff' ? 'open' : 'point';
 }
 
 /** How the caster feels about a skill, shown on its face: fierce attack, steady channel, roaring area blast, joyful buff, smug control, sneering curse. */
 export type Mood = 'fierce' | 'focus' | 'roar' | 'joy' | 'smirk' | 'sneer';
-const MOODS_BY_CATEGORY = new Map<string, Mood>([['attack', 'fierce'], ['channel', 'focus'], ['aoe', 'roar'], ['buff', 'joy'], ['control', 'smirk'], ['debuff', 'sneer']]);
+const MOODS_BY_CATEGORY = new Map<string, Mood>([['attack', 'fierce'], ['dash', 'fierce'], ['channel', 'focus'], ['aoe', 'roar'], ['buff', 'joy'], ['control', 'smirk'], ['debuff', 'sneer']]);
 const MOOD_OF_MOVE: Record<Move, Mood> = { thrust: 'fierce', slam: 'roar', open: 'joy', point: 'smirk', lunge: 'fierce', dao: 'fierce', 'sword-domain': 'focus' };
-export function moodFor(category: string, id: string): Mood {
-  return LUNGES.has(id) ? 'fierce' : MOODS_BY_CATEGORY.get(category) ?? 'smirk';
+export function moodFor(category: string, _id?: string): Mood {
+  return MOODS_BY_CATEGORY.get(category) ?? 'smirk';
 }
 
 /** `mood` is optional: without one the face follows the move. */

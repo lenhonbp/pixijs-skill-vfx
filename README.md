@@ -6,8 +6,8 @@
 **High-performance, zero-GC skill VFX runtime for PixiJS v7 and v8 (WebGL backend),
 engineered for high-cadence mobile H5 gaming and resource-constrained environments.**
 
-**Free runtime. Instant magic.** 28 ready-to-play skills.
-A lightweight, zero-runtime-dependency atlas player with a responsive,
+**Free runtime. Instant magic.** 10 ready-to-play modern & Next-Gen skills.
+A lightweight, zero-runtime-dependency VFX runtime with a responsive,
 interactive showcase. Commercial use welcome.
 
 [Try the live collection →](https://vfx.lenhon.dev/) · [Lenhon.dev hub](https://lenhon.dev) · [Runtime docs](runtime/README.md) · [Pack format](docs/pack-format.md) · [Isometric map contract](docs/iso-map-contract.md)
@@ -16,17 +16,17 @@ interactive showcase. Commercial use welcome.
 
 ```ts
 import { VfxPlayer } from '@lenhonbp/pixijs-vfx-runtime';
-const vfx = await VfxPlayer.create(app, { packs: ['packs/free/hoa-fireball.vfxb'] });
-vfx.play('hoa-fireball', { from: caster, to: target });
+const vfx = await VfxPlayer.create(app, { packs: ['vfx/my-skill.vfxb'] });
+vfx.play('my-skill', { from: caster, to: target });
 ```
 
 ```sh
 npm install @lenhonbp/pixijs-vfx-runtime
 ```
 
-Get packs from the showcase's **Desktop pack / Mobile pack** buttons, from
-hosted release (see [docs/pack-hosting.md](docs/pack-hosting.md)), or with the
-agent skill's fetch script below, and serve them from your app's public directory.
+Get packs from the showcase's **Download kit (.zip)** / **Desktop pack** buttons
+or from hosted releases (see [docs/pack-hosting.md](docs/pack-hosting.md)), and
+serve them from your app's public directory.
 
 ## Use it from an AI coding agent
 
@@ -39,14 +39,8 @@ writes the integration. It plays baked effects only; it does not author new ones
 npx skills add lenhonbp/pixijs-skill-vfx   # or copy skills/lenhon-vfx into your agent's skills folder
 ```
 
-Then ask your agent, for example: *"add Lenhon's fireball and chain lightning to
-my PixiJS game, played from the hero to the enemy"*. The bundled script also works
-on its own:
-
-```sh
-node skills/lenhon-vfx/scripts/fetch-packs.mjs --list
-node skills/lenhon-vfx/scripts/fetch-packs.mjs hoa-fireball --out public/vfx
-```
+Then ask your agent, for example: *"add Lenhon's Giant Sword VFX to my PixiJS
+game, played from the hero to the enemy"*.
 
 ## Built for your game
 
@@ -62,8 +56,12 @@ node skills/lenhon-vfx/scripts/fetch-packs.mjs hoa-fireball --out public/vfx
   `GroundDissolveFilter`) need Pixi 8 on WebGL; elsewhere ramps fall back to tinted
   sprites, the dissolve to the baked fade, and `FlowTrail.supported(app)` reports
   false. WebGPU is on the roadmap (experimental, not covered by tests yet).
-- **28 free skills** — fire, ice, lightning, wind, metal, wood, earth and
-  utility, each with a desktop and a mobile pack.
+- **10 active free skills** — Instanced LVFX v3 (`cu-kiem`), 5 Next-Gen 4-phase
+  skills (`hoa-long-pha-thien`, `loi-than-giang-the-nextgen`, `bang-phong-kiem-vu`,
+  `kim-chung-tran-ma`, `phong-loi-than-kich`), and 4 staged / V23 SkillSpec v2
+  previews (`van-kiem-tram-ma`, `loi-than-giang-the`, `han-bang-kiem-tran`,
+  `xich-viem-doat-menh`). The 28 first-generation legacy packs have been retired
+  (see [docs/storefront-catalog.md](docs/storefront-catalog.md#retired-legacy-vfx-28-items)).
 - **Actor tracks** — `handle.pose('caster')` / `handle.pose('target')` provide
   interpolated movement, lift, visibility and facing. Dashes and flight move
   the showcase's stick-figure caster, with grounded shadows and hit reactions.
@@ -109,34 +107,17 @@ download the complete effect kit or copy its integration code. On phones the
 effects sit in a three-row rail that scrolls sideways right under the stage, so
 browsing and playback share one screen, and the technical details open in a sheet.
 
-## Collection size and loading
+## Collection loading
 
-The 28 skills include **256 desktop/mobile containers across their baked
-directions**: 296,395,974 bytes desktop + 104,670,426 bytes mobile = **401,066,400
-bytes**. The binaries live outside git on the pack host (see
-[docs/pack-hosting.md](docs/pack-hosting.md)); `showcase/public/packs/free/` keeps
-only the index. You only need the packs selected for your game; the showcase
-loads the selected skill and direction on demand. Each manifest specifies its
-playback frame rate. To work on the showcase or run `check:runtime` locally,
-fetch the packs once:
-
-```sh
-node skills/lenhon-vfx/scripts/fetch-packs.mjs --all --out showcase/public/packs/free
-```
-
-This also saves the live release's `index.json` into that folder (overwriting the committed copy in your working
-tree), so the packs and the index always match even when a newer release has been published.
-
-Measured before this presentation refresh, on 2026-11-22, the default Fireball
-cold first load was **2,195,377 bytes
-desktop / 1,444,150 bytes mobile**, including the application, character artwork
-and HTTP overhead on a local uncompressed server. See
-[download sizes and measurement conditions](docs/pack-format.md#current-free-collection-and-download-sizes)
-for the full breakdown.
+Active instanced and Next-Gen bundles load directly from their immutable CDN
+URLs declared in `showcase/src/instanced-catalog.json` and
+`showcase/src/next-gen-catalog.json`; staged previews load same-origin assets
+from `fx/`. You only need the packs selected for your game; the showcase loads
+the selected skill and direction on demand.
 
 ## Current collection and future releases
 
-**All 28 effects in the current collection are Free.** The current priority is a
+**All 10 effects in the current collection are Free.** The current priority is a
 polished, useful showcase for those effects. Premium VFX will be developed later;
 there are no Premium product listings, trailers, prices or checkout links in the
 production catalog.
