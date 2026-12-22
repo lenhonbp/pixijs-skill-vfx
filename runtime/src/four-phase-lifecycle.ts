@@ -1,4 +1,5 @@
-// Copyright (c) 2026 lenhonbp <lenhonbp@gmail.com>. All rights reserved. Proprietary.
+// Copyright (c) 2026 Le Nhon Studio <contact@lenhon.dev> — https://github.com/lenhonbp/pixijs-skill-vfx
+// SPDX-License-Identifier: MIT
 // Generalized, schema-driven four-phase animation/timing lifecycle engine for any SkillSpec v2 skill.
 // Phases (strictly ordered cast <= approach < impact <= aftermath):
 //   1. cast/build-up     (castStart, castDurationFrames/Ms, visual triggers)
@@ -678,12 +679,6 @@ export class FourPhasePlaybackEngine {
         tickEvents |= PhaseEventBit.TARGET_FLASH_START;
         f[STATE_F64.TARGET_FLASH_REMAINING_MS] = p[PLAN_F64.TARGET_FLASH_MS];
       }
-
-      if (pi[PLAN_I32.SHAKE_ENABLED] !== 0) {
-        emitted |= PhaseEventBit.CAMERA_SHAKE_TRIGGER;
-        tickEvents |= PhaseEventBit.CAMERA_SHAKE_TRIGGER;
-        f[STATE_F64.SHAKE_REMAINING_MS] = p[PLAN_F64.SHAKE_DURATION_MS];
-      }
     }
 
     // 3f. Target flash countdown & end
@@ -696,7 +691,18 @@ export class FourPhasePlaybackEngine {
       }
     }
 
-    // 3g. Camera shake countdown (decays on VFX time after impact)
+    // 3g. Camera shake: starts once the impact hit-stop has ended (VFX time moves past impact again), never during the hold,
+    // then counts down on VFX time.
+    if (
+      pi[PLAN_I32.SHAKE_ENABLED] !== 0 &&
+      (emitted & PhaseEventBit.CAMERA_SHAKE_TRIGGER) === 0 &&
+      (emitted & PhaseEventBit.IMPACT_START) !== 0 &&
+      (f[STATE_F64.VFX_MS] > p[PLAN_F64.IMPACT_MS] || !(p[PLAN_F64.HIT_STOP_MS] > 0))
+    ) {
+      emitted |= PhaseEventBit.CAMERA_SHAKE_TRIGGER;
+      tickEvents |= PhaseEventBit.CAMERA_SHAKE_TRIGGER;
+      f[STATE_F64.SHAKE_REMAINING_MS] = p[PLAN_F64.SHAKE_DURATION_MS];
+    }
     if ((emitted & PhaseEventBit.CAMERA_SHAKE_TRIGGER) !== 0 && f[STATE_F64.SHAKE_REMAINING_MS] > 0) {
       f[STATE_F64.SHAKE_REMAINING_MS] = p[PLAN_F64.IMPACT_MS] + p[PLAN_F64.SHAKE_DURATION_MS] - f[STATE_F64.VFX_MS];
       if (!(f[STATE_F64.SHAKE_REMAINING_MS] > 0)) f[STATE_F64.SHAKE_REMAINING_MS] = 0;

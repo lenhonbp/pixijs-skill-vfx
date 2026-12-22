@@ -161,6 +161,7 @@ from the baked frames. A tier's layers exist in `layers`, belong to one tier, an
 Normal-blend pixels are stored on transparent; additive light is stored on black
 and plays with additive blending. Frames exclude unit sprites, damage/healing numbers and UI.
 Hit-stop and shake are metadata, not baked frozen frames or camera movement.
+A player with hit-stop on starts a shake when the freeze ends, so `ms` never has to allow for it.
 The free collection uses per-skill desktop/mobile scales and quality settings,
 with selective 60 FPS for fast casts and 30 FPS elsewhere. Desktop normal scales
 reach 1.5 and additive scales 1.25; mobile scales reach 0.75 for both roles.

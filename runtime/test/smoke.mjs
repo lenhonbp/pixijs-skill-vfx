@@ -1011,7 +1011,9 @@ try {
     const feedback = await VfxPlayer.create(app, { packs: ['/feedback.vfxb'], hitstop: true, shake: { target: camera } });
     let hits = 0; feedback.on('cue', cue => { if (cue.type === 'hit') hits++; });
     const f = feedback.play('hoa-fireball', { from }); feedback.update(50);
-    if (hits || camera.x === 100) throw Error('Hit-stop/shake did not activate');
+    if (hits || camera.x !== 100 || camera.y !== 50) throw Error('Hit-stop did not hold, or the camera shook during it');
+    feedback.update(60);
+    if (hits || camera.x === 100) throw Error('Shake did not start after the hit-stop');
     feedback.shakeEnabled = false; feedback.hitstopEnabled = false; feedback.update(50);
     if (hits !== 1 || camera.x !== 100 || camera.y !== 50) throw Error('Feedback toggles failed');
     feedback.update(150); await f.finished; feedback.destroy();

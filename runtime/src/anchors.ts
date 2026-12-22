@@ -32,12 +32,27 @@ export interface SkeletonPose {
   height: number;
   /** +1 when the rig faces right (default), -1 when it faces left. */
   facing?: number;
+  /**
+   * How far the head is nodded from its rest pose, in radians, positive towards the way the rig faces (a head thrown back is
+   * negative): the head bone's world rotation minus its rest rotation. Turns the mouth offset with the head. Default 0.
+   */
+  headTilt?: number;
   /** Extra bone names per anchor, tried first. */
   aliases?: Partial<Record<AnchorName, readonly string[]>>;
 }
-/** Normalized anchors (facing +x) from a posed 2D skeleton, for `PlayOptions.anchors`. Anchors without a bone are left out. */
+/** The mouth of a unit whose head bone is at `head`: the ANCHOR_MAP offset from head to mouth, nodded by `tilt` radians. */
+function mouthFromHead(head: NormalizedAnchor, tilt: number): NormalizedAnchor {
+  const forward = ANCHOR_MAP.mouth.x - ANCHOR_MAP.head.x, up = ANCHOR_MAP.mouth.y - ANCHOR_MAP.head.y, c = Math.cos(tilt), s = Math.sin(tilt);
+  return { x: Math.round((head.x + forward * c + up * s) * 1000) / 1000 + 0, y: Math.round((head.y - forward * s + up * c) * 1000) / 1000 + 0 };
+}
+/**
+ * Normalized anchors (facing +x) from a posed 2D skeleton, for `PlayOptions.anchors`. Anchors without a bone are left out, except
+ * that a rig with a head bone but no mouth or jaw bone (Mixamo) gets its mouth from the head bone plus the offset between the two
+ * in ANCHOR_MAP, turned by `headTilt`.
+ */
 export function anchorsFromSkeleton(pose: SkeletonPose): Partial<Record<AnchorName, NormalizedAnchor>> {
   if (!(pose.height > 0) || !Number.isFinite(pose.feet?.x) || !Number.isFinite(pose.feet?.y)) throw new RangeError('Skeleton pose needs feet and a positive height');
+  if (pose.headTilt !== undefined && !Number.isFinite(pose.headTilt)) throw new RangeError('headTilt must be finite radians');
   const facing = (pose.facing ?? 1) < 0 ? -1 : 1, lower = new Map<string, { x: number; y: number }>();
   for (const name of Object.keys(pose.bones)) lower.set(name.toLowerCase(), pose.bones[name]);
   const out: Partial<Record<AnchorName, NormalizedAnchor>> = {};
@@ -50,5 +65,6 @@ export function anchorsFromSkeleton(pose: SkeletonPose): Partial<Record<AnchorNa
       break;
     }
   }
+  if (!out.mouth && out.head) out.mouth = mouthFromHead(out.head, pose.headTilt ?? 0);
   return out;
 }

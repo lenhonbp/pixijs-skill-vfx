@@ -221,6 +221,7 @@ vfx.hitstopEnabled = false;
 Both built-ins are opt-in (`shake` and `hitstop` respectively). Shake applies a
 temporary offset to the supplied container, preserving your own camera movement.
 Hit-stop pauses only this player's affected playback, not your game simulation.
+A shake on the same hit waits for the hit-stop to end: the camera is still while frozen, then the shake runs its full length.
 Toggle either at runtime; the underlying cue still fires for game-owned feedback.
 Do not drive gameplay damage from the pre-baked cues without your own authority checks.
 The showcase maps sound hints to small synthesized WebAudio tones.
@@ -493,7 +494,10 @@ Characters that are not the default humanoid pass their own normalized table
 the caster's points by the difference to the table the pack was baked with.
 `anchorsFromSkeleton({ bones, feet, height, facing })` builds that table from a
 posed 2D rig (Spine, DragonBones, Mixamo or Blender bone names, or your own
-`aliases`). Older runtimes ignore the block.
+`aliases`). Older runtimes ignore the block. A rig with a head bone but no mouth or jaw
+bone (Mixamo) gets its mouth from the head bone plus the default table's offset (0.1 of the
+height forward, 0.05 down), which suits humanoid proportions; pass `headTilt` in radians,
+positive when the head nods forward, to turn the offset with the head.
 
 ```ts
 const handle = player.play('hoa-fireball', { from: home, to: target, anchors: anchorsFromSkeleton(rigPose) });
