@@ -1074,7 +1074,7 @@ export class VfxPlayer {
   update(dtMs: number) {
     if (this.dead) return;
     if (!Number.isFinite(dtMs) || dtMs < 0) throw Error('Invalid delta');
-    this.updateShake(dtMs); this.updateFlashes(dtMs);
+    this.updateFlashes(dtMs);
     let step = dtMs;
     if (!this.hitstopEnabled) this.cueFreeze = 0;
     const hold = Math.max(this.cueFreeze, this.freezeLeft);
@@ -1082,6 +1082,7 @@ export class VfxPlayer {
       const paused = Math.min(step, hold);
       this.cueFreeze = Math.max(0, this.cueFreeze - paused); this.freezeLeft = Math.max(0, this.freezeLeft - paused); step -= paused;
     }
+    this.updateShake(dtMs, step);
     this.updating = true;
     for (let i = 0; i < this.listCount; i++) {
       const a = this.list[i];
@@ -1121,15 +1122,21 @@ export class VfxPlayer {
     }
     this.spentCount = 0;
   }
-  private updateShake(dt: number) {
+  /**
+   * `dt` is this frame's real time and `live` the part of it that is not frozen. Shake waits for a hit-stop to end: it neither ages
+   * nor moves the camera while frozen, whichever of the two cues came first, so the held frame reads cleanly and the whole shake
+   * follows it. (A freeze ending exactly on a frame can leave float dust in `live`; that frame is still a held one.) The contact kick
+   * (`impulse`) belongs to the contact itself and runs on real time.
+   */
+  private updateShake(dt: number, live: number) {
     const target = this.options.shake?.target, s = this.shake, im = this.impulse;
     if (!target) return;
     // Nothing shaking and nothing to undo: leave the camera alone (writing its position would mark it dirty every frame).
-    if (s.x === 0 && s.y === 0 && im.x === 0 && im.y === 0 && s.age >= s.duration && im.age >= im.duration) { s.age += dt; im.age += dt; return; }
+    if (s.x === 0 && s.y === 0 && im.x === 0 && im.y === 0 && s.age >= s.duration && im.age >= im.duration) { s.age += live; im.age += dt; return; }
     // The camera is written once per axis (each write of a fractional value to Pixi's setter boxes a number).
     const ox = s.x + im.x, oy = s.y + im.y; s.x = s.y = im.x = im.y = 0;
-    s.age += dt; im.age += dt;
-    if (this.shakeEnabled && s.age < s.duration) {
+    s.age += live; im.age += dt;
+    if (this.shakeEnabled && s.age < s.duration && (live > 1e-6 || dt <= 0)) {
       const amp = s.amp * (1 - s.age / s.duration);
       s.x = Math.sin(s.age * 0.19) * amp; s.y = Math.cos(s.age * 0.23) * amp;
     }
@@ -1198,7 +1205,7 @@ export class VfxPlayer {
     this.dead = true; this.app.ticker.remove(this.tick);
     for (const id of [...this.families.keys()]) this.unload(id);
     while (this.flashes.length) this.endFlash(this.flashes.length - 1);
-    this.shakeEnabled = false; this.impulse.duration = 0; this.updateShake(0);
+    this.shakeEnabled = false; this.impulse.duration = 0; this.updateShake(0, 0);
     this.batchSet_?.destroy(); this.rampSet_?.destroy();
     this.sprites.drain(s => s.destroy()); this.roots.drain(r => r.destroy());
     this.flashPool.drain(f => f.filter?.destroy?.());

@@ -221,6 +221,7 @@ vfx.hitstopEnabled = false;
 Both built-ins are opt-in (`shake` and `hitstop` respectively). Shake applies a
 temporary offset to the supplied container, preserving your own camera movement.
 Hit-stop pauses only this player's affected playback, not your game simulation.
+A shake on the same hit waits for the hit-stop to end: the camera is still while frozen, then the shake runs its full length.
 Toggle either at runtime; the underlying cue still fires for game-owned feedback.
 Do not drive gameplay damage from the pre-baked cues without your own authority checks.
 The showcase maps sound hints to small synthesized WebAudio tones.
