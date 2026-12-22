@@ -1,4 +1,5 @@
-// Copyright (c) 2026 lenhonbp <lenhonbp@gmail.com>. All rights reserved. Proprietary.
+// Copyright (c) 2026 Le Nhon Studio <contact@lenhon.dev> — https://github.com/lenhonbp/pixijs-skill-vfx
+// SPDX-License-Identifier: MIT
 // Generalized, schema-driven four-phase animation/timing lifecycle engine for any SkillSpec v2 skill.
 // Phases (strictly ordered cast <= approach < impact <= aftermath):
 //   1. cast/build-up     (castStart, castDurationFrames/Ms, visual triggers)
