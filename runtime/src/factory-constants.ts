@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // GENERATED, DO NOT EDIT. These constants are defined once, upstream, and shared with the tools that bake the packs.
 // A change starts there; runtime/test/factory-constants.test.mjs fails when this file is edited or a module redefines a value.
-// body-sha256: 1bebef68a17129c8c843db743d4eb48dbda274b508dec56c3ab0b2fd1b70448a
+// body-sha256: 1a7d5813f6f6b95fc4971de421d448a6467a2bfad5e3461810cdb502fdb4a8e0
 
 /** Freezes nested tables too, so no caller can change a shared constant. */
 const freeze = <T>(value: T): T => {
@@ -35,7 +35,6 @@ export const RibbonUniform = /* @__PURE__ */ freeze({
   ALPHA: 15,
 } as const);
 export const RIBBON_UNIFORM_FLOATS = 16 as const;
-export const RIBBON_DEFAULT_PALETTE = /* @__PURE__ */ freeze({ core: 0xe6c387, main: 0x48c7a6, rim: 0x14171a } as const);
 export const ANCHOR_NAMES = /* @__PURE__ */ freeze(['feet_ground', 'chest', 'head', 'mouth', 'hand_r', 'hand_l', 'weapon_tip', 'back', 'overhead'] as const);
 export const ANCHOR_MAP = /* @__PURE__ */ freeze({
   feet_ground: { x: 0, y: 0 },

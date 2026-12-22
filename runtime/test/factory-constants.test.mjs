@@ -40,8 +40,8 @@ test('contact codes follow the order of the type list, and the ribbon slots fill
   assert.deepEqual(Object.values(shared.RibbonUniform).sort((a, b) => a - b), Array.from({ length: shared.RIBBON_UNIFORM_FLOATS }, (_, i) => i));
 });
 
-test('an uncoloured ribbon carries the shared palette in its own slots', () => {
-  const { ProceduralRibbonMeshBuffers } = rest.m2, { RibbonUniform: U, RIBBON_DEFAULT_PALETTE: P } = shared, u = new ProceduralRibbonMeshBuffers(4).uniforms;
+test('an uncoloured ribbon keeps its released colours, in the shared slots', () => {
+  const { ProceduralRibbonMeshBuffers } = rest.m2, { RibbonUniform: U } = shared, u = new ProceduralRibbonMeshBuffers(4).uniforms;
   const hex = (r) => [r, r + 1, r + 2].reduce((c, i) => (c << 8) | Math.round(u[i] * 255), 0);
-  assert.deepEqual([hex(U.CORE_R), hex(U.MAIN_R), hex(U.RIM_R), u[U.ALPHA]], [P.core, P.main, P.rim, 1]);
+  assert.deepEqual([hex(U.CORE_R), hex(U.MAIN_R), hex(U.RIM_R), u[U.ALPHA]], [0xffffff, 0xffe08a, 0x7a2410, 1]);
 });
