@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // GENERATED, DO NOT EDIT. These constants are defined once, upstream, and shared with the tools that bake the packs.
 // A change starts there; runtime/test/factory-constants.test.mjs fails when this file is edited or a module redefines a value.
-// body-sha256: 2784614fa89df25914e17cce03b1245bec010ad4b7b4da88dd5b414f8ba0fbd4
+// body-sha256: 1bebef68a17129c8c843db743d4eb48dbda274b508dec56c3ab0b2fd1b70448a
 
 /** Freezes nested tables too, so no caller can change a shared constant. */
 const freeze = <T>(value: T): T => {
@@ -63,7 +63,7 @@ export const SKELETON_ALIASES = /* @__PURE__ */ freeze({
   feet_ground: ['root', 'feet', 'ground'],
   chest: ['chest', 'spine2', 'spine_02', 'mixamorig:spine2', 'upperchest', 'torso'],
   head: ['head', 'mixamorig:head'],
-  mouth: ['mouth', 'jaw', 'mixamorig:headtop_end'],
+  mouth: ['mouth', 'jaw'],
   hand_r: ['hand_r', 'hand.r', 'r_hand', 'righthand', 'mixamorig:righthand', 'hand_right'],
   hand_l: ['hand_l', 'hand.l', 'l_hand', 'lefthand', 'mixamorig:lefthand', 'hand_left'],
   weapon_tip: ['weapon_tip', 'weapon', 'sword_tip', 'blade_tip', 'staff_tip'],
