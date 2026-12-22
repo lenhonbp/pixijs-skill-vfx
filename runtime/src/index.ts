@@ -1222,7 +1222,7 @@ export { CONTACTS_SCHEMA_VERSION, CONTACT_TYPES, CONTACT_TYPE_CODE, ContactTimel
 export type { ContactCallback, ContactPoint, ContactType, ContactsManifest, DeriveContactsInput, ZeroGcAudioVoiceScheduler } from './contacts.js';
 export { PortableEffectAdapter, PortableEffectState, PortableIntField, PortableStateField, assertPortableEffectContract, createPortableEffectAdapter } from './portable-effect.js';
 export type { PortableAudioBridge, PortableCastParams, PortableEffect, PortableEffectAdapterConfig, PortableEffectStateValue } from './portable-effect.js';
-export { NIGHTGLASS_RIBBON_FRAG_GLSL1, NIGHTGLASS_RIBBON_FRAG_GLSL3, NIGHTGLASS_RIBBON_VERT_GLSL1, NIGHTGLASS_RIBBON_VERT_GLSL3, ProceduralRibbonMeshBuffers, RIBBON_UNIFORM_FLOATS, RibbonUniform } from './procedural-ribbon.js';
+export { NIGHTGLASS_RIBBON_FRAG_GLSL1, NIGHTGLASS_RIBBON_FRAG_GLSL3, NIGHTGLASS_RIBBON_VERT_GLSL1, NIGHTGLASS_RIBBON_VERT_GLSL3, ProceduralRibbonMeshBuffers, RIBBON_DEFAULT_PALETTE, RIBBON_UNIFORM_FLOATS, RibbonUniform } from './procedural-ribbon.js';
 export {
   ActiveFlag, FOUR_PHASE_AUDIO_SYNC_OFFSET_MS, FOUR_PHASE_DEFAULT_DISSOLVE_MS, FOUR_PHASE_DEFAULT_FPS,
   FOUR_PHASE_DEFAULT_HIT_STOP_MS, FOUR_PHASE_DEFAULT_MAX_VFX_DT_MS, FOUR_PHASE_DEFAULT_SHAKE_DURATION_MS,

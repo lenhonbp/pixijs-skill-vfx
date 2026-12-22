@@ -243,6 +243,11 @@ subdirectory, exercises all free packs twice, checks cleanup and pool stability,
 loads a plain manifest and tests the runtime bundled against Pixi v7 too.
 Plain format examples are in `docs/format-examples/`, not the deployed showcase.
 
+`runtime/src/factory-constants.ts` is generated and is the only definition of the constants the runtime shares with the
+tools that bake the packs (contact types and codes, portable-effect states, ribbon uniform slots, anchors, ramps). Do not
+edit it or redefine a value elsewhere: `npm run check:contracts` fails. Always index through the exported tables, for
+example `uniforms[RibbonUniform.ALPHA]`, never with a literal number.
+
 The showcase loads only its index and initially selected pack, then lazily loads
 on selection and unloads the previous pack. Changing the aim unloads the skill's
 previous direction before loading the new one, so one direction stays resident. It does not prefetch. Canvas backing

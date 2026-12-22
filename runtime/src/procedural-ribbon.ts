@@ -2,26 +2,8 @@
 // SPDX-License-Identifier: MIT
 // Nightglass-compatible Zero-GC procedural triangle-strip mesh ribbon & custom GLSL shader pipeline.
 
-export const RIBBON_UNIFORM_FLOATS = 16 as const;
-
-export const RibbonUniform = {
-  TIME: 0,
-  PROGRESS: 1,
-  DISSOLVE: 2,
-  UV_DISTORT: 3,
-  EDGE_SOFTNESS: 4,
-  GLOW_BOOST: 5,
-  ALPHA: 6,
-  CORE_R: 7,
-  CORE_G: 8,
-  CORE_B: 9,
-  MAIN_R: 10,
-  MAIN_G: 11,
-  MAIN_B: 12,
-  RIM_R: 13,
-  RIM_G: 14,
-  RIM_B: 15,
-} as const;
+import { RIBBON_DEFAULT_PALETTE, RIBBON_UNIFORM_FLOATS, RibbonUniform } from './factory-constants.js';
+export { RIBBON_DEFAULT_PALETTE, RIBBON_UNIFORM_FLOATS, RibbonUniform };
 
 export const NIGHTGLASS_RIBBON_VERT_GLSL1 = `
 precision highp float;
@@ -228,7 +210,7 @@ export class ProceduralRibbonMeshBuffers {
     this.uniforms[RibbonUniform.EDGE_SOFTNESS] = 0.18;
     this.uniforms[RibbonUniform.GLOW_BOOST] = 1.4;
     this.uniforms[RibbonUniform.ALPHA] = 1;
-    this.setPaletteRgb(0xffffff, 0xffe08a, 0x7a2410);
+    this.setPaletteRgb(RIBBON_DEFAULT_PALETTE.core, RIBBON_DEFAULT_PALETTE.main, RIBBON_DEFAULT_PALETTE.rim);
   }
 
   setPaletteRgb(coreHex: number, mainHex: number, rimHex: number): void {

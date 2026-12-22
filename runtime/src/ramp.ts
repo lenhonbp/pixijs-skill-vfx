@@ -4,28 +4,17 @@
 // the mask as a position along a ramp, so one atlas plays as any element. All ramps live as rows of ONE 256 x 64 texture, so
 // different elements share a draw call.
 import { Texture } from 'pixi.js';
+import { RAMP_PRESETS as SHARED_RAMP_PRESETS } from './factory-constants.js';
 
 /** `[position 0-1, 0xRRGGBB]` stops, ascending. Position 0 should be black so additive glow fades to nothing. */
 export type RampStops = readonly (readonly [number, number])[];
 export interface RampPreset { id: string; stops: RampStops; aliases: readonly string[] }
 
-const fromPalette = (dark: number, main: number, core: number): RampStops => [[0, 0x000000], [0.3, dark], [0.65, main], [1, core]];
 /**
  * Ngu Hanh element ramps (black, shadow, hue, core from the element palettes) and the named looks Metal/Gold, Fire/Crimson and
  * Lightning/Cyan.
  */
-export const RAMP_PRESETS: readonly RampPreset[] = [
-  { id: 'kim', aliases: ['metal'], stops: fromPalette(0x8a6a2a, 0xffe08a, 0xffffff) },
-  { id: 'moc', aliases: ['wood', 'nature'], stops: fromPalette(0x2c6b24, 0x7ee05a, 0xf2ffd8) },
-  { id: 'thuy', aliases: ['water', 'ice'], stops: fromPalette(0x174a9a, 0x4fc3ff, 0xeaffff) },
-  { id: 'hoa', aliases: ['fire'], stops: fromPalette(0x8a1a05, 0xff7a1a, 0xfff3c4) },
-  { id: 'tho', aliases: ['earth', 'stone'], stops: fromPalette(0x5a3a1a, 0xd9a050, 0xfff0d0) },
-  { id: 'loi', aliases: ['lightning', 'storm'], stops: fromPalette(0x3a2a9a, 0xa8b4ff, 0xffffff) },
-  { id: 'phong', aliases: ['wind'], stops: fromPalette(0x2a7f78, 0x8ff0d0, 0xffffff) },
-  { id: 'gold', aliases: [], stops: [[0, 0x000000], [0.3, 0x5a3a08], [0.65, 0xffc23a], [1, 0xfff6d0]] },
-  { id: 'crimson', aliases: [], stops: [[0, 0x000000], [0.3, 0x400408], [0.65, 0xd01030], [1, 0xffd0b0]] },
-  { id: 'cyan', aliases: [], stops: [[0, 0x000000], [0.3, 0x06304a], [0.65, 0x22d4ff], [1, 0xe8ffff]] },
-];
+export const RAMP_PRESETS: readonly RampPreset[] = SHARED_RAMP_PRESETS;
 
 const SIZE = 256, ROWS = 64;
 function lerpColor(a: number, b: number, t: number): [number, number, number] {

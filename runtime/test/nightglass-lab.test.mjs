@@ -34,14 +34,15 @@ describe('Runtime contacts.json v1.0.0 & A15 audio bridge', () => {
       durationMs: 1000,
       fps: 60,
       cues: [
-        { t: 150, type: 'telegraph', id: 'cue_warn' },
+        { t: 100, type: 'telegraph', id: 'cue_warn' },
+        { t: 150, type: 'slash', id: 'cue_slash' },
         { t: 300, type: 'shake' },
         { t: 450, type: 'impact', id: 'cue_hit', ms: 150, x: 10, y: -6, radius: 64 },
       ],
     });
     assert.equal(manifest.version, CONTACTS_SCHEMA_VERSION);
     validateContactsManifest(manifest);
-    assert.equal(manifest.contacts.length, 2);
+    assert.deepEqual(manifest.contacts.map((c) => c.type), ['hit', 'impact'], 'a slash is a hit; a telegraph strikes nothing');
     assert.equal(manifest.contacts[1].hitStopMs, 150);
 
     const binder = new ContactTimelineBinder(manifest);
