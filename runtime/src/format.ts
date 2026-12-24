@@ -73,10 +73,10 @@ export interface Manifest {
   anchors?: AnchorMeta;
   /** Rim colour (`#rrggbb`) the player's ground dissolve filter burns this pack's ground layers with, instead of its own. */
   ground_dissolve?: { edge_color: string };
-  /** Bake-time ground audit (factory 2026-11+): the isometric squash, feet_ground anchoring and the worst measured decal geometry. */
+  /** Bake-time ground audit (factory 2026-11+): the squash of the floor, feet_ground anchoring and the worst measured decal geometry. */
   ground_projection?: GroundProjection;
 }
-/** See docs/pack-format.md: ground decals are true isometric ellipses (squash 1/sqrt(3)) pinned to the actors' feet_ground. */
+/** See docs/pack-format.md: ground decals are projected ellipses (squash 0.5, a floor seen from 30 degrees) pinned to the actors' feet_ground. */
 export interface GroundProjection {
   squash: number;
   anchor: 'feet_ground';
@@ -88,7 +88,8 @@ export interface GroundProjection {
   unprojected: string[];
   mark_cores: string[];
 }
-const ISO_SQUASH = 1 / Math.sqrt(3), ISO_TOLERANCE = 0.005;
+/** Half as deep as wide: the 2:1 floor every new pack is baked for. Packs baked before that say 1/sqrt(3) and still play, each at its own angle. */
+const GROUND_SQUASH = 0.5, EARLIER_SQUASH = 1 / Math.sqrt(3), SQUASH_TOLERANCE = 0.005;
 const TIER_IDS = ['hit_point', 'ground_feedback', 'body_residual'];
 const ANCHORS = ['contact_normal', 'ground_center', 'body_center'];
 const BLENDS = ['ADD', 'SCREEN', 'NORMAL'];
@@ -159,13 +160,13 @@ function validateGroundDissolve(m: Manifest) {
   if (typeof g.edge_color !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(g.edge_color)) throw Error('Invalid VFX ground dissolve: edge_color');
 }
 /**
- * A ground projection block must state the isometric squash (1/sqrt(3) +/- 0.005), matching the pack's groundSquash, and feet_ground
+ * A ground projection block must state a squash this runtime knows (0.5, or 1/sqrt(3) of the earlier packs, +/- 0.005), matching the pack's groundSquash, and feet_ground
  * anchoring, and record no stretched, floating or unprojected decal: such a pack was baked against the standard and is rejected.
  */
 function validateGroundProjection(m: Manifest) {
   const g = m.ground_projection as any, bad = (why: string) => { throw Error(`Invalid VFX ground projection: ${why}`); };
   if (!g || typeof g !== 'object' || Array.isArray(g)) bad('not an object');
-  if (!Number.isFinite(g.squash) || Math.abs(g.squash - ISO_SQUASH) > ISO_TOLERANCE) bad(`squash ${g.squash} is not isometric ${ISO_SQUASH.toFixed(5)}`);
+  if (!Number.isFinite(g.squash) || Math.min(Math.abs(g.squash - GROUND_SQUASH), Math.abs(g.squash - EARLIER_SQUASH)) > SQUASH_TOLERANCE) bad(`squash ${g.squash} is neither ${GROUND_SQUASH} nor ${EARLIER_SQUASH.toFixed(5)}`);
   if (m.groundSquash === undefined || Math.abs(m.groundSquash - g.squash) > 1e-9) bad('squash differs from groundSquash');
   if (g.anchor !== 'feet_ground') bad('anchor must be feet_ground');
   for (const k of ['stretched', 'floating', 'unprojected', 'mark_cores']) if (!Array.isArray(g[k]) || !g[k].every((v: unknown) => typeof v === 'string')) bad(k);

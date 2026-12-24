@@ -173,7 +173,7 @@ interface Pack {
 interface GroundPlan { window: Int32Array; holdFrom: Int32Array; holdTo: Int32Array; slot: Int32Array }
 /** A quad of a ramp layer: one per sheet of the layer, only the sheet the current frame uses is visible. */
 interface QuadRef { batch: QuadBatch; slot: number }
-/** Ground Y-compression of the isometric camera (pitch 35.264 deg, yaw 45 deg): 1 / sqrt(3) = 0.57735. Packs bake with it. */
+/** Ground Y-compression of a pack that does not state its own (pitch 35.264 deg, yaw 45 deg): 1 / sqrt(3) = 0.57735. New packs state theirs: 0.5. */
 export const ISO_GROUND_SQUASH = 1 / Math.sqrt(3);
 /** Ground-plane directions (degrees) the free packs are baked in; left-facing casts mirror them. */
 export const PACK_DIRECTIONS = [0, 45, 90, -45, -90] as const;

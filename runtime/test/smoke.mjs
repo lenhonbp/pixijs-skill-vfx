@@ -194,10 +194,10 @@ const aimed = Object.fromEntries([0, 90].map(direction => {
 }));
 for (const value of [91, -91, NaN]) assert.throws(() => validate({ ...aimed[0], direction: value }));
 assert.throws(() => validate({ ...aimed[0], groundSquash: 0 }));
-{ // ground_projection: isometric squash, feet_ground, no stretched/floating/unprojected decal.
+{ // ground_projection: a squash this runtime knows, feet_ground, no stretched/floating/unprojected decal.
   const iso = 1 / Math.sqrt(3), gp = { squash: iso, anchor: 'feet_ground', decals: 4, max_aspect_error: 0, max_height: 0, stretched: [], floating: [], unprojected: [], mark_cores: ['#2b231a'] };
-  validate({ ...aimed[0], groundSquash: iso, ground_projection: gp });
-  for (const [bad, why] of [[{ squash: 0.6 }, /not isometric/], [{ anchor: 'caster' }, /feet_ground/], [{ stretched: ['glow'] }, /stretched/], [{ floating: ['ring'] }, /floating/], [{ unprojected: ['disc'] }, /unprojected/], [{ decals: -1 }, /decals/]])
+  validate({ ...aimed[0], groundSquash: iso, ground_projection: gp }); validate({ ...aimed[0], groundSquash: 0.5, ground_projection: { ...gp, squash: 0.5 } });
+  for (const [bad, why] of [[{ squash: 0.6 }, /neither 0\.5 nor/], [{ anchor: 'caster' }, /feet_ground/], [{ stretched: ['glow'] }, /stretched/], [{ floating: ['ring'] }, /floating/], [{ unprojected: ['disc'] }, /unprojected/], [{ decals: -1 }, /decals/]])
     assert.throws(() => validate({ ...aimed[0], groundSquash: bad.squash ?? iso, ground_projection: { ...gp, ...bad } }), why);
   assert.throws(() => validate({ ...aimed[0], groundSquash: 0.6, ground_projection: gp }), /differs from groundSquash/);
 }
