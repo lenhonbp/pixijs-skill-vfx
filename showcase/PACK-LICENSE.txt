@@ -1,4 +1,4 @@
-LE NHON STUDIO VFX PACK LICENSE 1.0 (DRAFT, NOT IN FORCE)
+LE NHON STUDIO VFX PACK LICENSE 1.0
 
 Covers the frame packs (.vfxb) and the pictures and sounds that come with them. The runtime that plays them has its own MIT license.
 The films (.mp4) of the site are not covered.
@@ -23,7 +23,7 @@ Where the English and the Vietnamese text differ, the English one counts.
 
 ----------------------------------------------------------------
 
-GIẤY PHÉP GÓI VFX LE NHON STUDIO 1.0 (BẢN NHÁP, CHƯA CÓ HIỆU LỰC)
+GIẤY PHÉP GÓI VFX LE NHON STUDIO 1.0
 
 Áp dụng cho các gói khung hình (.vfxb), ảnh và tiếng đi kèm. Runtime dùng để phát gói có giấy phép MIT riêng.
 Giấy phép không áp dụng cho video (.mp4) của trang.
