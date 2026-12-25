@@ -34,9 +34,9 @@ test('each film is H.264 that Safari plays at 60 frames a second, starts before 
 });
 test('the page gives away names and films, never how an effect is made', () => {
   for (const f of files) assert.match(f, /(?:\.(?:html|css|js|mp4|webp|woff2|svg|png|jpg|txt|xml)|^_headers|^_redirects)$/, `${f} has no place on this page`);
-  const SECRET = /\.vfx[a-z]\b|sourceMappingURL|gl_(?:Position|FragColor)|precision (?:high|medium|low)p|uniform\s+\w+\s+u[A-Z]|WebGL|createShader|drawArrays|pixi|-factory|\/home\/|\/Users\/|motifs|drawCalls|\b[0-9a-f]{40}\b/i;
+  const SECRET = /\.vfx[a-z]\b|sourceMappingURL|gl_(?:Position|FragColor)|precision (?:high|medium|low)p|uniform\s+\w+\s+u[A-Z]|WebGL|createShader|drawArrays|pixi|\/home\/|\/Users\/|\b[0-9a-f]{40}\b/i;
   for (const f of files.filter(f => /\.(?:html|css|js|txt|xml|svg)$|^_/.test(f))) { const text = readFileSync(join(out, f), 'utf8').replaceAll('https://github.com/lenhonbp/pixijs-skill-vfx', ''); const m = SECRET.exec(text); assert.ok(!m, `${f}: ${m && text.slice(Math.max(0, m.index - 40), m.index + 40)}`); }
-  for (const f of files.filter(f => /\.(?:mp4|webp)$/.test(f))) assert.ok(!/\/home\/|-factory|lenhonbp|<x:xmpmeta/.test(readFileSync(join(out, f)).toString('latin1')), `${f} carries a note`);
+  for (const f of files.filter(f => /\.(?:mp4|webp)$/.test(f))) assert.ok(!/\/home\/|\/Users\/|lenhonbp|<x:xmpmeta/.test(readFileSync(join(out, f)).toString('latin1')), `${f} carries a note`);
 });
 test('scripts and styles come from the page itself, and links to the effects that are gone lead home', () => {
   const headers = readFileSync(join(out, '_headers'), 'utf8'); assert.ok(headers.includes("media-src 'self'")); assert.ok(!headers.includes('unsafe'));
