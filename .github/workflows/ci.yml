@@ -23,9 +23,12 @@ jobs:
       - run: npm run check:v23
       - run: npm run check:instanced
       - run: npm run check:lifecycle
+      - run: npm run check:contracts
       - run: npm run check:climax
       - run: npm run check:van-kiem
       - run: npm run check:xich-viem
+      - run: npm run check:shake
+      - run: npm run check:anchors
       - run: npm run check:stick
       - run: npm run check:hub
       - run: npm run check:fetch

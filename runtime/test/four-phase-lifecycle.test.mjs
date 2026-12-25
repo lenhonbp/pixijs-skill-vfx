@@ -117,6 +117,29 @@ test('FourPhasePlaybackEngine runs all 4 phases with hit-stop, flash, shake, dec
   }
 });
 
+test('the camera shake trigger, countdown and flag wait for the hit-stop to end, at 60 and 120 Hz', () => {
+  const plan = lc.parseFourPhaseLifecycle({
+    cast: { castStart: 0, castStartMs: 0 },
+    approach: { approachStart: 0, approachStartMs: 50 },
+    impact: { impactFrame: 0, impactMs: 150, hitStopMs: 90, cameraShake: { intensityPx: 8, durationMs: 180 } },
+    aftermath: { aftermathFrame: 0, aftermathMs: 200, dissolveDurationMs: 100 },
+  });
+  for (const hz of [60, 120]) {
+    const engine = new lc.FourPhasePlaybackEngine(plan), dt = 1000 / hz;
+    let real = 0, shakeAt = 0, shook = 0;
+    for (let i = 0; i < 200 && engine.i32[lc.STATE_I32.PHASE] !== lc.FourPhase.Complete; i++) {
+      engine.f64[lc.STATE_F64.DT_REAL_MS] = dt;
+      real += dt;
+      if (engine.step() & lc.PhaseEventBit.CAMERA_SHAKE_TRIGGER) shakeAt = real;
+      const active = engine.i32[lc.STATE_I32.ACTIVE_FLAGS], shaking = active & lc.ActiveFlag.CAMERA_SHAKE;
+      if (active & lc.ActiveFlag.FROZEN) assert.equal(shaking, 0, `${hz}Hz: shaking while frozen`);
+      if (shaking) shook += dt;
+    }
+    assert.ok(shakeAt > 240 && shakeAt <= 240 + dt + 1e-6, `${hz}Hz: shake starts at ${shakeAt} ms, the freeze ends at 240 ms`);
+    assert.ok(Math.abs(shook - 180) <= dt + 1e-6, `${hz}Hz: shook ${shook} ms`);
+  }
+});
+
 test('all 5 Next-Gen R2 catalog lifecycle specs compile and complete cleanly', () => {
   assert.equal(nextGenCatalog.packs.length, 5);
   for (const pack of nextGenCatalog.packs) {

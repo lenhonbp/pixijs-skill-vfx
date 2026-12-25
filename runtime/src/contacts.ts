@@ -4,35 +4,10 @@
 
 import { V23_LAYER_MASK_ALL, V23_LAYER_SLOT_BIT, type V23LayerSlot } from './v23-layers.js';
 import { INK_A15_SUBMIT_AFTER_OUTPUT_MS } from './sfx-pool.js';
+import { CONTACTS_SCHEMA_VERSION, CONTACT_TYPES, CONTACT_TYPE_CODE } from './factory-constants.js';
 
-export const CONTACTS_SCHEMA_VERSION = '1.0.0' as const;
-
-export type ContactType =
-  | 'impact'
-  | 'hit'
-  | 'slash'
-  | 'burst'
-  | 'shockwave'
-  | 'shatter'
-  | 'tick'
-  | 'telegraph'
-  | 'climax';
-
-export const CONTACT_TYPE_CODE: Readonly<Record<ContactType, number>> = {
-  impact: 0,
-  hit: 1,
-  slash: 2,
-  burst: 3,
-  shockwave: 4,
-  shatter: 5,
-  tick: 6,
-  telegraph: 7,
-  climax: 8,
-};
-
-export const CONTACT_TYPES: readonly ContactType[] = [
-  'impact', 'hit', 'slash', 'burst', 'shockwave', 'shatter', 'tick', 'telegraph', 'climax',
-] as const;
+export { CONTACTS_SCHEMA_VERSION, CONTACT_TYPES, CONTACT_TYPE_CODE };
+export type ContactType = typeof CONTACT_TYPES[number];
 
 export interface ContactPoint {
   t: number;
@@ -144,9 +119,9 @@ export function deriveContactsManifest(input: DeriveContactsInput): ContactsMani
       const rawType = (cue.type ?? 'hit').toLowerCase();
       let type: ContactType | null = null;
       if (VALID_TYPES.has(rawType)) type = rawType as ContactType;
-      else if (rawType.includes('impact')) type = 'impact';
-      else if (rawType.includes('telegraph')) type = 'telegraph';
+      else if (rawType.includes('impact') || rawType.includes('climax')) type = 'impact';
       else if (rawType.includes('hit') || rawType.includes('slash') || rawType.includes('burst')) type = 'hit';
+      // Anything else, a telegraph included, is not a contact: nothing is struck.
       if (!type) continue;
       const resolvedHitStop =
         cue.hitStopMs ??

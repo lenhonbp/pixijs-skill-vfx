@@ -194,10 +194,10 @@ const aimed = Object.fromEntries([0, 90].map(direction => {
 }));
 for (const value of [91, -91, NaN]) assert.throws(() => validate({ ...aimed[0], direction: value }));
 assert.throws(() => validate({ ...aimed[0], groundSquash: 0 }));
-{ // ground_projection: isometric squash, feet_ground, no stretched/floating/unprojected decal.
+{ // ground_projection: a squash this runtime knows, feet_ground, no stretched/floating/unprojected decal.
   const iso = 1 / Math.sqrt(3), gp = { squash: iso, anchor: 'feet_ground', decals: 4, max_aspect_error: 0, max_height: 0, stretched: [], floating: [], unprojected: [], mark_cores: ['#2b231a'] };
-  validate({ ...aimed[0], groundSquash: iso, ground_projection: gp });
-  for (const [bad, why] of [[{ squash: 0.6 }, /not isometric/], [{ anchor: 'caster' }, /feet_ground/], [{ stretched: ['glow'] }, /stretched/], [{ floating: ['ring'] }, /floating/], [{ unprojected: ['disc'] }, /unprojected/], [{ decals: -1 }, /decals/]])
+  validate({ ...aimed[0], groundSquash: iso, ground_projection: gp }); validate({ ...aimed[0], groundSquash: 0.5, ground_projection: { ...gp, squash: 0.5 } });
+  for (const [bad, why] of [[{ squash: 0.6 }, /neither 0\.5 nor/], [{ anchor: 'caster' }, /feet_ground/], [{ stretched: ['glow'] }, /stretched/], [{ floating: ['ring'] }, /floating/], [{ unprojected: ['disc'] }, /unprojected/], [{ decals: -1 }, /decals/]])
     assert.throws(() => validate({ ...aimed[0], groundSquash: bad.squash ?? iso, ground_projection: { ...gp, ...bad } }), why);
   assert.throws(() => validate({ ...aimed[0], groundSquash: 0.6, ground_projection: gp }), /differs from groundSquash/);
 }
@@ -1011,7 +1011,9 @@ try {
     const feedback = await VfxPlayer.create(app, { packs: ['/feedback.vfxb'], hitstop: true, shake: { target: camera } });
     let hits = 0; feedback.on('cue', cue => { if (cue.type === 'hit') hits++; });
     const f = feedback.play('hoa-fireball', { from }); feedback.update(50);
-    if (hits || camera.x === 100) throw Error('Hit-stop/shake did not activate');
+    if (hits || camera.x !== 100 || camera.y !== 50) throw Error('Hit-stop did not hold, or the camera shook during it');
+    feedback.update(60);
+    if (hits || camera.x === 100) throw Error('Shake did not start after the hit-stop');
     feedback.shakeEnabled = false; feedback.hitstopEnabled = false; feedback.update(50);
     if (hits !== 1 || camera.x !== 100 || camera.y !== 50) throw Error('Feedback toggles failed');
     feedback.update(150); await f.finished; feedback.destroy();

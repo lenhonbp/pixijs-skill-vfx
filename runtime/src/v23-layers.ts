@@ -3,6 +3,8 @@
 // Canonical V23 5-slot 2.5D depth-sandwich contract and 0x1F bitmask for @lenhonbp/pixijs-vfx-runtime.
 // Reconciled with staging/*/*.skill.v2.json (depthSandwich.slots, emitters[].layerSlot) and showcase/src/v23-spec-core.ts.
 
+import { V23_ISO_TILE_HEIGHT_PX, V23_ISO_TILE_WIDTH_PX } from './factory-constants.js';
+
 export type V23LayerSlot = 'GROUND_DECAL' | 'REAR_VFX' | 'FRONT_VFX' | 'BODY_RESIDUAL' | 'DEBRIS_OVERLAY';
 
 /** Ordered V23 slot ranks (0 = backmost ground decal, 4 = frontmost debris overlay). */
@@ -36,8 +38,7 @@ export const V23_LAYER_SLOTS: readonly V23LayerSlot[] = [
 /** Full 5-slot V23 visibility bitmask (0b11111 = 0x1F). */
 export const V23_LAYER_MASK_ALL = 0x1f as const;
 
-export const V23_ISO_TILE_WIDTH_PX = 64 as const;
-export const V23_ISO_TILE_HEIGHT_PX = 32 as const;
+export { V23_ISO_TILE_HEIGHT_PX, V23_ISO_TILE_WIDTH_PX };
 
 export function v23LayerSlotRank(slot: V23LayerSlot): V23LayerSlotRankValue {
   switch (slot) {

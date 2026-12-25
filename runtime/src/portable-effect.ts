@@ -9,31 +9,9 @@ import {
   type ContactCallback,
   type ContactsManifest,
 } from './contacts.js';
+import { PortableEffectState, PortableIntField, PortableStateField } from './factory-constants.js';
 
-export const PortableEffectState = {
-  IDLE: 0,
-  WARMED: 1,
-  ACTIVE: 2,
-  DISPOSED: 3,
-} as const;
-
-export const PortableStateField = {
-  ELAPSED_MS: 0,
-  DURATION_MS: 1,
-  SPEED: 2,
-  FROM_X: 3,
-  FROM_Y: 4,
-  TO_X: 5,
-  TO_Y: 6,
-  NORMALIZED_T: 7,
-  DT_MS: 8,
-} as const;
-
-export const PortableIntField = {
-  LIFECYCLE: 0,
-  LAYER_MASK: 1,
-  SEED: 2,
-} as const;
+export { PortableEffectState, PortableIntField, PortableStateField };
 
 export type PortableEffectStateValue = typeof PortableEffectState[keyof typeof PortableEffectState];
 
