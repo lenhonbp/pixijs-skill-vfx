@@ -1,6 +1,6 @@
 // @ts-check
 // Shared lenhon.dev chrome markup: the footer. Styles live in tokens.css.
-// Source of truth: pixijs-skill-vfx/brand/. iso-prop-tile-baker/demo/brand/ holds a checked copy (scripts/sync-brand.mjs).
+// Source of truth: pixijs-skill-vfx/brand/. The props site holds a checked copy (scripts/sync-brand.mjs).
 // Each site stands on its own: no cross-site strip, no links to the other sites. The only shared link is the maker
 // credit at the end of every footer, which points to lenhon.dev.
 
