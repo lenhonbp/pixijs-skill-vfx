@@ -1,57 +1,50 @@
-# Hosting the Free packs outside git
+# Hosting the packs, sounds and films
 
-The Free packs are ~354 MB of binary files. Git is a poor home for them: every re-bake adds
-the full size to history. The showcase loads them from a public HTTPS host (for example an
-object storage bucket behind a public domain) instead. `index.json` stays in git, so the catalog tests and docs checks
-keep working without the binaries.
+The 31 effects are about 331 MB of files that no diff can show, so they are not in git. The site loads them from a public HTTPS host, an object
+storage bucket behind a domain of the studio. Git holds what the page needs to know of them (`showcase/clips.json`, `showcase/packs.json`,
+the posters) and one pointer.
 
-## Releases and the pointer
+## A release
 
-Each publication builds a **new, complete, immutable release directory** on the host:
+A release is one directory with everything in it, and it never changes again:
 
 ```
-https://packs.example.com/free/<release-id>/index.json
-https://packs.example.com/free/<release-id>/hoa-fireball.vfxb  ...
+https://packs.example.com/wuxia/1.0.0/index.json                 every effect, every file with its size and SHA-256
+https://packs.example.com/wuxia/1.0.0/LICENSE.txt
+https://packs.example.com/wuxia/1.0.0/ember-palm/ember-palm.vfxb       to the right, and by mirroring to the left
+https://packs.example.com/wuxia/1.0.0/ember-palm/ember-palm@45.vfxb    down to the right; also @90, @-45 and @-90
+https://packs.example.com/wuxia/1.0.0/ember-palm/ember-palm.mp3
+https://packs.example.com/wuxia/1.0.0/ember-palm/ember-palm.mp4        the film of the page
 ```
 
-A release is never modified after it is built. Unchanged files can be copied from the
-previous release; new or re-baked files are uploaded. Which release is live is decided by one small
-file in git, `showcase/public/packs-release.json`:
+`showcase/release.json` says which one is live: `base`, its address, and `index`, the SHA-256 of its `index.json`. That address is the only setting;
+the build puts it into the page and into the Content-Security-Policy. A new or changed effect means a new directory with a higher number and a
+pull request that changes the pointer. Reverting that pull request goes back, as long as the older directory is still there.
 
-```json
-{ "version": 1, "base": "https://packs.example.com/free", "release": "2026-11-24-45321324181" }
+`VFX_PACKS=/some/path npm run build:showcase` builds a page for a trial that loads the same files from another place.
+
+## The bucket, once
+
+1. Connect a custom domain to the bucket. An `r2.dev` address is limited in speed and meant for trials only.
+2. Let other sites read it, before the first upload. Look at the rules that are there first; a new list replaces the old one.
+
+   ```json
+   [{ "AllowedOrigins": ["*"], "AllowedMethods": ["GET", "HEAD"], "ExposeHeaders": ["Content-Length"], "MaxAgeSeconds": 86400 }]
+   ```
+
+   After a change of these rules, purge the cache of that domain.
+3. Optional: a cache rule that makes everything under `/wuxia/` eligible for cache. `.vfxb` is not among the file types Cloudflare caches by itself.
+
+## Making a release
+
+```sh
+node scripts/make-release.mjs PACKS FILMS OUT      # lays it out, checks every file, writes index.json and the pointer
+npx wrangler@4.177.0 login                         # in the browser; no key is written down. Afterwards: logout
+node scripts/put-release.mjs OUT BUCKET            # says what it would upload; add --go to do it
+node scripts/check-release.mjs --full              # downloads the release as a visitor would and compares every byte
 ```
 
-- **Switching** releases = merging the PR that changes this file.
-- **Rolling back** = reverting that PR. The previous release directory is still there.
-- The showcase reads the pointer at build time (`showcase/vite.config.ts`); `fetch-packs.mjs` reads the
-  deployed copy at `<site>/packs-release.json`, falling back to the old `packs/free/` URL when it is absent.
-- With no pointer file, packs stay same-origin `packs/free/` (the legacy layout).
-  `showcase/public/packs-release.json` is checked in so clean builds point at the
-  last applied release; each release rewrites it.
-- `VITE_PACKS_URL` overrides the pointer (local tests or an emergency repoint). Precedence:
-  `VITE_PACKS_URL`, then the pointer, then same-origin.
-
-Storage grows by about one collection (~350 MB) per release. Delete release directories that are
-no longer the live one or a rollback target.
-
-## Checklist (object storage example)
-
-1. Create a bucket and expose it on a public domain (custom domain or the provider's public URL).
-2. Add a CORS rule allowing `GET` and `HEAD` from any origin (`*`) — the packs are
-   public and games load them cross-origin — exposing `Content-Length`.
-3. Publish the first release by uploading a complete release directory, including its `index.json`.
-   Later releases copy unchanged files from the previous one.
-4. Verify the release before switching the pointer: check every file in `index.json` for existence,
-   exact byte size and CORS, and confirm the release's own `index.json` matches the one committed in git.
-5. Merge the pointer PR, let the site deploy, open the showcase and play a cast.
-6. Only after a release has been live and checked: remove `showcase/public/packs/free/*.vfxb` from
-   the tree, keeping `index.json`.
-
-## Known limits
-
-- Per-pack download buttons use `Content-Disposition: attachment`. Verify one download on the live host.
-- The smoke tests read packs from `showcase/public/packs/free/`. Restore them locally or in CI with
-  `node skills/lenhon-vfx/scripts/fetch-packs.mjs --all --out showcase/public/packs/free`.
-- `fetch-packs.mjs` resolves the pointer from the deployed site. Until the pointer is deployed, or if it
-  cannot be fetched, it uses the old `packs/free/` URL, which stops working once binaries leave the tree.
+`make-release` refuses a pack that says more than the format needs, a picture or sound that carries notes, a film that a phone would not play, a file over
+25 MiB and a licence that is still a draft. `put-release` gives each file its type and
+`Cache-Control: public, max-age=31536000, immutable`, never writes over a file, takes up a broken upload again, and sends `index.json` last. Merge the pointer only after
+`check-release --full` has passed.

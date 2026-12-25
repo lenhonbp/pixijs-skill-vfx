@@ -1,6 +1,5 @@
 // Copyright (c) 2026 Le Nhon Studio <contact@lenhon.dev> — MIT
-// Unit + Zero-GC verification for the 4-phase lifecycle engine (synced from pixijs-vfx-factory 5d76f34e)
-// and the 5 Next-Gen R2 skill packs in showcase/src/next-gen-catalog.json.
+// Unit and zero-GC checks of the four-phase lifecycle engine.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -23,19 +22,19 @@ const compiled = await build({
 const engineModuleCode = compiled.outputFiles[0].text;
 const lc = await import(`data:text/javascript;base64,${Buffer.from(engineModuleCode).toString('base64')}`);
 
-const schema = JSON.parse(readFileSync(resolve(ROOT, 'schemas/skill.v2.schema.json'), 'utf8'));
-const nextGenCatalog = JSON.parse(readFileSync(resolve(ROOT, 'showcase/src/next-gen-catalog.json'), 'utf8'));
+/** Five lifecycles of different shape: with and without an approach, short and long, light and heavy. */
+const LIFECYCLES = [[0, 10, 24, 30, 40, 5], [6, 6, 7, 7, 60, 4], [18, 40, 70, 82, 90, 8], [4, 9, 30, 44, 75, 6], [0, 30, 31, 60, 60, 3]].map(([cast, approach, impact, aftermath, hitStopMs, intensityPx]) => ({
+  fps: 60, cast: { castStart: 0, castDurationFrames: cast, visualTriggers: [{ id: 'charge', offsetFrames: 2, kind: 'charge' }] }, approach: { approachStart: approach },
+  impact: { impactFrame: impact, hitStopMs, cameraShake: { intensityPx, durationMs: 160 }, audio: { syncAnchorMs: 40 } }, aftermath: { aftermathFrame: aftermath, dissolveDurationMs: 400 } }));
 
 const near = (a, b, eps = 1e-6) =>
   assert.ok(Math.abs(a - b) <= eps, `expected ${a} ≈ ${b} (diff ${Math.abs(a - b)})`);
 
-test('constants and synced SkillSpec v2 JSON schema expose 19.44 ms audio sync offset', () => {
+test('the shared defaults: 19.44 ms audio offset, 60 frames a second, 75 ms hit-stop', () => {
   assert.equal(lc.FOUR_PHASE_AUDIO_SYNC_OFFSET_MS, 19.44);
   assert.equal(lc.FOUR_PHASE_DEFAULT_FPS, 60);
   assert.equal(lc.FOUR_PHASE_DEFAULT_HIT_STOP_MS, 75);
   assert.equal(lc.FOUR_PHASE_DEFAULT_TARGET_FLASH_FRAMES, 2);
-  assert.equal(schema.properties.lifecycle.properties.impact.properties.audio.properties.syncOffsetMs.default, 19.44);
-  assert.equal(schema.properties.vram.properties.budgetBytes.const, 45000000);
 });
 
 test('computeAudioTriggerTimestampMs applies visual_event_time_ms - sfx.sync_anchor_ms + 19.44 ms', () => {
@@ -140,10 +139,9 @@ test('the camera shake trigger, countdown and flag wait for the hit-stop to end,
   }
 });
 
-test('all 5 Next-Gen R2 catalog lifecycle specs compile and complete cleanly', () => {
-  assert.equal(nextGenCatalog.packs.length, 5);
-  for (const pack of nextGenCatalog.packs) {
-    const plan = lc.parseFourPhaseLifecycle(pack.lifecycle);
+test('lifecycles of every shape compile and complete cleanly', () => {
+  for (const [n, lifecycle] of LIFECYCLES.entries()) {
+    const pack = { id: `lifecycle ${n}` }, plan = lc.parseFourPhaseLifecycle(lifecycle);
     assert.equal(plan.f64[lc.PLAN_F64.AUDIO_SYNC_OFFSET_MS], lc.FOUR_PHASE_AUDIO_SYNC_OFFSET_MS, pack.id);
     const engine = new lc.FourPhasePlaybackEngine(plan);
     let cumulative = 0;
@@ -167,11 +165,9 @@ test('Zero-GC compliance: FourPhasePlaybackEngine.step() triggers 0 GC events ac
     const runnerPath = join(dir, 'runner.mjs');
     writeFileSync(modPath, engineModuleCode);
     writeFileSync(runnerPath, `
-      import { readFileSync } from 'node:fs';
       import { FourPhase, FourPhasePlaybackEngine, STATE_F64, STATE_I32, parseFourPhaseLifecycle } from ${JSON.stringify(pathToFileURL(modPath).href)};
 
-      const catalog = JSON.parse(readFileSync(${JSON.stringify(resolve(ROOT, 'showcase/src/next-gen-catalog.json'))}, 'utf8'));
-      const engines = catalog.packs.map(p => new FourPhasePlaybackEngine(parseFourPhaseLifecycle(p.lifecycle)));
+      const engines = ${JSON.stringify(LIFECYCLES)}.map(l => new FourPhasePlaybackEngine(parseFourPhaseLifecycle(l)));
       const dt = 1000 / 60;
 
       function runFrames(count) {

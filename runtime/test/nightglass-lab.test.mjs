@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Le Nhon Studio <contact@lenhon.dev> — https://github.com/lenhonbp/pixijs-skill-vfx
 // SPDX-License-Identifier: MIT
-// Unit tests for Nightglass-inspired runtime contracts + Showcase VFX Lab Inspector controller.
+// Unit tests for the runtime's effect contracts: contacts, portable effects, ribbon meshes, layer masks.
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';

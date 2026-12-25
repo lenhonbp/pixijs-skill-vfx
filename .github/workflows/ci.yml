@@ -18,38 +18,30 @@ jobs:
           node-version: 22
       - run: npm install --no-save --package-lock=false pixi.js@8.23.0 typescript esbuild
       - run: npm run check:docs
-      - run: npm run check:catalog
-      - run: npm run check:prerender
-      - run: npm run check:v23
-      - run: npm run check:instanced
       - run: npm run check:lifecycle
       - run: npm run check:contracts
-      - run: npm run check:climax
-      - run: npm run check:van-kiem
-      - run: npm run check:xich-viem
       - run: npm run check:shake
       - run: npm run check:anchors
-      - run: npm run check:stick
       - run: npm run check:hub
-      - run: npm run check:fetch
+      - run: npm run check:showcase
       - run: npm run typecheck
-      - name: Build the showcase
+      - name: Build the runtime and the showcase
         run: npm run build
+      - name: Every file of the release the page points to is there
+        run: node scripts/check-release.mjs
       - run: npx playwright install --with-deps chromium
-      - name: Runtime and storefront browser checks
+      - name: Runtime and showcase browser checks
         run: |
           mkdir -p test-artifacts
           npm run check:runtime
         env:
-          VFX_SCREENSHOT: test-artifacts/free-desktop.png
-          VFX_MOBILE_SCREENSHOT: test-artifacts/free-mobile.png
-          VFX_CATALOG_SCREENSHOT: test-artifacts/library-desktop.png
-          VFX_CATALOG_MOBILE_SCREENSHOT: test-artifacts/library-mobile.png
-      - name: Storefront screenshots
+          VFX_SCREENSHOT: test-artifacts/showcase-desktop.png
+          VFX_MOBILE_SCREENSHOT: test-artifacts/showcase-mobile.png
+      - name: Showcase screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: storefront-screenshots
+          name: showcase-screenshots
           path: test-artifacts/
           if-no-files-found: ignore
           retention-days: 14

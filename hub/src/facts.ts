@@ -1,19 +1,19 @@
 // The numbers the profile states, gathered at build time (Node). None is typed into the page: each comes from a file that
 // is itself the record of a measurement or a release, and the build fails when that record cannot be read.
-//   - VFX: the effects vfx.lenhon.dev lists, counted the way the showcase counts them (showcase/src/main.ts, freeCount).
+//   - VFX: the effects vfx.lenhon.dev lists, as copied into src/data/vfx-store.json when the store became a page of clips.
 //   - Zero-GC: benchmarks/zero-gc.md, written by `npm run bench:zero-gc`.
 //   - Iso Props: src/data/props-facts.json, refreshed from the live catalogue by scripts/sync-props-facts.mjs before each build.
 //   - VRAM: src/data/vram-check.json, copied from the Isobaker release check (that repository is private).
 //   - Device, audio and hit-stop: src/data/factory-facts.json, copied from the VFX factory (also private). Each value names the
 //     file it was read from, and the date says when it was copied.
-//   - The VFX card's clip: src/data/vfx-preview.json, written with the clip by scripts/vfx-preview.mjs from the store's own page.
-//     Its files must match it, and its skill must still be a staged preview in the store and in the device pass. The card's badge
-//     says Zero-GC only while benchmarks/zero-gc-van-kiem.md (`npm run bench:van-kiem -- --out …`), the run of the clip's own
-//     code, records a PASS.
+//   - The VFX card's clip: src/data/vfx-preview.json, written with the clip from the first store's own page. Its files must match it, and
+//     its skill must be the one in src/data/vfx-store.json and in the device pass. The card's badge
+//     says Zero-GC only while benchmarks/zero-gc-van-kiem.md, the last run of the clip's own code, records a PASS.
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import factoryFacts from './data/factory-facts.json' with { type: 'json' };
 import propsFacts from './data/props-facts.json' with { type: 'json' };
+import vfxStore from './data/vfx-store.json' with { type: 'json' };
 import vramCheck from './data/vram-check.json' with { type: 'json' };
 import vfxPreview from './data/vfx-preview.json' with { type: 'json' };
 
@@ -30,7 +30,6 @@ export interface Facts {
 /** The zero-GC run of the clip's own code path (VanKiemTramMa, what the store preview plays). */
 export interface PreviewGc { pass: boolean; gate: number; best: number; worst: number; casts: number[]; frames: number; date: string; source: string }
 
-const readJson = (url: URL) => JSON.parse(readFileSync(url, 'utf8'));
 const match = (text: string, pattern: RegExp, what: string) => {
   const m = pattern.exec(text);
   if (!m) throw new Error(`benchmarks/zero-gc.md: cannot read ${what}`);
@@ -73,12 +72,8 @@ export function previewGc(markdown: string, source = 'benchmarks/zero-gc-van-kie
 }
 
 export function facts(): Facts {
-  const catalog = readJson(new URL('../../showcase/src/catalog-data.json', import.meta.url)) as { products: { tier: string }[] };
-  const instanced = readJson(new URL('../../showcase/src/instanced-catalog.json', import.meta.url)) as { products: unknown[] };
-  const nextGen = readJson(new URL('../../showcase/src/next-gen-catalog.json', import.meta.url)) as { products: unknown[] };
-  const staged = readJson(new URL('../../showcase/src/staged-catalog.json', import.meta.url)) as { products: unknown[]; packs: { id: string; format: string; name: { en: string; vi: string } }[] };
-  const effects = catalog.products.filter(p => p.tier === 'free').length + instanced.products.length + nextGen.products.length + staged.products.length;
-  if (!(effects > 0)) throw new Error('No free effects in the showcase catalogue');
+  const { effects } = vfxStore;
+  if (!(effects > 0)) throw new Error('src/data/vfx-store.json: no effects');
   const gc = zeroGc(readFileSync(new URL('../../benchmarks/zero-gc.md', import.meta.url), 'utf8'));
   const { packs, models, collections, checked } = propsFacts;
   if (!(packs > 0 && models >= packs && collections > 0)) throw new Error('src/data/props-facts.json is not a usable snapshot');
@@ -104,8 +99,8 @@ export function facts(): Facts {
     if (bytes.length !== f.bytes || createHash('sha256').update(bytes).digest('hex') !== f.sha256) throw new Error(`src/data/vfx-preview.json: public${f.path} is not the recorded file`);
   }
   // The clip is the store's preview: the skill must still be one, under the same name, or the card would show what the store no longer does.
-  const shown = staged.packs.find(p => p.id === preview.skill);
-  if (!shown || shown.format !== preview.store.format || !shown.name.vi.includes(preview.name.vi) || !shown.name.en.includes(preview.name.en)) throw new Error(`src/data/vfx-preview.json: ${preview.skill} is not the store's staged preview any more, record the clip again`);
+  const shown = vfxStore.preview;
+  if (shown.id !== preview.skill || shown.format !== preview.store.format || !shown.name.vi.includes(preview.name.vi) || !shown.name.en.includes(preview.name.en)) throw new Error(`src/data/vfx-preview.json: ${preview.skill} is not the store's staged preview any more, record the clip again`);
   if (!(Number.isInteger(preview.aim) && preview.aim % 45 === 0 && preview.aim > -180 && preview.aim <= 180)) throw new Error(`src/data/vfx-preview.json: aim ${preview.aim} is not one of the store's eight aims`);
   const pgc = previewGc(readFileSync(new URL('../../benchmarks/zero-gc-van-kiem.md', import.meta.url), 'utf8'));
   if (!device.latestRun.passed || !device.latestRun.skills.vi.includes(preview.name.vi)) throw new Error(`src/data/vfx-preview.json: ${preview.name.vi} is not in the device pass`);

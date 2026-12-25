@@ -10,11 +10,12 @@ It plays baked effects; it does not import or require the procedural kit.
 npm install @lenhonbp/pixijs-vfx-runtime pixi.js
 ```
 
+npm serves **2.2.0**. This directory is ahead of it (3.0.0, not released): it plays packs for a floor seen from 30 degrees only, and no
+longer holds the players written for single skills. Packs of the steeper floor before it keep playing on 2.2.0.
+
 To try unreleased changes, build this directory with `npm run build` and install
 it locally with `npm install /path/to/pixijs-skill-vfx/runtime`. Install dev tools
-from the repository root first. Packs can be downloaded per skill from the
-[showcase](https://vfx.lenhon.dev/) or with the
-[agent skill's fetch script](https://github.com/lenhonbp/pixijs-skill-vfx/blob/main/skills/lenhon-vfx/SKILL.md).
+from the repository root first.
 Serve packs over HTTP(S); cross-origin sheets must permit CORS.
 For black-backed additive atlases, use an opaque application background (the
 Pixi default). A transparent WebGL canvas can accumulate opaque alpha in the
@@ -55,7 +56,7 @@ handles rectangle textures, blend constants and ticker differences internally.
   - `fitDistance`: scale the baked cast distance to the actual caster–target
     distance. Effects mirror automatically when the target is left of the caster.
   - `groundSquash`: camera squash (ground y / screen y) of your game view, used to
-    pick a direction; defaults to the pack's baked value, else `ISO_GROUND_SQUASH` (1/sqrt(3) = 0.57735).
+    pick a direction; defaults to the pack's baked value, else `ISO_GROUND_SQUASH` (0.5: a floor seen from 30 degrees).
   - `loop`: repeat until explicitly stopped. The finished promise remains pending.
   - `layers`, `tiers`, `recommendedBlend`: see [Impact tiers](#impact-tiers).
   - `hitstop`, `target`, `flash`, `impulse`: see [Combat juice](#combat-juice).
@@ -88,119 +89,6 @@ handles rectangle textures, blend constants and ticker differences internally.
 - `handle.elapsedMs` is the read-only playback clock: it honors speed and hitstop,
   wraps on loops, and returns zero after stop or completion.
 
-## Instanced packs
-
-Instanced packs (`format: "lenhon-vfx-instanced"`, see `docs/pack-format.md`) bake one container per ground direction
-and play as pooled sprites driven by a binary quad track. **This example is for the repository build.**
-The published npm 2.2.0 package supports layered LVFX manifest v1, not Instanced LVFX manifest v3.
-For a local source build, build and pack this directory, then install that tarball in your game.
-Do not infer a physical A15 allocation or frame-pacing result from the Pixi showcase.
-
-```ts
-import { InstancedPack, InstancedPlayback } from '@lenhonbp/pixijs-vfx-runtime';
-
-const pack = await InstancedPack.load(`cu-kiem${direction ? '@' + direction : ''}.vfxb`); // direction: 0, 45, … 315
-const fx = new InstancedPlayback(pack, {
-  caster, target,              // feet positions in the parent space
-  under: world, over: overlay, // rows before / after the actors
-  viewport: { x: 500, y: 290 }, // screen centre for viewport-anchored rows
-  hitStopMs: 120,              // Cự Kiếm public release: hold f120 once; do not use on an already-baked freeze
-});
-const start = performance.now(); // start the pack's audio stem at the same moment
-function step() {
-  if (fx.update(performance.now() - start)) return;
-  app.ticker.remove(step);
-  fx.destroy();
-}
-app.ticker.add(step);
-```
-
-`scale` defaults to `'fit'`: local rows scale so the baked caster–target distance matches yours. `fx.place()` moves the
-anchors without restarting, `fx.shake = 0` disables shake offsets in the baked rows, and `pack.destroy()` frees its textures after the last playback.
-The 3000 ms Cự Kiếm visual contact is not a damage event. Start its mastered stem once, and dispatch
-gameplay from the game's own validated contact event, not from audio.
-
-## Climax Sword Impact
-
-`ClimaxPlayback` plays the staged Climax Sword Impact (`staging/climax-sword-impact`) on the hybrid split of the Le Nhon Studio
-Hybrid VFX Architecture Protocol: the runtime owns the falling sword's ribbon trail, the hit-stop, the hit-flash and the timing;
-the baked atlas (layer A weapon, B crater, C dust, D accents) supplies the impact imagery, placed from a heading timeline.
-
-```ts
-import { ColorMatrixFilter } from 'pixi.js';
-import { ClimaxPlayback, climaxHeadingFile, climaxSfxEvents, decodeClimaxHeading, loadClimaxAtlas,
-  INK_A15_SUBMIT_AFTER_OUTPUT_MS, SfxBufferPool, SfxVoices, isWebKitAudioClock } from '@lenhonbp/pixijs-vfx-runtime';
-
-const base = 'staging/climax-sword-impact/';
-const textures = await loadClimaxAtlas(base + 'atlas-climax-sword.json');            // entry sheet + 5 linked sheets
-const heading = decodeClimaxHeading(await (await fetch(base + climaxHeadingFile(direction))).json(), Object.keys(textures));
-const fx = new ClimaxPlayback({ textures, heading, impact: groundPoint, under: world, over: overlay,
-  targets: [enemyA, enemyB, enemyC], colorMatrixFilter: ColorMatrixFilter });
-
-// Load time: decode every cue once into a pool indexed by soundId, and build the voice node.
-const pool = await SfxBufferPool.load(audio, base + 'sfx/sfx-manifest.json');
-const voices = await SfxVoices.create(audio, pool);
-const events = climaxSfxEvents(fx.clock), offset = isWebKitAudioClock() ? INK_A15_SUBMIT_AFTER_OUTPUT_MS : 0;
-
-// Cast: one shared origin on both clocks, then every cue at visual - sync_anchor_ms + offset.
-const lead = 0.05, origin = audio.currentTime + lead, start = performance.now() + lead * 1000;
-for (const id of ['buildup', 'telegraph', 'impact', 'hold', 'embers'] as const)
-  voices.triggerAtVisual(pool.ids[id], events[id], origin, offset);
-app.ticker.add(function step() {
-  if (!fx.update(performance.now() - start)) { app.ticker.remove(step); fx.destroy(); }
-  // fx.frozen is true during the 150 ms impact freeze: hold the actors' own animation too.
-});
-```
-
-- **Hit-stop**: `VK_HIT_STOP_MS = 150`. The atlas already holds the sword for frames 119-122 (133.3 ms at 30 FPS); the clock
-  stretches that baked hold to exactly 150 ms instead of adding a second hold, so the cast lasts 6016.7 ms.
-- **Ribbon**: `ClimaxRibbon`, a triangle-strip mesh (`MeshSimple` with `topology: 'triangle-strip'` on Pixi 8, `SimpleMesh`
-  with `DRAW_MODES.TRIANGLE_STRIP` on Pixi 7) whose vertices are rewritten in place in one `Float32Array`. Additive, core `#ffffff`,
-  rim `#ffe08a`. It follows the sword tip from the top of the descent and is hidden on the impact frame.
-- **Impact**: the `impact` event carries the impact point, the freeze starts and the baked crater, dust and accents draw there
-  from their sprite pool; `release` fires when the 150 ms freeze ends.
-- **Hit-flash**: each of the three targets turns pure white for one display frame (16 ms at 60 Hz) at its staged flash cue,
-  through one preallocated `ColorMatrixFilter` per target that is only enabled and disabled. `fx.hitFlash(i)` flashes on demand.
-- **Audio** (SFX Manifest Sync Protocol, `lenhon-sfx/1`): `validateSfxManifest` rejects cues off the -14 LUFS target, over a
-  -1 dBTP true-peak limit or with an onset tolerance of 5 ms or more. `SfxVoices.trigger(id, time)` schedules one AudioParam
-  event on a worklet node that mixes the pooled PCM in fixed voice slots, from each file's measured onset.
-  `triggerAudioTimestampMs(visual, sync_anchor_ms)` is `visual - sync_anchor_ms + INK_A15_SUBMIT_AFTER_OUTPUT_MS` (19.44 ms).
-
-`npm run check:climax` tests the timeline, clock, ribbon, flash and SFX contract against the staged files.
-`npm run bench:climax` measures, in headless Chromium, the runtime's own allocation per frame while casts loop (gate < 0.5 B/frame
-after warm-up; the first casts allocate more until V8 has optimised the hot paths), the bytes per `SfxVoices.trigger` (gate 0) and
-the onset of every cue rendered by an `OfflineAudioContext` (gate < 5 ms). It is not an A15 Safari measurement: the 19.44 ms
-offset comes from the ink foley schedule and has not been re-measured for this cast.
-
-## Vạn Kiếm Trảm Ma (full skill)
-
-`VanKiemTramMa` plays the complete five-beat skill on top of `ClimaxPlayback` (same clock, pool and 150 ms hit-stop):
-
-| beat | ms (any heading) | procedural (runtime) | baked |
-| --- | --- | --- | --- |
-| 1 Buildup / Tụ khí | 0-1400 | Bagua spin and aura pulse, light column, 36 qi motes | Dot `bagua-taiji-circle/000` |
-| 2 Telegraph / Đường dẫn | 1400-3933 | 16 flying swords on orbits, then a dive, each with a `ClimaxRibbon` | Dot `flying-sword-slash-trail/000`, climax layer A sword descent |
-| 3 Hold / Hit-stop | 3933-4083 | `VK_HIT_STOP = 150` freeze (`frozen`), impact mark | climax hold frames 119-122 retimed |
-| 4 Hit / Impact | 4083-4583 | two radial shock rings, crescent slash, camera `shake` | climax A sword slam, B crater, C dust; Dot `colossal-sword-crater-shockwave/001`, `flying-sword-slash-trail/001` |
-| 5 Cooling embers / Tàn dư | 4583-6017 | 48 embers on ballistic arcs cooling gold to red, glowing ground cracks | climax C dust and sword fragments, D accents |
-
-```ts
-import { VanKiemTramMa, loadVanKiemAtlas, loadClimaxAtlas, decodeClimaxHeading, climaxHeadingFile, vanKiemSfxEvents } from '@lenhonbp/pixijs-vfx-runtime';
-const art = await loadVanKiemAtlas('staging/van-kiem-tram-ma/atlas.json');
-const fx = new VanKiemTramMa({ textures, art, heading, impact: groundPoint, under: world, over: overlay, targets, colorMatrixFilter: ColorMatrixFilter,
-  onEvent: e => { /* e.type 'beat' (e.beat 0-4), 'impact', 'release', 'flash', 'end' */ } });
-app.ticker.add(() => { if (!fx.update(performance.now() - start)) fx.restart(); world.position.set(fx.shake[0], fx.shake[1]); });
-```
-
-Zero-GC: every pool, typed array and texture is built in the constructor; show/hide is alpha only (a Pixi 8 `visible` write
-rebuilds the render group), tints never change per frame (hot/cold copies cross-fade), and loop-free transforms go through a
-`Float64Array` table applied in one loop. `update(tMs)` is a one-line shim over `advance()`, which reads `climax.now[0]`.
-`npm run check:van-kiem` tests the beat map, counts, freeze and atlas checksums; `npm run bench:van-kiem -- [--pixi 7] [--capture sheet.png]`
-gates 1, 3 and 8 concurrent casts at < 0.5 B/frame of runtime allocation and writes an 8-heading x 5-beat contact sheet;
-`--out benchmarks/zero-gc-van-kiem.md` records the run, which lenhon.dev reads. That file is the current measurement: read it
-before calling this path zero-GC.
-Sheet 4 of the Dot sources (lightning, embers, smoke) is missing upstream; those parts are procedural (see `staging/van-kiem-tram-ma/README.md`).
-
 ## Cues, shake and hit-stop
 
 ```ts
@@ -224,7 +112,6 @@ Hit-stop pauses only this player's affected playback, not your game simulation.
 A shake on the same hit waits for the hit-stop to end: the camera is still while frozen, then the shake runs its full length.
 Toggle either at runtime; the underlying cue still fires for game-owned feedback.
 Do not drive gameplay damage from the pre-baked cues without your own authority checks.
-The showcase maps sound hints to small synthesized WebAudio tones.
 
 ## Publishing
 
@@ -238,24 +125,16 @@ Trusted Publisher in its npm settings.
 
 ## Development
 
-From the repository root: `npm run typecheck`, `npm run build`, then
-`npm run check:runtime`. The smoke test serves the **built** showcase under a
-subdirectory, exercises all free packs twice, checks cleanup and pool stability,
-loads a plain manifest and tests the runtime bundled against Pixi v7 too.
-Plain format examples are in `docs/format-examples/`, not the deployed showcase.
+From the repository root: `npm run typecheck`, `npm run build`, then `npm run check:runtime`, which plays synthetic packs and the
+plain example of `docs/format-examples/` in a browser on Pixi 7 and Pixi 8, and checks drawing, cleanup and pools.
 
 `runtime/src/factory-constants.ts` is generated and is the only definition of the constants the runtime shares with the
 tools that bake the packs (contact types and codes, portable-effect states, ribbon uniform slots, anchors, ramps). Do not
 edit it or redefine a value elsewhere: `npm run check:contracts` fails. Always index through the exported tables, for
 example `uniforms[RibbonUniform.ALPHA]`, never with a literal number.
 
-The showcase loads only its index and initially selected pack, then lazily loads
-on selection and unloads the previous pack. Changing the aim unloads the skill's
-previous direction before loading the new one, so one direction stays resident. It does not prefetch. Canvas backing
-resolution follows the displayed width with DPR capped at 2, including on phones.
-
 See [pack-format.md](https://github.com/lenhonbp/pixijs-skill-vfx/blob/main/docs/pack-format.md). Scrambling is an anti-scrape
-deterrent, **not DRM or encryption**. MIT code and free packs may be used commercially.
+deterrent, **not DRM or encryption**. The runtime may be used commercially.
 
 ## Cast direction (3D and 2.5D games)
 
@@ -366,7 +245,7 @@ frame's edges never burn its rectangle, and eases onto the decal over the first 
 lose its corners in one step. The player sets `filter.sprite` to the layer's sprite, so the mask follows the frame through the cast's
 rotation, shear and mirroring and stays centred when the decal is partly off screen; with `sprite` null it is measured in the
 filtered bounds. `maskFalloff` (default 0.7) is where the fade starts; `maskSquash` (default 1) narrows the ellipse vertically.
-Baked ground frames already carry the camera's ground squash (1/sqrt(3) = 0.57735 as tall as wide), so the default ellipse fills the
+Baked ground frames already carry the camera's ground squash (half as tall as wide), so the default ellipse fills the
 frame; lower values crop the top and bottom of the decal.
 
 Filters are pooled: one per ground layer currently dissolving, composited with that layer's blend mode (an additive glow keeps
@@ -420,24 +299,6 @@ handle after its play has finished, because a later `play()` may be using the sa
 > safely inert after its play ends). Either one breaks the zero-GC guarantee. Releases up to 2.4.0 defaulted both to `false`.
 
 The first seconds after load allocate more until V8 has optimised the hot paths.
-
-### Benchmark
-
-`npm run bench` (`runtime/test/bench-gc.mjs`) keeps 50 and 100 skill instances casting at once in virtual 60 and 120 FPS loops,
-rendering every frame in headless Chromium, and gates the result: at most 100 B/frame allocated by the runtime's own source (V8's
-sampling heap profiler), at most 100 B/frame of retained heap growth across the run (forced GC before and after), and no major GC.
-It also reports page-wide allocation (Pixi's render bookkeeping included), scavenges and the longest GC pause, frame time p50/p95/p99
-and stalls (frames over twice the frame budget). The exit code is 1 when a run misses the gate; `--strict` also fails on stalls.
-Scenarios: `sprites`, `juice` (hitstop, impulse and flash on every hit), `ramp` (mono pack, 4 elements) and `mixed` (Thunder Domain,
-Whirlwind, Fissure with ground dissolve, Fireball). The latest results are in [`benchmarks/latest.md`](../benchmarks/latest.md).
-
-```sh
-node skills/lenhon-vfx/scripts/fetch-packs.mjs --all --out showcase/public/packs/free   # the packs it plays
-npm run bench                                   # full matrix, writes benchmarks/latest.md (about 30 minutes)
-npm run bench -- --scenarios juice --instances 100 --fps 120 --frames 1200 --no-write
-```
-
-Not a device benchmark: it runs with a software GL, so frame times show stalls and regressions, not frame time on a phone.
 
 ## Ground layers
 

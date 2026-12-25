@@ -55,8 +55,8 @@ so after a Props release that adds packs, rebuild lenhon.dev (retry its latest p
 
 | Figure | Source |
 | --- | --- |
-| VFX effects | `showcase/src/catalog-data.json` (free products) + `showcase/src/instanced-catalog.json` + `showcase/src/staged-catalog.json`, counted the way the VFX Store counts them |
-| The clip's Zero-GC (badge and Standards row) | `benchmarks/zero-gc-van-kiem.md`, written by `npm run bench:van-kiem -- --out benchmarks/zero-gc-van-kiem.md`. `previewGc()` reads PASS or FAIL as recorded and refuses rows that disagree with the result |
+| VFX effects | `src/data/vfx-store.json`, the count of the first VFX Store as it stood on 2026-12-25, before the store became a page of clips |
+| The clip's Zero-GC (badge and Standards row) | `benchmarks/zero-gc-van-kiem.md`. `previewGc()` reads PASS or FAIL as recorded and refuses rows that disagree with the result |
 | Runtime allocation (< 0.5 B/frame) | `benchmarks/zero-gc.md`, written by `npm run bench:zero-gc`. `zeroGc()` refuses a FAIL, a row over the gate or a row count that disagrees with the result line |
 | Iso Props packs, samples, collections | `src/data/props-facts.json`, refreshed from `https://props.lenhon.dev/packs/catalog.json` by `scripts/sync-props-facts.mjs` before each build. Without the network the committed snapshot is used. `--fetch` makes a failed fetch an error |
 | Atlas memory budget | `src/data/vram-check.json`, copied by hand from the Isobaker release check, because that repository is private. Update its date with the numbers |
@@ -104,34 +104,19 @@ raw and 11 kB gzipped, the clip at most 400 kB per video file and 40 kB for its 
 | --- | --- |
 | `public/media/props-street.webp` | A street scene from the Iso Props library (Isobaker Asset License v1.0) |
 | `public/media/vfx-fire-dragon.webp` | A frame of Fire Dragon Crossing from the VFX Store (MIT), used by the social card |
-| `public/media/vfx-van-kiem-tram-ma.{mp4,webm,webp}` | The VFX card's clip and its poster: Vạn Kiếm Trảm Ma as the VFX Store previews it at `/van-kiem-tram-ma/` (a preview, not a download), recorded by `node hub/scripts/vfx-preview.mjs`. The code is this repository's MIT runtime; the art is the studio's Factory handoff in `staging/` (see `staging/van-kiem-tram-ma/README.md`) |
+| `public/media/vfx-van-kiem-tram-ma.{mp4,webm,webp}` | The VFX card's clip and its poster: Vạn Kiếm Trảm Ma as the first VFX Store previewed it (a preview, not a download). That store, its player and the script that recorded the clip are gone; commit `ed6abc5` still holds them |
 | `public/og.jpg` | `node hub/scripts/og-card.mjs` from the repository root (Playwright, set `CHROMIUM_PATH` if the bundled browser is missing) |
 
 Every `/media` URL carries `?v=<first 10 hex of the file's SHA-256>`, so the year-long cache can never serve an old image.
 
-The clip is recorded, not drawn by hand. `vfx-preview.mjs` opens the built showcase (`showcase/dist`) on the skill's page in
-headless Chromium, as vfx.lenhon.dev serves it, presses Replay with sound and loop off, pauses Playwright's fake clock (it
-flows with real time until paused) and steps the page at 60 FPS, reading each frame back from the stage canvas. So the clip is the store's real output (camera, actors,
-ribbon trails, the hit-stop) at full frame rate whatever the machine's speed. It keeps every second frame (30 FPS), runs to
-the store's loop point, crops the 1000 × 580 stage to 1.6:1, and encodes H.264 and VP9 in two passes at the bitrate that fills
-90% of the 400 kB media budget, with a WebP poster at the impact. The hit-stop the page states is measured: the skill is cast
-again and stepped 1 ms at a time across the freeze. It writes `src/data/vfx-preview.json`: the page and catalogue it came
-from, the commit, the measured hold and how many 60 FPS steps showed it, the aim and the heading, and every output file's
-size and hash. It records at aim 45 (`--aim`, the store's `?aim=`) by default: the stage's canonical 45° yaw, where the caster,
-the receiver and the two bystanders the ground wave throws all stand clear of one another (at 0 the near bystander stands right
-in front of the receiver). `src/facts.ts` refuses to build when a file no longer matches its record, when
-the skill is no longer a staged preview in `showcase/src/staged-catalog.json` under the same name, or when the device run does
-not name it.
+The clip was recorded from the first store's own page at full frame rate, with the measured hit-stop; `src/data/vfx-preview.json` names the
+page, the commit, the aim and every output file's size and hash. `src/facts.ts` refuses to build when a file no longer matches its record.
+A new clip comes from `showcase/clips/`, with this record and the card's words written anew.
 
 The badge is put together from those records: the chip from the device string, the frame rate from the device run, and
 **Zero-GC only while `benchmarks/zero-gc-van-kiem.md` records a PASS**. That file is the run of the clip's own code
-(`VanKiemTramMa`, written by `npm run bench:van-kiem -- --out benchmarks/zero-gc-van-kiem.md`), not the baked-pack rows of
-`benchmarks/zero-gc.md`. Standards states its result either way. To record the clip again (from the repository root, after
-`npm run build`):
-
-```sh
-node hub/scripts/vfx-preview.mjs --skill van-kiem-tram-ma --out vfx-van-kiem-tram-ma --aim 45
-```
+(`VanKiemTramMa`, retired with the first store), not the baked-pack rows of
+`benchmarks/zero-gc.md`. Standards states its result either way.
 
 ## Design and motion
 
@@ -176,7 +161,7 @@ Project **`lenhon-hub`**, connected to this repository:
 | Root directory | `hub` |
 | Build command | `npm run build` |
 | Build output | `dist` |
-| Build watch paths | include `hub/*`, `showcase/src/catalog-data.json`, `showcase/src/instanced-catalog.json`, `showcase/src/staged-catalog.json`, `staging/*`, `benchmarks/zero-gc.md`, `benchmarks/zero-gc-van-kiem.md`, `brand/*` |
+| Build watch paths | include `hub/*`, `benchmarks/zero-gc.md`, `benchmarks/zero-gc-van-kiem.md`, `brand/*` |
 
 Other branches build a preview, which is how a change is reviewed before it reaches `main`. There is deliberately no
 `wrangler.toml`, so dashboard environment variables stay in effect. `.node-version` pins Node 22 for the build image.

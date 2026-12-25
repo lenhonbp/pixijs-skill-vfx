@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Le Nhon Studio <contact@lenhon.dev> — https://github.com/lenhonbp/pixijs-skill-vfx
 // SPDX-License-Identifier: MIT
-// Generalized, schema-driven four-phase animation/timing lifecycle engine for any SkillSpec v2 skill.
+// Generalized, schema-driven four-phase animation/timing lifecycle engine for any skill.
 // Phases (strictly ordered cast <= approach < impact <= aftermath):
 //   1. cast/build-up     (castStart, castDurationFrames/Ms, visual triggers)
 //   2. approach/trajectory (approachStart, trajectory duration)
@@ -13,8 +13,7 @@ import type {
   FourPhaseLifecycleSpec,
   LifecycleShakeEase,
   LifecycleTrajectoryKind,
-  SkillSpecV2,
-} from './skill-v2.js';
+} from './lifecycle-spec.js';
 
 export const FOUR_PHASE_DEFAULT_FPS = 60 as const;
 export const FOUR_PHASE_HIT_STOP_MIN_MS = 60 as const;
@@ -386,120 +385,6 @@ export function parseFourPhaseLifecycle(
   i32[PLAN_I32.VISUAL_TRIGGER_COUNT] = rawTriggers.length;
 
   return { f64, i32, visualTriggerMs, visualTriggerIds, audioCueId };
-}
-
-/**
- * Generic SkillSpec v2 compiler (zero skill-name checks).
- * Uses `spec.lifecycle` when declared; otherwise derives a valid four-phase plan structurally
- * from `spec.hybrid.lifecycle` or `spec.timeline`.
- */
-export function compileSkillLifecycle(spec: SkillSpecV2): CompiledFourPhasePlan {
-  const fallbackHitStopMs = spec.hitStop?.durationMs;
-  if (spec.lifecycle) return parseFourPhaseLifecycle(spec.lifecycle, fallbackHitStopMs);
-
-  // Structural derivation from hybrid 5-beat lifecycle (telegraph, release, hold, impact, dissipate).
-  if (spec.hybrid && spec.hybrid.lifecycle.length === 5) {
-    const [telegraph, release, _hold, impactBeat, dissipate] = spec.hybrid.lifecycle;
-    const castStartMs = 0;
-    const castDurationMs = telegraph.durationMs;
-    const approachStartMs = castStartMs + castDurationMs;
-    const approachDurationMs = release.durationMs;
-    // Strict ordering requires approach < impact; if instant-beam has release=0, offset impact after cast or >= 1 ms.
-    const impactMs = approachDurationMs > 0 ? approachStartMs + approachDurationMs : approachStartMs + 1;
-    const aftermathMs = impactMs + impactBeat.durationMs;
-    return parseFourPhaseLifecycle(
-      {
-        fps: FOUR_PHASE_DEFAULT_FPS,
-        cast: { castStart: 0, castStartMs, castDurationMs },
-        approach: {
-          approachStart: 0,
-          approachStartMs,
-          trajectoryDurationMs: approachDurationMs,
-          trajectoryKind: spec.hybrid.trajectory.kind,
-        },
-        impact: {
-          impactFrame: 0,
-          impactMs,
-          hitStopMs: fallbackHitStopMs,
-          audio: { syncAnchorMs: 0, syncOffsetMs: spec.hybrid.impact.audioSyncOffsetMs },
-        },
-        aftermath: {
-          aftermathFrame: 0,
-          aftermathMs,
-          dissolveDurationMs: dissipate.durationMs,
-        },
-      },
-      fallbackHitStopMs,
-    );
-  }
-
-  // Structural derivation from generic SkillSpec v2 timeline beats (no skill-name inspection).
-  const beats = spec.timeline;
-  if (!beats || beats.length === 0) {
-    throw new RangeError('SkillSpec v2 must provide lifecycle, hybrid.lifecycle, or at least one timeline beat');
-  }
-  const starts: number[] = [];
-  const ends: number[] = [];
-  let cursor = 0;
-  for (let i = 0; i < beats.length; i++) {
-    const b = beats[i];
-    const s = b.startMs ?? cursor;
-    const e = s + b.durationMs + b.holdMs;
-    starts.push(s);
-    ends.push(e);
-    cursor = Math.max(cursor, e);
-  }
-
-  let castStartMs = starts[0];
-  let approachStartMs: number;
-  let impactMs: number;
-  let aftermathMs: number;
-  let dissolveDurationMs: number;
-
-  if (beats.length === 1) {
-    approachStartMs = castStartMs;
-    impactMs = Math.max(approachStartMs + 1, ends[0]);
-    aftermathMs = impactMs;
-    dissolveDurationMs = 0;
-  } else if (beats.length === 2) {
-    approachStartMs = starts[0];
-    impactMs = Math.max(approachStartMs + 1, starts[1]);
-    aftermathMs = ends[1];
-    dissolveDurationMs = 0;
-  } else if (beats.length === 3) {
-    approachStartMs = starts[1];
-    impactMs = Math.max(approachStartMs + 1, starts[2]);
-    aftermathMs = ends[2];
-    dissolveDurationMs = 0;
-  } else {
-    // 4+ beats: first beat = cast, second beat = approach; prefer a beat whose generic role name
-    // denotes impact/climax (excluding first/last beats), otherwise fall back to the penultimate beat.
-    const lastIdx = beats.length - 1;
-    let impactIdx = lastIdx - 1;
-    // Start at index 2 (after cast=0, approach=1) and require the beat name to start with
-    // impact/climax so qualifiers like "pre-impact-telegraph" are not selected over the impact beat.
-    for (let i = 2; i < lastIdx; i++) {
-      if (/^(?:impact|climax)(?:$|[-_\s])/i.test(beats[i].name)) {
-        impactIdx = i;
-        break;
-      }
-    }
-    approachStartMs = starts[1];
-    impactMs = Math.max(approachStartMs + 1, starts[impactIdx]);
-    aftermathMs = Math.max(impactMs, starts[impactIdx + 1]);
-    dissolveDurationMs = Math.max(0, ends[lastIdx] - aftermathMs);
-  }
-
-  return parseFourPhaseLifecycle(
-    {
-      fps: FOUR_PHASE_DEFAULT_FPS,
-      cast: { castStart: 0, castStartMs, castDurationMs: Math.max(0, approachStartMs - castStartMs) },
-      approach: { approachStart: 0, approachStartMs, trajectoryDurationMs: Math.max(0, impactMs - approachStartMs) },
-      impact: { impactFrame: 0, impactMs, hitStopMs: fallbackHitStopMs },
-      aftermath: { aftermathFrame: 0, aftermathMs, dissolveDurationMs },
-    },
-    fallbackHitStopMs,
-  );
 }
 
 /**
