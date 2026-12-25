@@ -11,6 +11,7 @@ import { siteSmoke } from '../../showcase/test/page-smoke.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const dist = resolve(root, 'showcase/dist');
+const policy = /Content-Security-Policy: (.+)/.exec(await readFile(resolve(dist, '_headers'), 'utf8'))[1];
 const formatBundle = await build({ entryPoints: [resolve(root, 'runtime/src/format.ts')], bundle: true, write: false, format: 'esm', platform: 'node' });
 const { readContainer, validate } = await import(`data:text/javascript;base64,${Buffer.from(formatBundle.outputFiles[0].contents).toString('base64')}`);
 // Independent wire fixture: JSON and image payloads framed with little-endian fields.
@@ -909,6 +910,7 @@ const server = createServer(async (req, res) => {
     const file = resolve(folder, '.' + (relative.endsWith('/') ? relative + 'index.html' : relative));
     if (!file.startsWith(folder + sep)) { res.writeHead(403).end(); return; }
     res.setHeader('Content-Type', { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.mp4': 'video/mp4', '.webm': 'video/webm' }[extname(file)] ?? 'application/octet-stream');
+    if (folder === dist) res.setHeader('Content-Security-Policy', policy); // the page is tested under the policy it is served with
     res.end(await readFile(file));
   } catch { res.writeHead(404).end(); }
 });

@@ -27,6 +27,8 @@ jobs:
       - run: npm run typecheck
       - name: Build the runtime and the showcase
         run: npm run build
+      - name: Every file of the release the page points to is there
+        run: node scripts/check-release.mjs
       - run: npx playwright install --with-deps chromium
       - name: Runtime and showcase browser checks
         run: |
