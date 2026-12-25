@@ -7,8 +7,7 @@ import { dirname, resolve, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { chromium } from 'playwright';
-import { showcaseSmoke } from '../../showcase/test/smoke.mjs';
-import { catalogSmoke } from '../../showcase/test/catalog-smoke.mjs';
+import { siteSmoke } from '../../showcase/test/page-smoke.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const dist = resolve(root, 'showcase/dist');
@@ -42,8 +41,6 @@ for (const layer of exampleManifest.layers) for (const sheet of layer.sheets) {
 const example = fixture(exampleManifest, exampleSheets, 'lenhon-vfx');
 const buffer = b => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
 const decoded = readContainer(buffer(example));
-// First-load shell budgets: the shell is everything except .vfxb packs.
-const SHELL_DESKTOP = 880000, SHELL_MOBILE = 880000;
 assert.equal(decoded.manifest.id, 'hoa-fireball');
 assert.throws(() => readContainer(buffer(example), 'wrong-key'));
 assert.throws(() => readContainer(buffer(example.subarray(0, 20))));
@@ -195,9 +192,9 @@ const aimed = Object.fromEntries([0, 90].map(direction => {
 for (const value of [91, -91, NaN]) assert.throws(() => validate({ ...aimed[0], direction: value }));
 assert.throws(() => validate({ ...aimed[0], groundSquash: 0 }));
 { // ground_projection: a squash this runtime knows, feet_ground, no stretched/floating/unprojected decal.
-  const iso = 1 / Math.sqrt(3), gp = { squash: iso, anchor: 'feet_ground', decals: 4, max_aspect_error: 0, max_height: 0, stretched: [], floating: [], unprojected: [], mark_cores: ['#2b231a'] };
-  validate({ ...aimed[0], groundSquash: iso, ground_projection: gp }); validate({ ...aimed[0], groundSquash: 0.5, ground_projection: { ...gp, squash: 0.5 } });
-  for (const [bad, why] of [[{ squash: 0.6 }, /neither 0\.5 nor/], [{ anchor: 'caster' }, /feet_ground/], [{ stretched: ['glow'] }, /stretched/], [{ floating: ['ring'] }, /floating/], [{ unprojected: ['disc'] }, /unprojected/], [{ decals: -1 }, /decals/]])
+  const iso = 0.5, gp = { squash: iso, anchor: 'feet_ground', decals: 4, max_aspect_error: 0, max_height: 0, stretched: [], floating: [], unprojected: [], mark_cores: ['#2b231a'] };
+  validate({ ...aimed[0], groundSquash: iso, ground_projection: gp });
+  for (const [bad, why] of [[{ squash: 0.6 }, /is not 0\.5/], [{ squash: 1 / Math.sqrt(3) }, /is not 0\.5/], [{ anchor: 'caster' }, /feet_ground/], [{ stretched: ['glow'] }, /stretched/], [{ floating: ['ring'] }, /floating/], [{ unprojected: ['disc'] }, /unprojected/], [{ decals: -1 }, /decals/]])
     assert.throws(() => validate({ ...aimed[0], groundSquash: bad.squash ?? iso, ground_projection: { ...gp, ...bad } }), why);
   assert.throws(() => validate({ ...aimed[0], groundSquash: 0.6, ground_projection: gp }), /differs from groundSquash/);
 }
@@ -869,14 +866,9 @@ const v8Bundle = await build({
   stdin: { contents: `import { Application, Container, Sprite, Texture, ColorMatrixFilter, Cache } from 'pixi.js'; import { VfxPlayer, FlowTrail, makeNoiseTexture, GroundDissolveFilter } from './runtime/src/index'; const app = new Application(); await app.init({ width: 1000, height: 580, preference: 'webgl' }); document.body.appendChild(app.canvas); const vfx = await VfxPlayer.create(app); window.__v8 = {app,vfx,Container,Sprite,Texture,VfxPlayer,FlowTrail,makeNoiseTexture,GroundDissolveFilter,ColorMatrixFilter,Cache};`, resolveDir: root },
   bundle: true, format: 'esm', write: false,
 });
-const catalogFixtureBundle = await build({
-  entryPoints: [resolve(root, 'showcase/test/catalog-fixture.ts')], bundle: true, format: 'esm', write: false,
-});
 const server = createServer(async (req, res) => {
   try {
     const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
-    if (path === '/catalog-fixture.html') { res.setHeader('Content-Type', 'text/html'); res.end('<link rel="icon" href="data:,"><script type="module" src="/catalog-fixture.js"></script>'); return; }
-    if (path === '/catalog-fixture.js') { res.setHeader('Content-Type', 'text/javascript'); res.end(catalogFixtureBundle.outputFiles[0].contents); return; }
     if (path === '/v8.html') { res.setHeader('Content-Type', 'text/html'); res.end('<link rel="icon" href="data:,"><script type="module" src="/v8.js"></script>'); return; }
     if (path === '/v8.js') { res.setHeader('Content-Type', 'text/javascript'); res.end(v8Bundle.outputFiles[0].contents); return; }
     if (path === '/dissolve.vfxb') { res.end(fixture(dissolveManifest(), dissolveSheets)); return; }
@@ -912,9 +904,8 @@ const server = createServer(async (req, res) => {
     if (path === '/aimed.vfxb' || path === '/aimed@90.vfxb') { res.end(fixture(aimed[path === '/aimed.vfxb' ? 0 : 90], new Map())); return; }
     if (path === '/slow.vfxb') { await new Promise(resolve => setTimeout(resolve, 40)); res.end(fixture(decoded.manifest, decoded.sheets)); return; }
     if (path === '/custom.vfxb' || path === '/plain.vfxb' || path === '/empty.vfxb') { res.end(path === '/custom.vfxb' ? custom : path === '/empty.vfxb' ? fixture(empty, new Map()) : plainContainer); return; }
-    const local = path.replace(/^\/collection/, '') || '/';
     const folder = path.startsWith('/format-examples/') ? resolve(root, 'docs/format-examples') : dist;
-    const relative = path.startsWith('/format-examples/') ? path.slice('/format-examples'.length) : local;
+    const relative = path.startsWith('/format-examples/') ? path.slice('/format-examples'.length) : path;
     const file = resolve(folder, '.' + (relative.endsWith('/') ? relative + 'index.html' : relative));
     if (!file.startsWith(folder + sep)) { res.writeHead(403).end(); return; }
     res.setHeader('Content-Type', { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.mp4': 'video/mp4', '.webm': 'video/webm' }[extname(file)] ?? 'application/octet-stream');
@@ -929,16 +920,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1200 } });
   page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   const url = `http://127.0.0.1:${server.address().port}`;
-  await page.goto(`${url}/collection/`); await page.waitForFunction(() => window.__showcase);
-  const desktopFirst = await page.evaluate(() => {
-    const resources = [...performance.getEntriesByType('navigation'), ...performance.getEntriesByType('resource')];
-    const packBytes = resources.filter(r => /\.vfxb(\?|$)/.test(r.name)).reduce((n, r) => n + r.transferSize, 0);
-    const transfer = resources.reduce((n, r) => n + r.transferSize, 0);
-    return { transfer, packBytes, shell: transfer - packBytes, body: resources.reduce((n, r) => n + r.encodedBodySize, 0) };
-  });
-  console.log(`Desktop first load: ${desktopFirst.transfer} transferred bytes incl. HTTP overhead; ${desktopFirst.body} body bytes`);
-  console.log(`Desktop first load split: shell ${desktopFirst.shell} B + pack ${desktopFirst.packBytes} B`);
-  assert.ok(desktopFirst.shell <= SHELL_DESKTOP, `Desktop shell budget exceeded: ${desktopFirst.shell} B`);
+  await page.goto(`${url}/`);
   const pngs = await page.evaluate(({ colors, sheetSize }) => colors.map(color => {
     const c = document.createElement('canvas'); c.width = c.height = sheetSize; const ctx = c.getContext('2d');
     ctx.fillStyle = `rgba(${color[0]},${color[1]},${color[2]},${color[3] / 255})`; ctx.fillRect(0, 0, sheetSize, sheetSize); return c.toDataURL('image/png').split(',')[1];
@@ -953,42 +935,7 @@ try {
     const c = document.createElement('canvas'); c.width = c.height = 16; const x = c.getContext('2d');
     for (let i = 0; i < 16; i++) { x.fillStyle = `rgb(${i * 17},${i * 17},${i * 17})`; x.fillRect(i, 0, 1, 16); }
     return c.toDataURL('image/png').split(',')[1]; }), 'base64'));
-  await page.evaluate(() => {
-    const { scene } = window.__showcase;
-    scene.setSwordStand(undefined); scene.reset(); const ready = scene.rig.hand().x;
-    scene.cue({type:'sound',id:'windup'}, 0xff9060); scene.animate(50);
-    if (scene.state.castAge !== 50 || scene.state.casterMs !== 50 || !(scene.rig.hand().x < ready)) throw Error('Windup did not start the cast');
-    scene.cue({type:'sound',id:'release'}, 0xff9060); scene.animate(16);
-    if (scene.state.releaseAge !== 16) throw Error('Release did not recoil');
-    scene.cue({type:'hit'}, 0xff9060); scene.animate(40);
-    if (!(scene.dummy.scale.y < 1 && scene.floorFlash.alpha > 0 && Math.abs(scene.dummy.rotation) > 0.01)) throw Error('Dummy/floor hit response missing');
-    for (let i = 0; i < 100; i++) scene.animate(50);
-    if (Math.abs(scene.dummy.scale.y - 1) > 0.001 || !Number.isFinite(scene.dummy.x)) throw Error('Dummy did not settle');
-  });
-  console.log('Stage response: PASS (windup/release/hit/settle)');
-  const stagedCatalog = JSON.parse(await readFile(resolve(root, 'showcase/src/staged-catalog.json'), 'utf8'));
-  const nextGenCatalog = JSON.parse(await readFile(resolve(root, 'showcase/src/next-gen-catalog.json'), 'utf8'));
-  const expectedWater = stagedCatalog.packs.filter(p => p.element === 'thuy').length
-    + nextGenCatalog.packs.filter(p => p.element === 'thuy').length;
-  await page.getByRole('button', { name: 'Water', exact: true }).click();
-  assert.equal(await page.locator('.skill').count(), expectedWater);
-  await page.getByRole('button', { name: 'All', exact: true }).click();
-  await page.locator('#search').fill('cu kiem'); assert.equal(await page.locator('.skill').count(), 1);
-  await page.locator('#search').fill('');
-  assert.equal(await page.locator('#legacy-toggle').count(), 0);
-  assert.equal(await page.locator('#download-kit').count(), 0);
-  assert.equal(await page.locator('a[href$=".zip"], a[download$=".zip"]').count(), 0);
-  assert.doesNotMatch(await page.locator('body').innerText(), /Legacy archive|Download kit|\.zip/i);
-  await page.locator('#loop').check(); await page.locator('#sound').check();
-  await page.waitForFunction(() => window.__showcase.audioState() === 'running');
-  await page.locator('#loop').uncheck();
-  console.log('Showcase sound toggle: PASS (AudioContext starts while an existing loop is active)');
-  await page.evaluate(() => { const event = new Event('pagehide'); Object.defineProperty(event, 'persisted', { value: true }); dispatchEvent(event); });
-  if (!(await page.evaluate(() => !!window.__showcase.app.canvas.isConnected))) throw Error('Persisted pagehide destroyed showcase');
-  console.log('Showcase bfcache lifecycle: PASS (persisted pagehide keeps showcase alive)');
-  await showcaseSmoke({ page, browser, url });
-  await catalogSmoke({ page, browser, url });
-  if (process.env.VFX_SCREENSHOT) { await page.screenshot({ path: process.env.VFX_SCREENSHOT, fullPage: true }); console.log(`Screenshot: ${process.env.VFX_SCREENSHOT}`); }
+  await siteSmoke({ page, url });
   await page.goto(`${url}/v7.html`); await page.waitForFunction(() => window.__v7);
   await page.evaluate(async () => {
     const { app, vfx, Container, VfxPlayer } = window.__v7; app.stop();
@@ -1107,46 +1054,6 @@ try {
   await page.evaluate(actorSmoke, 'v8');
   console.log('Pixi v8 actors: PASS (validation, interpolation, mirror/fit, hitstop, stepped flags, legacy, stop/end/reset, loop)');
   console.log('Pixi v8 ordered layers: PASS (3/6 layers, pixel-checked blend order, mixed scales, null frames, replay)');
-  const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
-  mobile.on('pageerror', e => errors.push(e.message)); mobile.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-  const requests = [];
-  mobile.on('request', r => requests.push(new URL(r.url()).pathname));
-  await mobile.goto(`${url}/collection/`); await mobile.waitForFunction(() => window.__showcase);
-  const first = await mobile.evaluate(() => {
-    const resources = [...performance.getEntriesByType('navigation'), ...performance.getEntriesByType('resource')];
-    return {
-      transfer: resources.reduce((n, r) => n + r.transferSize, 0), body: resources.reduce((n, r) => n + r.encodedBodySize, 0),
-      packBytes: resources.filter(r => /\.vfxb(\?|$)/.test(r.name)).reduce((n, r) => n + r.transferSize, 0),
-      backingWidth: window.__showcase.app.canvas.width, displayWidth: document.getElementById('stage').clientWidth,
-      overflow: document.documentElement.scrollWidth > innerWidth,
-    };
-  });
-  assert.deepEqual(requests.filter(p => p.includes('/packs/')).sort(), []);
-  assert.deepEqual(requests.filter(p => p.endsWith('.vfxb')).map(p => p.split('/').pop()), ['cu-kiem.vfxb']);
-  assert.equal(first.overflow, false); assert.ok(first.backingWidth <= first.displayWidth * 2 + 1);
-  assert.equal(await mobile.locator('.integration pre').evaluate(pre => getComputedStyle(pre).whiteSpace === 'pre-wrap' && pre.scrollWidth <= pre.clientWidth), true);
-  console.log('Mobile integration snippet: PASS (wrapped without horizontal clipping)');
-  console.log(`Mobile first load split: shell ${first.transfer - first.packBytes} B + pack ${first.packBytes} B`);
-  assert.ok(first.transfer - first.packBytes <= SHELL_MOBILE, `Mobile shell budget exceeded: ${first.transfer - first.packBytes} B`);
-  assert.equal(await mobile.locator('#legacy-toggle').count(), 0);
-  assert.equal(await mobile.locator('#download-kit').count(), 0);
-  assert.equal(await mobile.locator('a[href$=".zip"], a[download$=".zip"]').count(), 0);
-  assert.doesNotMatch(await mobile.locator('body').innerText(), /Legacy archive|Download kit|\.zip/i);
-  await mobile.locator('.skill[data-product-id="van-kiem-tram-ma"]').tap();
-  await mobile.waitForFunction(() => window.__showcase.preview()?.id === 'van-kiem-tram-ma' && window.__showcase.preview()?.active);
-  const timing = await mobile.evaluate(async () => {
-    const times = []; let previous = performance.now();
-    await new Promise(done => { const frame = now => { times.push(now - previous); previous = now; if (times.length < 90) requestAnimationFrame(frame); else done(); }; requestAnimationFrame(frame); });
-    return { average: times.reduce((a, b) => a + b, 0) / times.length, max: Math.max(...times) };
-  });
-  await mobile.evaluate(() => { const s = window.__showcase; s.app.stop(); s.app.render(); });
-  if (process.env.VFX_MOBILE_SCREENSHOT) {
-    await mobile.screenshot({ path: process.env.VFX_MOBILE_SCREENSHOT, fullPage: true });
-    console.log(`Mobile showcase screenshot: ${process.env.VFX_MOBILE_SCREENSHOT}`);
-  }
-  console.log(`Mobile 390x844 / DPR 3: PASS (touch selection, no overflow, backing width ${first.backingWidth}px <= 2x display)`);
-  console.log(`First load: ${first.transfer} transferred bytes incl. HTTP overhead; ${first.body} body bytes (uncompressed local server)`);
-  console.log(`Mobile emulation RAF: average ${timing.average.toFixed(1)}ms, max ${timing.max.toFixed(1)}ms over 90 frames (not a physical-device benchmark)`);
-  console.log('Showcase UI filters/search: PASS; browser console/page errors: 0');
+  console.log('Runtime in the browser: PASS; browser console/page errors: 0');
   assert.deepEqual(errors, []);
 } finally { await browser?.close(); await new Promise(ok => server.close(ok)); }

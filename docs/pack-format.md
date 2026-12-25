@@ -5,14 +5,9 @@ One effect is one pack, with two equivalent delivery formats:
 - Plain: `<id>.vfx.json` and its named WebP atlas sheets.
 - Container: `<id>.vfxb`, including the same manifest and WebP bytes.
 
-The free collection ships containers for every effect and plain examples for
-Fireball and Frost Nova in `docs/format-examples/` (outside the deployed site). These
-legacy two-layer, uniform-scale examples demonstrate compatibility, not the current
-collection's quality presets. The Free collection and these public format examples are MIT licensed;
-the showcase's character artwork is separate and is not covered by that licence.
-Only baked output is needed to play an effect. No factory or baker is distributed here.
-Future Premium deliveries have their own customer terms, announced at release.
-The current public catalog contains only the 28 Free effects.
+Plain examples are in `docs/format-examples/` (Fireball and Frost Nova, first-generation two-layer packs with one scale). They show the
+format and feed the runtime's browser test; both are MIT licensed. Only baked output is needed to play an effect: no tool that makes
+packs is distributed here.
 
 ## Manifest
 
@@ -57,19 +52,16 @@ Sheets are at most 2048 × 2048. Filenames resolve relative to the manifest URL.
 
 Origin and target are ground positions in world-pixel frame space. The anchor
 (`caster` or `target`) chooses the real unit on which to position the effect's
-origin. Offsets preserve baked choreography. Free packs use caster anchoring,
+origin. Offsets preserve baked choreography. Packs use caster anchoring,
 origin `(0, 0)` and reference target `(360, 0)`, including target-area effects.
 For target anchoring, author frame offsets relative to that anchor's origin.
 Mirror horizontally when the real target is left of the caster; optional
 `fitDistance` scales X by real horizontal distance / baked horizontal distance.
 Never rotate the effect to aim: that would break the 2.5D projection.
 
-Draw layers in array order; names do not determine blend mode or ordering. Most
-free casts use up to three ordered layers: `glow-back` (add), `base` (normal),
-then `glow` (add), omitting empty layers. This groups interleaved draws into an
-approximation. Stone Skin (`tho-stone-skin`) instead preserves consecutive
-same-blend runs in exact draw order (five layers, within its eight-layer cap). The runtime supports arbitrary ordered layer counts,
-not only this collection's three-role layout.
+Draw layers in array order; names do not determine blend mode or ordering. Most casts use up to three ordered layers: `glow-back` (add),
+`base` (normal), then `glow` (add), omitting empty ones. A pack that needs exact draw order keeps consecutive same-blend runs as more
+layers; the runtime takes any number of them.
 
 ### Grayscale ramp mode (optional)
 
@@ -108,9 +100,8 @@ falls back to the same element rims for packs without the block.
 
 ### Ground projection (optional)
 
-New packs are baked for a floor seen from 30 degrees: `groundSquash` is 0.5, and a ground circle of radius r bakes to an ellipse r wide and
-0.5 r tall, the 2:1 of a 64 x 32 tile. The packs published so far were baked from 35.264 degrees (`1/sqrt(3)` = 0.57735); each plays at its own
-angle, so give your game's floor the squash the pack states. Packs with ground layers record the bake-time audit:
+Packs are baked for a floor seen from 30 degrees: `groundSquash` is 0.5, and a ground circle of radius r bakes to an ellipse r wide and
+0.5 r tall, the 2:1 of a 64 x 32 tile. Packs with ground layers record the bake-time audit:
 
 ```json
 "ground_projection": { "squash": 0.5, "anchor": "feet_ground", "decals": 48, "max_aspect_error": 0,
@@ -121,7 +112,7 @@ angle, so give your game's floor the squash the pack states. Packs with ground l
 `max_height` the highest decal above the floor (rejected > 0.5 px), `stretched` / `floating` / `unprojected` the textures that broke
 those rules or faced the camera instead of lying on the ground, and `mark_cores` the normal-blend tints of cracks, gouges and scorch
 marks (Neutral Dark `#2b231a`; elemental colour only as a rim). Ground decals are anchored to the actors' `feet_ground` point. The
-runtime rejects a block whose squash is neither 0.5 nor 0.57735 (+/- 0.005) or differs from `groundSquash`, whose anchor is not `feet_ground`, or that
+runtime rejects a block whose squash is not 0.5 (+/- 0.005) or differs from `groundSquash`, whose anchor is not `feet_ground`, or that
 lists any stretched, floating or unprojected decal; it also gives the ground root the cast's rotation and uniform scale on the
 ground plane instead of the pack root's shear, so the ellipses stay flat on the floor at every live direction.
 
@@ -163,12 +154,7 @@ Normal-blend pixels are stored on transparent; additive light is stored on black
 and plays with additive blending. Frames exclude unit sprites, damage/healing numbers and UI.
 Hit-stop and shake are metadata, not baked frozen frames or camera movement.
 A player with hit-stop on starts a shake when the freeze ends, so `ms` never has to allow for it.
-The free collection uses per-skill desktop/mobile scales and quality settings,
-with selective 60 FPS for fast casts and 30 FPS elsewhere. Desktop normal scales
-reach 1.5 and additive scales 1.25; mobile scales reach 0.75 for both roles.
-Both additive roles use the additive scale; exact-order runs use the scale for
-their blend mode. Per-pack budget reductions lower only the normal scale, not
-additive scale, quality or FPS. Read each loaded manifest's actual layer scales
+Packs may use their own scales, quality and frame rate for desktop and mobile. Read each loaded manifest's actual layer scales
 and FPS rather than assuming one fixed pair of scales or a shared frame rate.
 Effects drain particles and timers through the fade, with a 15-second safety cap
 (`capped` extension).
@@ -231,93 +217,6 @@ The default key is **`lenhon-vfx`**. A custom bake key must be supplied as
 `loadKey` to the player. Wrong keys or truncated input fail decoding. This scheme
 is **anti-scrape deterrence, not DRM, cryptographic encryption or access control**.
 A client necessarily holds enough information to decode it.
-
-## Instanced LVFX packs
-
-Some skills ship as **instanced** packs instead of layered frame sheets. They use the same LVFX container (header,
-optional scramble, JSON manifest, named sheets), but the manifest has `"format": "lenhon-vfx-instanced"` and `"version": 3`, and the
-container carries one LVQT v2 track besides its texture sheets. There is one container per ground direction:
-`<id>.vfxb` for 0 degrees and `<id>@<direction>.vfxb` for 45, 90, … 315 (0 = right, 90 = toward the camera; these
-packs never mirror). The runtime reads them with `readInstancedContainer` / `InstancedPack` and plays them with
-`InstancedPlayback`.
-
-Manifest fields the runtime uses: `id`, `direction`, `frameCount`, `durationMs`, `textures[]` (`sheet`, `width`,
-`height`, `sha256`), `cells[]` (`texture` index), `track` (`sheet`, `sha256`), `target` (target feet minus caster feet
-in baked screen pixels), `anchors.reference` (caster feet, target feet and viewport centre in the baked surface),
-`local.peakQuads`, `viewport.peakQuads` and `impact.contactMs`. Checksums are verified on load when Web Crypto is
-available.
-
-The LVQT v2 track is little-endian: `"LVQT"`, `u32 version = 2`, `u32 frames`, `u32 localRows`, `u32 viewportRows`,
-`u32 reserved`; then `f64 tMs[frames]`; then for the local part and then the viewport part `u32 offsets[frames + 1]`,
-`f32 rows × 11` (`x, y, a, b, c, d, u0, v0, u1, v1, alpha`) and `u8 rows × 4` (`anchor, layer, flags, spriteIndex`);
-then `f32 shake[frames × 2]`. A row is the quad `p = (x, y) + (a, b)·s + (c, d)·t` for `s, t` in 0..1, sampling
-`mix((u0, v0), (u1, v1), (s, t))` of its cell's texture, offset by its anchor (0 caster feet, 1 target feet, 2 viewport
-centre) and by the frame's shake unless flag bit 0 (flash) is set. Flag bit 1 draws the row after the actors. Each
-frame draws the viewport rows first, then the local rows, in row order, with premultiplied normal blending.
-
-Impact: the frame at or after `impact.contactMs` is the contact frame. A runtime hit-stop (0–250 ms) holds it and
-delays the rest of the timeline by the same amount. An already-baked hold cannot be added again. A requested runtime
-hold must be within the pack's declared `impact.runtimeHitStopMs`, if present. The published npm 2.2.0 runtime does
-not include this reader. An audio stem mastered for that hold (`clock.holdMs` in its audio
-manifest) is started once with the cast and is not combined with per-beat cue sounds.
-
-The showcase lists instanced packs in `showcase/src/instanced-catalog.json`: each entry names its immutable CDN release
-(`base` + `release`), every file with its byte size and SHA-256, the audio stems and the cast cues the stage animates
-on. `npm run check:instanced` verifies the published release against that file.
-
-## Collection index
-
-`index.json` is an array of entries with `id`, `name: {en, vi}`, `element`,
-`category`, `frameCount`, `files: [{name, bytes}]`, `bytes`, `desktopBytes` and
-`mobileBytes`. The showcase index lists only shipped desktop `<id>.vfxb` and mobile
-`<id>.m.vfxb` containers, not additional plain output. `bytes` equals
-`desktopBytes`, not the sum of the two files; each size is an actual container
-byte count. Optional `desktopScales` / `mobileScales` map layer names to scales.
-The single index `frameCount` is the desktop count. Some mobile casts use a lower
-FPS and a different frame count; use the loaded manifest's `fps`, `frameCount`
-and `durationMs` for playback. Container and plain examples are alternatives,
-not two downloads required by the runtime.
-
-### Current free collection and download sizes
-
-Snapshot verified on 2026-12-04: **28 legacy skills**, with **256 containers**
-(128 desktop and 128 mobile). Cự Kiếm adds one separate Instanced LVFX release
-with eight native directions, bringing the live catalog to **29 skills**.
-
-| Legacy assets | Bytes |
-|---|---:|
-| Desktop containers | 295,472,878 |
-| Mobile containers | 102,582,650 |
-| All containers | 398,055,528 |
-| `index.json` | 58,190 |
-
-Largest desktop: `phong-whirlwind@90.vfxb` (3,992,033 B). Largest mobile: `thuy-glacier-path@-45.m.vfxb` (1,495,545 B).
-These are decimal transport bytes, not GPU memory. For new instanced releases, the
-mobile gate is at most 1,500,000 B per container and strictly under 45,000,000 B of
-decoded RGBA8 textures per direction. Decoded texture size is not a physical GPU residency measurement.
-
-The following historical cold first loads were measured on 2026-11-22 over a local
-uncompressed HTTP server, include code, character artwork, index, selected pack
-and HTTP overhead. Desktop viewport was 1440×900; mobile was 390×844 at DPR 3.
-
-| Initial effect (page) | Desktop transfer bytes | Mobile transfer bytes |
-|---|---:|---:|
-| `hoa-fireball` (default) | 2,195,377 | 1,444,150 |
-| `hoa-fire-dragon-crossing` | 3,019,015 | 1,622,625 |
-| `thuy-glacier-path` (largest desktop pack) | 3,875,904 | 1,868,189 |
-
-Non-pack overhead was 575,215 bytes in these measurements. In that snapshot, the default met the
-3,100,000-byte desktop / 1,700,000-byte mobile first-load targets (measured when effects were addressed as `#<id>`; each effect now has its own page at `/<id>/` and the old links are rewritten to it). Deep links to
-heavier skills exceed them because the selected pack alone is larger. The desktop target rose
-from 3,000,000 to 3,100,000 bytes and the mobile target from 1,600,000 to 1,700,000 bytes when the
-shared lenhon.dev fonts (Inter and JetBrains Mono, latin + vietnamese, about 100 KB) joined the
-showcase's first load.
-The smoke test now budgets the app shell (everything except `.vfxb` packs: 880,000 bytes on desktop and
-mobile) and the selected pack (2,350,000 desktop / 900,000 mobile for the default effect, plus the
-1,500,000-byte mobile cap on every pack) separately instead of one total, so the numbers above are history.
-Container limits do not guarantee whole-page first-load limits. These are local
-measurements, not CDN-compressed transfer sizes or physical-device benchmarks;
-remeasure after asset or application changes.
 
 ## Actor tracks and playback poses
 

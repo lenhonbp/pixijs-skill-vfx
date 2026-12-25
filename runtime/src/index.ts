@@ -173,8 +173,8 @@ interface Pack {
 interface GroundPlan { window: Int32Array; holdFrom: Int32Array; holdTo: Int32Array; slot: Int32Array }
 /** A quad of a ramp layer: one per sheet of the layer, only the sheet the current frame uses is visible. */
 interface QuadRef { batch: QuadBatch; slot: number }
-/** Ground Y-compression of a pack that does not state its own (pitch 35.264 deg, yaw 45 deg): 1 / sqrt(3) = 0.57735. New packs state theirs: 0.5. */
-export const ISO_GROUND_SQUASH = 1 / Math.sqrt(3);
+/** Ground y-compression of a floor seen from 30 degrees: half as deep as wide, a 64 x 32 tile. A pack that states none is played on it. */
+export const ISO_GROUND_SQUASH = 0.5;
 /** Ground-plane directions (degrees) the free packs are baked in; left-facing casts mirror them. */
 export const PACK_DIRECTIONS = [0, 45, 90, -45, -90] as const;
 const keyOf = (m: Manifest) => m.direction ? `${m.id}@${m.direction}` : m.id;
@@ -1213,18 +1213,10 @@ export class VfxPlayer {
     this.listeners = []; this.tierListeners = [];
   }
 }
-export { FLAG_AFTER_ACTORS, FLAG_FLASH, INSTANCED_ANCHORS, INSTANCED_FORMAT, INSTANCED_VERSION, InstancedPack, InstancedPlayback, MAX_HIT_STOP_MS, VIEWPORT_ANCHOR, contactFrameOf, decodeTrack, frameAtOrBefore, hitStopFrameAt, isInstancedManifest, readInstancedContainer, resolveInstancedHitStop, instancedDecodedTextureBytes, validateInstanced } from './instanced.js';
-export type { InstancedCell, InstancedImpact, InstancedManifest, InstancedPart, InstancedPlayOptions, InstancedPoint, InstancedTexture, InstancedTrack } from './instanced.js';
-export { CLIMAX_FLASH_MS, CLIMAX_FRAGMENTS_UNDER_FROM, CLIMAX_LAYERS, CLIMAX_TARGETS, ClimaxClock, ClimaxPlayback, ClimaxRibbon, ClimaxTrail, RIBBON_CORE, RIBBON_RIM, VK_HIT_STOP_MS, climaxHeadingFile, ribbonGradient, climaxSfxEvents, decodeClimaxHeading, loadClimaxAtlas } from './climax.js';
-export type { ClimaxCellRef, ClimaxEvent, ClimaxHeading, ClimaxHeadingJson, ClimaxPlayOptions, ClimaxRibbonOptions, ClimaxTrailOptions } from './climax.js';
-export { VK_BEATS, VK_BLADES, VK_CELLS, VK_EMBERS, VK_GROUND_Y, VK_HIT_MS, VK_HIT_STOP, VK_MOTES, VK_TELEGRAPH_MS, VK_TRAIL_AGE_MS, VK_TRAIL_ALPHA, VK_TRAIL_POINTS, VK_TRAIL_WIDTH, VanKiemTramMa, loadVanKiemAtlas, vanKiemSfxEvents } from './van-kiem.js';
-export type { VanKiemBeat, VanKiemEvent, VanKiemOptions } from './van-kiem.js';
 export { INK_A15_SUBMIT_AFTER_OUTPUT_MS, SFX_FORMAT, SFX_MAX_ONSET_TOLERANCE_MS, SFX_TARGET_LUFS, SFX_TRUE_PEAK_LIMIT, SfxBufferPool, SfxVoices, isWebKitAudioClock, pickSfxFormat, triggerAudioTimestampMs, validateSfxManifest } from './sfx-pool.js';
 export type { SfxCue, SfxFile, SfxManifest } from './sfx-pool.js';
 export { V23_ISO_TILE_HEIGHT_PX, V23_ISO_TILE_WIDTH_PX, V23_LAYER_MASK_ALL, V23_LAYER_SLOTS, V23_LAYER_SLOT_BIT, V23_LAYER_SLOT_RANK, normalizeV23LayerMask, v23IsoDepthSortKey, v23LayerSlotBit, v23LayerSlotRank, v23MaskAllowsRank, v23MaskHasSlot } from './v23-layers.js';
 export type { V23LayerSlot, V23LayerSlotRankValue } from './v23-layers.js';
-export { XV_AUDIO_CUE_ID, XV_AUDIO_SYNC_ANCHOR_MS, XV_BEATS, XV_CELLS, XV_GROUND_Y, XV_HIT_STOP_MS, XV_IMPLOSION_FLOATS, XV_PALETTE, XV_PIN_BARB_FLOATS, XV_SLAB_FLOATS, XV_STREAK_FLOATS, XVDebrisPool, XVFissureSlabsBuffer, XVImplosionBuffer, XVPlasmaRibbonBuffer, XichViemDoatMenh, loadXichViemAtlas, xichViemSfxEvents, xvHash } from './xich-viem.js';
-export type { XichViemBeat, XichViemEvent, XichViemEventType, XichViemLayerContainers, XichViemOptions, XichViemSfxSchedule, XichViemSpec, XichViemTimelinePhase } from './xich-viem.js';
 export { CONTACTS_SCHEMA_VERSION, CONTACT_TYPES, CONTACT_TYPE_CODE, ContactTimelineBinder, deriveContactsManifest, scheduleContactsAudio, validateContactsManifest } from './contacts.js';
 export type { ContactCallback, ContactPoint, ContactType, ContactsManifest, DeriveContactsInput, ZeroGcAudioVoiceScheduler } from './contacts.js';
 export { PortableEffectAdapter, PortableEffectState, PortableIntField, PortableStateField, assertPortableEffectContract, createPortableEffectAdapter } from './portable-effect.js';
@@ -1235,29 +1227,15 @@ export {
   FOUR_PHASE_DEFAULT_HIT_STOP_MS, FOUR_PHASE_DEFAULT_MAX_VFX_DT_MS, FOUR_PHASE_DEFAULT_SHAKE_DURATION_MS,
   FOUR_PHASE_DEFAULT_TARGET_FLASH_FRAMES, FOUR_PHASE_HIT_STOP_MAX_MS, FOUR_PHASE_HIT_STOP_MIN_MS,
   FOUR_PHASE_MAX_VISUAL_TRIGGERS, FourPhase, FourPhasePlaybackEngine, LifecycleTrajectoryId, PLAN_F64, PLAN_I32,
-  PhaseEventBit, STATE_F64, STATE_I32, ShakeEaseId, compileSkillLifecycle, computeAudioTriggerTimestampMs,
+  PhaseEventBit, STATE_F64, STATE_I32, ShakeEaseId, computeAudioTriggerTimestampMs,
   parseFourPhaseLifecycle,
 } from './four-phase-lifecycle.js';
 export type { CompiledFourPhasePlan, FourPhaseId, FourPhaseLifecycleHooks } from './four-phase-lifecycle.js';
 export {
-  DEFAULT_SCORCH_HEX, HYBRID_AUDIO_SYNC_OFFSET_MS, HYBRID_RULEBOOK, HYBRID_ZERO_GC_BYTES_PER_FRAME,
-  ISO_PITCH_DEG, ISO_YAW_DEG, ISO_Y_COMPRESSION, LIFECYCLE_AUDIO_SYNC_OFFSET_MS, LIFECYCLE_DEFAULT_DISSOLVE_MS,
-  LIFECYCLE_DEFAULT_FPS, LIFECYCLE_DEFAULT_HIT_STOP_MAX_MS, LIFECYCLE_DEFAULT_HIT_STOP_MIN_MS,
-  LIFECYCLE_DEFAULT_HIT_STOP_MS, LIFECYCLE_DEFAULT_SHAKE_DURATION_MS, LIFECYCLE_DEFAULT_TARGET_FLASH_FRAMES,
-  SKILL_V2_VERSION, VRAM_BUDGET_BYTES,
-} from './skill-v2.js';
+  LIFECYCLE_AUDIO_SYNC_OFFSET_MS, LIFECYCLE_DEFAULT_DISSOLVE_MS, LIFECYCLE_DEFAULT_FPS, LIFECYCLE_DEFAULT_HIT_STOP_MAX_MS,
+  LIFECYCLE_DEFAULT_HIT_STOP_MIN_MS, LIFECYCLE_DEFAULT_HIT_STOP_MS, LIFECYCLE_DEFAULT_SHAKE_DURATION_MS, LIFECYCLE_DEFAULT_TARGET_FLASH_FRAMES,
+} from './lifecycle-spec.js';
 export type {
-  AftermathPhaseSpec, AnchorName as SkillV2AnchorName, ApproachPhaseSpec, AtlasFormat, AtlasRef, CastPhaseSpec,
-  EasingName, EmitterSpec, FourPhaseLifecycleSpec, HexColor, HitStopSpec, HybridBakedKind, HybridBakedSpec,
-  HybridBeatName, HybridBeatSpec, HybridElement, HybridLayer, HybridProceduralSpec, HybridSocket, HybridSpec,
-  HybridTechnique, HybridTrajectoryKind, HybridTrajectorySpec, ImpactAudioSpec, ImpactCameraShakeSpec,
-  ImpactGroundDecalSpec, ImpactPhaseSpec, Layer as SkillV2Layer, LifecycleShakeEase, LifecycleTrajectoryKind,
-  LifecycleVisualTriggerKind, LifecycleVisualTriggerSpec, MeshSliceSpec, SkillCategory, SkillInvariants,
-  SkillPalette, SkillProjection, SkillSpecV2, SkillVram, TimelineBeat, VfxGateResult,
-} from './skill-v2.js';
-export {
-  DRAGON_AFTER_FADE_END_FRAME, DRAGON_BEAT1_END_FRAME, DRAGON_BEAT2_END_FRAME, DRAGON_HEAD_TRANSFORM,
-  DRAGON_IMPACT_FRAME, DRAGON_ISO_SQUASH, DragonEmberGeometry, DragonRibbonMesh, DragonSpineGeometry,
-  evaluateDragonPoint, headingSlot,
-} from './dragon-trajectory.js';
-export type { DragonSpineOptions } from './dragon-trajectory.js';
+  AftermathPhaseSpec, ApproachPhaseSpec, CastPhaseSpec, FourPhaseLifecycleSpec, ImpactAudioSpec, ImpactCameraShakeSpec, ImpactGroundDecalSpec,
+  ImpactPhaseSpec, LifecycleShakeEase, LifecycleTrajectoryKind, LifecycleVisualTriggerKind, LifecycleVisualTriggerSpec,
+} from './lifecycle-spec.js';

@@ -88,8 +88,8 @@ export interface GroundProjection {
   unprojected: string[];
   mark_cores: string[];
 }
-/** Half as deep as wide: the 2:1 floor every new pack is baked for. Packs baked before that say 1/sqrt(3) and still play, each at its own angle. */
-const GROUND_SQUASH = 0.5, EARLIER_SQUASH = 1 / Math.sqrt(3), SQUASH_TOLERANCE = 0.005;
+/** Half as deep as wide: the 2:1 floor every pack is baked for. Packs of the steeper floor before it play on runtime 2. */
+const GROUND_SQUASH = 0.5, SQUASH_TOLERANCE = 0.005;
 const TIER_IDS = ['hit_point', 'ground_feedback', 'body_residual'];
 const ANCHORS = ['contact_normal', 'ground_center', 'body_center'];
 const BLENDS = ['ADD', 'SCREEN', 'NORMAL'];
@@ -160,13 +160,13 @@ function validateGroundDissolve(m: Manifest) {
   if (typeof g.edge_color !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(g.edge_color)) throw Error('Invalid VFX ground dissolve: edge_color');
 }
 /**
- * A ground projection block must state a squash this runtime knows (0.5, or 1/sqrt(3) of the earlier packs, +/- 0.005), matching the pack's groundSquash, and feet_ground
+ * A ground projection block must state the squash of the 2:1 floor (0.5 +/- 0.005), matching the pack's groundSquash, and feet_ground
  * anchoring, and record no stretched, floating or unprojected decal: such a pack was baked against the standard and is rejected.
  */
 function validateGroundProjection(m: Manifest) {
   const g = m.ground_projection as any, bad = (why: string) => { throw Error(`Invalid VFX ground projection: ${why}`); };
   if (!g || typeof g !== 'object' || Array.isArray(g)) bad('not an object');
-  if (!Number.isFinite(g.squash) || Math.min(Math.abs(g.squash - GROUND_SQUASH), Math.abs(g.squash - EARLIER_SQUASH)) > SQUASH_TOLERANCE) bad(`squash ${g.squash} is neither ${GROUND_SQUASH} nor ${EARLIER_SQUASH.toFixed(5)}`);
+  if (!Number.isFinite(g.squash) || Math.abs(g.squash - GROUND_SQUASH) > SQUASH_TOLERANCE) bad(`squash ${g.squash} is not ${GROUND_SQUASH}`);
   if (m.groundSquash === undefined || Math.abs(m.groundSquash - g.squash) > 1e-9) bad('squash differs from groundSquash');
   if (g.anchor !== 'feet_ground') bad('anchor must be feet_ground');
   for (const k of ['stretched', 'floating', 'unprojected', 'mark_cores']) if (!Array.isArray(g[k]) || !g[k].every((v: unknown) => typeof v === 'string')) bad(k);
