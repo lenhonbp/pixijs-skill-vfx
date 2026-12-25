@@ -1,28 +1,48 @@
 <!doctype html>
-<!-- Copyright (c) 2026 lenhonbp — MIT -->
+<!-- Copyright (c) 2026 Le Nhon Studio — MIT -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1117">
-<title>VFX Store • Game-Ready PixiJS Skill Effects</title>
-<meta name="description" content="%FREE_COUNT% free, game-ready 2.5D effects for PixiJS 7 and 8. Preview eight cast directions and four backdrops, then integrate modern effect packs. Packs and runtime are MIT licensed.">
+<title>VFX Store • 2.5D Wuxia Skill Effects</title>
+<meta name="description" content="%COUNT% wuxia skill effects for 2.5D games by Le Nhon Studio, filmed at 60 frames a second with sound.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="canonical" href="https://vfx.lenhon.dev/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="VFX Store">
 <meta property="og:url" content="https://vfx.lenhon.dev/">
-<meta property="og:title" content="VFX Store • Game-Ready PixiJS Skill Effects">
-<meta property="og:description" content="%FREE_COUNT% effects. All free. Explore live 2.5D previews for PixiJS 7 + 8, then integrate modern packs. Packs and runtime are MIT licensed.">
+<meta property="og:title" content="VFX Store • 2.5D Wuxia Skill Effects">
+<meta property="og:description" content="%COUNT% wuxia skill effects for 2.5D games by Le Nhon Studio, filmed at 60 frames a second with sound.">
 <meta property="og:image" content="https://vfx.lenhon.dev/og-preview.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Live 2.5D skill VFX preview on the VFX Store stage">
+<meta property="og:image:alt" content="Skill effects from the VFX Store">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="VFX Store • Game-Ready PixiJS Skill Effects">
-<meta name="twitter:description" content="%FREE_COUNT% effects. All free. Explore live 2.5D previews for PixiJS 7 + 8, then integrate modern packs. Packs and runtime are MIT licensed.">
-<meta name="twitter:image" content="https://vfx.lenhon.dev/og-preview.jpg">
+<link rel="stylesheet" href="/%STYLE%">
 </head>
-<body><div id="app"></div><script type="module" src="/src/main.ts"></script></body>
+<body>
+<header class="top"><a class="mark" href="/">VFX <b>Store</b></a><span>Le Nhon Studio</span></header>
+<main>
+  <section class="stage" aria-labelledby="now">
+    <div class="screen"><video id="film" playsinline controls preload="none" width="1440" height="1080"></video></div>
+    <div class="about">
+      <p class="grade" id="grade"></p>
+      <h1 id="now"></h1>
+      <p class="other" id="other"></p>
+      <div class="acts"><button class="lh-btn lh-btn-accent" id="play" type="button">Play with sound</button><button class="lh-btn" id="loop" type="button" aria-pressed="false">Loop</button><button class="lh-btn" id="link" type="button">Copy link</button></div>
+      <p class="hint" id="said" role="status"></p>
+    </div>
+  </section>
+  <section class="shelf" aria-label="All effects">
+    <div class="tools"><div class="chips" id="chips" role="group" aria-label="Filter by grade"></div><label class="find"><span class="hidden">Search effects</span><input id="find" type="search" placeholder="Search, e.g. rồng" autocomplete="off"></label></div>
+    <ul class="grid" id="grid">%CARDS%</ul>
+    <p class="none" id="none" hidden>No effect matches.</p>
+  </section>
+</main>
+%FOOTER%
+<script type="application/json" id="clips">%CLIPS%</script>
+<script type="module" src="/%SCRIPT%"></script>
+</body>
 </html>

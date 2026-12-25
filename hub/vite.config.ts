@@ -22,7 +22,7 @@ export function media(path: string): string {
 // Response headers for Cloudflare Pages. /assets holds Vite's hashed files and /media is always linked with `?v=<hash>`, so both
 // can be cached for a year. The page's own code calls no outside origin. The one exception is Cloudflare Web Analytics: the
 // lenhon.dev zone injects its beacon into every HTML response, which loads from static.cloudflareinsights.com and reports to
-// cloudflareinsights.com (no cookies). The VFX store (showcase/vite.config.ts) allows the same two origins.
+// cloudflareinsights.com (no cookies). The VFX store (showcase/build.mjs) allows the same two origins.
 const analytics = { script: 'https://static.cloudflareinsights.com', connect: 'https://cloudflareinsights.com' } as const;
 const headers = `/*
   X-Content-Type-Options: nosniff
