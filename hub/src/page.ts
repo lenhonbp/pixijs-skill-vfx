@@ -15,6 +15,9 @@ const paused = '<svg class="i-pause" viewBox="0 0 16 16" aria-hidden="true"><pat
 const arrow = (d: string) => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${d}"/></svg>`;
 const rose = `<svg viewBox="-50 -50 100 100" aria-hidden="true">${[0, 45, 90, 135, 180, 225, 270, 315].map(a => `<g transform="rotate(${a})"><path d="M14 0h22M30 -5l7 5-7 5"/></g>`).join('')}</svg>`;
 
+/** The site's logo: the gold mark of favicon-ln.svg and the name beside it. Header, footer and share card carry the same one. */
+const logo = '<svg viewBox="0 0 36 36" width="22" height="22" aria-hidden="true"><path d="M5 8 11 4l14 16.5V8l6-4v28h-6L11 15.5V26h7l4.75 6H5Z" fill="#d6b477"/></svg><span>lenhon<b>.dev</b></span>';
+
 export function renderPage(lang: Lang, f: Facts, media: (path: string) => string = p => p, packs = ''): string {
   const c = copy(lang, f), url = lang === 'vi' ? `${site.url}/vi/` : `${site.url}/`, other = lang === 'vi' ? '/' : '/vi/';
   const m = (name: string) => media(`/media/${name}`), props = lang === 'en' ? '?lang=en' : '';
@@ -23,6 +26,7 @@ export function renderPage(lang: Lang, f: Facts, media: (path: string) => string
   const link = (href: string, text: string, cls = 'more') => `<a class="${cls}" href="${href}" ${out}>${esc(text)}</a>`;
   const { hero, vfx, props: p, use, licences: l, contact } = c;
   const terms: Record<string, string> = { pack: `${packs}/LICENSE.txt`, props: `${site.props}/giay-phep/${props}`, mit: `${site.repo}/blob/main/LICENSE` };
+  const home = lang === 'vi' ? '/vi/' : '/';
   const code = `<i>import</i> { VfxPlayer } <i>from</i> '@lenhonbp/pixijs-vfx-runtime';\n\n<i>const</i> vfx = <i>await</i> VfxPlayer.create(app, {\n  packs: ['ember-palm.vfxb'],\n});\nvfx.play('ember-palm', { from: caster, to: target });`;
   const ld = { '@context': 'https://schema.org', '@graph': [
     { '@type': 'Organization', '@id': `${site.url}/#studio`, name: 'Le Nhon Studio', url: `${site.url}/`, logo: `${site.url}/apple-touch-icon-ln.png`, email: site.email, founder: { '@type': 'Person', name: lang === 'vi' ? 'Lê Nhơn' : 'Le Nhon' }, sameAs: ['https://github.com/lenhonbp'] },
@@ -63,7 +67,7 @@ export function renderPage(lang: Lang, f: Facts, media: (path: string) => string
 <body>
 <a class="skip" href="#main">${esc(c.skip)}</a>
 <header class="top">
-  <a class="mark" href="${lang === 'vi' ? '/vi/' : '/'}">Le Nhon <b>Studio</b></a>
+  <a class="mark" href="${home}">${logo}</a>
   <nav aria-label="${esc(c.nav.label)}">${c.nav.items.map(([id, text]) => `<a href="#${id}">${esc(text)}</a>`).join('')}</nav>
   <a class="lang" href="${other}" hreflang="${lang === 'vi' ? 'en' : 'vi'}" lang="${lang === 'vi' ? 'en' : 'vi'}">${c.nav.other}</a>
 </header>
@@ -186,7 +190,7 @@ export function renderPage(lang: Lang, f: Facts, media: (path: string) => string
 </main>
 
 <footer class="wrap end">
-  <p>${esc(c.footer)}</p>
+  <div><a class="mark" href="${home}">${logo}</a><p>${esc(c.footer)}</p></div>
   <nav aria-label="${lang === 'vi' ? 'Chân trang' : 'Footer'}">${link(`${site.vfx}/`, 'VFX Store', '')}${link(`${site.props}/${props}`, 'Iso Props', '')}${link(site.repo, 'GitHub', '')}<a href="${other}" lang="${lang === 'vi' ? 'en' : 'vi'}">${c.nav.other}</a></nav>
 </footer>
 <p class="vh" aria-live="polite" data-said></p>

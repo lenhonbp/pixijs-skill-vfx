@@ -38,7 +38,7 @@ a:hover { text-decoration-color: currentColor; }
 /* Header */
 .top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 28px; height: 60px; padding-inline: var(--side); background: rgb(12 15 19 / 0.94); font-size: 15px; }
 .top a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
-.mark { font-weight: 600; letter-spacing: -0.01em; font-size: 16px; white-space: nowrap; } .mark b { margin-left: 0.28em; font-weight: 400; color: var(--soft); }
+.mark { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; color: var(--text); font: 600 15px/1 var(--mono); letter-spacing: -0.025em; white-space: nowrap; text-decoration: none; } .mark svg { flex: none; } .mark b { font-weight: inherit; color: var(--gold); }
 .top nav { display: flex; gap: 26px; margin-left: auto; color: var(--soft); } .top nav a { white-space: nowrap; } .top nav a:hover, .lang:hover { color: var(--text); }
 .lang { color: var(--soft); white-space: nowrap; }
 

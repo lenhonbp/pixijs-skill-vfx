@@ -50,3 +50,11 @@ test('the words: no semicolons, no dashes, nothing promised that is not there', 
 test('contact is the public address', () => {
   for (const page of Object.values(html)) { assert.ok(page.includes('href="mailto:contact@lenhon.dev"')); assert.ok(!/@gmail/.test(page)); }
 });
+
+test('the logo stands in the header and the footer, drawn as in the tab icon', () => {
+  const path = /<path d="([^"]+)"/.exec(readFileSync(src('../public/favicon-ln.svg'), 'utf8'))[1];
+  for (const page of Object.values(html)) {
+    assert.equal(page.split(path).length, 3); assert.equal(page.split('<span>lenhon<b>.dev</b></span>').length, 3);
+    for (const icon of ['favicon-ln.svg', 'favicon-ln-32.png', 'apple-touch-icon-ln.png']) assert.ok(page.includes(icon));
+  }
+});
