@@ -31,5 +31,5 @@ for (const c of clips) {
 }
 put('LICENSE.txt', licence); const effects = clips.map(c => { const { ms, directions, travel, fixed } = packs.get(c.id); return { id: c.id, name: c.name, grade: c.grade, ms, travel, directions, ...(fixed ? { fixed } : {}) }; });
 const index = Buffer.from(`${JSON.stringify({ version: 1, release: release.base.split('/').slice(3).join('/'), license: 'LICENSE.txt', effects, files }, null, 1)}\n`); writeFileSync(join(out, 'index.json'), index);
-writeFileSync(resolve(HERE, '../showcase/release.json'), `${JSON.stringify({ base: release.base, index: sha256(index) }, null, 2)}\n`);
+writeFileSync(resolve(HERE, '../showcase/release.json'), `${JSON.stringify({ ...release, index: sha256(index) }, null, 2)}\n`);
 const sizes = Object.entries(files), all = sizes.reduce((a, [, f]) => a + f.bytes, 0), [top, { bytes }] = sizes.sort((a, b) => b[1].bytes - a[1].bytes)[0]; console.log(`${sizes.length + 1} files, ${(all / 1e6).toFixed(1)} MB; the largest is ${top}, ${(bytes / 1e6).toFixed(1)} MB; films ${(sizes.filter(([n]) => n.endsWith('.mp4')).reduce((a, [, f]) => a + f.bytes, 0) / 1e6).toFixed(1)} MB`);
