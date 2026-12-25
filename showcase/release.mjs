@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const TYPES = { '.vfxb': 'application/octet-stream', '.mp3': 'audio/mpeg', '.mp4': 'video/mp4', '.json': 'application/json; charset=utf-8', '.txt': 'text/plain; charset=utf-8' };
+/** The upload tool, one version, so that it does the same everywhere. */
+export const WRANGLER = '4.177.0';
 export const FOREVER = 'public, max-age=31536000, immutable', LARGEST = 25 * 1024 * 1024;
 export const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 export const typeOf = name => TYPES[/\.\w+$/.exec(name)?.[0]] ?? (() => { throw Error(`${name}: no type for this file`); })();

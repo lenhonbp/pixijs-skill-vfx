@@ -39,12 +39,12 @@ pull request that changes the pointer. Reverting that pull request goes back, as
 
 ```sh
 node scripts/make-release.mjs PACKS FILMS OUT      # lays it out, checks every file, writes index.json and the pointer
-npx wrangler login                                 # in the browser; no key is written down
+npx wrangler@4.177.0 login                         # in the browser; no key is written down. Afterwards: logout
 node scripts/put-release.mjs OUT BUCKET            # says what it would upload; add --go to do it
 node scripts/check-release.mjs --full              # downloads the release as a visitor would and compares every byte
 ```
 
 `make-release` refuses a pack that says more than the format needs, a picture or sound that carries notes, a film that a phone would not play, a file over
 25 MiB and a licence that is still a draft. `put-release` gives each file its type and
-`Cache-Control: public, max-age=31536000, immutable`, never writes over a release, and sends `index.json` last. Merge the pointer only after
+`Cache-Control: public, max-age=31536000, immutable`, never writes over a file, takes up a broken upload again, and sends `index.json` last. Merge the pointer only after
 `check-release --full` has passed.
