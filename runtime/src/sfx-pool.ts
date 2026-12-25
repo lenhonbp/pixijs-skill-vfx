@@ -8,7 +8,7 @@
 
 import { SFX_MAX_ONSET_TOLERANCE_MS } from './factory-constants.js';
 
-/** A15 Safari: ms from submitting audio until it is heard, measured on the ink foley schedule (pixijs-vfx-factory). */
+/** A15 Safari: ms from submitting audio until it is heard, measured on the ink foley schedule. */
 export const INK_A15_SUBMIT_AFTER_OUTPUT_MS = 19.44;
 export const SFX_FORMAT = 'lenhon-sfx/1';
 export const SFX_TARGET_LUFS = -14, SFX_TRUE_PEAK_LIMIT = -1;
