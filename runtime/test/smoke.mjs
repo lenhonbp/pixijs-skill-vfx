@@ -937,7 +937,7 @@ try {
     const c = document.createElement('canvas'); c.width = c.height = 16; const x = c.getContext('2d');
     for (let i = 0; i < 16; i++) { x.fillStyle = `rgb(${i * 17},${i * 17},${i * 17})`; x.fillRect(i, 0, 1, 16); }
     return c.toDataURL('image/png').split(',')[1]; }), 'base64'));
-  await siteSmoke({ page, url });
+  await siteSmoke({ page, url, errors });
   await page.goto(`${url}/v7.html`); await page.waitForFunction(() => window.__v7);
   await page.evaluate(async () => {
     const { app, vfx, Container, VfxPlayer } = window.__v7; app.stop();

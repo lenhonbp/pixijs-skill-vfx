@@ -3,8 +3,8 @@
 // The stage takes its packs from the public release, so this part needs the network: it shows that the page's own security policy, the host and the packs fit together.
 import assert from 'node:assert/strict';
 
-/** @param {{ page: import('playwright').Page, url: string }} on */
-export async function siteSmoke({ page, url }) {
+/** @param {{ page: import('playwright').Page, url: string, errors?: string[] }} on */
+export async function siteSmoke({ page, url, errors = [] }) {
   const card = page.locator('.card'), shown = () => page.locator('.grid li:not([hidden])').count();
   await page.goto(`${url}/`); const all = await card.count(); assert.ok(all > 0); assert.equal(await shown(), all);
   const first = await card.nth(0).getAttribute('data-id'), last = await card.nth(all - 1).getAttribute('data-id');
@@ -22,8 +22,11 @@ export async function siteSmoke({ page, url }) {
   await page.setViewportSize(view);
   for (const n of [0, all - 1]) {
     const id = await card.nth(n).getAttribute('data-id'); await page.goto(`${url}/${id}/`); const floor = page.locator('#floor'), told = async text => { for (let k = 0; k < 300; k++) { if (await page.locator('#told').innerText() === text) return; await page.waitForTimeout(200); } assert.fail(`${id}: the stage says ${await page.locator('#told').innerText()}`); };
-    await page.locator('#open').click(); await page.locator('#floor canvas').waitFor(); await told(''); await page.waitForTimeout(250);
-    const pictures = []; for (let i = 0; i < 6; i++) { pictures.push((await floor.screenshot()).toString('base64')); await page.waitForTimeout(250); } assert.ok(new Set(pictures).size > 1, `${id}: nothing moves on the stage`);
+    await page.locator('#open').click(); await page.locator('#floor canvas').waitFor(); await told('');
+    // Over and over, because a slow machine may take its first picture of a short effect after the end of it.
+    const again = page.locator('#again'); await again.click(); assert.equal(await again.getAttribute('aria-pressed'), 'true'); await told('');
+    const pictures = []; for (let i = 0; i < 12 && new Set(pictures).size < 3; i++) { pictures.push((await floor.screenshot()).toString('base64')); await page.waitForTimeout(170); }
+    assert.ok(new Set(pictures).size > 2, `${id}: ${new Set(pictures).size} different pictures of ${pictures.length} on the stage; ${errors.join(' | ') || 'no error on the page'}`); await again.click();
     const aim = page.locator('#pad button[aria-label="Down right"]'); if (await aim.isEnabled()) { await aim.click(); await page.waitForTimeout(100); await told(''); assert.equal(await aim.getAttribute('aria-pressed'), 'true'); }
     if (process.env.VFX_SCREENSHOT) { await page.waitForTimeout(700); await page.screenshot({ path: process.env.VFX_SCREENSHOT.replace('.png', `-stage-${id}.png`), fullPage: true }); }
     if (!n) { const saved = page.waitForEvent('download', { timeout: 60_000 }); await page.locator('#take').click(); assert.equal((await saved).suggestedFilename(), `${id}.zip`); }
