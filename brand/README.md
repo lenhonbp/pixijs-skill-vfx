@@ -7,7 +7,7 @@ One source for the look shared by **lenhon.dev** (`hub/`), **vfx.lenhon.dev** (`
 |---|---|
 | `tokens.css` | Raw tokens (`--lh-*`: surfaces, text, accents, Inter / JetBrains Mono stacks, radius, 56px chrome height, frame and gutter), the shared footer `.lh-footer` and the `.lh-btn` button primitives. |
 | `chrome.mjs` | Markup for the footer (`footer({...})`) and the `maker` record it credits. Import it from TypeScript (types in `chrome.d.mts`) or Node. |
-| `fonts.css`, `fonts/` | Self-hosted variable Inter and JetBrains Mono (latin + vietnamese, SIL OFL 1.1) for sites that do not bundle `@fontsource-variable` (props). Hub and showcase import the `@fontsource` packages instead. |
+| `fonts.css`, `fonts/` | Self-hosted variable Inter and JetBrains Mono (latin + vietnamese, SIL OFL 1.1) for sites that do not bundle `@fontsource-variable` (props and the showcase). The hub imports the `@fontsource` packages instead. |
 
 ## Rules
 
@@ -20,7 +20,7 @@ One source for the look shared by **lenhon.dev** (`hub/`), **vfx.lenhon.dev** (`
 ## Using it
 
 ```sh
-# Hub and showcase import ../../brand/tokens.css and ../../brand/chrome.mjs directly.
+# The hub imports ../../brand/tokens.css and ../../brand/chrome.mjs; showcase/build.mjs reads them too.
 npm run sync:brand -- ../iso-prop-tile-baker/demo/brand            # copy into the Isobaker repo
 node scripts/sync-brand.mjs --check ../iso-prop-tile-baker/demo/brand   # verify the copy
 ```

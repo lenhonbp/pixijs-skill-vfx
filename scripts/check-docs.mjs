@@ -1,22 +1,14 @@
 #!/usr/bin/env node
-import { readFileSync } from 'node:fs';
-const files = ['README.md', 'runtime/README.md', 'docs/pack-format.md', 'showcase/index.html', 'skills/lenhon-vfx/SKILL.md'];
-for (const file of files) readFileSync(file);
-const readme = readFileSync('README.md', 'utf8');
-if (!/MIT/i.test(readme) || !/showcase/i.test(readme) || !/runtime/i.test(readme)) throw new Error('README must describe the MIT runtime and showcase');
-const skill = readFileSync('skills/lenhon-vfx/SKILL.md', 'utf8');
-if (!/^---\nname: lenhon-vfx\ndescription: .+\n/.test(skill)) throw new Error('Agent skill needs name and description frontmatter');
-const readPacks = file => JSON.parse(readFileSync(file, 'utf8')).packs;
-const ids = [
-  ...readPacks('showcase/src/instanced-catalog.json'),
-  ...readPacks('showcase/src/next-gen-catalog.json'),
-  ...readPacks('showcase/src/staged-catalog.json'),
-].map(p => p.id);
-const listed = [...skill.matchAll(/^\| `([a-z0-9-]+)` \|/gm)].map(m => m[1]);
-if (listed.join() !== ids.join()) throw new Error('Agent skill pack table must list exactly the active free collection, in catalog order');
-const contract = readFileSync('docs/iso-map-contract.md', 'utf8');
-const runtimeSrc = readFileSync('runtime/src/index.ts', 'utf8');
-if (!/export const ISO_GROUND_SQUASH = 1 \/ Math\.sqrt\(3\);/.test(runtimeSrc)) throw new Error('ISO_GROUND_SQUASH must stay 1 / Math.sqrt(3) (docs/iso-map-contract.md)');
-for (const term of [String(1 / Math.sqrt(3)), '35.26439', 'feet_ground', 'se e ne n nw w sw s', 'ISO_GROUND_SQUASH'])
-  if (!contract.includes(term)) throw new Error(`docs/iso-map-contract.md must state ${term}`);
-console.log('Documentation checks passed (runtime README, pack format, showcase docs, agent skill catalog, iso map contract).');
+// npm run check:docs: the pages name what is here, link to files that exist, and nothing speaks of the retired floor or its packs.
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+const read = file => readFileSync(file, 'utf8'), fail = why => { throw Error(why); };
+const PAGES = ['README.md', 'runtime/README.md', 'docs/pack-format.md', 'brand/README.md'];
+for (const page of PAGES) for (const [, to] of read(page).matchAll(/\]\((?!https?:|mailto:|#)([^)#\s]+)/g)) if (!existsSync(resolve(dirname(page), to))) fail(`${page} links to ${to}, which is not here`);
+const readme = read('README.md'), clips = JSON.parse(read('showcase/clips.json')), version = JSON.parse(read('runtime/package.json')).version, index = read('runtime/src/index.ts');
+if (!/MIT/.test(readme) || !/showcase/i.test(readme) || !/runtime/i.test(readme)) fail('README must describe the MIT runtime and the showcase');
+if (!readme.includes(`: ${clips.length} wuxia skill effects`) || !readme.includes(`Showcase-${clips.length}_effects`)) fail(`README must say how many effects the showcase has: ${clips.length}`);
+if (!readme.includes(`The source here is ${version}`)) fail(`README must name the version of the runtime source: ${version}`);
+if (!/export const ISO_GROUND_SQUASH = 0\.5;/.test(index)) fail('ISO_GROUND_SQUASH is 0.5: a floor seen from 30 degrees');
+for (const file of [...PAGES, 'runtime/src/index.ts', 'runtime/src/format.ts', 'runtime/src/lifecycle-spec.ts']) if (/35\.26|0\.577|sqrt\(3\)/.test(read(file))) fail(`${file} still speaks of the retired floor`);
+console.log('Documentation checks passed (links, counts, version, floor angle).');

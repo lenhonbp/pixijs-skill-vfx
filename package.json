@@ -2,7 +2,7 @@
   "name": "pixijs-skill-vfx",
   "version": "3.0.0",
   "private": true,
-  "description": "MIT atlas runtime and VFX showcase for PixiJS v7/v8",
+  "description": "MIT atlas runtime for PixiJS v7/v8, and the clip showcase of Le Nhon Studio skill VFX",
   "homepage": "https://vfx.lenhon.dev",
   "author": {
     "name": "Le Nhon Studio",
@@ -13,32 +13,16 @@
   "scripts": {
     "build": "npm run build:runtime && npm run build:showcase",
     "build:runtime": "npm --prefix runtime run build",
-    "build:showcase": "vite build --config showcase/vite.config.ts",
-    "dev:showcase": "vite --config showcase/vite.config.ts",
+    "build:showcase": "node showcase/build.mjs",
     "check:runtime": "node runtime/test/smoke.mjs",
-    "bench": "node runtime/test/bench-gc.mjs",
+    "check:showcase": "node --test showcase/test/site.test.mjs",
     "bench:zero-gc": "node runtime/test/bench-zero-gc.mjs",
-    "check:catalog": "node --test showcase/test/catalog.test.mjs showcase/test/seal-evidence.test.mjs",
-    "check:prerender": "node --test showcase/test/prerender.test.mjs",
-    "check:v23": "node --test showcase/test/v23-spec-core.test.mjs",
-    "bake:v23-atlas": "node showcase/scripts/bake-v23-atlas.mjs",
-    "synth:v23-sfx": "node showcase/scripts/synth-v23-thunder.mjs",
-    "bench:v23": "node showcase/scripts/bench-v23.mjs",
-    "check:instanced": "node --test runtime/test/instanced.test.mjs",
     "check:lifecycle": "node --test runtime/test/four-phase-lifecycle.test.mjs",
     "check:contracts": "npm run build:runtime && node --test runtime/test/factory-constants.test.mjs runtime/test/nightglass-lab.test.mjs",
-    "check:climax": "node --test runtime/test/climax.test.mjs",
-    "bench:climax": "node runtime/test/bench-climax.mjs",
-    "check:van-kiem": "node --test runtime/test/van-kiem.test.mjs",
-    "bench:van-kiem": "node runtime/test/bench-van-kiem.mjs",
-    "check:xich-viem": "node --test runtime/test/xich-viem.test.mjs",
     "check:shake": "node --test runtime/test/shake-hit-stop.test.mjs",
     "check:anchors": "node --test runtime/test/mouth-anchor.test.mjs",
-    "bench:xich-viem": "node runtime/test/bench-xich-viem.mjs",
-    "check:fetch": "node --test skills/lenhon-vfx/scripts/fetch-packs.test.mjs",
-    "check:stick": "node --test showcase/test/stick-core.test.mjs",
     "check:hub": "node --test hub/test/page.test.mjs",
-    "typecheck": "npm --prefix runtime run typecheck && tsc -p showcase",
+    "typecheck": "npm --prefix runtime run typecheck",
     "check:docs": "node scripts/check-docs.mjs",
     "sync:brand": "node scripts/sync-brand.mjs"
   },
@@ -47,7 +31,6 @@
     "pixi.js": "^8.6.0",
     "pixi7": "npm:pixi.js@^7.4.3",
     "playwright": "^1.65.1",
-    "typescript": "^5.6.0",
-    "vite": "^6.4.1"
+    "typescript": "^5.6.0"
   }
 }
