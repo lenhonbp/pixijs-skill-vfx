@@ -10,7 +10,7 @@ export async function siteSmoke({ page, url }) {
   assert.equal(await page.locator('#film').getAttribute('poster').then(p => p.includes(`/${first}.`)), true);
   await card.nth(all - 1).click(); assert.equal(new URL(page.url()).pathname, `/${last}/`); assert.ok((await page.locator('#film').getAttribute('src')).includes(`/${last}.`));
   await page.goBack(); assert.ok((await page.locator('#film').getAttribute('src')).includes(`/${first}.`));
-  const combos = await page.evaluate(() => JSON.parse(document.getElementById('clips').textContent).filter(c => c.grade === 'combo').length);
+  const combos = await page.evaluate(() => JSON.parse(document.getElementById('clips').textContent).clips.filter(c => c.grade === 'combo').length);
   await page.getByRole('button', { name: 'Combo', exact: true }).click(); assert.equal(await shown(), combos); await page.getByRole('button', { name: /^All/ }).click();
   await page.locator('#find').fill('no such effect'); assert.equal(await shown(), 0); assert.equal(await page.locator('#none').isVisible(), true); await page.locator('#find').fill('');
   await page.goto(`${url}/${last}/`); assert.equal(await page.locator('#now').innerText(), await card.nth(all - 1).locator('b').innerText());

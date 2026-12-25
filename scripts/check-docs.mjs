@@ -3,7 +3,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 const read = file => readFileSync(file, 'utf8'), fail = why => { throw Error(why); };
-const PAGES = ['README.md', 'runtime/README.md', 'docs/pack-format.md', 'brand/README.md'];
+const PAGES = ['README.md', 'runtime/README.md', 'docs/pack-format.md', 'docs/pack-hosting.md', 'brand/README.md'];
 for (const page of PAGES) for (const [, to] of read(page).matchAll(/\]\((?!https?:|mailto:|#)([^)#\s]+)/g)) if (!existsSync(resolve(dirname(page), to))) fail(`${page} links to ${to}, which is not here`);
 const readme = read('README.md'), clips = JSON.parse(read('showcase/clips.json')), version = JSON.parse(read('runtime/package.json')).version, index = read('runtime/src/index.ts');
 if (!/MIT/.test(readme) || !/showcase/i.test(readme) || !/runtime/i.test(readme)) fail('README must describe the MIT runtime and the showcase');

@@ -1,0 +1,47 @@
+LE NHON STUDIO VFX PACK LICENSE 1.0 (DRAFT, NOT IN FORCE)
+
+Covers the frame packs (.vfxb) and the pictures and sounds that come with them. The runtime that plays them has its own MIT license.
+The films (.mp4) of the site are not covered.
+
+You may
+1. Use them free of charge in games, apps, videos and other products, including ones that are sold or carry ads.
+2. Change them to fit: recolour, resize, cut, combine with other effects.
+3. Ship them inside your product.
+
+You must
+4. Give credit where users can see it (credits screen, about page or video description):
+   "VFX: Le Nhon Studio, https://vfx.lenhon.dev"
+
+You may not
+5. Sell, rent or pass on the packs, changed or not, as an item of their own: asset pack, library, template or download.
+6. Claim to have made the effects, or leave out the credit of point 4.
+7. Use the name or logo of Le Nhon Studio to suggest that the studio endorses your product.
+
+The packs are provided as they are, without warranty. Le Nhon Studio is not liable for damage that comes from using them.
+Breaking point 5, 6 or 7 ends your right to use them. All other rights stay with Le Nhon Studio.
+Where the English and the Vietnamese text differ, the English one counts.
+
+----------------------------------------------------------------
+
+GIẤY PHÉP GÓI VFX LE NHON STUDIO 1.0 (BẢN NHÁP, CHƯA CÓ HIỆU LỰC)
+
+Áp dụng cho các gói khung hình (.vfxb), ảnh và tiếng đi kèm. Runtime dùng để phát gói có giấy phép MIT riêng.
+Giấy phép không áp dụng cho video (.mp4) của trang.
+
+Bạn được
+1. Dùng miễn phí trong game, ứng dụng, video và sản phẩm khác, kể cả sản phẩm có bán hoặc có quảng cáo.
+2. Chỉnh sửa cho hợp sản phẩm: đổi màu, đổi cỡ, cắt, ghép với hiệu ứng khác.
+3. Phát hành gói bên trong sản phẩm của bạn.
+
+Bạn cần
+4. Ghi công ở chỗ người dùng xem được (màn hình credit, trang giới thiệu hoặc mô tả video):
+   "VFX: Le Nhon Studio, https://vfx.lenhon.dev"
+
+Bạn không được
+5. Bán lại, cho thuê hoặc phát tán gói, kể cả bản đã sửa, như một món riêng: bộ asset, thư viện, mẫu, gói tải về.
+6. Nhận mình là tác giả của hiệu ứng, hoặc bỏ dòng ghi công ở mục 4.
+7. Dùng tên hoặc logo Le Nhon Studio để ngụ ý studio bảo trợ sản phẩm của bạn.
+
+Gói được cung cấp nguyên trạng, không kèm bảo đảm. Le Nhon Studio không chịu trách nhiệm cho thiệt hại phát sinh khi dùng gói.
+Vi phạm mục 5, 6 hoặc 7 làm chấm dứt quyền sử dụng. Mọi quyền khác thuộc về Le Nhon Studio.
+Nếu bản tiếng Anh và bản tiếng Việt khác nhau, bản tiếng Anh có giá trị.
