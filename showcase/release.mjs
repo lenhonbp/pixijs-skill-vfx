@@ -15,9 +15,10 @@ export const typeOf = name => TYPES[/\.\w+$/.exec(name)?.[0]] ?? (() => { throw 
 /** The files of one effect: a pack for each direction that is drawn, its sound, its film. */
 export const filesOf = ({ id, directions }) => [...directions.map(d => `${id}/${id}${d ? `@${d}` : ''}.vfxb`), `${id}/${id}.mp3`, `${id}/${id}.mp4`];
 
-/** showcase/release.json: `base`, the address of the release that is live, and `index`, the SHA-256 of its index.json. */
+/** showcase/release.json: `base`, the address of the release that is live, and `index`, the SHA-256 of its index.json. `light`, if there is one, is the
+ * address of smaller films for phones (ID.mp4, scripts/make-light-films.mjs); without it a phone gets the same films as everyone. */
 export function readRelease(file = join(HERE, 'release.json')) {
-  const r = JSON.parse(readFileSync(file, 'utf8')); if (!/^https:\/\/[a-z0-9.-]+\/[a-z0-9./-]+[a-z0-9]$/.test(r.base) || !/^[0-9a-f]{64}$/.test(r.index)) throw Error('release.json needs base (https, no slash at the end) and index (SHA-256)'); return r;
+  const r = JSON.parse(readFileSync(file, 'utf8')), ADDRESS = /^https:\/\/[a-z0-9.-]+\/[a-z0-9./-]+[a-z0-9]$/; if (!ADDRESS.test(r.base) || !/^[0-9a-f]{64}$/.test(r.index) || (r.light !== undefined && !ADDRESS.test(r.light))) throw Error('release.json needs base (https, no slash at the end) and index (SHA-256)'); return r;
 }
 
 const boxes = (b, from = 0, to = b.length) => { const list = []; for (let at = from; at + 8 <= to;) { let size = b.readUInt32BE(at), head = 8; if (size === 1) { size = Number(b.readBigUInt64BE(at + 8)); head = 16; } if (!size) size = to - at; list.push({ type: b.toString('latin1', at + 4, at + 8), at: at + head, end: at + size }); at += size; } return list; };

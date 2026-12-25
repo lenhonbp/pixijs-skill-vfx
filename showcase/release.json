@@ -1,4 +1,5 @@
 {
   "base": "https://packs.lenhon.dev/wuxia/1.0.0",
-  "index": "03328677c1e7686a13add92d14a841d15241768a9c1f3520aa39938564cac2e5"
+  "index": "03328677c1e7686a13add92d14a841d15241768a9c1f3520aa39938564cac2e5",
+  "light": "https://packs.lenhon.dev/wuxia-phone/1.0.0"
 }

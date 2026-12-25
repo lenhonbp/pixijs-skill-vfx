@@ -4,45 +4,58 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0d1117">
+<meta name="theme-color" content="#0c0f13">
 <title>VFX Store • 2.5D Wuxia Skill Effects</title>
-<meta name="description" content="%COUNT% wuxia skill effects for 2.5D games by Le Nhon Studio, filmed at 60 frames a second with sound.">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="description" content="%COUNT% wuxia skill effects for 2.5D games by Le Nhon Studio, filmed at 60 frames a second with sound. Free to use with credit.">
+<link rel="icon" href="/favicon-ln.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-ln-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon-ln.png">
 <link rel="canonical" href="https://vfx.lenhon.dev/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="VFX Store">
 <meta property="og:url" content="https://vfx.lenhon.dev/">
 <meta property="og:title" content="VFX Store • 2.5D Wuxia Skill Effects">
-<meta property="og:description" content="%COUNT% wuxia skill effects for 2.5D games by Le Nhon Studio, filmed at 60 frames a second with sound.">
+<meta property="og:description" content="%COUNT% wuxia skill effects for 2.5D games by Le Nhon Studio, filmed at 60 frames a second with sound. Free to use with credit.">
 <meta property="og:image" content="https://vfx.lenhon.dev/og-preview.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Skill effects from the VFX Store">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="/%STYLE%">
+<noscript><link rel="stylesheet" href="/%PLAIN%"></noscript>
+<script type="module" src="/%SCRIPT%"></script>
 </head>
 <body>
-<header class="top"><a class="mark" href="/">VFX <b>Store</b></a><span>Le Nhon Studio</span></header>
-<main>
-  <section class="stage" aria-labelledby="now">
-    <div class="screen"><video id="film" playsinline controls preload="none" width="1440" height="1080"></video></div>
-    <div class="about">
-      <p class="grade" id="grade"></p>
-      <h1 id="now"></h1>
-      <p class="other" id="other"></p>
-      <div class="acts"><button class="lh-btn lh-btn-accent" id="play" type="button">Play with sound</button><button class="lh-btn" id="loop" type="button" aria-pressed="false">Loop</button><button class="lh-btn" id="link" type="button">Copy link</button></div>
-      <p class="hint" id="said" role="status"></p>
+<a class="skip" href="#effects">Skip to all effects</a>
+%HEADER%
+<main class="viewer">
+  <section class="watch" id="watch" aria-label="Film">
+    <div class="film" id="screen">
+      <video id="film" playsinline loop muted preload="none" width="1440" height="1080"></video>
+      %STILL%
+      <button class="tap" id="tap" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6L19 12z"/></svg></button>
     </div>
+    <input class="line" id="line" type="range" min="0" max="1000" value="0" step="1" aria-label="Position in the film" disabled>
+    <div class="deck">
+      <button class="round" id="play" type="button" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5.2v13.6L19 12z"/><path class="i-pause" d="M7 5h3.4v14H7zM13.6 5H17v14h-3.4z"/></svg></button>
+      <div class="name"><h2 id="now">%NAME%</h2><p><span id="vi" lang="vi">%VI%</span> <span><span id="facts">%FACTS%</span><span id="ways">%WAYS%</span></span></p></div>
+      <div class="tools">
+        <button class="pill" id="slow" type="button" aria-pressed="false">Slow</button>
+        <button class="pill" id="sound" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="i-on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="i-off" d="m16 9.5 5 5m0-5-5 5"/></svg><span>Sound off</span></button>
+        <button class="round" id="full" type="button" aria-label="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-line" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      </div>
+      <button class="btn gold" id="take" type="button" data-code="/%CODE%"><span><span id="get">Download pack</span><span id="size">%SIZE%</span></span></button>
+    </div>
+    <p class="said" id="said" role="status"></p>
   </section>
-%TRY%  <section class="shelf" aria-label="All effects">
-    <div class="tools"><div class="chips" id="chips" role="group" aria-label="Filter by grade"></div><label class="find"><span class="hidden">Search effects</span><input id="find" type="search" placeholder="Search, e.g. rồng" autocomplete="off"></label></div>
-    <ul class="grid" id="grid">%CARDS%</ul>
-    <p class="none" id="none" hidden>No effect matches.</p>
+  <section class="shelf" id="effects" aria-labelledby="title">
+    <h1 id="title">%COUNT% wuxia skill effects for 2.5D games</h1>
+    <p class="lede">Each pack comes with its sound. Free to use, commercial work included, with credit to the studio. <a href="/licence/">Read the licence</a></p>
+    <div class="grades" id="grades" role="group" aria-label="Show"></div>
+    <ul class="tiles">%TILES%</ul>
   </section>
 </main>
 %FOOTER%
 <script type="application/json" id="clips">%CLIPS%</script>
-<script type="module" src="/%SCRIPT%"></script>
 </body>
 </html>

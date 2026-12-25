@@ -2,7 +2,7 @@
 
 The 31 effects are about 331 MB of files that no diff can show, so they are not in git. The site loads them from a public HTTPS host, an object
 storage bucket behind a domain of the studio. Git holds what the page needs to know of them (`showcase/clips.json`, `showcase/packs.json`,
-the posters) and one pointer.
+the pictures) and one pointer.
 
 ## A release
 
@@ -22,6 +22,11 @@ the build puts it into the page and into the Content-Security-Policy. A new or c
 pull request that changes the pointer. Reverting that pull request goes back, as long as the older directory is still there.
 
 `VFX_PACKS=/some/path npm run build:showcase` builds a page for a trial that loads the same files from another place.
+
+Films for phones are optional. `node scripts/make-light-films.mjs FILMS OUT` makes them (960 x 720, about a quarter of the size). They go to a directory of
+their own next to the release, with the same type and cache rules, and `light` in `showcase/release.json` gives its address (`showcase/light.json`
+holds their sizes and SHA-256 for the check). Without `light` a phone gets the
+films of the release. `VFX_LIGHT` stands in for it in a trial.
 
 ## The bucket, once
 

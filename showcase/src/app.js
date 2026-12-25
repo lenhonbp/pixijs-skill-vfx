@@ -1,70 +1,92 @@
 // Copyright (c) 2026 Le Nhon Studio — MIT
-// The page is a shelf of films; where the build was told where the packs lie, the one that is shown can also be played by hand. Without this script
-// the cards still open each film's own page.
-const $ = id => document.getElementById(id), { clips, stage: hand } = JSON.parse($('clips').textContent), film = $('film'), cards = [...document.querySelectorAll('.card')];
-const plain = s => s.toLowerCase().replace(/đ/g, 'd').normalize('NFD').replace(/\p{M}/gu, '');
-const GRADES = [['', 'All'], ['light', 'Normal'], ['heavy', 'Heavy'], ['ultimate', 'Ultimate'], ['combo', 'Combo']], still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-let now = null, grade = '';
-const fromPath = () => clips.find(c => c.id === location.pathname.split('/').filter(Boolean)[0]);
+// One player and a shelf. A film is fetched when it is to play, one at a time; everywhere else stand still pictures. Without this script every effect
+// still has its own page with the browser's own player.
+import { GRADES, factsOf, sizeOf, waysOf } from './words.js';
 
-function show(clip, { play = false, push = false } = {}) {
-  now = clip; film.poster = clip.poster; film.src = clip.film; film.setAttribute('aria-label', clip.en);
-  $('now').textContent = clip.en; $('other').textContent = clip.vi; $('other').lang = 'vi'; $('grade').textContent = `${GRADES.find(g => g[0] === clip.grade)[1]} · ${clip.seconds.toFixed(1)} s`; $('said').textContent = '';
-  for (const c of cards) c.setAttribute('aria-current', String(c.dataset.id === clip.id));
-  chosen(clip); if (push) { history.pushState(null, '', `/${clip.id}/`); document.title = `${clip.en} • VFX Store`; }
+const $ = id => document.getElementById(id), { films, light, clips } = JSON.parse($('clips').textContent);
+const box = $('watch'), film = $('film'), still = $('still'), line = $('line'), tiles = [...document.querySelectorAll('.tiles a')];
+const narrow = matchMedia('(max-width: 899px)'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches, saver = navigator.connection?.saveData === true;
+/** A phone, and anyone who saves data, gets the lighter film, where there is one. */
+const filmOf = clip => light && (narrow.matches || saver) ? `${light}/${clip.id}.mp4` : `${films}/${clip.id}/${clip.id}.mp4`;
+const say = text => { $('said').textContent = text; }, state = (name, on) => box.classList.toggle(name, on);
+let now = null, loud = false, slow = false, wish = false, held = false, late = 0;
+
+const offer = (clip, busy = '') => { $('get').textContent = busy || 'Download pack'; $('size').textContent = busy ? '' : sizeOf(clip); };
+
+function choose(clip, { play = false, push = false } = {}) {
+  const first = !now; now = clip; stop(); say('');
+  for (const t of tiles) t.setAttribute('aria-current', String(t.dataset.id === clip.id));
+  offer(clip);
+  if (!first) {
+    $('now').textContent = clip.en; $('vi').textContent = clip.vi; $('facts').textContent = factsOf(clip); $('ways').textContent = waysOf(clip);
+    still.classList.add('off'); if (clip.small) still.srcset = `${clip.small} 960w, ${clip.large} 1440w`; still.src = clip.large; still.alt = clip.en;
+    if (push) history.pushState(null, '', `/${clip.id}/`); document.title = `${clip.en} • VFX Store`;
+  }
   if (play) start();
 }
-/** A press by the person lets the sound through; where the browser still says no, the film plays without it and the page says so. */
+still.onload = () => { if (!box.classList.contains('playing')) still.classList.remove('off'); };
+
+function stop() { wish = false; film.pause(); film.removeAttribute('src'); film.load(); line.disabled = true; at(0); state('playing', false); state('waiting', false); clearTimeout(late); }
+/** A press lets the sound through. Where the browser still says no, the film plays without it. */
 async function start() {
-  halt(); try { film.muted = false; await film.play(); } catch (e) { if (e.name !== 'NotAllowedError') return; film.muted = true; $('said').textContent = 'Sound is off. Use the speaker button on the film.'; await film.play().catch(() => {}); }
+  const clip = now; wish = true; say(''); state('seen', true); if (!film.getAttribute('src')) { film.src = filmOf(clip); film.preload = 'auto'; }
+  film.muted = !loud || slow; film.defaultPlaybackRate = film.playbackRate = slow ? 0.25 : 1; clearTimeout(late); late = setTimeout(() => state('waiting', wish && film.readyState < 3), 250);
+  try { await film.play(); } catch (e) {
+    if (clip !== now || e.name === 'AbortError') return;
+    if (e.name === 'NotAllowedError' && !film.muted) { sound(false); return start(); }
+    wish = false; state('waiting', false); if (e.name !== 'NotAllowedError') fail();
+  }
 }
+function fail() { stop(); still.classList.remove('off'); say(navigator.onLine === false ? 'You are offline.' : 'This film did not load. Press play to try again.'); }
+const toggle = () => { if (wish && !film.paused) { wish = false; film.pause(); } else start(); };
+const label = on => $('play').setAttribute('aria-label', on ? 'Pause' : 'Play');
 
-// The stage a visitor plays on. Its code and the first pack are fetched when he asks for them, not before.
-let floor = null, opening = null, again = false, halt = () => {}, chosen = () => {};
-if (hand) {
-  const ARROWS = [[225, 'Up left'], [270, 'Up'], [315, 'Up right'], [180, 'Left'], null, [0, 'Right'], [135, 'Down left'], [90, 'Down'], [45, 'Down right']], NS = 'http://www.w3.org/2000/svg', tell = t => { $('told').textContent = t; }, on = id => $(id).getAttribute('aria-pressed') === 'true', mb = b => `${(b / 1e6).toFixed(1)} MB`; let turn = 0, code = null, ear = null;
-  const wake = () => { try { ear ??= new (window.AudioContext ?? window.webkitAudioContext)(); ear.resume(); } catch { ear = null; } };
-  const keys = ARROWS.map(a => {
-    if (!a) return document.createElement('span'); const b = document.createElement('button'), svg = document.createElementNS(NS, 'svg'), g = document.createElementNS(NS, 'g'), path = document.createElementNS(NS, 'path'); b.type = 'button'; b.setAttribute('aria-label', a[1]); b.dataset.turn = a[0]; svg.setAttribute('viewBox', '0 0 24 24'); g.setAttribute('transform', `rotate(${a[0]} 12 12)`); path.setAttribute('d', 'M4 12h15M13 6l6 6-6 6'); g.append(path); svg.append(g); b.append(svg); b.onclick = () => strike(a[0]); return b;
-  });
-  $('pad').append(...keys); const marks = () => { for (const b of keys) if (b.dataset.turn) { b.setAttribute('aria-pressed', String(+b.dataset.turn === turn)); b.disabled = !(now.pack.travel > 0) && +b.dataset.turn !== 0; } };
-  const module = () => (code ??= import(new URL(hand.script, document.baseURI).href).catch(e => { code = null; throw e; }));
-  const open = () => (opening ??= module().then(m => m.createStage($('floor'), { art: hand.art, packs: hand.packs, tell, ear: () => ear })).then(async f => { floor = f; $('open').hidden = true; await f.show(now.pack, now.grade); return f; }).catch(e => { opening = null; throw e; }));
-  const strike = async to => {
-    film.pause(); wake(); turn = to; marks(); const clip = now; try { if (!floor) tell('Loading the stage…'); await open(); do { if (!(await floor.strike(turn, { slow: on('slow'), loud: on('loud') })) || now !== clip) return; } while (again); } catch (e) { tell(`This did not load. ${navigator.onLine === false ? 'You are offline.' : 'Try again.'}`); console.error(e); }
-  };
-  halt = () => floor?.stop();
-  chosen = clip => { turn = 0; marks(); tell(''); $('take').textContent = `Download pack, ${mb(clip.pack.bytes)}`; if (floor) floor.show(clip.pack, clip.grade).catch(() => {}); };
-  $('open').onclick = $('strike').onclick = () => strike(turn); const flip = (id, then) => { $(id).onclick = () => { $(id).setAttribute('aria-pressed', String(!on(id))); then?.(on(id)); }; }; flip('again', v => { again = v; if (v) strike(turn); }); flip('slow'); flip('loud');
-  $('take').onclick = async e => {
-    const b = e.currentTarget, clip = now, was = b.textContent; b.disabled = true; try {
-      const blob = await (await module()).bundle(clip, { packs: hand.packs, terms: $('terms').textContent, tell: t => { b.textContent = t; } });
-      if (globalThis.saveFile) await globalThis.saveFile(`${clip.id}.zip`, blob); else { const a = document.createElement('a'), url = URL.createObjectURL(blob); a.href = url; a.download = `${clip.id}.zip`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 60_000); } tell('Saved.');
-    } catch (x) { tell('The download failed. Try again.'); console.error(x); } b.disabled = false; b.textContent = now === clip ? was : `Download pack, ${mb(now.pack.bytes)}`;
-  };
-  document.addEventListener('visibilitychange', () => { if (document.hidden) halt(); });
-}
-$('play').onclick = () => { film.currentTime = 0; start(); };
-$('loop').onclick = e => { film.loop = !film.loop; e.currentTarget.setAttribute('aria-pressed', String(film.loop)); };
-$('link').onclick = async () => { const url = `${location.origin}/${now.id}/`; try { await navigator.clipboard.writeText(url); $('said').textContent = 'Link copied.'; } catch { $('said').textContent = url; } };
+film.onplaying = () => { clearTimeout(late); state('waiting', false); state('playing', true); still.classList.add('off'); line.disabled = false; label(true); tick(); };
+film.onpause = () => { state('playing', false); label(false); };
+film.onwaiting = () => { if (wish) state('waiting', true); };
+film.onerror = () => { if (film.getAttribute('src')) fail(); };
+$('play').onclick = $('tap').onclick = toggle;
 
-function sift() {
-  const words = plain($('find').value).split(/\s+/).filter(Boolean); let n = 0;
-  for (const c of cards) { const clip = clips.find(x => x.id === c.dataset.id), on = (!grade || clip.grade === grade) && words.every(w => plain(`${clip.en} ${clip.vi}`).includes(w)); c.parentElement.hidden = !on; n += on; }
-  $('none').hidden = n > 0;
+// The line under the film
+function at(part) { line.value = String(Math.round(part * 1000)); line.style.setProperty('--at', `${part * 100}%`); }
+let ticking = false;
+function tick() { if (ticking) return; ticking = true; const step = () => { if (film.paused) { ticking = false; return; } if (!held && film.duration) at(film.currentTime / film.duration); requestAnimationFrame(step); }; step(); }
+line.oninput = () => { if (!film.duration) return; if (!held) { held = true; film.pause(); } const part = line.value / 1000; at(part); film.currentTime = part * film.duration; still.classList.add('off'); };
+line.onchange = () => { if (held) { held = false; if (wish) film.play().catch(() => {}); } };
+
+function sound(on) { loud = on; $('sound').setAttribute('aria-pressed', String(on)); $('sound').lastElementChild.textContent = on ? 'Sound on' : 'Sound off'; film.muted = !loud || slow; }
+$('sound').onclick = () => { sound(!loud); if (loud && slow) pace(false); if (loud && !wish) start(); };
+/** Slow motion is a quarter of the speed, without the sound. */
+function pace(on) { slow = on; $('slow').setAttribute('aria-pressed', String(on)); film.defaultPlaybackRate = film.playbackRate = on ? 0.25 : 1; film.muted = !loud || slow; }
+$('slow').onclick = () => { pace(!slow); if (slow && !wish) start(); };
+
+$('full').onclick = async () => {
+  if (document.fullscreenElement) return document.exitFullscreen();
+  if (box.requestFullscreen) return box.requestFullscreen().catch(() => {});
+  if (!film.webkitEnterFullscreen) return; if (!wish) start(); // an iPhone shows a film alone, once it knows its size
+  if (film.readyState >= 1) film.webkitEnterFullscreen(); else film.addEventListener('loadedmetadata', () => { try { film.webkitEnterFullscreen(); } catch { /* it plays in the page */ } }, { once: true });
+};
+document.addEventListener('visibilitychange', () => { if (document.hidden) film.pause(); else if (wish) film.play().catch(() => {}); });
+
+// The shelf
+for (const [id, text] of [['', 'All'], ...GRADES]) {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'pill'; b.textContent = text; b.setAttribute('aria-pressed', String(!id));
+  b.onclick = () => { for (const x of $('grades').children) x.setAttribute('aria-pressed', String(x === b)); tiles.forEach((t, i) => { t.parentElement.hidden = Boolean(id) && clips[i].grade !== id; }); };
+  $('grades').append(b);
 }
-$('find').oninput = sift;
-for (const [id, label] of GRADES.filter(([id]) => !id || clips.some(c => c.grade === id))) {
-  const b = document.createElement('button'); b.type = 'button'; b.textContent = id ? label : `${label} ${clips.length}`; b.setAttribute('aria-pressed', String(!id));
-  b.onclick = () => { grade = id; for (const x of $('chips').children) x.setAttribute('aria-pressed', String(x === b)); sift(); }; $('chips').append(b);
-}
-for (const card of cards) {
-  const clip = clips.find(c => c.id === card.dataset.id);
-  card.onclick = e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); show(clip, { play: true, push: true }); $('film').scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'nearest' }); };
-  if (still || !matchMedia('(hover: hover)').matches) continue; // a phone loads one film at a time, the one asked for
-  let peek = null;
-  card.onpointerenter = () => { peek = Object.assign(document.createElement('video'), { src: clip.film, muted: true, loop: true, playsInline: true }); card.querySelector('span').append(peek); peek.play().catch(() => {}); };
-  card.onpointerleave = () => { peek?.remove(); peek = null; };
-}
-addEventListener('popstate', () => show(fromPath() ?? clips[0]));
-show(fromPath() ?? clips[0]);
+tiles.forEach((tile, i) => { tile.onclick = e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); if (clips[i] === now && wish) return; choose(clips[i], { play: true, push: clips[i] !== now }); }; });
+
+$('take').onclick = async e => {
+  const b = e.currentTarget, clip = now; b.disabled = true; say('');
+  try {
+    const { bundle } = await import(new URL(b.dataset.code, document.baseURI).href), blob = await bundle(clip, films, t => offer(clip, t)), a = document.createElement('a'), url = URL.createObjectURL(blob);
+    a.href = url; a.download = `${clip.id}.zip`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 60_000); say(`${clip.en} is saved.`);
+  } catch (x) { console.error(x); say('The download failed. Press the button to try again.'); }
+  b.disabled = false; offer(now);
+};
+
+const fromPath = () => clips.find(c => c.id === location.pathname.split('/').filter(Boolean)[0]) ?? clips[0];
+addEventListener('popstate', () => { if (fromPath() !== now) choose(fromPath()); });
+choose(fromPath());
+// On a large screen the first film runs by itself, without sound, once the page is there. A phone waits for a press, so a visit costs no film.
+if (!narrow.matches && !calm && !saver) { const go = () => { if (!wish && !document.hidden) start(); }; if (document.readyState === 'complete') go(); else addEventListener('load', go, { once: true }); }
