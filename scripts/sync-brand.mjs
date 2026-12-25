@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Copies the shared lenhon.dev brand files (tokens, chrome markup, self-hosted fonts) from brand/ into another repo.
-//   node scripts/sync-brand.mjs ../iso-prop-tile-baker/demo/brand          copy
-//   node scripts/sync-brand.mjs --check ../iso-prop-tile-baker/demo/brand  exit 1 if the copy differs
+//   node scripts/sync-brand.mjs path/to/the/copy          copy
+//   node scripts/sync-brand.mjs --check path/to/the/copy  exit 1 if the copy differs
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';

@@ -1,7 +1,7 @@
 /* lenhon.dev design tokens and shared chrome.
  *
  * ONE source for lenhon.dev, vfx.lenhon.dev and props.lenhon.dev. It lives in pixijs-skill-vfx/brand/ and is copied
- * into iso-prop-tile-baker/demo/brand/ by `node scripts/sync-brand.mjs <path-to-that-repo>`; CI runs the same script
+ * to the props site by `node scripts/sync-brand.mjs <path-to-the-copy>`; CI runs the same script
  * with --check, so the two copies cannot drift. Edit it here, never in the copy.
  *
  * Contents: raw tokens (--lh-*), the shared footer (.lh-footer) and the shared button primitives. Each site stands

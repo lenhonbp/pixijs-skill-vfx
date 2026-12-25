@@ -1,7 +1,7 @@
 # lenhon.dev brand kit
 
 One source for the look shared by **lenhon.dev** (`hub/`), **vfx.lenhon.dev** (`showcase/`) and **props.lenhon.dev**
-(the Isobaker repo, `lenhonbp/iso-prop-tile-baker`).
+(which is built elsewhere and holds a copy).
 
 | File | What it is |
 |---|---|
@@ -21,8 +21,8 @@ One source for the look shared by **lenhon.dev** (`hub/`), **vfx.lenhon.dev** (`
 
 ```sh
 # The hub imports ../../brand/tokens.css and ../../brand/chrome.mjs; showcase/build.mjs reads them too.
-npm run sync:brand -- ../iso-prop-tile-baker/demo/brand            # copy into the Isobaker repo
-node scripts/sync-brand.mjs --check ../iso-prop-tile-baker/demo/brand   # verify the copy
+npm run sync:brand -- path/to/the/copy            # copy into the props site
+node scripts/sync-brand.mjs --check path/to/the/copy   # verify the copy
 ```
 
-Edit only `brand/` here; the Isobaker copy is overwritten by the sync.
+Edit only `brand/` here; the copy is overwritten by the sync.
