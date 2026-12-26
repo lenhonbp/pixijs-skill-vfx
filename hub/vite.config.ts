@@ -10,7 +10,7 @@ const { base: packs } = JSON.parse(readFileSync(fileURLToPath(new URL('../showca
 
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 
-/** A public file's URL with a content hash, so the year-long cache on /media can never serve a stale image. */
+/** A public file's URL with a content hash, so a cache can never serve a stale image. */
 const versions = new Map<string, string>();
 export function media(path: string): string {
   let v = versions.get(path);

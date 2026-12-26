@@ -42,10 +42,10 @@ need(shape.en.tags === shape.vi.tags, 'the two pages differ in structure'); need
 const js = all.filter(p => p.endsWith('.js')), css = all.filter(p => p.endsWith('.css')), zipped = list => list.reduce((n, p) => n + gzipSync(readFileSync(join(dist, p))).length, 0);
 need(zipped(js) < 8_000, `scripts ${zipped(js)} B gzipped`); need(zipped(css) < 8_000, `styles ${zipped(css)} B gzipped`);
 const limit = { '.mp4': 5_400_000, '.webp': 480_000, '.jpg': 300_000 }; for (const p of all) for (const [ext, max] of Object.entries(limit)) if (p.endsWith(ext)) need(size(p) <= max, `${p} is ${size(p)} B`);
-need(size('media/five/phoenix-nirvana-1600.webp') < 90_000, 'the first picture is too heavy');
+need(size('media/showpieces/phoenix-nirvana-1600.webp') < 90_000, 'the first picture is too heavy');
 for (const p of all.filter(p => p.endsWith('-960.mp4'))) need(size(p) <= 1_600_000, `${p} is too heavy for a phone`);
 const wall = all.filter(p => p.startsWith('media/wall/')); need(wall.reduce((n, p) => n + size(p), 0) < 320_000, 'the wall of effects is too heavy');
-const used = Object.values(pages).map(read).join(''); for (const p of all.filter(p => p.startsWith('media/'))) need(used.includes(`/${p}`) || p.startsWith('media/showpieces/'), `${p} is not used`);   // showpieces/ goes up first, the pages move to it next
+const used = Object.values(pages).map(read).join(''); for (const p of all.filter(p => p.startsWith('media/'))) need(used.includes(`/${p}`), `${p} is not used`);
 
 // What goes with the pages
 const headers = read('_headers'); need(/Content-Security-Policy: default-src 'self'/.test(headers) && /\/media\/\*\s+Cache-Control: public, max-age=14400\s/.test(headers), '_headers lost the policy or the cache rule');

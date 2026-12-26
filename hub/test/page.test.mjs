@@ -37,7 +37,7 @@ test('the five showpieces are films only, and the page says they are not free to
   for (const id of ids) assert.ok(!clips.some(c => c.id === id), id);
   for (const [lang, said] of [['en', 'They are not in the free library.'], ['vi', 'không nằm trong thư viện miễn phí']]) {
     const page = html[lang], part = page.slice(page.indexOf('<div class="wrap five">'), page.indexOf('<div class="hero-text">'));
-    for (const id of ids) assert.equal(part.split(`/media/five/${id}-960.mp4`).length, 2, id);
+    for (const id of ids) assert.equal(part.split(`/media/showpieces/${id}-960.mp4`).length, 2, id);
     assert.ok(part.includes(said)); assert.ok(!/<a\s|\.vfxb/.test(part));
     assert.ok(page.slice(page.indexOf('</table>')).includes(lang === 'en' ? 'The five showpieces at the top' : 'Năm chiêu hoành tráng ở đầu trang'));
   }
