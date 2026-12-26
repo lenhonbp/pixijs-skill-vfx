@@ -44,8 +44,8 @@ All of it is the studio's own work, © 2026 Le Nhon Studio, and not under the MI
 
 | File | What it is |
 | --- | --- |
-| `five/ID-1600.mp4`, `five/ID-960.mp4` | The five showpieces, 6 to 9 s, 60 frames a second, with sound: one for computers, one for phones. Films only: no pack, no download, no licence |
-| `five/ID-1600.webp`, `-960.webp`, `-tile.webp` | Their stills, for the player and for the row below it |
+| `showpieces/ID-1600.mp4`, `showpieces/ID-960.mp4` | The five showpieces, 6 to 9 s, 60 frames a second, with sound: one for computers, one for phones. Films only: no pack, no download, no licence |
+| `showpieces/ID-1600.webp`, `-960.webp`, `-tile.webp` | Their stills, for the player and for the row below it |
 | `wall/ID.webp` | The posters in `showcase/clips/`, cropped |
 | `strike.webp` | 40 pictures of White Tiger Rends the Earth, 0.1 s apart, 8 by 5 |
 | `layer-*.webp` | One moment of White Lotus Closing Light, layer by layer, from its pack |

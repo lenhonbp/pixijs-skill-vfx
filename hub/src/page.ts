@@ -20,7 +20,7 @@ const logo = '<svg viewBox="0 0 36 36" width="22" height="22" aria-hidden="true"
 export function renderPage(lang: Lang, f: Facts, media: (path: string) => string = p => p, packs = ''): string {
   const c = copy(lang, f), url = lang === 'vi' ? `${site.url}/vi/` : `${site.url}/`, other = lang === 'vi' ? '/' : '/vi/';
   const m = (name: string) => media(`/media/${name}`), props = lang === 'en' ? '?lang=en' : '';
-  const five = c.hero.five.list, still = (id: string) => `${m(`five/${id}-960.webp`)} 960w, ${m(`five/${id}-1600.webp`)} 1600w`, sizes = '(max-width: 900px) 100vw, 88vw';
+  const five = c.hero.five.list, still = (id: string) => `${m(`showpieces/${id}-960.webp`)} 960w, ${m(`showpieces/${id}-1600.webp`)} 1600w`, sizes = '(max-width: 900px) 100vw, 88vw';
   const link = (href: string, text: string, cls = 'more') => `<a class="${cls}" href="${href}" ${out}>${esc(text)}</a>`;
   const { hero, vfx, props: p, use, licences: l, contact } = c;
   const terms: Record<string, string> = { pack: `${packs}/LICENSE.txt`, props: `${site.props}/giay-phep/${props}`, mit: `${site.repo}/blob/main/LICENSE` };
@@ -58,7 +58,7 @@ export function renderPage(lang: Lang, f: Facts, media: (path: string) => string
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="${esc(hero.title)}">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="preload" as="image" href="${m(`five/${five[0][0]}-1600.webp`)}" imagesrcset="${still(five[0][0])}" imagesizes="${sizes}" fetchpriority="high">
+<link rel="preload" as="image" href="${m(`showpieces/${five[0][0]}-1600.webp`)}" imagesrcset="${still(five[0][0])}" imagesizes="${sizes}" fetchpriority="high">
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>
 <script type="module" src="/src/main.ts"></script>
 </head>
@@ -74,7 +74,7 @@ export function renderPage(lang: Lang, f: Facts, media: (path: string) => string
 <section class="hero" aria-labelledby="hero-title">
   <div class="film" data-film data-show="still">
     <video muted playsinline preload="none" controlslist="nodownload" width="1600" height="900" aria-label="${esc(five[0][1])}"></video>
-    <img data-still src="${m(`five/${five[0][0]}-1600.webp`)}" srcset="${still(five[0][0])}" sizes="${sizes}" alt="${esc(five[0][1])}" width="1600" height="900" fetchpriority="high">
+    <img data-still src="${m(`showpieces/${five[0][0]}-1600.webp`)}" srcset="${still(five[0][0])}" sizes="${sizes}" alt="${esc(five[0][1])}" width="1600" height="900" fetchpriority="high">
   </div>
   <div class="now" data-now hidden>
     <p><b data-name>${esc(five[0][1])}</b><span data-line>${esc(five[0][2])}</span></p>
@@ -84,7 +84,7 @@ export function renderPage(lang: Lang, f: Facts, media: (path: string) => string
   </div>
   <div class="wrap five">
     <p><b>${esc(hero.five.title)}</b> ${esc(hero.five.text)}</p>
-    <ul>${five.map(([id, name, line], i) => `<li><button type="button" data-pick data-line="${esc(line)}" data-still="${still(id)}" data-large="${m(`five/${id}-1600.mp4`)}" data-small="${m(`five/${id}-960.mp4`)}"${i ? '' : ' aria-current="true"'}><img src="${m(`five/${id}-tile.webp`)}" alt="" width="480" height="270" decoding="async"><i aria-hidden="true"></i><span>${esc(name)}</span></button></li>`).join('')}</ul>
+    <ul>${five.map(([id, name, line], i) => `<li><button type="button" data-pick data-line="${esc(line)}" data-still="${still(id)}" data-large="${m(`showpieces/${id}-1600.mp4`)}" data-small="${m(`showpieces/${id}-960.mp4`)}"${i ? '' : ' aria-current="true"'}><img src="${m(`showpieces/${id}-tile.webp`)}" alt="" width="480" height="270" decoding="async"><i aria-hidden="true"></i><span>${esc(name)}</span></button></li>`).join('')}</ul>
   </div>
   <div class="hero-text">
     <h1 id="hero-title">${esc(hero.title)}</h1>
