@@ -25,9 +25,19 @@ export function copy(lang: Lang, f: Facts) {
         'Le Nhon Studio làm hiệu ứng chiến đấu võ hiệp và bối cảnh cổ trang cho game chạy trên trình duyệt. Cả hai thư viện đều dùng miễn phí, kể cả trong game thương mại.'),
       vfx: t('Watch the effects', 'Xem hiệu ứng'),
       props: t('Browse the props', 'Xem props'),
-      film: t('Four skill effects on a dark stone terrace, one after another: a phoenix of fire dives, ice closes in, an ink dragon strikes, lightning falls from a cloud.',
-        'Bốn hiệu ứng nối nhau trên sân đá tối: phượng hoàng lửa lao xuống, băng khép lại, rồng mực bổ xuống, sét đánh từ mây.'),
+      five: {
+        title: t('Five showpieces', 'Năm chiêu hoành tráng'),
+        text: t('Our own films, here to be watched. They are not in the free library.', 'Chỉ trình diễn bằng phim, không nằm trong thư viện miễn phí.'),
+        list: [
+          ['phoenix-nirvana', t('Phoenix Nirvana', 'Phượng Hoàng Niết Bàn'), t('It seizes its target, hurls it down and rises again from the ashes.', 'Chộp mục tiêu, quật xuống sân rồi tái sinh từ tro.')],
+          ['azure-dragon', t('Azure Dragon Breaks the Sea', 'Thương Long Phá Hải'), t('The terrace turns to sea and the dragon comes up out of it.', 'Sân đá hoá thành biển, rồng xanh từ dưới nước lao lên.')],
+          ['sealing-tower', t('Demon-Sealing Tower', 'Trấn Ma Tháp'), t('A tower builds itself storey by storey, then seals what stands inside.', 'Tháp dựng lên từng tầng rồi trấn xuống kẻ bên trong.')],
+          ['life-death-board', t('Board of Life and Death', 'Sinh Tử Kỳ Cục'), t('Stones as big as millstones close in until there is no way out.', 'Quân cờ to như cối đá vây lại tới khi hết đường thoát.')],
+          ['loom-umbrella', t('Heaven Loom Umbrella', 'Thiên Cơ Tán'), t('It rains needles, folds into a lance and drives into the floor.', 'Tán dù rải mưa kim, khép lại thành thương rồi cắm xuống sân.')],
+        ] as [string, string, string][],
+      },
       pause: t('Pause the film', 'Dừng phim'), play: t('Play the film', 'Phát phim'),
+      sound: t('Play sound', 'Bật tiếng'), mute: t('Mute', 'Tắt tiếng'), full: t('Full screen', 'Toàn màn hình'),
     },
     vfx: {
       title: t(`${n(f.vfx.effects)} effects, each with its own way of striking`, `${n(f.vfx.effects)} hiệu ứng, mỗi chiêu một cách ra đòn`),
@@ -105,7 +115,8 @@ export function copy(lang: Lang, f: Facts) {
         { name: t('Player code', 'Mã bộ phát'), link: 'mit', cells: [t('Free, open source (MIT)', 'Miễn phí, mã nguồn mở (MIT)'), t('Keep the licence notice', 'Giữ thông báo giấy phép'), t('Nothing further', 'Không có gì thêm')] },
       ],
       read: t('Read the licence', 'Đọc giấy phép'),
-      note: t('The films on the VFX site are not part of these licences.', 'Phim trên trang VFX không nằm trong các giấy phép này.'),
+      note: t('The five showpieces at the top of this page are films only. They have no download and none of these licences covers them. The same goes for the films on the VFX site.',
+        'Năm chiêu hoành tráng ở đầu trang chỉ có phim, không có bản tải và không thuộc giấy phép nào ở đây. Phim trên trang VFX cũng vậy.'),
     },
     contact: {
       title: t('Making a 2.5D game?', 'Bạn đang làm game 2.5D?'),

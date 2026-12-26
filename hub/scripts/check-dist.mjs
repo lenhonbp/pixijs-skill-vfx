@@ -25,6 +25,9 @@ for (const [lang, path] of Object.entries(pages)) {
   for (const [, id] of html.matchAll(/(?:href="#|\bfor="|aria-labelledby=")([^"]+)"/g)) need(ids.includes(id), where(`#${id} leads nowhere`));
   for (const [tag] of html.matchAll(/<img [^>]*>/g)) need(/ alt="/.test(tag) && / width="\d+" height="\d+"/.test(tag), where(`picture without alt or size: ${tag.slice(0, 80)}`));
   need(/<video [^>]*muted[^>]*playsinline[^>]*preload="none"/.test(html) && !/<video [^>]*\ssrc=/.test(html), where('the film must wait until it is on screen'));
+  // the showpieces: films only, five of them, with no way to a download and said to be outside the free library
+  const five = html.slice(html.indexOf('<ul>', html.indexOf('class="wrap five"')), html.indexOf('</ul>', html.indexOf('class="wrap five"')));
+  need((five.match(/data-pick/g) ?? []).length === 5 && !/<a |\.vfxb/.test(five) && !/<a [^>]*\sdownload/.test(html), where('the five showpieces are films to watch, nothing else'));
   // every local file exists, and every one under /media carries the hash of its bytes
   for (const [, ref] of html.matchAll(/["\s,](\/(?:media|assets)\/[^"\s,]+|\/og\.jpg[^"\s]*)/g)) {
     const [file, v] = ref.split('?v='); if (!existsSync(join(dist, file))) { fail.push(where(`missing ${file}`)); continue; }
@@ -38,8 +41,9 @@ need(shape.en.tags === shape.vi.tags, 'the two pages differ in structure'); need
 // Weight
 const js = all.filter(p => p.endsWith('.js')), css = all.filter(p => p.endsWith('.css')), zipped = list => list.reduce((n, p) => n + gzipSync(readFileSync(join(dist, p))).length, 0);
 need(zipped(js) < 8_000, `scripts ${zipped(js)} B gzipped`); need(zipped(css) < 8_000, `styles ${zipped(css)} B gzipped`);
-const limit = { '.mp4': 3_200_000, '.webp': 480_000, '.jpg': 300_000 }; for (const p of all) for (const [ext, max] of Object.entries(limit)) if (p.endsWith(ext)) need(size(p) <= max, `${p} is ${size(p)} B`);
-need(size('media/hero.webp') < 90_000, 'the first picture is too heavy');
+const limit = { '.mp4': 5_400_000, '.webp': 480_000, '.jpg': 300_000 }; for (const p of all) for (const [ext, max] of Object.entries(limit)) if (p.endsWith(ext)) need(size(p) <= max, `${p} is ${size(p)} B`);
+need(size('media/five/phoenix-nirvana-1600.webp') < 90_000, 'the first picture is too heavy');
+for (const p of all.filter(p => p.endsWith('-960.mp4'))) need(size(p) <= 1_600_000, `${p} is too heavy for a phone`);
 const wall = all.filter(p => p.startsWith('media/wall/')); need(wall.reduce((n, p) => n + size(p), 0) < 320_000, 'the wall of effects is too heavy');
 const used = Object.values(pages).map(read).join(''); for (const p of all.filter(p => p.startsWith('media/'))) need(used.includes(`/${p}`), `${p} is not used`);
 

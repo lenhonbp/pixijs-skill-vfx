@@ -8,10 +8,9 @@ const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;
 const out = 'target="_blank" rel="noopener"';
 export const sections = ['vfx', 'props', 'use', 'licences', 'contact'];
 
-/** The effects of the hero film: when each one takes over, in seconds. */
-const reel: [number, string][] = [[0, 'fire-phoenix'], [3.4, 'thousand-year-frost'], [6.6, 'ink-dragon-dive'], [10.1, 'nine-heavens-thunder']];
-
 const paused = '<svg class="i-pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10M11 3v10"/></svg><svg class="i-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.5v11l9-5.5z"/></svg>';
+const speaker = '<svg class="i-off" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6v4h2.6L8 13V3L4.6 6zM11 6.2l3.6 3.6M14.6 6.2 11 9.8"/></svg><svg class="i-on" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6v4h2.6L8 13V3L4.6 6zM10.8 5.8a3.2 3.2 0 0 1 0 4.4M12.8 3.8a6 6 0 0 1 0 8.4"/></svg>';
+const corners = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg>';
 const arrow = (d: string) => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${d}"/></svg>`;
 const rose = `<svg viewBox="-50 -50 100 100" aria-hidden="true">${[0, 45, 90, 135, 180, 225, 270, 315].map(a => `<g transform="rotate(${a})"><path d="M14 0h22M30 -5l7 5-7 5"/></g>`).join('')}</svg>`;
 
@@ -21,8 +20,7 @@ const logo = '<svg viewBox="0 0 36 36" width="22" height="22" aria-hidden="true"
 export function renderPage(lang: Lang, f: Facts, media: (path: string) => string = p => p, packs = ''): string {
   const c = copy(lang, f), url = lang === 'vi' ? `${site.url}/vi/` : `${site.url}/`, other = lang === 'vi' ? '/' : '/vi/';
   const m = (name: string) => media(`/media/${name}`), props = lang === 'en' ? '?lang=en' : '';
-  const effect = (id: string) => { const e = f.clips.find(x => x.id === id); if (!e) throw new Error(`no effect ${id}`); return { href: `${site.vfx}/${id}/`, name: e.name[lang] }; };
-  const first = effect(reel[0][1]);
+  const five = c.hero.five.list, still = (id: string) => `${m(`five/${id}-960.webp`)} 960w, ${m(`five/${id}-1600.webp`)} 1600w`, sizes = '(max-width: 900px) 100vw, 88vw';
   const link = (href: string, text: string, cls = 'more') => `<a class="${cls}" href="${href}" ${out}>${esc(text)}</a>`;
   const { hero, vfx, props: p, use, licences: l, contact } = c;
   const terms: Record<string, string> = { pack: `${packs}/LICENSE.txt`, props: `${site.props}/giay-phep/${props}`, mit: `${site.repo}/blob/main/LICENSE` };
@@ -60,7 +58,7 @@ export function renderPage(lang: Lang, f: Facts, media: (path: string) => string
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="${esc(hero.title)}">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="preload" as="image" href="${m('hero.webp')}" fetchpriority="high">
+<link rel="preload" as="image" href="${m(`five/${five[0][0]}-1600.webp`)}" imagesrcset="${still(five[0][0])}" imagesizes="${sizes}" fetchpriority="high">
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>
 <script type="module" src="/src/main.ts"></script>
 </head>
@@ -74,16 +72,25 @@ export function renderPage(lang: Lang, f: Facts, media: (path: string) => string
 
 <main id="main">
 <section class="hero" aria-labelledby="hero-title">
-  <div class="film">
-    <video data-film muted loop playsinline preload="none" width="1152" height="864" poster="${m('hero.webp')}" aria-label="${esc(hero.film)}" data-large="${m('hero-1152.mp4')}" data-small="${m('hero-720.mp4')}"></video>
-    <p class="now"><a data-now href="${first.href}" ${out}>${esc(first.name)}</a><button type="button" data-film-toggle data-pause="${esc(hero.pause)}" data-play="${esc(hero.play)}" aria-label="${esc(hero.pause)}" hidden>${paused}</button></p>
+  <div class="film" data-film data-show="still">
+    <video muted playsinline preload="none" controlslist="nodownload" width="1600" height="900" aria-label="${esc(five[0][1])}"></video>
+    <img data-still src="${m(`five/${five[0][0]}-1600.webp`)}" srcset="${still(five[0][0])}" sizes="${sizes}" alt="${esc(five[0][1])}" width="1600" height="900" fetchpriority="high">
+  </div>
+  <div class="now" data-now hidden>
+    <p><b data-name>${esc(five[0][1])}</b><span data-line>${esc(five[0][2])}</span></p>
+    <button type="button" class="btn" data-sound data-on="${esc(hero.mute)}" data-off="${esc(hero.sound)}">${speaker}<span>${esc(hero.sound)}</span></button>
+    <button type="button" class="round" data-hold data-pause="${esc(hero.pause)}" data-play="${esc(hero.play)}" aria-label="${esc(hero.pause)}">${paused}</button>
+    <button type="button" class="round" data-full aria-label="${esc(hero.full)}">${corners}</button>
+  </div>
+  <div class="wrap five">
+    <p><b>${esc(hero.five.title)}</b> ${esc(hero.five.text)}</p>
+    <ul>${five.map(([id, name, line], i) => `<li><button type="button" data-pick data-line="${esc(line)}" data-still="${still(id)}" data-large="${m(`five/${id}-1600.mp4`)}" data-small="${m(`five/${id}-960.mp4`)}"${i ? '' : ' aria-current="true"'}><img src="${m(`five/${id}-tile.webp`)}" alt="" width="480" height="270" decoding="async"><i aria-hidden="true"></i><span>${esc(name)}</span></button></li>`).join('')}</ul>
   </div>
   <div class="hero-text">
     <h1 id="hero-title">${esc(hero.title)}</h1>
     <p class="lede">${esc(hero.lede)}</p>
     <p class="go"><a class="btn gold" href="${site.vfx}/" ${out}>${esc(hero.vfx)}</a><a class="btn" href="${site.props}/${props}" ${out}>${esc(hero.props)}</a></p>
   </div>
-  <script type="application/json" data-reel>${JSON.stringify(reel.map(([t, id]) => { const e = effect(id); return [t, e.name, e.href]; }))}</script>
 </section>
 
 <section id="vfx" aria-labelledby="vfx-title">

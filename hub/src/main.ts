@@ -10,27 +10,64 @@ const near = (el: Element, then: () => void) => {
   io.observe(el);
 };
 
-// ───────────── The film ─────────────
-// Loaded only once it may play, played only while it is on screen. The button holds it.
-const film = $<HTMLVideoElement>('[data-film]'), hold = $<HTMLButtonElement>('[data-film-toggle]'), now = $<HTMLAnchorElement>('[data-now]');
-if (film && hold && now) {
-  const reel = JSON.parse($('[data-reel]')!.textContent!) as [number, string, string][];
-  let held = calm || saving, seen = false, last = -1;
-  const run = () => {
-    hold.toggleAttribute('data-held', held);
-    hold.setAttribute('aria-label', (held ? hold.dataset.play : hold.dataset.pause)!);
-    if (seen && !held) {
-      if (!film.src) film.src = (innerWidth * Math.min(devicePixelRatio, 2) > 1100 ? film.dataset.large : film.dataset.small)!;
-      film.play().catch(() => { /* the browser wants a press first: the poster and the button stay */ });
-    } else film.pause();
+// ───────────── The five showpieces ─────────────
+// One film after another in one player, each loaded only when its turn comes, and only while the player is on screen. Muted until the
+// visitor asks for sound. A pick shows its still at once and the film as soon as it runs.
+const stage = $('[data-film]'), now = $('[data-now]');
+if (stage && now) {
+  type Full = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
+  const film = $<Full>('video', stage)!, still = $<HTMLImageElement>('img', stage)!, picks = [...document.querySelectorAll<HTMLButtonElement>('[data-pick]')];
+  const hold = $<HTMLButtonElement>('[data-hold]', now)!, sound = $<HTMLButtonElement>('[data-sound]', now)!;
+  let held = calm || saving, seen = false, loaded = -1, at = 0;   // loaded: whose film is in the player, at: whose turn it is
+  const label = () => {
+    hold.toggleAttribute('data-held', held); hold.setAttribute('aria-label', (held ? hold.dataset.play : hold.dataset.pause)!);
+    sound.toggleAttribute('data-loud', !film.muted); sound.lastElementChild!.textContent = (film.muted ? sound.dataset.off : sound.dataset.on)!;
   };
-  hold.addEventListener('click', () => { held = !held; run(); });
-  film.addEventListener('timeupdate', () => {
-    const at = reel.findLastIndex(([t]) => film.currentTime >= t);
-    if (at !== last && reel[at]) { last = at; now.textContent = reel[at][1]; now.href = reel[at][2]; }
+  const start = () => film.play().catch((e: DOMException) => {
+    if (e.name !== 'NotAllowedError') return;
+    if (film.muted) held = true; else { film.muted = true; void start(); }   // the browser wants a press first
+    label();
   });
-  new IntersectionObserver(([e]) => { seen = e.isIntersecting; run(); }, { threshold: 0.15 }).observe(film);
-  hold.hidden = false;
+  const run = () => {
+    label();
+    if (!seen || held || document.hidden) { film.pause(); return; }
+    if (loaded !== at) { loaded = at; const d = picks[at].dataset; film.src = (innerWidth * Math.min(devicePixelRatio, 2) > 1100 ? d.large : d.small)!; }
+    void start();
+  };
+  /** Between two films the last picture stays until the next one runs. */
+  const last = document.createElement('canvas'); last.width = 960; last.height = 540; stage.append(last);
+  const turn = (i: number, picked: boolean) => {
+    at = i;
+    const b = picks[i], name = b.lastElementChild!.textContent!;
+    for (const x of picks) { if (x === b) x.setAttribute('aria-current', 'true'); else x.removeAttribute('aria-current'); x.style.removeProperty('--at'); }
+    $('[data-name]', now)!.textContent = name; $('[data-line]', now)!.textContent = b.dataset.line!;
+    film.setAttribute('aria-label', name);
+    if (picked) { still.alt = name; still.srcset = b.dataset.still!; stage.dataset.show = 'still'; } else { last.getContext('2d')?.drawImage(film, 0, 0, 960, 540); stage.dataset.show = 'last'; }
+    const row = b.closest('ul')!; row.scrollTo({ left: b.offsetLeft - (row.clientWidth - b.clientWidth) / 2, behavior: calm ? 'auto' : 'smooth' });
+    loaded = -1; run();
+  };
+  picks.forEach((b, i) => b.addEventListener('click', () => {
+    held = false; if (!seen) stage.scrollIntoView({ block: 'center' });
+    if (i === loaded) { film.currentTime = 0; run(); } else { film.pause(); turn(i, true); }
+  }));
+  hold.addEventListener('click', () => { held = !held; run(); });
+  sound.addEventListener('click', () => { film.muted = !film.muted; if (!film.muted) held = false; run(); });
+  $('[data-full]', now)!.addEventListener('click', () => {
+    held = false; run();
+    if (film.requestFullscreen) film.requestFullscreen().catch(() => { /* not allowed here: the film stays on the page */ }); else film.webkitEnterFullscreen?.();
+  });
+  document.addEventListener('fullscreenchange', () => { film.controls = document.fullscreenElement === film; if (!film.controls) { held = film.paused; run(); } });
+  film.addEventListener('webkitendfullscreen', () => setTimeout(run, 300));   // an iPhone stops the film when it leaves full screen
+  film.addEventListener('volumechange', label);
+  film.addEventListener('timeupdate', () => {
+    if (loaded !== at || !film.duration) return;
+    if (film.currentTime > 0.05) stage.dataset.show = 'film';
+    picks[at].style.setProperty('--at', String(film.currentTime / film.duration));
+  });
+  film.addEventListener('ended', () => turn((at + 1) % picks.length, false));
+  document.addEventListener('visibilitychange', run);
+  new IntersectionObserver(([e]) => { seen = e.isIntersecting; run(); }, { threshold: 0.15 }).observe(stage);
+  now.hidden = false;
 }
 
 // ───────────── The strike, moment by moment ─────────────
