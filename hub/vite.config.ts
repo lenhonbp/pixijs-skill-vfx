@@ -21,8 +21,8 @@ export function media(path: string): string {
   return `${path}?v=${v}`;
 }
 
-// Response headers for Cloudflare Pages. /assets holds Vite's hashed files and /media is always linked with `?v=<hash>`, so both
-// can be cached for a year. The page's own code calls no outside origin. The one exception is Cloudflare Web Analytics: the
+// Response headers for Cloudflare Pages. /assets holds Vite's hashed files, cached for a year. /media is kept for four hours only: in the
+// seconds while a deployment spreads, an edge can answer for a file it does not have yet, and a year would keep that wrong answer. The page's own code calls no outside origin. The one exception is Cloudflare Web Analytics: the
 // lenhon.dev zone injects its beacon into every HTML response, which loads from static.cloudflareinsights.com and reports to
 // cloudflareinsights.com (no cookies). 
 const analytics = { script: 'https://static.cloudflareinsights.com', connect: 'https://cloudflareinsights.com' } as const;
@@ -40,7 +40,7 @@ const headers = `/*
   Cache-Control: public, max-age=31536000, immutable
 
 /media/*
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: public, max-age=14400
 `;
 
 // Each HTML entry is only a marker: the whole document is rendered from src/content.ts and src/facts.ts for its language.
