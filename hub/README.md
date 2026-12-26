@@ -53,11 +53,12 @@ All of it is the studio's own work, © 2026 Le Nhon Studio, and not under the MI
 | `city-*.webp`, `lineup.webp` | Props from the library |
 | `hall-*.webp` | Guild Hall from the Hoi An Quarter pack: colour with and without roof, surface, and depth, shadow and roof in one; 4 by 2 views |
 
-Every `/media` address carries `?v=` and the first ten hex digits of the file's SHA-256, so the year-long cache never serves an old file.
+Every `/media` address carries `?v=` and the first ten hex digits of the file's SHA-256, so a cache never serves an old file. A new file goes up
+one deployment before the page that shows it, so no visitor asks for it too early. `404.html` answers for what is missing.
 
 ## Deploy
 
 Cloudflare Pages project `lenhon-hub`: branch `main`, root `hub`, command `npm run build`, output `dist`. Watch paths: `hub/*`,
 `showcase/clips.json`, `showcase/clips/*`, `showcase/packs.json`, `showcase/release.json`. The build writes `dist/_headers`: a year of
-cache for `/assets` and `/media`, and a policy that allows this site and Cloudflare Web Analytics. `HUB_CONTACT_EMAIL` overrides the
+cache for `/assets`, four hours for `/media`, and a policy that allows this site and Cloudflare Web Analytics. `HUB_CONTACT_EMAIL` overrides the
 contact address. `public/_redirects` keeps the short links `/vfx`, `/props`, `/github` and `/docs`.

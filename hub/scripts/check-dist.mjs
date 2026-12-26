@@ -45,11 +45,11 @@ const limit = { '.mp4': 5_400_000, '.webp': 480_000, '.jpg': 300_000 }; for (con
 need(size('media/five/phoenix-nirvana-1600.webp') < 90_000, 'the first picture is too heavy');
 for (const p of all.filter(p => p.endsWith('-960.mp4'))) need(size(p) <= 1_600_000, `${p} is too heavy for a phone`);
 const wall = all.filter(p => p.startsWith('media/wall/')); need(wall.reduce((n, p) => n + size(p), 0) < 320_000, 'the wall of effects is too heavy');
-const used = Object.values(pages).map(read).join(''); for (const p of all.filter(p => p.startsWith('media/'))) need(used.includes(`/${p}`), `${p} is not used`);
+const used = Object.values(pages).map(read).join(''); for (const p of all.filter(p => p.startsWith('media/'))) need(used.includes(`/${p}`) || p.startsWith('media/showpieces/'), `${p} is not used`);   // showpieces/ goes up first, the pages move to it next
 
 // What goes with the pages
-const headers = read('_headers'); need(/Content-Security-Policy: default-src 'self'/.test(headers) && /\/media\/\*\s+Cache-Control: public, max-age=31536000, immutable/.test(headers), '_headers lost the policy or the cache rule');
-need(read('robots.txt').includes(`Sitemap: ${origin}/sitemap.xml`), 'robots.txt lost the sitemap'); need(read('sitemap.xml').includes(`<loc>${origin}/vi/</loc>`), 'sitemap.xml lost the Vietnamese page');
+const headers = read('_headers'); need(/Content-Security-Policy: default-src 'self'/.test(headers) && /\/media\/\*\s+Cache-Control: public, max-age=14400\s/.test(headers), '_headers lost the policy or the cache rule');
+need(all.includes('404.html'), '404.html is missing: a missing file would be answered with the front page'); need(read('robots.txt').includes(`Sitemap: ${origin}/sitemap.xml`), 'robots.txt lost the sitemap'); need(read('sitemap.xml').includes(`<loc>${origin}/vi/</loc>`), 'sitemap.xml lost the Vietnamese page');
 for (const short of ['/vfx', '/props', '/github', '/docs']) need(new RegExp(`^${short}\\s`, 'm').test(read('_redirects')), `_redirects lost ${short}`);
 
 if (fail.length) { console.error(`check-dist: ${fail.length} problem(s)\n- ${fail.join('\n- ')}`); process.exit(1); }
